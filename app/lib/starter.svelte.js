@@ -37,14 +37,14 @@ class StarterSession {
   choices = $derived.by(() => {
     const q = this.questions[this.current];
     if (!q) return [];
-    return this.cat.dev ? q.choices.slice() : rotating(q.choices, this.cat.id + ':' + this.current, this.page);
+    return this.cat.dev || q.all ? q.choices.slice() : rotating(q.choices, this.cat.id + ':' + this.current, this.page);
   });
   tuned = $derived(SLIDERS.some((s) => Number(this.tune[s.key]) !== 3));
   /* #29 (v2.1.42): the sliders also sit in Options under the box, so they shape any build, not
      only a starting point. Each slider off the middle is one plain line, the same line the
      starter writes. */
   tuneLines = $derived(SLIDERS.map((s) => { const said = s.steps[this.tune[s.key] - 1]; return said ? { say: s.say, line: s.say + ': ' + said + '.' } : null; }).filter(Boolean));
-  canRotate = $derived(!!this.cat && !this.cat.dev && (this.questions[this.current]?.choices.length || 0) > SHOW);
+  canRotate = $derived(!!this.cat && !this.cat.dev && !this.questions[this.current]?.all && (this.questions[this.current]?.choices.length || 0) > SHOW);
   /* The starting text, rebuilt as answers change. */
   text = $derived.by(() => {
     if (!this.cat) return '';
@@ -52,6 +52,8 @@ class StarterSession {
     this.questions.forEach((q, i) => {
       const a = this.answers[i];
       if (a) lines.push(q.say + ': ' + a.replace(/[.\s]+$/, '') + '.');
+      const more = a && (q.choices.includes(a) ? q.also?.[a] : q.typed);
+      if (more) lines.push(more);
     });
     SLIDERS.forEach((s) => {
       const said = s.steps[this.tune[s.key] - 1];
@@ -177,7 +179,7 @@ class StarterSession {
     this.typing = true;
     this.#timer = setTimeout(() => {
       this.typing = false;
-      if (i >= this.questions.length) this.#say('ai', this.cat.paste ? 'Now paste the letter below. Then build your prompt, or put it in the box to add more.' : 'Here\'s your starting point. Slide to dial anything up or down, then build your prompt or put it in the box to add more.', 'help');
+      if (i >= this.questions.length) this.#say('ai', this.cat.paste ? this.cat.paste.now : 'Here\'s your starting point. Slide to dial anything up or down, then build your prompt or put it in the box to add more.', 'help');
       else this.#say('ai', this.questions[i].q, 'q');
     }, ms(400));
   }

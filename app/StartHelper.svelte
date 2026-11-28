@@ -44,7 +44,7 @@
     else box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
   }
 
-  /* A pasted letter rides along with any Build, the floating one at the bottom too (AGT-145). */
+  /* A pasted letter or message rides along with any Build, the floating one at the bottom too (AGT-145). */
   onMount(() => {
     const building = (e) => {
       if (e.target?.id !== 'form' || !starter.open || !starter.done || !starter.cat?.paste || !starter.pasted.trim()) return;
