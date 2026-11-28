@@ -44,6 +44,19 @@
     else box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
   }
 
+  /* A pasted letter rides along with any Build, the floating one at the bottom too (AGT-145). */
+  onMount(() => {
+    const building = (e) => {
+      if (e.target?.id !== 'form' || !starter.open || !starter.done || !starter.cat?.paste || !starter.pasted.trim()) return;
+      const box = document.getElementById('thoughts');
+      box.value = starter.use(box.value);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      starter.close();
+    };
+    document.addEventListener('submit', building, true);
+    return () => document.removeEventListener('submit', building, true);
+  });
+
   /* What's already in the box when the starting point shows, so the preview is exactly what goes in. */
   let boxWords = $state('');
   const readBox = () => { boxWords = document.getElementById('thoughts')?.value || ''; };
@@ -150,6 +163,13 @@
         <button type="button" disabled={!draft.trim() || starter.typing} onclick={send}>Send</button>
       </div>
     {:else}
+      {#if starter.cat.paste}
+        <div class="paste" in:fly={{ y: 8, duration: ms(220) }}>
+          <label for="starterPaste">{starter.cat.paste.label}</label>
+          <p id="starterPasteTip">{starter.cat.paste.tip}</p>
+          <textarea id="starterPaste" rows="5" bind:value={starter.pasted} aria-describedby="starterPasteTip"></textarea>
+        </div>
+      {/if}
       <div class="tune" in:fly={{ y: 8, duration: ms(220) }}>
         <div class="tunehead">
           <p>Fine-tune it</p>
@@ -196,7 +216,7 @@
   .corebtn { min-height: 40px; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; background: var(--accent-soft); color: var(--accent); border-color: transparent; }
   .linkout { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .linkout span { user-select: all; color: var(--ink); }
-  .x { min-height: 40px; padding: 6px 12px; border-radius: 999px; background: var(--bg); border-color: transparent; color: var(--muted); }
+  .x { min-height: 44px; min-width: 44px; margin: -2px 0; padding: 6px 12px; border-radius: 999px; background: var(--bg); border-color: transparent; color: var(--muted); }
   .msg.me p { margin: 0; padding: 10px 14px; border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
   .cats button {
@@ -210,16 +230,20 @@
   .cats button:active, .chips :global(button:active) { transform: scale(0.97); }
   .tune { display: grid; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
   .tunehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-  .tunehead .reset { background: none; border: none; padding: 4px 2px; min-height: 0; box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .tunehead .reset { background: none; border: none; padding: 4px 2px; min-height: 44px; margin: -7px 0; position: relative; z-index: 1; box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .tunehead p, .tune > p { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
   .slider { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; }
   .slider label { font-weight: 700; font-size: 15px; }
-  .slider input { width: 100%; margin: 0; height: 32px; accent-color: var(--accent); cursor: pointer; }
+  .slider input { width: 100%; margin: -6px 0; height: 44px; position: relative; accent-color: var(--accent); cursor: pointer; }
   .slider .ends, .slider b { grid-column: 2; }
   .slider .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
   .slider b { font-size: 13px; color: var(--accent); }
   .slider b.off { color: var(--muted); font-weight: 400; }
   .chips .moreopts { color: var(--accent); border-style: dashed; }
+  .paste { display: grid; gap: 6px; }
+  .paste label { font-weight: 700; font-size: 15px; }
+  .paste p { margin: 0; font-size: 13px; color: var(--muted); }
+  .paste textarea { box-sizing: border-box; padding: 10px 12px; font-size: 16px; line-height: 1.5; background: var(--surface); }
   .out { display: grid; gap: 6px; }
   .out p { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
   /* Long words kept from the box scroll inside the preview, so the buttons stay close (review 11/28). */

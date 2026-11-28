@@ -2042,6 +2042,77 @@ await check('walk in ready: #start=appointment asks 4 quick questions with all 5
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
+await check('confusing letter: #start=letter asks 2 quick taps, the pasted letter shows in the preview and goes into the prompt once, from either Build, and a second round never loses it (AGT-145)', async () => {
+  const letter = 'Dear member,\nYour claim was denied.\nYou have 30 days to appeal. Amount due: $482.';
+  const count = (s, part) => s.split(part).length - 1;
+  const ready = async (p) => {
+    await p.waitForSelector('#starter .msg.ai >> text=Who sent it?');
+    await p.click('#starter .chips button:text-is("Insurance")');
+    await p.waitForSelector('#starter .msg.ai >> text=What do you need to do with it?');
+    await p.click('#starter .chips button:text-is("Dispute it")');
+    await p.waitForSelector("#starter .chips button >> text=That's it"); await p.click("#starter .chips button >> text=That's it");
+    await p.waitForSelector('#starterPaste');
+  };
+  const p = await page({ fresh: true, hash: '#start=letter' }); await ready(p);
+  expect(/Remove account numbers before you paste/.test(await p.textContent('#starter .paste')), 'warns about account numbers');
+  expect(!(await p.textContent('#starter .out .text')).includes('The letter:'), 'no letter line before a paste');
+  await p.fill('#starterPaste', letter);
+  const preview = await p.textContent('#starter .out .text');
+  expect(preview.endsWith('The letter:\n' + letter) && preview.includes('Who sent it: Insurance.') && preview.includes('What I need: Dispute it.'), 'preview: ' + preview);
+  await p.click('#starterBuild'); await done(p);
+  const out = await p.inputValue('#output');
+  for (const want of ['understanding a confusing letter', 'any deadline, any money involved, what to do next, what to ask, and anything that looks off', 'You have 30 days to appeal. Amount due: $482.'])
+    expect(out.includes(want), 'prompt carries: ' + want + ' in ' + out);
+  expect(count(out, 'Your claim was denied.') === 1, 'letter goes in once: ' + out);
+  // Put it in the box, then another round: the letter and your words stay, once
+  const q = await page({ hash: '#start=letter' });
+  await q.fill('#thoughts', 'i am scared about this one'); await ready(q); await q.fill('#starterPaste', letter); await q.click('#starterUse');
+  const first = await q.inputValue('#thoughts');
+  expect(first.includes('In my own words: i am scared about this one\nThe letter:\n' + letter), 'box: ' + JSON.stringify(first));
+  await q.click('#starterBtn'); await q.click('#starter .cats button >> text=Money and budgeting');
+  for (let i = 0; i < 2; i++) { await q.waitForSelector('#starter button.skip'); await q.click('#starter button.skip'); }
+  await q.waitForSelector("#starter .chips button >> text=That's it"); await q.click("#starter .chips button >> text=That's it");
+  expect(!(await q.$('#starterPaste')), 'no paste box on other starters');
+  await q.click('#starterUse');
+  const second = await q.inputValue('#thoughts');
+  expect(second === 'I need help with money and budgeting.\nIn my own words: i am scared about this one\nThe letter:\n' + letter, 'swap keeps both once: ' + JSON.stringify(second));
+  // The floating Build at the bottom takes the pasted letter too, even with an empty box
+  const r = await page({ hash: '#start=letter' }); await r.setViewportSize({ width: 390, height: 844 }); await ready(r);
+  await r.fill('#starterPaste', letter); await r.locator('#starterPaste').blur();
+  await r.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await r.waitForSelector('#dockBuild', { state: 'visible' }); await r.click('#dockBuild'); await done(r); await r.waitForSelector('#starter', { state: 'detached' });
+  const dockOut = await r.inputValue('#output');
+  expect(count(dockOut, 'Your claim was denied.') === 1, 'dock Build carries the letter: ' + dockOut);
+  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + [...p.errors, ...q.errors, ...r.errors].join('; '));
+});
+
+await check('tap targets: the starter close, reset, and sliders, the strength chips, and Show the whole prompt are all at least 44px to a thumb (polish 11/28)', async () => {
+  const p = await page(); await p.setViewportSize({ width: 390, height: 844 });
+  /* How tall the area that really takes the tap is, probed straight up and down from the middle. */
+  const tapH = (sel) => p.$eval(sel, (el) => {
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, mid = r.top + r.height / 2;
+    let n = 0;
+    for (let y = mid - 40; y <= mid + 40; y += 0.5) { const hit = document.elementFromPoint(x, y); if (hit && el.contains(hit)) n += 0.5; }
+    return n;
+  });
+  const big = async (sel) => { const h = await tapH(sel); expect(h >= 43, sel + ' tap height ' + h + ' box ' + JSON.stringify(await p.$eval(sel, (e) => e.getBoundingClientRect().toJSON()))); };
+  await p.fill('#thoughts', 'help me plan a birthday'); await p.waitForSelector('#coach .note'); await p.waitForTimeout(400);
+  await big('#coach .note');
+  await p.click('#starterBtn'); await p.waitForSelector('#starter .cats button'); await p.click('#starter .cats button >> text=Health and fitness');
+  for (let i = 0; i < 2; i++) { await p.waitForSelector('#starter button.skip'); await p.click('#starter button.skip'); }
+  await p.waitForSelector("#starter .chips button >> text=That's it"); await p.click("#starter .chips button >> text=That's it");
+  await p.waitForSelector('#tune-tone'); await p.$eval('#tune-tone', (e) => { e.value = 5; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.waitForSelector('#tuneReset'); await p.waitForTimeout(500);
+  for (const sel of ['#starterClose', '#tuneReset', '#tune-detail', '#tune-tone', '#tune-level', '#tune-creative']) await big(sel);
+  expect((await p.$eval('#starterClose', (e) => e.getBoundingClientRect().width)) >= 44, 'close is 44 wide');
+  await p.click('#starterClose');
+  await p.fill('#thoughts', Array.from({ length: 60 }, (_, i) => 'detail number ' + i + ' about the party').join('\n'));
+  await p.click('#build'); await done(p); await p.waitForSelector('#outputMore'); await p.waitForTimeout(500);
+  await big('#outputMore');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('starter keeps your words: typed words stay under the starting point, the preview shows exactly that, and a second round never stacks (rough edge 11/28)', async () => {
   const p = await page();
   const mine = 'my knee has hurt for two weeks\nand ice is not helping';
