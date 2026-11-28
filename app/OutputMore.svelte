@@ -29,5 +29,5 @@
 {/if}
 
 <style>
-  .more { justify-self: start; align-self: flex-start; min-height: 40px; font-weight: 700; margin-top: calc(var(--sp-2) * -1); }
+  .more { justify-self: start; align-self: flex-start; min-height: 44px; font-weight: 700; margin-top: calc(var(--sp-2) * -1); margin-bottom: -4px; }
 </style>

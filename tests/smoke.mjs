@@ -2086,6 +2086,33 @@ await check('confusing letter: #start=letter asks 2 quick taps, the pasted lette
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + [...p.errors, ...q.errors, ...r.errors].join('; '));
 });
 
+await check('tap targets: the starter close, reset, and sliders, the strength chips, and Show the whole prompt are all at least 44px to a thumb (polish 11/28)', async () => {
+  const p = await page(); await p.setViewportSize({ width: 390, height: 844 });
+  /* How tall the area that really takes the tap is, probed straight up and down from the middle. */
+  const tapH = (sel) => p.$eval(sel, (el) => {
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, mid = r.top + r.height / 2;
+    let n = 0;
+    for (let y = mid - 40; y <= mid + 40; y += 0.5) { const hit = document.elementFromPoint(x, y); if (hit && el.contains(hit)) n += 0.5; }
+    return n;
+  });
+  const big = async (sel) => { const h = await tapH(sel); expect(h >= 43, sel + ' tap height ' + h + ' box ' + JSON.stringify(await p.$eval(sel, (e) => e.getBoundingClientRect().toJSON()))); };
+  await p.fill('#thoughts', 'help me plan a birthday'); await p.waitForSelector('#coach .note'); await p.waitForTimeout(400);
+  await big('#coach .note');
+  await p.click('#starterBtn'); await p.waitForSelector('#starter .cats button'); await p.click('#starter .cats button >> text=Health and fitness');
+  for (let i = 0; i < 2; i++) { await p.waitForSelector('#starter button.skip'); await p.click('#starter button.skip'); }
+  await p.waitForSelector("#starter .chips button >> text=That's it"); await p.click("#starter .chips button >> text=That's it");
+  await p.waitForSelector('#tune-tone'); await p.$eval('#tune-tone', (e) => { e.value = 5; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.waitForSelector('#tuneReset'); await p.waitForTimeout(500);
+  for (const sel of ['#starterClose', '#tuneReset', '#tune-detail', '#tune-tone', '#tune-level', '#tune-creative']) await big(sel);
+  expect((await p.$eval('#starterClose', (e) => e.getBoundingClientRect().width)) >= 44, 'close is 44 wide');
+  await p.click('#starterClose');
+  await p.fill('#thoughts', Array.from({ length: 60 }, (_, i) => 'detail number ' + i + ' about the party').join('\n'));
+  await p.click('#build'); await done(p); await p.waitForSelector('#outputMore'); await p.waitForTimeout(500);
+  await big('#outputMore');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('starter keeps your words: typed words stay under the starting point, the preview shows exactly that, and a second round never stacks (rough edge 11/28)', async () => {
   const p = await page();
   const mine = 'my knee has hurt for two weeks\nand ice is not helping';

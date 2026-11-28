@@ -60,8 +60,9 @@
   .meter { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .meter span { height: 6px; border-radius: 999px; background: var(--line); transition: background 0.25s ease; }
   .meter span.on { background: var(--accent); }
-  .notes { display: flex; flex-wrap: wrap; gap: 6px; }
-  .note { min-height: 0; padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--muted); background: transparent; border: 1.5px dashed var(--line); }
+  .notes { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+  .note { position: relative; min-height: 0; padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--muted); background: transparent; border: 1.5px dashed var(--line); }
+  .note::after { content: ''; position: absolute; inset: -5.5px 0; }   /* a 44px tap area, same look */
   .note:active { transform: scale(0.97); }
   @media (prefers-reduced-motion: reduce) { .meter span, .level { transition: none; } }
 </style>

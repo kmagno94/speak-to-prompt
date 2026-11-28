@@ -216,7 +216,7 @@
   .corebtn { min-height: 40px; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; background: var(--accent-soft); color: var(--accent); border-color: transparent; }
   .linkout { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .linkout span { user-select: all; color: var(--ink); }
-  .x { min-height: 40px; padding: 6px 12px; border-radius: 999px; background: var(--bg); border-color: transparent; color: var(--muted); }
+  .x { min-height: 44px; min-width: 44px; margin: -2px 0; padding: 6px 12px; border-radius: 999px; background: var(--bg); border-color: transparent; color: var(--muted); }
   .msg.me p { margin: 0; padding: 10px 14px; border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
   .cats button {
@@ -230,11 +230,11 @@
   .cats button:active, .chips :global(button:active) { transform: scale(0.97); }
   .tune { display: grid; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
   .tunehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-  .tunehead .reset { background: none; border: none; padding: 4px 2px; min-height: 0; box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .tunehead .reset { background: none; border: none; padding: 4px 2px; min-height: 44px; margin: -7px 0; position: relative; z-index: 1; box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .tunehead p, .tune > p { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
   .slider { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; }
   .slider label { font-weight: 700; font-size: 15px; }
-  .slider input { width: 100%; margin: 0; height: 32px; accent-color: var(--accent); cursor: pointer; }
+  .slider input { width: 100%; margin: -6px 0; height: 44px; position: relative; accent-color: var(--accent); cursor: pointer; }
   .slider .ends, .slider b { grid-column: 2; }
   .slider .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
   .slider b { font-size: 13px; color: var(--accent); }
