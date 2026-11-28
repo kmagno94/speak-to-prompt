@@ -44,6 +44,19 @@
     else box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
   }
 
+  /* A pasted letter rides along with any Build, the floating one at the bottom too (AGT-145). */
+  onMount(() => {
+    const building = (e) => {
+      if (e.target?.id !== 'form' || !starter.open || !starter.done || !starter.cat?.paste || !starter.pasted.trim()) return;
+      const box = document.getElementById('thoughts');
+      box.value = starter.use(box.value);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      starter.close();
+    };
+    document.addEventListener('submit', building, true);
+    return () => document.removeEventListener('submit', building, true);
+  });
+
   /* What's already in the box when the starting point shows, so the preview is exactly what goes in. */
   let boxWords = $state('');
   const readBox = () => { boxWords = document.getElementById('thoughts')?.value || ''; };
@@ -150,6 +163,13 @@
         <button type="button" disabled={!draft.trim() || starter.typing} onclick={send}>Send</button>
       </div>
     {:else}
+      {#if starter.cat.paste}
+        <div class="paste" in:fly={{ y: 8, duration: ms(220) }}>
+          <label for="starterPaste">{starter.cat.paste.label}</label>
+          <p id="starterPasteTip">{starter.cat.paste.tip}</p>
+          <textarea id="starterPaste" rows="5" bind:value={starter.pasted} aria-describedby="starterPasteTip"></textarea>
+        </div>
+      {/if}
       <div class="tune" in:fly={{ y: 8, duration: ms(220) }}>
         <div class="tunehead">
           <p>Fine-tune it</p>
@@ -220,6 +240,10 @@
   .slider b { font-size: 13px; color: var(--accent); }
   .slider b.off { color: var(--muted); font-weight: 400; }
   .chips .moreopts { color: var(--accent); border-style: dashed; }
+  .paste { display: grid; gap: 6px; }
+  .paste label { font-weight: 700; font-size: 15px; }
+  .paste p { margin: 0; font-size: 13px; color: var(--muted); }
+  .paste textarea { box-sizing: border-box; padding: 10px 12px; font-size: 16px; line-height: 1.5; background: var(--surface); }
   .out { display: grid; gap: 6px; }
   .out p { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
   /* Long words kept from the box scroll inside the preview, so the buttons stay close (review 11/28). */

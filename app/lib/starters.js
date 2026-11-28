@@ -48,6 +48,13 @@ export const CATEGORIES = [
       { q: 'When did this start?', say: 'When it started', choices: ['This week', 'A few weeks ago', 'Months ago', 'Over a year ago', 'It\'s a routine visit'] },
       { q: 'What have you tried so far?', say: 'Tried so far', choices: ['Nothing yet', 'Waiting it out', 'Looking it up online', 'Fixing it myself', 'Asking someone I know'] },
       { q: 'What do you want to leave with?', say: 'I want to leave with', choices: ['Clear answers', 'A plan', 'A fix', 'A price', 'Next steps'] } ] },
+  /* Confusing mail (AGT-145): two taps, then paste the letter's words in a box of its own. Text only. */
+  { id: 'letter', emoji: '\u{1F4C4}', label: 'Confusing letter', phrase: 'understanding a confusing letter',
+    ask: 'What I want back: what it means in plain words, any deadline, any money involved, what to do next, what to ask, and anything that looks off.',
+    paste: { label: 'Paste the letter\'s words here', tip: 'Remove account numbers before you paste. Text only, no photos.', say: 'The letter' },
+    questions: [
+      { q: 'Who sent it?', say: 'Who sent it', choices: ['Insurance', 'Landlord', 'School', 'A bill or company', 'Government office'] },
+      { q: 'What do you need to do with it?', say: 'What I need', choices: ['Understand it', 'Reply to it', 'Dispute it'] } ] },
   /* DEVELOPMENT ONLY: prompts for improving Speak to Prompt itself, with the app's
      background built in. Remove before shipping, along with "Your core". */
   { id: 'app', emoji: '\u{1F6E0}\uFE0F', label: 'Improve this app', phrase: 'improving my Speak to Prompt web app', dev: true,

@@ -28,6 +28,7 @@ class StarterSession {
   typing = $state(false);
   page = $state(0);          // taps on "More options" for the current question
   tune = $state(savedTune());   // fine-tune sliders, 1 to 5, remembered on this device
+  pasted = $state('');       // a starter with its own paste box (the letter): held in memory only
 
   questions = $derived(this.cat ? [...this.cat.questions, EXTRA] : []);
   done = $derived(this.cat !== null && this.current >= this.questions.length);
@@ -60,31 +61,35 @@ class StarterSession {
     return lines.join('\n');
   });
   #timer = 0;
-  #put = null;   // { out, mine }: what the starter last put in the box, held in memory only
+  #put = null;   // { out, mine, kept }: what the starter last put in the box, held in memory only
 
-  /* The starting point never wipes words already in the box: they go under it. Using the
-     starter again on its own untouched text swaps the starting point and keeps your words once. */
+  /* The starting point never wipes words already in the box: they go under it, then anything
+     from the paste box. Using the starter again on its own untouched text swaps the starting
+     point and keeps your words and your paste once. */
   withWords(box) {
-    const mine = this.#mine(box);
-    return mine ? this.text + '\nIn my own words: ' + mine : this.text;
+    const { mine, kept } = this.#parts(box);
+    return this.text + (mine ? '\nIn my own words: ' + mine : '') + (kept ? '\n' + kept : '');
   }
 
   /* The text to put in the box, remembered so a second round doesn't stack on the first. */
   use(box) {
-    const mine = this.#mine(box), out = this.withWords(box);
-    this.#put = { out: out.trim(), mine };
+    const parts = this.#parts(box), out = this.withWords(box);
+    this.#put = { out: out.trim(), ...parts };
     return out;
   }
 
-  #mine(box) {
+  /* mine: your own words from the box. kept: the paste, under its label ("The letter:"). */
+  #parts(box) {
     const had = String(box || '').trim();
-    return this.#put && had === this.#put.out ? this.#put.mine : had;
+    const again = this.#put && had === this.#put.out ? this.#put : null;
+    const say = this.cat?.paste?.say, now = say ? this.pasted.trim() : '';
+    return { mine: again ? again.mine : had, kept: now ? say + ':\n' + now : again?.kept || '' };
   }
 
   begin() {
     clearTimeout(this.#timer);
     this.open = true; this.cat = null; this.answers = []; this.messages = [];
-    this.current = -1; this.typing = false;
+    this.current = -1; this.typing = false; this.pasted = '';
     const t = savedTune();
     SLIDERS.forEach((s) => { this.tune[s.key] = t[s.key]; });
     this.#say('ai', 'No problem. What do you want help with?', 'q');
@@ -172,7 +177,7 @@ class StarterSession {
     this.typing = true;
     this.#timer = setTimeout(() => {
       this.typing = false;
-      if (i >= this.questions.length) this.#say('ai', 'Here\'s your starting point. Slide to dial anything up or down, then build your prompt or put it in the box to add more.', 'help');
+      if (i >= this.questions.length) this.#say('ai', this.cat.paste ? 'Now paste the letter below. Then build your prompt, or put it in the box to add more.' : 'Here\'s your starting point. Slide to dial anything up or down, then build your prompt or put it in the box to add more.', 'help');
       else this.#say('ai', this.questions[i].q, 'q');
     }, ms(400));
   }
