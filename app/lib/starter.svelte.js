@@ -64,6 +64,10 @@ class StarterSession {
   });
   #timer = 0;
   #put = null;   // { out, mine, kept }: what the starter last put in the box, held in memory only
+  #held = {};    // starter id -> a paste not used yet, held in memory only so a stray close loses nothing
+  #used = false; // this round's paste already went into the box
+
+  #hold() { if (this.cat?.paste && !this.#used) this.#held[this.cat.id] = this.pasted; }
 
   /* The starting point never wipes words already in the box: they go under it, then anything
      from the paste box. Using the starter again on its own untouched text swaps the starting
@@ -77,6 +81,7 @@ class StarterSession {
   use(box) {
     const parts = this.#parts(box), out = this.withWords(box);
     this.#put = { out: out.trim(), ...parts };
+    if (this.cat?.paste) { delete this.#held[this.cat.id]; this.#used = true; }
     return out;
   }
 
@@ -90,6 +95,7 @@ class StarterSession {
 
   begin() {
     clearTimeout(this.#timer);
+    this.#hold();
     this.open = true; this.cat = null; this.answers = []; this.messages = [];
     this.current = -1; this.typing = false; this.pasted = '';
     const t = savedTune();
@@ -116,11 +122,13 @@ class StarterSession {
 
   resetTune() { SLIDERS.forEach((s) => { this.tune[s.key] = 3; }); }
 
-  close() { clearTimeout(this.#timer); this.open = false; }
+  close() { clearTimeout(this.#timer); this.#hold(); this.open = false; }
 
   pick(cat) {
     if (this.typing || this.cat) return;
     this.cat = cat;
+    this.pasted = this.#held[cat.id] || '';
+    this.#used = false;
     this.answers = this.questions.map(() => null);
     this.#say('me', cat.emoji + ' ' + cat.label);
     this.#ask(0);

@@ -2122,6 +2122,39 @@ await check('scam check: #start=scam shows every answer for 2 taps, the pasted m
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + [...p.errors, ...q.errors, ...r.errors].join('; '));
 });
 
+await check('paste kept: closing the starter and picking the same one again brings the pasted words back, never to another starter, and not after they went into the box (polish 11/28 pm)', async () => {
+  const p = await page({ hash: '#start=letter' });
+  const finish = async () => {
+    for (let i = 0; i < 2; i++) { await p.waitForSelector('#starter button.skip'); await p.click('#starter button.skip'); }
+    await p.waitForSelector("#starter .chips button >> text=That's it"); await p.click("#starter .chips button >> text=That's it");
+    await p.waitForSelector('#starterPaste');
+  };
+  const reopen = async (label) => { await p.click('#starterBtn'); await p.click(`#starter .cats button >> text=${label}`); await finish(); return p.inputValue('#starterPaste'); };
+  await finish();
+  for (const close of ['#starterClose', '#starterBtn']) {
+    await p.fill('#starterPaste', 'letter words ' + close);
+    await p.click(close); await p.waitForSelector('#starter', { state: 'detached' });
+    expect((await reopen('Confusing letter')) === 'letter words ' + close, 'kept after ' + close);
+  }
+  // a starter link while the card is open starts over, and still keeps the paste
+  await p.evaluate(() => { location.hash = '#start=scam'; }); await p.waitForSelector("#starter .msg.ai >> text=Who does it say it's from?"); await finish();
+  expect((await p.inputValue('#starterPaste')) === '', 'the letter never shows up in the scam box');
+  await p.fill('#starterPaste', 'scam words'); await p.click('#starterClose'); await p.waitForSelector('#starter', { state: 'detached' });
+  expect((await reopen('Confusing letter')) === 'letter words #starterBtn', 'each starter keeps its own');
+  // once it goes into the box it is forgotten, so clearing the box starts clean
+  await p.click('#starterUse'); await p.waitForSelector('#starter', { state: 'detached' });
+  expect((await p.inputValue('#thoughts')).includes('The letter:\nletter words #starterBtn'), 'went into the box');
+  await p.fill('#thoughts', '');
+  expect((await reopen('Confusing letter')) === '', 'forgotten after use');
+  await p.click('#starterClose'); await p.waitForSelector('#starter', { state: 'detached' });
+  expect((await reopen('Is this a scam?')) === 'scam words', 'the unused scam paste is still there');
+  const saved = await p.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage));
+  expect(!saved.includes('scam words'), 'never saved on the device');
+  await p.reload(); await p.click('#starterBtn'); await p.click('#starter .cats button >> text=Is this a scam?'); await finish();
+  expect((await p.inputValue('#starterPaste')) === '', 'a reload forgets it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('tap targets: the starter close, reset, and sliders, the strength chips, and Show the whole prompt are all at least 44px to a thumb (polish 11/28)', async () => {
   const p = await page(); await p.setViewportSize({ width: 390, height: 844 });
   /* How tall the area that really takes the tap is, probed straight up and down from the middle. */
