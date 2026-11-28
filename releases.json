@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.64",
+      "date": "2026-11-28",
+      "title": "Confusing letter starter: paste the letter, get plain words, any deadline, money, and next steps",
+      "items": [
+        "Not sure where to start? has a new Confusing letter pick. Two quick taps (who sent it, and whether you want to understand it, reply to it, or dispute it), then a box to paste the letter's words, with a reminder to remove account numbers first. Your prompt asks the AI for what it means in plain words, any deadline, any money involved, what to do next, what to ask, and anything that looks off. Both Build buttons take the pasted letter, and the link #start=letter opens it straight away.",
+        "Small buttons are easier to hit with a thumb: the starter's close button, Reset to middle, the four Fine-tune sliders, the strength chips under the box, and Show the whole prompt now all take a tap at least 44 pixels tall, without changing how the page looks."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=letter, tap Insurance, Dispute it, then That's it. Paste a few lines of a made up letter in the new box, then tap Build my prompt.",
+          "paste": "Dear member, we reviewed your claim for the visit on October 3 and it was not approved because the service was out of network. You may owe 482 dollars. If you disagree, you can ask for a review within 30 days of this notice. Call the number on your card with questions.",
+          "see": "The preview and your prompt show Who sent it: Insurance, What I need: Dispute it, and your letter once under The letter:, and the prompt asks for plain words, any deadline, any money, next steps, what to ask, and anything that looks off."
+        },
+        {
+          "say": "On your phone, open Not sure where to start?, pick Health and fitness, skip both questions, tap That's it, then tap the X, Reset to middle after moving a slider, and each slider.",
+          "see": "Every one reacts on the first tap without having to aim, and the card looks the same as before."
+        }
+      ]
+    },
+    {
       "version": "2.1.63",
       "date": "2026-11-28",
       "title": "Appointment prep starter: walk in ready for a doctor, vet, school, or mechanic visit",
