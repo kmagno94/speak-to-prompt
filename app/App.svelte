@@ -31,6 +31,7 @@
   import OutputMore from './OutputMore.svelte';
   import MoveCard from './MoveCard.svelte';
   import CantSee from './CantSee.svelte';
+  import FixChips from './FixChips.svelte';
   import InAppCard from './InAppCard.svelte';
   import ProMoment from './ProMoment.svelte';
   import QualityCheck from './QualityCheck.svelte';
@@ -233,6 +234,8 @@
       </div>
     </div>
     <p id="status" class="status openstatus" role="status"></p>
+    <!-- Answer was off? (AGT-62): shows after a copy or Open in. -->
+    <FixChips />
     <!-- The prompt finished before the offer was answered: it waits here, under the result (#50). -->
     <ContextNudge place="done" />
     <ReportIssue />
