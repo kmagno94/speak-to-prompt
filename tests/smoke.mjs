@@ -7315,6 +7315,26 @@ await check('ask door: words already in the box are only replaced after you say 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('thumb targets: Options sliders and the More options checkbox rows take a 44px tap without moving anything (polish, mid 1129)', async () => {
+  for (const w of [390, 360]) {
+    const p = await page();
+    await p.setViewportSize({ width: w, height: 844 });
+    await p.click('#moreOpts > summary'); await p.waitForTimeout(300);
+    const boxes = ['#opt-tune-detail', '#opt-tune-tone', '#opt-tune-level', '#opt-tune-creative', 'label.check:has(#devTools)', 'label.check:has(#ideasToggle)', 'label.check:has(#statsToggle)'];
+    for (const sel of boxes) {
+      const m = await p.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2;
+        return { h: r.height, hit: [r.top + 2, r.bottom - 2].every((y) => { const t = document.elementFromPoint(x, y); return !!t && (e === t || e.contains(t)); }) }; });
+      expect(m.h >= 43.9 && m.hit, `${w} ${sel} ${m.h}${m.hit ? '' : ' covered'}`);
+    }
+    /* a tap near the bottom edge of the row, away from the box, ticks it */
+    const lab = await p.$('label.check:has(#statsToggle)'); await lab.scrollIntoViewIfNeeded(); const b = await lab.boundingBox();
+    await p.mouse.click(b.x + 100, b.y + b.height - 3);
+    expect(await p.isChecked('#statsToggle'), w + ' edge tap did not tick');
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + ' sideways scroll');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));
