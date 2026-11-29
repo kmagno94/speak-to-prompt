@@ -7168,6 +7168,80 @@ await check('spoken times: "5 30" counts as 5:30 for the number check, and units
   expect(!p.errors.length && !q.errors.length, 'page errors');
 });
 
+await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
+  const { FIXES, versionTwo, toggleFix } = await import('../app/lib/fixChips.js');
+  expect(FIXES.length === 5 && new Set(FIXES.map((f) => f.line)).size === 5, 'five different lines');
+  expect(toggleFix(['long', 'tone'], 'point').join() === 'long,tone' && toggleFix(['long'], 'long').length === 0 && toggleFix([], 'nope').length === 0, 'two at most, a second tap takes it off');
+  expect(versionTwo('Hi.\n\n', ['madeup']) === 'Hi.\n\n' + FIXES[4].line && versionTwo('Hi.', []) === 'Hi.', 'the line goes at the end');
+  const prompt = 'Write a 3 minute retirement toast for my boss Ray. He loves fishing. Funny but clean.';
+  const p = await page({ intake: noQ, write: prompt });
+  await withKey(p); await p.fill('#thoughts', 'need a 3 minute retirement toast for my boss Ray, he loves fishing, funny but clean'); await p.click('#build'); await done(p);
+  expect(!(await p.$('#fixRow')), 'no row before you copy');
+  const calls = () => p.calls.length + p.grades.length + p.repairs.length + p.fixes.length + (p.standins || []).length + (p.ledgers || []).length;
+  await p.click('#copy'); await p.waitForSelector('#fixRow', { timeout: 5000 });
+  await p.waitForTimeout(400);
+  const before = calls();
+  expect(!(await p.$('#fixTwo')), 'version 2 waits for a pick');
+  await p.evaluate(() => { window.scrollTo(0, 0); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForFunction(() => { const r = document.getElementById('fixRow').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; }, null, { timeout: 5000 });
+  await p.click('.fixchip[data-fix="generic"]'); await p.waitForSelector('#fixTwo');
+  expect(await p.textContent('#fixText') === prompt + '\n\n' + FIXES[1].line, 'preview is the prompt plus the line: ' + await p.textContent('#fixText'));
+  expect(await p.textContent('#fixText mark') === FIXES[1].line, 'only the new line is highlighted');
+  await p.click('#fixCopy');
+  await p.waitForFunction(() => /Copied/.test(document.getElementById('fixCopy').textContent));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + FIXES[1].line, 'version 2 is on the clipboard');
+  await p.click('.fixchip[data-fix="madeup"]');
+  expect(await p.textContent('#fixText mark') === FIXES[1].line + '\n' + FIXES[4].line, 'two picks combine');
+  expect(/Copy version 2/.test(await p.textContent('#fixCopy')), 'a new pick resets the copy button');
+  expect(await p.$$eval('.fixchip:disabled', (l) => l.length) === 3, 'a third pick is blocked');
+  await p.click('.fixchip[data-fix="generic"]');
+  expect(await p.textContent('#fixText mark') === FIXES[4].line && await p.$$eval('.fixchip:disabled', (l) => l.length) === 0, 'tapping again takes it off');
+  await p.dblclick('.fixchip[data-fix="tone"]');
+  expect(await p.getAttribute('.fixchip[data-fix="tone"]', 'aria-pressed') === 'true' && await p.textContent('#fixText mark') === FIXES[4].line + '\n' + FIXES[2].line, 'a double tap counts once');
+  await p.waitForTimeout(400);
+  const small = await p.$$eval('.fixchip, #fixCopy', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
+  expect(small === 0, 'every button is at least 48px tall');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+  expect(await p.inputValue('#output') === prompt, 'the prompt in the box is never changed');
+  expect(calls() === before, 'no Gemini call: ' + before + ' to ' + calls());
+  await menuTap(p, '#reset'); await p.waitForSelector('#fixRow', { state: 'detached', timeout: 5000 });
+  await p.fill('#thoughts', 'toast for Ray again'); await p.click('#build'); await done(p); await p.waitForTimeout(300);
+  expect(!(await p.$('#fixRow')), 'a new prompt starts without the row');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('answer was off (AGT-62): Open in with no key also shows it, and coming back to the tab brings it into view', async () => {
+  const p = await page();
+  await p.context().route(/^https:\/\/(chatgpt\.com|claude\.ai|gemini\.google\.com)\//, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ai' }));
+  await p.fill('#thoughts', 'help me plan a yard sale next saturday'); await p.click('#build'); await done(p);
+  expect(!(await p.$('#fixRow')), 'no row before you open your AI');
+  if (!(await p.isVisible('.openrow a >> text=Claude'))) await p.click('#dockMore');
+  const [tab] = await Promise.all([p.context().waitForEvent('page'), p.click('.openrow a >> text=Claude')]);
+  await tab.close(); await p.waitForSelector('#fixRow', { timeout: 5000 }); await p.waitForTimeout(500);
+  await p.evaluate(() => { window.scrollTo(0, 0); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForFunction(() => { const r = document.getElementById('fixRow').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; }, null, { timeout: 5000 });
+  await p.click('.fixchip[data-fix="long"]'); await p.waitForSelector('#fixText mark');
+  expect(/about half the length/.test(await p.textContent('#fixText mark')), 'works with no key');
+  expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
+});
+
+await check('hold card copy: Copy first prompt only says Copied when it worked, else opens and selects the prompt', async () => {
+  const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };
+  const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, slow: flash, writeFn: (ask) => /ROUND 2/.test(ask) ? 'STRONGER PROMPT' : 'FIRST PROMPT' });
+  await withKey(p); await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await p.waitForSelector('#qaList .chips button');
+  await p.click('#qaSkip'); await p.waitForSelector('#holdCard', { timeout: 15000 });
+  await p.evaluate(() => { const c = navigator.clipboard; window.__realWrite = c.writeText.bind(c); c.writeText = () => Promise.reject(new Error('no')); });
+  await p.click('#holdCopy'); await p.waitForSelector('#holdSaid', { timeout: 3000 });
+  expect(await p.textContent('#holdCopy') === 'Copy first prompt', 'no false Copied: ' + await p.textContent('#holdCopy'));
+  expect(await p.isVisible('#holdText') && await p.evaluate(() => String(getSelection()).trim()) === 'FIRST PROMPT', 'the prompt is open and selected');
+  await p.evaluate(() => { navigator.clipboard.writeText = window.__realWrite; });
+  await p.click('#holdCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('holdCopy').textContent), null, { timeout: 3000 });
+  expect(!(await p.$('#holdSaid')) && await p.evaluate(() => navigator.clipboard.readText()) === 'FIRST PROMPT', 'a copy that works says so and clears the note');
+  p.releaseSlow(); await p.waitForSelector('#roundResult', { timeout: 15000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));
