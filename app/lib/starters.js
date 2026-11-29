@@ -65,6 +65,13 @@ export const CATEGORIES = [
       { q: 'Did you click or reply?', say: 'Did I click or reply', choices: ['No', 'I clicked a link', 'I gave info or money', 'Not sure'],
         also: { 'I gave info or money': 'I already gave info or money, so put the urgent steps first, in order: call my bank or card company, change my passwords, and report it.' },
         typed: 'If that means I shared info or money, put the urgent steps first, in order: call my bank or card company, change my passwords, and report it.' } ] },
+  /* Call script (AGT-188): two taps, then a script to read out loud on a cancel, dispute, refund, or bill call. */
+  { id: 'call', emoji: '\u{1F4DE}', label: 'Phone call script', phrase: 'a phone call I need to make',
+    ask: 'What I want back: a short script I can read out loud. Start with my opening line. Then give "If they say, you say" pairs for the pushback I\'m most likely to hear. Then say when and how to ask for a supervisor, what to have ready before I call, and what to write down before I hang up. Keep every line short, calm, and polite. Don\'t make up fees, deadlines, company policies, or legal rights. Don\'t ask me for account numbers or passwords.',
+    questions: [
+      { q: 'Who are you calling?', say: 'Who I\'m calling', choices: ['Phone or internet company', 'Subscription or gym', 'Bank or card', 'Insurance', 'A store'] },
+      { q: 'What do you want from the call?', say: 'What I want', choices: ['Cancel it', 'Dispute a charge', 'Get a refund', 'Lower my bill', 'Fix a problem'],
+        also: { 'Cancel it': 'If they offer a deal to keep me, give me a polite line that says no and asks them to confirm the cancellation.' } } ] },
   /* DEVELOPMENT ONLY: prompts for improving Speak to Prompt itself, with the app's
      background built in. Remove before shipping, along with "Your core". */
   { id: 'app', emoji: '\u{1F6E0}\uFE0F', label: 'Improve this app', phrase: 'improving my Speak to Prompt web app', dev: true,
