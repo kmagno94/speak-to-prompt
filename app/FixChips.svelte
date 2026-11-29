@@ -3,7 +3,7 @@
      asks how the answer was. Tap what went wrong (up to 2) and you get version 2: the same prompt
      plus one fixed line per pick (lib/fixChips.js). Free, no AI call, nothing saved. Your prompt
      in the box is never changed. A new or changed prompt clears the row. Coming back to this tab
-     after an Open in tap glides the row into view. */
+     after a Copy or Open in tap (you went to paste it) glides the row into view. */
   import { onMount, tick, untrack } from 'svelte';
   import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
@@ -15,7 +15,7 @@
   let note = $state('');      // the line under Copy version 2
   let copied = $state(false);
   let row = $state(), preview = $state();
-  let timer = 0, away = false;
+  let timer = 0, away = false, lastTap = { id: '', at: 0 };
   const show = $derived(!!xray.prompt && askedFor === xray.run);
   const lines = $derived(fixLines(picks));
   const base = $derived(String(xray.prompt || '').trimEnd());
@@ -24,7 +24,11 @@
   $effect(() => { xray.run; untrack(() => { picks = []; away = false; clearCopied(); }); });
 
   async function pick(id) {
+    const now = Date.now();
+    if (lastTap.id === id && now - lastTap.at < 400) return;   // a double tap counts once, not on then off
+    lastTap = { id, at: now };
     picks = toggleFix(picks, id);
+    if (preview) preview.style.maxHeight = '';
     clearCopied();
     await tick();
     if (preview) preview.scrollTop = preview.scrollHeight;   // the new lines sit at the end
@@ -49,7 +53,7 @@
       const hit = e.target.closest?.('#copy, #copyNote, .openrow a');
       if (!hit || !xray.prompt) return;
       askedFor = xray.run;
-      if (hit.matches('.openrow a')) away = true;
+      away = true;
     };
     const back = () => {
       if (document.visibilityState !== 'visible' || !away || !row) return;
@@ -89,7 +93,6 @@
   h3 { margin: 0; font-size: var(--fs-md); color: var(--ink); }
   p { margin: 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--ink); }
   .sub, .twohead span { opacity: 0.8; }
-  .fixchips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
   .fixchip { min-height: 48px; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); border: 2px solid transparent; background: var(--accent-soft); color: var(--accent); font-size: var(--fs-sm); font-weight: 700; }
   .fixchip[aria-pressed='true'] { border-color: var(--accent); }
   .fixchip[aria-pressed='true']::before { content: '✓ '; }

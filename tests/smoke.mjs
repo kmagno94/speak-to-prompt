@@ -7168,7 +7168,7 @@ await check('spoken times: "5 30" counts as 5:30 for the number check, and units
   expect(!p.errors.length && !q.errors.length, 'page errors');
 });
 
-await check('answer was off (AGT-62): chips show after Copy, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
+await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
   const { FIXES, versionTwo, toggleFix } = await import('../app/lib/fixChips.js');
   expect(FIXES.length === 5 && new Set(FIXES.map((f) => f.line)).size === 5, 'five different lines');
   expect(toggleFix(['long', 'tone'], 'point').join() === 'long,tone' && toggleFix(['long'], 'long').length === 0 && toggleFix([], 'nope').length === 0, 'two at most, a second tap takes it off');
@@ -7182,6 +7182,8 @@ await check('answer was off (AGT-62): chips show after Copy, add exactly their l
   await p.waitForTimeout(400);
   const before = calls();
   expect(!(await p.$('#fixTwo')), 'version 2 waits for a pick');
+  await p.evaluate(() => { window.scrollTo(0, 0); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForFunction(() => { const r = document.getElementById('fixRow').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; }, null, { timeout: 5000 });
   await p.click('.fixchip[data-fix="generic"]'); await p.waitForSelector('#fixTwo');
   expect(await p.textContent('#fixText') === prompt + '\n\n' + FIXES[1].line, 'preview is the prompt plus the line: ' + await p.textContent('#fixText'));
   expect(await p.textContent('#fixText mark') === FIXES[1].line, 'only the new line is highlighted');
@@ -7194,6 +7196,8 @@ await check('answer was off (AGT-62): chips show after Copy, add exactly their l
   expect(await p.$$eval('.fixchip:disabled', (l) => l.length) === 3, 'a third pick is blocked');
   await p.click('.fixchip[data-fix="generic"]');
   expect(await p.textContent('#fixText mark') === FIXES[4].line && await p.$$eval('.fixchip:disabled', (l) => l.length) === 0, 'tapping again takes it off');
+  await p.dblclick('.fixchip[data-fix="tone"]');
+  expect(await p.getAttribute('.fixchip[data-fix="tone"]', 'aria-pressed') === 'true' && await p.textContent('#fixText mark') === FIXES[4].line + '\n' + FIXES[2].line, 'a double tap counts once');
   await p.waitForTimeout(400);
   const small = await p.$$eval('.fixchip, #fixCopy', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
   expect(small === 0, 'every button is at least 48px tall');
