@@ -76,13 +76,14 @@
   });
 </script>
 
-<div class="askwrap">
+<!-- Escape closes the card while focus is on the link or anywhere in it. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="askwrap" onkeydown={(e) => { if (e.key === 'Escape' && open) close(); }}>
   <button type="button" class="getlink" id="askDoorBtn" bind:this={link} aria-expanded={open} onclick={toggle}>Not sure what to ask?</button>
   <p class="filled" id="askFilled" role="status">{filled ? 'It\'s in the box. Change anything, then tap Build my prompt.' : ''}</p>
 
   {#if open}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="askdoor" id="askDoor" bind:this={card} transition:slide={{ duration: ms(220) }} onkeydown={(e) => { if (e.key === 'Escape') close(); }}>
+    <div class="askdoor" id="askDoor" bind:this={card} transition:slide={{ duration: ms(220) }}>
       <div class="head">
         <small id="askStep">{step < QUESTIONS.length ? `Question ${step + 1} of ${QUESTIONS.length}` : 'Tap one to put it in the box'}</small>
         <button type="button" class="x" id="askClose" aria-label="Close" onclick={close}>✕</button>
