@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.66",
+      "date": "2026-11-29",
+      "title": "Answer was off? one-tap fixes: tell it what went wrong and copy a version 2 of your prompt",
+      "items": [
+        "After you copy your prompt or open your AI, a How was the answer? row shows up under it. If the answer missed, tap what went wrong (Too long, Too generic, Wrong tone, Missed my point, or Made stuff up, up to 2) and you get a Version 2: your same prompt with one extra line per pick, highlighted. Copy version 2 and paste it into the same chat. It is free, makes no AI call, saves nothing, and your prompt in the box never changes. When you come back to this tab after copying or opening your AI, the row glides into view.",
+        "Copy first prompt on the waiting card (shown while a stronger version writes) now only says Copied when the copy really worked. If your phone blocks it, the prompt opens up already selected with a note to press and hold, then tap Copy."
+      ],
+      "checks": [
+        {
+          "say": "Paste the made up note below, tap Build my prompt, then tap Copy prompt. Switch to another app or tab for a second and come back. Tap Too generic, then Made stuff up, then Copy version 2.",
+          "paste": "need an outline for a 3 minute retirement toast for my boss Ray, he loves fishing, keep it funny but clean",
+          "see": "A How was the answer? row slides into view with five chips. After your two taps a Version 2 box shows your prompt with two highlighted lines at the end, the other chips go faded, and the button says Copied with Paste it into the same chat under it."
+        },
+        {
+          "say": "Hard to trigger by hand (it needs a Quality check under 2 with a key). If you ever see Your first prompt is ready to copy, tap Copy first prompt.",
+          "see": "It says Copied only if the copy worked. If it could not copy, the prompt opens, already selected, with a note to press and hold, then tap Copy."
+        }
+      ]
+    },
+    {
       "version": "2.1.65",
       "date": "2026-11-28",
       "title": "Is this a scam? starter: paste a suspicious message, get the red flags and what to do next",
