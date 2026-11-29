@@ -7288,7 +7288,8 @@ await check('ask door: all Nothing shows the everyday defaults, Back and Start o
   await p.click('#starterBtn'); await p.waitForSelector('#askDoor', { state: 'detached' });
   await p.click('#askDoorBtn'); await p.waitForSelector('#starter', { state: 'detached' });
   expect(await p.textContent('#askStep') === 'Question 1 of 3', 'opens fresh');
-  await p.click('#askClose'); await p.waitForSelector('#askDoor', { state: 'detached' });
+  await p.focus('#askDoor .chips button'); await p.keyboard.press('Escape'); await p.waitForSelector('#askDoor', { state: 'detached' });
+  expect(await p.evaluate(() => document.activeElement?.id) === 'askDoorBtn', 'Escape closes it and focus goes back to the link');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

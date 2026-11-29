@@ -20,6 +20,8 @@
   const box = () => document.getElementById('thoughts');
   const smooth = () => (ms(1) ? 'smooth' : 'auto');
 
+  function close() { open = false; asking = ''; link?.focus({ preventScroll: true }); }
+
   function toggle() {
     if (open) { open = false; return; }
     starter.close();
@@ -79,10 +81,11 @@
   <p class="filled" id="askFilled" role="status">{filled ? 'It\'s in the box. Change anything, then tap Build my prompt.' : ''}</p>
 
   {#if open}
-    <div class="askdoor" id="askDoor" bind:this={card} transition:slide={{ duration: ms(220) }}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="askdoor" id="askDoor" bind:this={card} transition:slide={{ duration: ms(220) }} onkeydown={(e) => { if (e.key === 'Escape') close(); }}>
       <div class="head">
         <small id="askStep">{step < QUESTIONS.length ? `Question ${step + 1} of ${QUESTIONS.length}` : 'Tap one to put it in the box'}</small>
-        <button type="button" class="x" id="askClose" aria-label="Close" onclick={() => { open = false; link?.focus({ preventScroll: true }); }}>✕</button>
+        <button type="button" class="x" id="askClose" aria-label="Close" onclick={close}>✕</button>
       </div>
       {#key step}
         <div class="body" in:fade={{ duration: ms(180) }}>
