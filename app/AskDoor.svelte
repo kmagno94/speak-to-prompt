@@ -26,7 +26,8 @@
     open = true; step = 0; answers = []; asking = ''; filled = false;
   }
 
-  /* After a tap the old buttons are gone, so focus and the view move to the new question. */
+  /* After a tap the old buttons are gone, so focus and the view move to the new question. The
+     second tap of a double tap (detail 2) is ignored, so it can't answer the next one too. */
   async function show(n) {
     step = n; asking = '';
     await tick();
@@ -89,7 +90,7 @@
             <p class="q" data-head tabindex="-1" id="askQ">{QUESTIONS[step].q}</p>
             <div class="chips" role="group" aria-labelledby="askQ">
               {#each QUESTIONS[step].choices as c (c)}
-                <button type="button" aria-pressed={answers[step] === c} onclick={() => answer(c)}>{c}</button>
+                <button type="button" aria-pressed={answers[step] === c} onclick={(e) => e.detail < 2 && answer(c)}>{c}</button>
               {/each}
             </div>
           {:else}
@@ -97,7 +98,7 @@
             <div class="ideacards">
               {#each ideas as i (i.id)}
                 <div class="idea" class:asking={asking === i.id}>
-                  <button type="button" class="pick" data-idea={i.id} onclick={() => tapIdea(i)}><b>{i.title}</b><span>You'd get: {i.get}</span></button>
+                  <button type="button" class="pick" data-idea={i.id} onclick={(e) => e.detail < 2 && tapIdea(i)}><b>{i.title}</b><span>You'd get: {i.get}</span></button>
                   {#if asking === i.id}
                     <div class="confirm" role="group" aria-label="Replace your words?" transition:slide={{ duration: ms(180) }}>
                       <p>Replace your words?</p>
@@ -126,6 +127,7 @@
   .askdoor {
     order: 3; flex-basis: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px;
     border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
+    scroll-margin-bottom: 110px;   /* clear of the floating Build button */
   }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .head small { color: var(--muted); font-weight: 700; font-size: 13px; }
@@ -140,9 +142,9 @@
   .idea { display: grid; gap: 8px; border-radius: 14px; background: var(--bg); border: 1px solid transparent; }
   .idea.asking { border-color: var(--accent); }
   .pick { display: grid; gap: 4px; align-content: start; text-align: left; width: 100%; min-height: 64px; padding: 12px; border-radius: 14px; background: transparent; border-color: transparent; }
-  .pick b { font-size: 16px; }
+  .pick b { font-size: 16px; font-weight: 700; }
   .pick span { font-size: 13px; color: var(--muted); font-weight: 400; line-height: 1.4; }
-  .confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 12px 12px; }
+  .confirm { scroll-margin-bottom: 110px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 12px 12px; }
   .confirm p { margin: 0; flex-basis: 100%; font-weight: 700; font-size: 14px; }
   .confirm button { min-height: 44px; padding: 8px 14px; }
   .back { justify-self: start; min-height: 44px; }

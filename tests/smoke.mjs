@@ -7273,6 +7273,9 @@ await check('ask door: with no key, three taps show three ideas, one tap fills t
 
 await check('ask door: all Nothing shows the everyday defaults, Back and Start over work, and the starter folds it away', async () => {
   const p = await page({ calm: true, reduced: true });
+  await p.click('#askDoorBtn'); await p.waitForSelector('#askDoor .chips button'); await p.dblclick('#askDoor .chips button:first-child'); await p.waitForTimeout(200);
+  expect(await p.textContent('#askStep') === 'Question 2 of 3', 'a double tap answers once: ' + await p.textContent('#askStep'));
+  await p.click('#askClose'); await p.waitForSelector('#askDoor', { state: 'detached' });
   await askThrough(p, ['Something else', 'Nothing', 'Nothing']);
   expect(await askIds(p) === 'dinner,explain,message', 'defaults: ' + await askIds(p));
   await p.click('#askBack'); await p.waitForFunction(() => document.getElementById('askStep').textContent === 'Question 1 of 3');
@@ -7296,6 +7299,8 @@ await check('ask door: words already in the box are only replaced after you say 
   await p.click('#askDoor [data-idea="pack"]');
   await p.waitForSelector('#askDoor [data-replace]');
   expect(await p.inputValue('#thoughts') === 'my own words about the garage', 'nothing replaced before yes');
+  await p.waitForTimeout(900);
+  expect(await p.$eval('#askDoor [data-replace]', (e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3); return !!t && e.contains(t); }), 'Replace is on screen, not under the floating Build button');
   await p.click('#askDoor [data-keepmine]'); await p.waitForSelector('#askDoor [data-replace]', { state: 'detached' });
   expect(await p.inputValue('#thoughts') === 'my own words about the garage', 'Keep mine keeps them');
   await p.click('#askDoor [data-idea="pack"]'); await p.click('#askDoor [data-replace]');
