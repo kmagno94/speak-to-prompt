@@ -5,6 +5,7 @@
   import XrayBar from './XrayBar.svelte';
   import ChatBuilder from './ChatBuilder.svelte';
   import StartHelper from './StartHelper.svelte';
+  import AskDoor from './AskDoor.svelte';
   import CoreToggle from './CoreToggle.svelte';
   import WriterPicker from './WriterPicker.svelte';
   import ReportIssue from './ReportIssue.svelte';
@@ -162,7 +163,10 @@
       <div class="starterwrap"><StartHelper /></div>
     </div>
     <KeyNudge place="form" />
-    <p class="helpers"><button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button></p>
+    <div class="helpers">
+      <AskDoor />
+      <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button>
+    </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
       <div class="progress" id="buildProg"><div class="bar"></div></div>

@@ -7242,6 +7242,100 @@ await check('hold card copy: Copy first prompt only says Copied when it worked, 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+/* "Not sure what to ask?" (AGT-83) */
+const askThrough = async (p, picks) => {
+  await p.click('#askDoorBtn');
+  for (let i = 0; i < picks.length; i++) {
+    await p.waitForFunction((n) => document.getElementById('askStep')?.textContent === `Question ${n} of 3`, i + 1);
+    await p.click(`#askDoor .chips button:text-is("${picks[i]}")`);
+  }
+  await p.waitForSelector('#askDoor [data-idea]');
+};
+const askIds = (p) => p.$$eval('#askDoor [data-idea]', (l) => l.map((b) => b.dataset.idea).join(','));
+
+await check('ask door: with no key, three taps show three ideas, one tap fills the box, and Build uses those words with no Gemini call', async () => {
+  const p = await page({ calm: true });
+  await askThrough(p, ['Paperwork', 'An appointment', 'Cleaning out stuff']);
+  expect(await askIds(p) === 'paper,visit,declutter', 'one idea per answer: ' + await askIds(p));
+  await p.click('#askDoor [data-idea="visit"]');
+  await p.waitForSelector('#askDoor', { state: 'detached' });
+  const words = await p.inputValue('#thoughts');
+  expect(/^Help me get ready for an appointment/.test(words), 'box not filled: ' + words);
+  expect(/in the box/.test(await p.textContent('#askFilled')), 'says where it went');
+  await p.waitForTimeout(600);
+  expect(await p.$eval('#thoughts', (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }), 'the box is on screen');
+  expect(await p.evaluate(() => !Object.keys(localStorage).some((k) => /ask/i.test(k))), 'nothing about the answers is saved');
+  await p.click('#build'); await done(p);
+  expect((await p.inputValue('#output')).includes('get ready for an appointment'), 'built from the idea');
+  expect(await p.textContent('#askFilled') === '' && !p.calls.length, 'note cleared, no Gemini call');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('ask door: all Nothing shows the everyday defaults, Back and Start over work, and the starter folds it away', async () => {
+  const p = await page({ calm: true, reduced: true });
+  await p.click('#askDoorBtn'); await p.waitForSelector('#askDoor .chips button'); await p.dblclick('#askDoor .chips button:first-child'); await p.waitForTimeout(200);
+  expect(await p.textContent('#askStep') === 'Question 2 of 3', 'a double tap answers once: ' + await p.textContent('#askStep'));
+  await p.click('#askClose'); await p.waitForSelector('#askDoor', { state: 'detached' });
+  await askThrough(p, ['Something else', 'Nothing', 'Nothing']);
+  expect(await askIds(p) === 'dinner,explain,message', 'defaults: ' + await askIds(p));
+  await p.click('#askBack'); await p.waitForFunction(() => document.getElementById('askStep').textContent === 'Question 1 of 3');
+  await p.click('#askDoor .chips button:text-is("Messages and email")');
+  await p.waitForFunction(() => document.getElementById('askStep').textContent === 'Question 2 of 3');
+  await p.click('#askBack'); await p.waitForFunction(() => document.getElementById('askStep').textContent === 'Question 1 of 3');
+  expect(await p.getAttribute('#askDoor .chips button:text-is("Messages and email")', 'aria-pressed') === 'true', 'Back keeps your pick marked');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+  expect((await p.$$eval('#askDoor button', (l) => l.map((b) => b.getBoundingClientRect().height))).every((h) => h >= 43.9), 'every button is 44px tall');
+  await p.click('#starterBtn'); await p.waitForSelector('#askDoor', { state: 'detached' });
+  await p.click('#askDoorBtn'); await p.waitForSelector('#starter', { state: 'detached' });
+  expect(await p.textContent('#askStep') === 'Question 1 of 3', 'opens fresh');
+  await p.focus('#askDoor .chips button'); await p.keyboard.press('Escape'); await p.waitForSelector('#askDoor', { state: 'detached' });
+  expect(await p.evaluate(() => document.activeElement?.id) === 'askDoorBtn', 'Escape closes it and focus goes back to the link');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('ask door: words already in the box are only replaced after you say so, and swapping one idea for another does not ask', async () => {
+  const p = await page({ calm: true });
+  await p.fill('#thoughts', 'my own words about the garage');
+  await askThrough(p, ['Meals and shopping', 'A trip', 'Money questions']);
+  await p.click('#askDoor [data-idea="pack"]');
+  await p.waitForSelector('#askDoor [data-replace]');
+  expect(await p.inputValue('#thoughts') === 'my own words about the garage', 'nothing replaced before yes');
+  await p.waitForTimeout(900);
+  expect(await p.$eval('#askDoor [data-replace]', (e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3); return !!t && e.contains(t); }), 'Replace is on screen, not under the floating Build button');
+  await p.click('#askDoor [data-keepmine]'); await p.waitForSelector('#askDoor [data-replace]', { state: 'detached' });
+  expect(await p.inputValue('#thoughts') === 'my own words about the garage', 'Keep mine keeps them');
+  await p.click('#askDoor [data-idea="pack"]'); await p.click('#askDoor [data-replace]');
+  expect(/ready for a trip/.test(await p.inputValue('#thoughts')), 'Replace swaps them');
+  await askThrough(p, ['Meals and shopping', 'A trip', 'Money questions']);
+  await p.click('#askDoor [data-idea="meals"]'); await p.waitForSelector('#askDoor', { state: 'detached' });
+  expect(/Plan easy dinners/.test(await p.inputValue('#thoughts')), 'an untouched idea swaps without asking');
+  await p.type('#thoughts', ' for six');
+  await askThrough(p, ['Meals and shopping', 'A trip', 'Money questions']);
+  await p.click('#askDoor [data-idea="money"]'); await p.waitForSelector('#askDoor [data-replace]');
+  expect(/for six/.test(await p.inputValue('#thoughts')), 'an edited idea is yours, so it asks');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('thumb targets: Options sliders and the More options checkbox rows take a 44px tap without moving anything (polish, mid 1129)', async () => {
+  for (const w of [390, 360]) {
+    const p = await page();
+    await p.setViewportSize({ width: w, height: 844 });
+    await p.click('#moreOpts > summary'); await p.waitForTimeout(300);
+    const boxes = ['#opt-tune-detail', '#opt-tune-tone', '#opt-tune-level', '#opt-tune-creative', 'label.check:has(#devTools)', 'label.check:has(#ideasToggle)', 'label.check:has(#statsToggle)'];
+    for (const sel of boxes) {
+      const m = await p.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2;
+        return { h: r.height, hit: [r.top + 2, r.bottom - 2].every((y) => { const t = document.elementFromPoint(x, y); return !!t && (e === t || e.contains(t)); }) }; });
+      expect(m.h >= 43.9 && m.hit, `${w} ${sel} ${m.h}${m.hit ? '' : ' covered'}`);
+    }
+    /* a tap near the bottom edge of the row, away from the box, ticks it */
+    const lab = await p.$('label.check:has(#statsToggle)'); await lab.scrollIntoViewIfNeeded(); const b = await lab.boundingBox();
+    await p.mouse.click(b.x + 100, b.y + b.height - 3);
+    expect(await p.isChecked('#statsToggle'), w + ' edge tap did not tick');
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + ' sideways scroll');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));

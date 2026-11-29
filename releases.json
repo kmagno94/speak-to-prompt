@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.67",
+      "date": "2026-11-29",
+      "title": "Not sure what to ask? three taps pick three ideas for your words box",
+      "items": [
+        "A new Not sure what to ask? link next to First time? Start here. It asks three quick tap questions about your week (what ate your time, what's coming up, what you keep putting off) and shows three ready ideas, each with a line on what you'd get. Tap one and it goes in the words box, ready for Build my prompt. It is free, makes no AI call, saves nothing, and works with no key. If you already typed something, it asks Replace your words? first. Back, Start over, the X, and the Escape key all work.",
+        "The Fine-tune sliders under Options and the Show... switches in More options are easier to tap: each one now has a full 44px tap area, and nothing on the page moved."
+      ],
+      "checks": [
+        {
+          "say": "Tap Not sure what to ask?, answer the three questions (try Paperwork, An appointment, Nothing), then tap Get ready for an appointment. Then type a few words of your own, open it again, and tap any idea.",
+          "see": "Question 1 of 3, 2 of 3, 3 of 3, then three idea cards. The first tap fills the box with the appointment idea and a line says It's in the box. After you type your own words, tapping an idea asks Replace your words? with Replace and Keep mine, and nothing changes until you tap Replace."
+        },
+        {
+          "say": "Tap Options, then drag the Detail slider by grabbing just above or below the line. Open More options and tap near the edge of the Show run stats row, not on the box.",
+          "see": "The slider moves and the switch ticks even when your finger is a little off. The page looks the same as before, nothing shifted."
+        }
+      ]
+    },
+    {
       "version": "2.1.66",
       "date": "2026-11-29",
       "title": "Answer was off? one-tap fixes: tell it what went wrong and copy a version 2 of your prompt",
