@@ -48,6 +48,10 @@ The smoke tests written before R4 start with Options open (the test-only `window
 
 **Confusing letter:** this starter (`#start=letter`) asks who sent it and what you need to do with it, gives you a box to paste the letter's words (remove account numbers first, text only), then asks the AI for what it means in plain words, any deadline and money involved, what to do next, what to ask, and anything that looks off. Any Build takes the pasted letter along.
 
+**Is this a scam?:** this starter (`#start=scam`) asks who the message says it's from and whether you clicked or replied, gives you a box to paste the message (words only, no screenshots), then asks the AI for the red flags in plain words, how likely it is a scam, and what to do next, always without clicking its links or calling its numbers. If you tap **I gave info or money**, it asks for the urgent steps first. The pasted message goes to the AI like any other note.
+
+**A stray close keeps your paste:** close a starter with a paste box and pick it again, and the pasted words are still there (in memory only, gone on reload or once they go into the box).
+
 **Appointment prep:** the Walk in ready starter (`#start=appointment`) asks what the appointment is, when it started, what you tried, and what you want to leave with, then asks the AI for a short timeline, the 3 questions most worth asking, what to bring, and how to say it in under a minute. Using any starter keeps words already in the box, under **In my own words:**, and the preview shows exactly what goes in.
 
 **Starter links (v2.1.33):** every starter category has a link, like `#start=food`, that opens Not sure where to start? with that category picked (Start here steps aside, and the link is cleared from the address bar). Once a category is picked, **🔗 Copy link** in the starter copies it. The dev-only Improve this app category never opens from a link. Only the category id is in the link (`app/lib/startlink.js`).
