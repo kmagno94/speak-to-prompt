@@ -2,6 +2,27 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.65",
+      "date": "2026-11-28",
+      "title": "Is this a scam? starter: paste a suspicious message, get the red flags and what to do next",
+      "items": [
+        "Not sure where to start? has a new Is this a scam? pick. Two quick taps (who the message says it is from, and whether you clicked or replied), then a box to paste the message, with a reminder not to tap its links and to remove passwords and account numbers first. Your prompt asks the AI for the red flags in plain words, how likely it is a scam (Likely, Maybe, or Probably real), and what to do next, and always says not to click, reply, or call its numbers and to check using a number or website you already trust. If you tap I gave info or money, it asks for the urgent steps first. The link #start=scam opens it straight away.",
+        "Closing a starter by accident no longer throws away the words you pasted. Pick the same starter again and the paste box still has them. They are kept in memory only, so a reload or putting them in the box clears them, and nothing is saved on the device."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=scam, tap Delivery or post office, No, then That's it. Paste the made up text below in the new box, then tap Build my prompt.",
+          "paste": "USPS: your package is on hold due to an unpaid $1.99 fee. Pay now at usps-redelivery-help.com or it will be returned",
+          "see": "The preview and your prompt show It says it's from: Delivery or post office, Did I click or reply: No, your message once under The message:, and the prompt asks for red flags, Likely, Maybe, or Probably real, and what to do next, and says not to click its links, reply, or call its numbers."
+        },
+        {
+          "say": "Open Not sure where to start?, pick Confusing letter, skip both questions, tap That's it, paste the made up letter below, tap the X, then open it again and pick Confusing letter the same way.",
+          "paste": "Your water bill for October is 64 dollars and 20 cents. A late fee of 15 dollars applies after November 30.",
+          "see": "Your pasted lines are still in the box."
+        }
+      ]
+    },
+    {
       "version": "2.1.64",
       "date": "2026-11-28",
       "title": "Confusing letter starter: paste the letter, get plain words, any deadline, money, and next steps",
