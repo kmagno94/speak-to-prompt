@@ -32,6 +32,7 @@
   import MoveCard from './MoveCard.svelte';
   import CantSee from './CantSee.svelte';
   import FixChips from './FixChips.svelte';
+  import HoldCard from './HoldCard.svelte';
   import InAppCard from './InAppCard.svelte';
   import ProMoment from './ProMoment.svelte';
   import QualityCheck from './QualityCheck.svelte';
@@ -199,12 +200,7 @@
          Save as context offer when Read spotted background worth keeping. Outside #resultTrack on
          purpose: Rework rounds redraw that from saved HTML. -->
     {#if ui.hold}
-      <!-- #56 under 2 (SPEC LOCKED 11/15 round 2): the first prompt stays usable while a stronger one writes. -->
-      <div class="holdcard" id="holdCard" role="status">
-        <p><b>Your first prompt is ready to copy.</b> It scored {ui.hold.score.toFixed(1)}, so a stronger version is writing. It swaps in by itself.</p>
-        <button type="button" id="holdCopy" onclick={(e) => { navigator.clipboard?.writeText(ui.hold.text).catch(() => {}); e.currentTarget.textContent = '✅ Copied'; }}>Copy first prompt</button>
-        <details><summary>Show it</summary><pre id="holdText">{ui.hold.text}</pre></details>
-      </div>
+      <HoldCard />
     {/if}
     {#if ui.build}<div class="waitrow" id="waitRow"><QuickSwitch place="result" /><ContextNudge place="wait" /></div>{/if}
     <p id="madeBy" class="madeby"></p>

@@ -7221,6 +7221,23 @@ await check('answer was off (AGT-62): Open in with no key also shows it, and com
   expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
 });
 
+await check('hold card copy: Copy first prompt only says Copied when it worked, else opens and selects the prompt', async () => {
+  const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };
+  const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, slow: flash, writeFn: (ask) => /ROUND 2/.test(ask) ? 'STRONGER PROMPT' : 'FIRST PROMPT' });
+  await withKey(p); await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await p.waitForSelector('#qaList .chips button');
+  await p.click('#qaSkip'); await p.waitForSelector('#holdCard', { timeout: 15000 });
+  await p.evaluate(() => { const c = navigator.clipboard; window.__realWrite = c.writeText.bind(c); c.writeText = () => Promise.reject(new Error('no')); });
+  await p.click('#holdCopy'); await p.waitForSelector('#holdSaid', { timeout: 3000 });
+  expect(await p.textContent('#holdCopy') === 'Copy first prompt', 'no false Copied: ' + await p.textContent('#holdCopy'));
+  expect(await p.isVisible('#holdText') && await p.evaluate(() => String(getSelection()).trim()) === 'FIRST PROMPT', 'the prompt is open and selected');
+  await p.evaluate(() => { navigator.clipboard.writeText = window.__realWrite; });
+  await p.click('#holdCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('holdCopy').textContent), null, { timeout: 3000 });
+  expect(!(await p.$('#holdSaid')) && await p.evaluate(() => navigator.clipboard.readText()) === 'FIRST PROMPT', 'a copy that works says so and clears the note');
+  p.releaseSlow(); await p.waitForSelector('#roundResult', { timeout: 15000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));
