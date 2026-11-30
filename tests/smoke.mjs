@@ -7298,8 +7298,8 @@ await check('spoken times: "5 30" counts as 5:30 for the number check, and units
 await check('walk me through it (AGT-169): hands-on words show the card, writing asks do not, the step by step version copies, Copy prompt stays plain, a new prompt starts closed', async () => {
   const { handsOn } = await import('../app/lib/coach.js');
   const { WALK_LINES, walkVersion } = await import('../app/lib/fixChips.js');
-  for (const yes of ['how do I set up voicemail on my iPhone', 'my kitchen faucet drips and I want to fix it', 'I got a new router and need to install it', 'help me bake bread for the first time', 'need to fill out this passport form', 'give me a recipe for chicken soup', 'help me put together this crib']) expect(handsOn(yes), 'should show: ' + yes);
-  for (const no of ['write a birthday poem for my mom', 'can you fix my resume for a job', 'fix this email to my boss', 'help fix the essay I wrote', 'recipe ideas', 'help me plan a prefix list']) expect(!handsOn(no), 'should stay quiet: ' + no);
+  for (const yes of ['how do I set up voicemail on my iPhone', 'my kitchen faucet drips and I want to fix it', 'I got a new router and need to install it', 'help me bake bread for the first time', 'need to fill out this passport form', 'give me a recipe for chicken soup', 'help me put together this crib', 'got a new router and i need to set it up, im not techy', 'need to put it together before my kid wakes up']) expect(handsOn(yes), 'should show: ' + yes);
+  for (const no of ['write a birthday poem for my mom', 'can you fix my resume for a job', 'fix this email to my boss', 'help fix the essay I wrote', 'recipe ideas', 'help me plan a prefix list', 'my upset customer emailed me again today']) expect(!handsOn(no), 'should stay quiet: ' + no);
   expect(walkVersion('Hi.\n\n') === 'Hi.\n\n' + WALK_LINES, 'the lines go at the end');
   const prompt = 'Help me set up voicemail on my new iPhone. I am not techy.';
   const p = await page({ intake: noQ, write: prompt });
