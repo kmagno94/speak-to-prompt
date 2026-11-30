@@ -36,6 +36,7 @@
   /* Hand the starting text to the main box. Firing "input" lets the rest of the
      page react as if it were typed (the idea strip clears, notices reset). */
   function useText(build) {
+    if (build && noPaste()) { askPaste(); return; }
     const box = document.getElementById('thoughts');
     box.value = starter.use(box.value);
     box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -44,12 +45,27 @@
     else box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
   }
 
+  /* A scam or letter check with nothing to check isn't built (AGT-237): both Build buttons point at
+     the empty paste box instead. Words already in the main box count (people type the message there). */
+  let needPaste = $state(false);
+  let pasteBox = $state();
+  const noPaste = () => !!starter.cat?.paste && !starter.pasted.trim() && !document.getElementById('thoughts')?.value.trim();
+  function askPaste() {
+    needPaste = true;
+    pasteBox?.focus({ preventScroll: true });
+    pasteBox?.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
+  }
+  $effect(() => { starter.cat; starter.open; needPaste = false; });
+  $effect(() => { if (starter.pasted.trim()) needPaste = false; });
+
   /* A finished starting point rides along with any Build, the floating one at the bottom too: your
      taps (polish 11/29) and any pasted letter or message (AGT-145). A starter that asks for a paste
-     waits until there is one. */
+     waits until there is one: with the box empty too, nothing is built (AGT-237). */
   onMount(() => {
     const building = (e) => {
-      if (e.target?.id !== 'form' || !starter.open || !starter.done || (starter.cat.paste && !starter.pasted.trim())) return;
+      if (e.target?.id !== 'form' || !starter.open || !starter.done) return;
+      if (noPaste()) { e.preventDefault(); e.stopImmediatePropagation(); askPaste(); return; }
+      if (starter.cat.paste && !starter.pasted.trim()) return;
       const box = document.getElementById('thoughts');
       box.value = starter.use(box.value);
       box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -169,7 +185,8 @@
         <div class="paste" in:fly={{ y: 8, duration: ms(220) }}>
           <label for="starterPaste">{starter.cat.paste.label}</label>
           <p id="starterPasteTip">{starter.cat.paste.tip}</p>
-          <textarea id="starterPaste" rows="5" bind:value={starter.pasted} aria-describedby="starterPasteTip"></textarea>
+          <textarea id="starterPaste" rows="5" bind:value={starter.pasted} bind:this={pasteBox} aria-describedby={needPaste && !boxWords.trim() ? 'starterNeed starterPasteTip' : 'starterPasteTip'} aria-invalid={needPaste && !boxWords.trim() ? 'true' : undefined}></textarea>
+          {#if needPaste && !boxWords.trim()}<p id="starterNeed" role="alert" transition:slide={{ duration: ms(220) }}>Paste {starter.cat.paste.say.toLowerCase()} first.</p>{/if}
         </div>
       {/if}
       <div class="tune" in:fly={{ y: 8, duration: ms(220) }}>
@@ -246,6 +263,8 @@
   .paste label { font-weight: 700; font-size: 15px; }
   .paste p { margin: 0; font-size: 13px; color: var(--muted); }
   .paste textarea { box-sizing: border-box; padding: 10px 12px; font-size: 16px; line-height: 1.5; background: var(--surface); }
+  .paste textarea[aria-invalid='true'] { border: 2px solid var(--accent); }
+  .paste #starterNeed { font-size: 15px; font-weight: 700; color: var(--accent); }
   .out { display: grid; gap: 6px; }
   .out p { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
   /* Long words kept from the box scroll inside the preview, so the buttons stay close (review 11/28). */

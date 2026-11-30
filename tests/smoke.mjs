@@ -2249,6 +2249,42 @@ await check('floating build: with a finished starter open, the bottom Build uses
   expect(!h.errors.length && !l.errors.length, 'page errors: ' + [...h.errors, ...l.errors].join('; '));
 });
 
+await check('empty paste (AGT-237): a finished scam or letter starter with nothing to check builds nothing from either Build, points at the paste box, and builds once words are pasted or typed', async () => {
+  const open = async (hash) => {
+    const p = await page({ hash }); await p.setViewportSize({ width: 390, height: 844 });
+    for (let i = 0; i < 2; i++) { await p.waitForSelector('#starter button.skip'); await p.click('#starter button.skip'); }
+    const end = "#starter .chips button >> text=That's it";
+    await p.waitForSelector(end); await p.click(end); await p.waitForSelector('#starterPaste'); await p.waitForTimeout(600);
+    return p;
+  };
+  for (const [hash, say] of [['#start=scam', 'Paste the message first.'], ['#start=letter', 'Paste the letter first.']]) {
+    for (const button of ['#starterBuild', '#dockBuild']) {
+      const p = await open(hash);
+      await p.fill('#starterPaste', '   '); await p.locator('#starterPaste').blur();
+      await p.locator('#starter .out').scrollIntoViewIfNeeded();
+      expect(!(await p.$('#starterNeed')), 'quiet until a Build tap');
+      await p.waitForSelector(button, { state: 'visible' }); await p.click(button); await p.waitForSelector('#starterNeed'); await p.waitForTimeout(1200);
+      expect(await p.textContent('#starterNeed') === say, 'says what to paste: ' + await p.textContent('#starterNeed'));
+      expect(await p.evaluate(() => document.activeElement.id === 'starterPaste' && document.getElementById('starterPaste').getAttribute('aria-invalid') === 'true'), 'the paste box is focused and marked');
+      expect(await p.evaluate(() => { const r = document.getElementById('starterNeed').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 40; }), 'the line is on screen');
+      expect(!(await p.inputValue('#output')) && !(await p.inputValue('#thoughts')) && !/Start with a thought/.test(await p.innerText('body')), 'nothing built, no confusing notice');
+      await p.fill('#starterPaste', 'Your package is on hold. Pay the fee today.'); await p.waitForSelector('#starterNeed', { state: 'detached' });
+      expect(!(await p.getAttribute('#starterPaste', 'aria-invalid')), 'mark cleared');
+      await p.locator('#starter .out').scrollIntoViewIfNeeded(); await p.waitForSelector(button, { state: 'visible' }); await p.click(button); await done(p);
+      expect((await p.inputValue('#output')).includes('Your package is on hold.'), 'builds with the pasted words');
+      expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    }
+  }
+  const typed = await open('#start=scam');
+  await typed.click('#starterBuild'); await typed.waitForSelector('#starterNeed');
+  await typed.fill('#thoughts', 'they texted that my account is locked'); await typed.waitForSelector('#starterNeed', { state: 'detached' });
+  await typed.click('#starterBuild'); await done(typed);
+  expect((await typed.inputValue('#output')).includes('my account is locked'), 'words typed in the box still build');
+  const box = await open('#start=letter');
+  await box.click('#starterUse'); await box.waitForSelector('#starter', { state: 'detached' });
+  expect((await box.inputValue('#thoughts')).includes('understanding a confusing letter') && !typed.errors.length && !box.errors.length, 'Put it in the box still works with nothing pasted');
+});
+
 await check('paste kept: closing the starter and picking the same one again brings the pasted words back, never to another starter, and not after they went into the box (polish 11/28 pm)', async () => {
   const p = await page({ hash: '#start=letter' });
   const finish = async () => {
