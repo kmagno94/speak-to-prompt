@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.70",
+      "date": "2026-11-30",
+      "title": "Walk me through it: for hands-on jobs, one tap gives a prompt that makes your AI hand out one step at a time",
+      "items": [
+        "When your words are a hands-on job (set it up, fix, install, cook, bake, put it together, fill out a form), a Walk me through it card shows under your prompt. Tap Show step by step version to see your same prompt with a few highlighted lines added at the end that tell the AI to give only step 1, say what you should see, then wait until you say done or stuck. Copy step by step version copies it. Your prompt and Copy prompt stay exactly the same, there is no extra AI use, it works with no key, and a new prompt starts the card closed. Writing asks (a poem, fixing your resume or an email) show no card.",
+        "Fold rows (More options, Show me the steps, Unlock smarter prompts) now give a little under your finger when you press them, like every button already does."
+      ],
+      "checks": [
+        {
+          "say": "Without a key, say or type: ok so my grandson got me this new router from the cable company and i need to set it up, im not techy at all. Build it, scroll under the prompt, tap Show step by step version, then Copy step by step version.",
+          "see": "A card that says Walk me through it. The preview ends with highlighted lines starting Don't give me the whole list at once. The button turns to Copied, and pasting it shows your prompt plus those lines. Copy prompt in the bottom bar still copies only the prompt."
+        },
+        {
+          "say": "Tap New prompt, open More options, then press and hold on the More options row for a second before letting go.",
+          "see": "The row shrinks a touch while you hold and springs back when you let go, and nothing on the page jumps."
+        }
+      ]
+    },
+    {
       "version": "2.1.69",
       "date": "2026-11-30",
       "title": "Homework help starter: two taps to a prompt that tutors your kid instead of doing the homework",
