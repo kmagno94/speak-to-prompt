@@ -44,6 +44,12 @@ export function assess(text) {
   return { words: w, score: checks.filter((c) => c.hit).length, checks };
 }
 
+/* Walk me through it (AGT-169, Slice 1): words for a hands-on job (set up, fix, install, cook,
+   assemble, fill out; "set it up" and "put it together" count too), where one step at a time
+   beats a wall of steps. Under 4 words stays quiet, and so does fixing a piece of writing. */
+const HANDS_ON = /\b(?:set(?:ting)? (?:(?:it|this|that|them) )?up|setup|install(?:ing)?|fix(?:ing)?(?! (?:(?:my|the|this|a|an|our) )?(?:resume|résumé|essay|writing|e-?mails?)(?![\wé]))|repair(?:ing)?|reset(?:ting)?|connect(?:ing)?|configur(?:e|ing)|assembl(?:e|ing)|put(?:ting)? (?:(?:it|this|that|them) )?together|replac(?:e|ing)|cook(?:ing)?|bak(?:e|ing)|recipes?|fill(?:ing)? out|how do i|step[- ]by[- ]step)\b/i;
+export function handsOn(text) { return words(text) >= 4 && HANDS_ON.test(String(text || '')); }
+
 /* Can't-see-it radar (AGT-71, Slice 1): words that point at something your AI can't see
    (this email, my resume, the rubric). Free, on the phone, no Gemini call. Bare "code" is left
    out on purpose (dress code), only "my code" and "this code" count. */

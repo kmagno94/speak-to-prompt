@@ -178,6 +178,9 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 /* Tap feedback: everything you can press gives a little under your finger. */
 button:active:not(:disabled), .btnlink:active, .filelink:active, .openrow a:active, .mode:active { transform: scale(0.97); }
 .btnlink, .filelink, .openrow a, .mode { transition: transform var(--dur-fast) var(--ease); }
+/* Fold rows too (More options, Show me the steps, See exactly what's sent). A touch less give, they're wide. */
+summary { transition: transform var(--dur-fast) var(--ease); }
+summary:active { transform: scale(0.98); }
 button.link { border: none; background: none; padding: 6px 2px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .error { color: var(--danger); font-size: 14px; margin: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-4) 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 0 var(--line), 0 10px 24px -18px rgba(20, 40, 70, 0.35); }
