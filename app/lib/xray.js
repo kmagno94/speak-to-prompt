@@ -75,14 +75,46 @@ export function whyText(label) { return WHY_TEXT[label] || WHY_TEXT.Guidance; }
 
 /* Numbers in the prompt that you never said (times, money, versions). */
 function strayNumbers(text, said) {
-  const have = new Set(wordsOf(said).filter((w) => /\d/.test(w)).map(stem));
-  const math = mathOf([...have, ...wordNums(said)]), conv = conversions(text, [...have]);
+  const spoken = spokenToDigits(said);
+  const have = new Set(wordsOf(said).filter((w) => /\d/.test(w)).map(stem).concat(spoken.numbers));
+  const math = mathOf([...have, ...wordNums(spoken.text)]), conv = conversions(text, [...have]);
   return wordsOf(text).filter((w) => /\d/.test(w)).map(stem).filter((n) => !have.has(n) && !conv.has(n) && !(n.includes('$') && math(n)) && !(Number(n) <= 10 && !n.includes('$')));
 }
 
 /* Small numbers said as words ("two nights", "split three ways") count for splits. */
 const WORD_NUMS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, half: 2 };
 export function wordNums(text) { return (String(text || '').toLowerCase().match(/[a-z]+/g) || []).filter((w) => WORD_NUMS[w]).map((w) => String(WORD_NUMS[w])); }
+
+/* Numbers said as words count the same as digits (AGT-130): "seventy-five dollars" is 75, "a dozen"
+   is 12. A whole run of number words has to read as one number from 10 to 999, so years ("twenty twenty
+   six"), times ("five thirty"), "one fifty", thousands, and fuzzy amounts ("a few hundred", "a couple
+   dozen") are left alone. Only the number check reads this; their words are never changed. */
+const ONES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const TEENS = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const ONE = `(?:${ONES.join('|')})`;
+const UNDER_100 = `(?:(?:${TENS.join('|')})(?: ${ONE})?|${TEENS.join('|')})`;
+const WHOLE = new RegExp(`^(?:${UNDER_100}|(?:a|${ONE}) hundred(?: (?:${UNDER_100}|${ONE}))?|a dozen)$`);
+const NUM_WORD = `(?:zero|${[...ONES, ...TEENS, ...TENS].join('|')}|hundred|thousand|million|billion|grand|dozen)`;
+const NUM_RUN = new RegExp(`\\b(?:a[ \\t]+(?=(?:hundred|dozen)\\b))?${NUM_WORD}(?:(?:(?<=hundred)[ \\t]+and[ \\t]+|[ \\t]+|-)${NUM_WORD})*\\b(?![ \\t-]+(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)\\b)`, 'gi');
+function runValue(words) {
+  if (words === 'a dozen') return 12;
+  return words.split(' ').reduce((n, w) => w === 'hundred' ? (n || 1) * 100
+    : n + (ONES.indexOf(w) + 1 || (TEENS.includes(w) ? 10 + TEENS.indexOf(w) : TENS.includes(w) ? 20 + 10 * TENS.indexOf(w) : 0)), 0);
+}
+/* The same text with those runs written as digits, and the numbers found. */
+export function spokenToDigits(text) {
+  const found = [];
+  const out = String(text || '').replace(NUM_RUN, (run, at, all) => {
+    const words = run.toLowerCase().split(/[\s-]+/).join(' ');
+    if (!WHOLE.test(words) || (words === 'a dozen' && /half[\s-]+$/i.test(all.slice(0, at)))) return run;
+    const n = String(runValue(words));
+    found.push(n);
+    return n;
+  });
+  return { text: out, numbers: found };
+}
+export function spokenNumbers(text) { return spokenToDigits(text).numbers; }
 
 /* Unit conversions of numbers you said are yours too: 140 miles is about 225 km, 38°F is about 3°C.
    Returns the numbers in text (as stems) that are a correct conversion, give or take 2%. */

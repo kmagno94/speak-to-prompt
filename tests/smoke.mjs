@@ -2149,6 +2149,71 @@ await check('call script: Phone call script takes 2 taps, the built prompt carri
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
+await check('spoken numbers: "seventy five dollars" and "a dozen" said out loud are never called made up, in the Heads up or X-ray, and an invented number still is (AGT-130)', async () => {
+  const run = async (said, write) => {
+    const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] }, write, repair: write });
+    await withKey(p); await p.fill('#thoughts', said); await p.click('#build'); await done(p);
+    await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+    return p;
+  };
+  const p = await run('uh so the gift budget is seventy five dollars, it is for twelve people, and we need a dozen cupcakes by friday', 'Plan a gift: $75 for 12 people, plus 12 cupcakes by Friday.');
+  expect(await p.isHidden('#numWarn'), 'their spoken numbers are not flagged: ' + await p.textContent('#numWarn'));
+  expect((await p.locator('#xray .stray').count()) === 0 && !/never said/.test(await p.textContent('#xraySummary')), 'X-ray does not mark them: ' + await p.textContent('#xraySummary'));
+  const q = await run('the gift budget is seventy five dollars', 'Plan a gift with a budget of $80.');
+  expect(await q.isVisible('#numWarn') && /mentions 80, which you never said/.test(await q.textContent('#numWarn')), 'an invented number is still flagged');
+  expect((await q.locator('#xray .stray').count()) === 1, 'X-ray still marks the invented number');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
+
+  const { spokenNumbers } = await import('../app/lib/xray.js');
+  const N = await import('../app/lib/numcheck.js');
+  const is = (text, want) => expect(spokenNumbers(text).join() === want, text + ' should read as "' + want + '", got "' + spokenNumbers(text).join() + '"');
+  is('seventy-five', '75'); is('Seventy Five dollars', '75'); is('two hundred fifty guests', '250'); is('a hundred', '100'); is('a dozen eggs', '12'); is('between twelve and fifteen', '12,15'); is('windows ten', '10');
+  for (const left of ['five thirty', 'twenty twenty six', 'one fifty', 'twenty five hundred', 'five thousand', 'a hundred and five', 'a couple of days', 'a few hundred', 'a couple dozen', 'half a dozen', 'two dozen', 'one of them', 'twenty first']) is(left, '');
+  const clean = (prompt, said) => { const r = N.numberIssuesFor(prompt, said); expect(!r.missing.length && !r.extra.length, said + ' should be clean: ' + JSON.stringify(r)); };
+  clean('Keep it under 50 words.', 'keep it under fifty words'); clean('Set it up on Windows 10.', 'set it up on windows ten'); clean('Bring seventy-five dollars.', 'bring 75 dollars');
+  clean('Take 2 days.', 'give it a couple of days'); clean('Bring snacks for one of them.', 'snacks for one of them');
+  expect(N.numberIssuesFor('Budget: $80.', 'seventy five dollars').extra.join() === '80', 'the five inside seventy five never backs 75 plus 5');
+  expect(N.numberIssuesFor('Plan the party.', '75 people').missing.join() === '75', 'a number the prompt dropped is still flagged');
+  expect(!N.numberIssuesFor('Plan the party.', 'seventy five people').missing.length, 'number words never add a left-out flag');
+});
+
+await check('homework starter: Homework help takes 2 taps, the built prompt carries grade, subject, the typed problem, and the tutor lines, with and without a key, and #start=homework opens it (AGT-200)', async () => {
+  const run = async (p, grade, subject, extra) => {
+    await p.waitForSelector('#starter .msg.ai >> text=What grade are they in?');
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 4 && !(await p.$('#rotateMore')), 'all 4 grades show at once');
+    await p.click(`#starter .chips button:text-is("${grade}")`);
+    await p.waitForSelector('#starter .msg.ai >> text=Which subject?');
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 5 && !(await p.$('#rotateMore')), 'all 5 subjects show at once');
+    await p.click(`#starter .chips button:text-is("${subject}")`);
+    await p.waitForSelector("#starter .chips button >> text=That's it");
+    if (extra) { await p.fill('#starterOwn', extra); await p.press('#starterOwn', 'Enter'); }
+    else await p.click("#starter .chips button >> text=That's it");
+    await p.waitForSelector('#starterBuild');
+    return p.textContent('#starter .out .text');
+  };
+  const parts = ['I need help with my kid\'s homework.', 'Grade: Middle school.', 'Subject: Math.', 'patient tutor for my child', 'Never give the final answer', 'one question at a time', 'hints in 3 levels'];
+  const p = await page({ intake: { title: 'Fractions', need: 'N', category: 'School', complexity: 'simple', questions: [] }, write: 'KEYED TUTOR PROMPT' }); await withKey(p); await p.click('#starterBtn');
+  expect((await p.locator('#starter .cats button >> text=Homework help').count()) === 1, 'Homework help shows once in the list');
+  await p.click('#starter .cats button >> text=Homework help');
+  const text = await run(p, 'Middle school', 'Math', 'adding fractions with different bottoms');
+  for (const part of [...parts, 'adding fractions with different bottoms']) expect(text.includes(part), 'preview carries: ' + part + ' in ' + text);
+  expect(!(await p.$('#starterPaste')), 'no paste box');
+  await p.click('#starterBuild'); await done(p);
+  expect(p.calls.length === 2 && p.calls[0].intake, 'keyed build is the usual Read then Write, no extra call: ' + p.calls.length);
+  for (const call of p.calls) expect(call.text.includes('Never give the final answer') && call.text.includes('Grade: Middle school.') && call.text.includes('adding fractions'), 'Gemini gets the answers and tutor lines');
+  expect((await p.inputValue('#output')).includes('KEYED TUTOR PROMPT'), 'keyed prompt shows');
+  expect(await p.isHidden('#numWarn'), 'the fixed tutor block never trips the number check: ' + await p.textContent('#numWarn'));
+  const q = await page({ fresh: true, hash: '#start=homework' });
+  const young = await run(q, '3rd to 5th', 'Reading');
+  expect(young.includes('Grade: 3rd to 5th.') && young.includes('Subject: Reading.') && young.includes('Never give the final answer'), 'no-key preview: ' + young);
+  await q.click('#starterLink'); await q.waitForSelector('#starterLink >> text=Link copied');
+  expect(/#start=homework$/.test(await q.evaluate(() => navigator.clipboard.readText())), 'copies the homework link');
+  await q.click('#starterBuild'); await done(q);
+  const free = await q.inputValue('#output');
+  expect(free.includes('Never give the final answer') && free.includes('Grade: 3rd to 5th.'), 'free no-key prompt: ' + free);
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
+});
+
 await check('floating build: with a finished starter open, the bottom Build uses its answers, keeps typed words once, and leaves an unfinished or unpasted starter alone (polish 11/29 pm)', async () => {
   const count = (s, part) => s.split(part).length - 1;
   const answer = async (p) => {
