@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.68",
+      "date": "2026-11-29",
+      "title": "Phone call script starter: two taps to a script for a cancel, dispute, or refund call",
+      "items": [
+        "Not sure where to start? has a new Phone call script pick. Two taps (who you're calling, and what you want: cancel, dispute a charge, get a refund, lower a bill, or fix a problem) and your starting point asks the AI for an opening line, If they say, you say pairs for the pushback you'll likely hear, when to ask for a supervisor, what to have ready, and what to write down before you hang up. Picking Cancel it also asks for a polite no thanks line when they offer a deal to keep you. It tells the AI not to make up fees, deadlines, policies, or legal rights, and not to ask for account numbers or passwords. Free, no extra AI call, works with no key, and the link #start=call opens it.",
+        "When you finish a starter, the floating Build my prompt button at the bottom now uses your answers. Before, it said Start with a thought if the box was empty, or dropped every answer if you had typed something."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=call, tap Subscription or gym, then Cancel it, then That's it. Read Your starting point, then tap Build my prompt.",
+          "see": "Your starting point says Who I'm calling: Subscription or gym, What I want: Cancel it, a line asking for a polite no that confirms the cancellation, and the If they say, you say ask. The built prompt is a phone script request."
+        },
+        {
+          "say": "Open #start=call again, tap A store, then Get a refund, then That's it. Leave the words box empty, scroll a little, and tap the floating Build my prompt at the bottom.",
+          "see": "It builds a prompt from your two answers instead of saying Start with a thought, and the starter card folds away."
+        }
+      ]
+    },
+    {
       "version": "2.1.67",
       "date": "2026-11-29",
       "title": "Not sure what to ask? three taps pick three ideas for your words box",

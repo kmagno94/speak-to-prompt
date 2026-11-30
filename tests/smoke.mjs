@@ -2122,6 +2122,68 @@ await check('scam check: #start=scam shows every answer for 2 taps, the pasted m
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + [...p.errors, ...q.errors, ...r.errors].join('; '));
 });
 
+await check('call script: Phone call script takes 2 taps, the built prompt carries who, what, and the If they say lines, only Cancel it asks for a no-thanks line, and #start=call opens it (AGT-188)', async () => {
+  const run = async (p, who, want) => {
+    await p.waitForSelector('#starter .msg.ai >> text=Who are you calling?');
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 5 && !(await p.$('#rotateMore')), 'all 5 callers show at once');
+    await p.click(`#starter .chips button:text-is("${who}")`);
+    await p.waitForSelector('#starter .msg.ai >> text=What do you want from the call?');
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 5, 'all 5 goals show at once');
+    await p.click(`#starter .chips button:text-is("${want}")`);
+    await p.waitForSelector("#starter .chips button >> text=That's it"); await p.click("#starter .chips button >> text=That's it");
+    await p.waitForSelector('#starterBuild');
+    return p.textContent('#starter .out .text');
+  };
+  const p = await page(); await p.click('#starterBtn'); await p.click('#starter .cats button >> text=Phone call script');
+  const cancel = await run(p, 'Subscription or gym', 'Cancel it');
+  for (const part of ['a phone call I need to make', "Who I'm calling: Subscription or gym.", 'What I want: Cancel it.', 'asks them to confirm the cancellation', '"If they say, you say" pairs', 'ask for a supervisor', 'write down before I hang up', "Don't make up fees"])
+    expect(cancel.includes(part), 'preview carries: ' + part + ' in ' + cancel);
+  await p.click('#starterBuild'); await done(p);
+  const out = await p.inputValue('#output');
+  expect(out.includes('If they say, you say') && out.includes("Who I'm calling: Subscription or gym."), 'built prompt: ' + out);
+  const q = await page({ fresh: true, hash: '#start=call' });
+  const refund = await run(q, 'A store', 'Get a refund');
+  expect(refund.includes('What I want: Get a refund.') && !refund.includes('confirm the cancellation'), 'no cancel line for a refund: ' + refund);
+  await q.click('#starterLink'); await q.waitForSelector('#starterLink >> text=Link copied');
+  expect(/#start=call$/.test(await q.evaluate(() => navigator.clipboard.readText())), 'copies the call link');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
+});
+
+await check('floating build: with a finished starter open, the bottom Build uses its answers, keeps typed words once, and leaves an unfinished or unpasted starter alone (polish 11/29 pm)', async () => {
+  const count = (s, part) => s.split(part).length - 1;
+  const answer = async (p) => {
+    await p.waitForSelector('#starter .msg.ai >> text=Who are you calling?');
+    await p.click('#starter .chips button:text-is("A store")');
+    await p.waitForSelector('#starter .msg.ai >> text=What do you want from the call?');
+    await p.click('#starter .chips button:text-is("Get a refund")');
+  };
+  const finish = async (p) => { await p.waitForSelector("#starter .chips button >> text=That's it"); await p.click("#starter .chips button >> text=That's it"); await p.waitForSelector('#starterBuild'); };
+  for (const words of ['', 'the blender broke after two days']) {
+    const p = await page({ hash: '#start=call' }); await p.setViewportSize({ width: 390, height: 844 });
+    await answer(p); await finish(p);
+    if (words) await p.fill('#thoughts', words);
+    await p.locator('#starter .out').scrollIntoViewIfNeeded();
+    await p.waitForSelector('#dockBuild', { state: 'visible' });
+    await p.click('#dockBuild'); await done(p);
+    const out = await p.inputValue('#output'), box = await p.inputValue('#thoughts');
+    expect(count(out, "Who I'm calling: A store.") === 1 && count(out, 'What I want: Get a refund.') === 1, 'answers reach the prompt: ' + out);
+    if (words) expect(count(box, words) === 1 && box.includes('In my own words: ' + words), 'typed words kept once: ' + box);
+    await p.waitForSelector('#starter', { state: 'detached' });
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+  // half answered: Build is just your own words
+  const h = await page({ hash: '#start=call' }); await answer(h);
+  await h.fill('#thoughts', 'just my own words'); await h.click('#build'); await done(h);
+  expect((await h.inputValue('#thoughts')) === 'just my own words', 'unfinished starter stays out');
+  // a paste starter with nothing pasted stays out too
+  const l = await page({ hash: '#start=letter' });
+  for (let i = 0; i < 2; i++) { await l.waitForSelector('#starter button.skip'); await l.click('#starter button.skip'); }
+  await l.waitForSelector("#starter .chips button >> text=That's it"); await l.click("#starter .chips button >> text=That's it"); await l.waitForSelector('#starterPaste');
+  await l.fill('#thoughts', 'just my own words'); await l.click('#build'); await done(l);
+  expect((await l.inputValue('#thoughts')) === 'just my own words' && !!(await l.$('#starterPaste')), 'no paste yet, starter stays open');
+  expect(!h.errors.length && !l.errors.length, 'page errors: ' + [...h.errors, ...l.errors].join('; '));
+});
+
 await check('paste kept: closing the starter and picking the same one again brings the pasted words back, never to another starter, and not after they went into the box (polish 11/28 pm)', async () => {
   const p = await page({ hash: '#start=letter' });
   const finish = async () => {

@@ -44,10 +44,12 @@
     else box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
   }
 
-  /* A pasted letter or message rides along with any Build, the floating one at the bottom too (AGT-145). */
+  /* A finished starting point rides along with any Build, the floating one at the bottom too: your
+     taps (polish 11/29) and any pasted letter or message (AGT-145). A starter that asks for a paste
+     waits until there is one. */
   onMount(() => {
     const building = (e) => {
-      if (e.target?.id !== 'form' || !starter.open || !starter.done || !starter.cat?.paste || !starter.pasted.trim()) return;
+      if (e.target?.id !== 'form' || !starter.open || !starter.done || (starter.cat.paste && !starter.pasted.trim())) return;
       const box = document.getElementById('thoughts');
       box.value = starter.use(box.value);
       box.dispatchEvent(new Event('input', { bubbles: true }));
