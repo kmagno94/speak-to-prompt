@@ -7337,6 +7337,31 @@ await check('walk me through it (AGT-169): works with no key, and a poem ask sho
   expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
 });
 
+await check('fold rows press: every fold row gives under your finger like a button, nothing moves, and it still opens', async () => {
+  for (const opts of [{}, { reduced: true }]) {
+    const p = await page(opts);
+    await p.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
+    await p.waitForTimeout(500);
+    const n = await p.evaluate(() => { let i = 0; for (const e of document.querySelectorAll('summary')) if (e.checkVisibility() && e.getBoundingClientRect().height) e.dataset.pr = ++i; return i; });
+    expect(n >= 5, 'setup: at least 5 fold rows showing, got ' + n);
+    for (let i = 1; i <= n; i++) {
+      const el = p.locator(`summary[data-pr="${i}"]`);
+      await el.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.mouse.move(1, 1); await p.waitForTimeout(250);
+      const at = () => el.evaluate((e) => ({ look: getComputedStyle(e).transform, page: [e.offsetTop, e.offsetHeight, document.documentElement.scrollHeight].join() }));
+      const rest = await at(), box = await el.boundingBox();
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.waitForTimeout(300);
+      const held = await at();
+      await p.mouse.move(1, 1); await p.mouse.up(); await p.waitForTimeout(250);
+      expect(held.look !== rest.look && held.page === rest.page && (await at()).look === rest.look, 'fold row ' + i + ' presses and lets go without moving the page: ' + JSON.stringify([rest, held]));
+    }
+    const first = p.locator('summary[data-pr="1"]'), was = await first.evaluate((e) => e.parentElement.open);
+    await first.click();
+    expect(await first.evaluate((e) => e.parentElement.open) !== was, 'a tap still opens and closes it');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+
 await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
   const { FIXES, versionTwo, toggleFix } = await import('../app/lib/fixChips.js');
   expect(FIXES.length === 5 && new Set(FIXES.map((f) => f.line)).size === 5, 'five different lines');
