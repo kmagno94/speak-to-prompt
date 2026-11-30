@@ -5,7 +5,7 @@
    nobody said), or writes "Saturday the 30th" when the 30th is a Friday gets flagged before
    the prompt is pasted anywhere. The quality grade is docked when it flags (numberDock).
    Pure functions, so the grader bench and the live page share them. */
-import { mathOf, wordNums, conversions } from './xray.js';
+import { mathOf, wordNums, conversions, spokenToDigits } from './xray.js';
 
 /* Small counts like "3 tips" are fine unless they follow a version word. */
 const VERSION_WORD = /(ios|ipados|macos|watchos|tvos|visionos|android|windows|version|v)\s*$/i;
@@ -58,7 +58,13 @@ export function numberIssuesFor(promptText, said, background) {
   const timed = normalizeSpokenTimes(all);
   const have = { ...numberTokens(all, true), ...numberTokens(timed, true) }, given = numberTokens(normalizeSpokenTimes(said).replace(CORRECTION, " "), false);
   IMPLIED.forEach((x) => { if (x[0].test(all)) x[1].forEach((n) => { have[n] = true; }); });
-  const got = { ...numberTokens(promptText, true), ...numberTokens(normalizeSpokenTimes(promptText), true) }, gotBig = numberTokens(promptText, false), math = mathOf(Object.keys(have).concat(wordNums(all)));
+  /* "seventy five dollars" backs $75, and a prompt that keeps the words still has a said 75. Number
+     words only ever clear a flag: they're never added to what must be kept (AGT-130). */
+  const spoken = spokenToDigits(all);
+  spoken.numbers.forEach((n) => { have[n] = true; });
+  const got = { ...numberTokens(promptText, true), ...numberTokens(normalizeSpokenTimes(promptText), true) };
+  spokenToDigits(promptText).numbers.forEach((n) => { got[n] = true; });
+  const gotBig = numberTokens(promptText, false), math = mathOf(Object.keys(have).concat(wordNums(spoken.text)));
   conversions(promptText, Object.keys(have)).forEach((n) => { have[n] = true; });   /* 140 miles is about 225 km */
   const money = {}; (String(promptText || "").match(/\$\d[\d,]*(?:\.\d+)?/g) || []).forEach((m) => { money[m.slice(1).replace(/,/g, "").replace(/\.0+$/, "")] = true; });
   const extra = Object.keys(gotBig).filter((n) => !have[n] && !(money[n] && math(n)));   /* correct money math isn't made up */
@@ -67,7 +73,7 @@ export function numberIssuesFor(promptText, said, background) {
   const LEN = "(?:screens?|pages?|words?|paragraphs?|sentences?|lines?)";
   const lens = new RegExp("\\b(\\d{2,})[\\s-]*" + LEN + "\\b", "gi"), saidLens = new RegExp("\\b(\\d{2,})[\\s-]*" + LEN + "\\b", "gi");
   const sayLen = {}; let lm;
-  while ((lm = saidLens.exec(all))) sayLen[lm[1]] = true;
+  while ((lm = saidLens.exec(spoken.text))) sayLen[lm[1]] = true;
   while ((lm = lens.exec(String(promptText || "")))) { if (!sayLen[lm[1]] && have[lm[1]] && !extra.includes(lm[1])) extra.push(lm[1]); }
   return {
     missing: Object.keys(given).filter((n) => !got[n]),

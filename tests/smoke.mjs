@@ -2149,6 +2149,34 @@ await check('call script: Phone call script takes 2 taps, the built prompt carri
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
+await check('spoken numbers: "seventy five dollars" and "a dozen" said out loud are never called made up, in the Heads up or X-ray, and an invented number still is (AGT-130)', async () => {
+  const run = async (said, write) => {
+    const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] }, write, repair: write });
+    await withKey(p); await p.fill('#thoughts', said); await p.click('#build'); await done(p);
+    await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+    return p;
+  };
+  const p = await run('uh so the gift budget is seventy five dollars, it is for twelve people, and we need a dozen cupcakes by friday', 'Plan a gift: $75 for 12 people, plus 12 cupcakes by Friday.');
+  expect(await p.isHidden('#numWarn'), 'their spoken numbers are not flagged: ' + await p.textContent('#numWarn'));
+  expect((await p.locator('#xray .stray').count()) === 0 && !/never said/.test(await p.textContent('#xraySummary')), 'X-ray does not mark them: ' + await p.textContent('#xraySummary'));
+  const q = await run('the gift budget is seventy five dollars', 'Plan a gift with a budget of $80.');
+  expect(await q.isVisible('#numWarn') && /mentions 80, which you never said/.test(await q.textContent('#numWarn')), 'an invented number is still flagged');
+  expect((await q.locator('#xray .stray').count()) === 1, 'X-ray still marks the invented number');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
+
+  const { spokenNumbers } = await import('../app/lib/xray.js');
+  const N = await import('../app/lib/numcheck.js');
+  const is = (text, want) => expect(spokenNumbers(text).join() === want, text + ' should read as "' + want + '", got "' + spokenNumbers(text).join() + '"');
+  is('seventy-five', '75'); is('Seventy Five dollars', '75'); is('two hundred fifty guests', '250'); is('a hundred', '100'); is('a dozen eggs', '12'); is('between twelve and fifteen', '12,15'); is('windows ten', '10');
+  for (const left of ['five thirty', 'twenty twenty six', 'one fifty', 'twenty five hundred', 'five thousand', 'a hundred and five', 'a couple of days', 'a few hundred', 'a couple dozen', 'half a dozen', 'two dozen', 'one of them', 'twenty first']) is(left, '');
+  const clean = (prompt, said) => { const r = N.numberIssuesFor(prompt, said); expect(!r.missing.length && !r.extra.length, said + ' should be clean: ' + JSON.stringify(r)); };
+  clean('Keep it under 50 words.', 'keep it under fifty words'); clean('Set it up on Windows 10.', 'set it up on windows ten'); clean('Bring seventy-five dollars.', 'bring 75 dollars');
+  clean('Take 2 days.', 'give it a couple of days'); clean('Bring snacks for one of them.', 'snacks for one of them');
+  expect(N.numberIssuesFor('Budget: $80.', 'seventy five dollars').extra.join() === '80', 'the five inside seventy five never backs 75 plus 5');
+  expect(N.numberIssuesFor('Plan the party.', '75 people').missing.join() === '75', 'a number the prompt dropped is still flagged');
+  expect(!N.numberIssuesFor('Plan the party.', 'seventy five people').missing.length, 'number words never add a left-out flag');
+});
+
 await check('homework starter: Homework help takes 2 taps, the built prompt carries grade, subject, the typed problem, and the tutor lines, with and without a key, and #start=homework opens it (AGT-200)', async () => {
   const run = async (p, grade, subject, extra) => {
     await p.waitForSelector('#starter .msg.ai >> text=What grade are they in?');
