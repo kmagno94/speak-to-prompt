@@ -7405,6 +7405,7 @@ await check('where\'s it going (AGT-89): words naming a text, email, checklist, 
   for (const [id, list] of Object.entries(yes)) for (const w of list) expect(goesTo(w) === id, 'should pick ' + id + ': ' + w + ' got ' + goesTo(w));
   for (const no of ['is the text my bank sent me a scam', 'what does this email mean', 'help me find a text book', 'write an email newsletter plan', 'I want to excel at my new job', 'help me plan a birthday party', 'fix my email password', 'context my doctor needs', 'someone keeps sending me a text about a package', 'I got a weird text my bank never sends', 'write a plan for my email inbox']) expect(goesTo(no) === null, 'should stay quiet: ' + no + ' got ' + goesTo(no));
   expect(goesTo('email my boss, then text my wife') === 'email', 'the first one named wins');
+  expect(goesTo('I need help with understanding a confusing letter.\nThe letter:\nPlease email our office.') === null, 'a pasted letter is not read');
   expect(new Set(PLACES.map((x) => x.line)).size === 4 && placeVersion('Hi.\n\n', 'text') === 'Hi.\n\n' + line('text') && placeVersion('Hi.', 'nope') === 'Hi.', 'one line at the end');
   const prompt = 'Help me ask my roommate to pay the rent on time. Be friendly.';
   const p = await page({ intake: noQ, write: prompt });

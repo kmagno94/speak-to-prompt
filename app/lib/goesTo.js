@@ -21,10 +21,12 @@ export const PLACES = [
     line: 'Format your answer so I can paste it straight into a spreadsheet: tab-separated columns with one header row, one item per line, no stars or pound signs, and nothing before or after the table.' }
 ];
 
-/* The place your words point to first, or null. */
+/* The place your words point to first, or null. A letter or message you pasted into a starter is
+   someone else's words ("email our office"), so it isn't read. */
 export function goesTo(text) {
+  const mine = String(text || '').split(/^The (?:letter|message):$/m)[0];
   let best = null, at = Infinity;
-  for (const p of PLACES) { const m = p.re.exec(String(text || '')); if (m && m.index < at) { best = p.id; at = m.index; } }
+  for (const p of PLACES) { const m = p.re.exec(mine); if (m && m.index < at) { best = p.id; at = m.index; } }
   return best;
 }
 export const placeVersion = (prompt, id) => {
