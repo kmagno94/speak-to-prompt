@@ -33,6 +33,7 @@
   import MoveCard from './MoveCard.svelte';
   import CantSee from './CantSee.svelte';
   import FixChips from './FixChips.svelte';
+  import WalkThrough from './WalkThrough.svelte';
   import HoldCard from './HoldCard.svelte';
   import InAppCard from './InAppCard.svelte';
   import ProMoment from './ProMoment.svelte';
@@ -226,6 +227,8 @@
     <OutputMore />
     <MoveCard />
     <CantSee />
+    <!-- Walk me through it (AGT-169): only for hands-on jobs. -->
+    <WalkThrough />
     <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
     <div class="finish">

@@ -7295,6 +7295,48 @@ await check('spoken times: "5 30" counts as 5:30 for the number check, and units
   expect(!p.errors.length && !q.errors.length, 'page errors');
 });
 
+await check('walk me through it (AGT-169): hands-on words show the card, writing asks do not, the step by step version copies, Copy prompt stays plain, a new prompt starts closed', async () => {
+  const { handsOn } = await import('../app/lib/coach.js');
+  const { WALK_LINES, walkVersion } = await import('../app/lib/fixChips.js');
+  for (const yes of ['how do I set up voicemail on my iPhone', 'my kitchen faucet drips and I want to fix it', 'I got a new router and need to install it', 'help me bake bread for the first time', 'need to fill out this passport form', 'give me a recipe for chicken soup', 'help me put together this crib']) expect(handsOn(yes), 'should show: ' + yes);
+  for (const no of ['write a birthday poem for my mom', 'can you fix my resume for a job', 'fix this email to my boss', 'help fix the essay I wrote', 'recipe ideas', 'help me plan a prefix list']) expect(!handsOn(no), 'should stay quiet: ' + no);
+  expect(walkVersion('Hi.\n\n') === 'Hi.\n\n' + WALK_LINES, 'the lines go at the end');
+  const prompt = 'Help me set up voicemail on my new iPhone. I am not techy.';
+  const p = await page({ intake: noQ, write: prompt });
+  await withKey(p); await p.fill('#thoughts', 'how do I set up voicemail on my new iPhone, I am not techy'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#walkCard', { timeout: 5000 }); await p.waitForTimeout(500);
+  const calls = () => p.calls.length + p.grades.length + p.repairs.length + p.fixes.length + (p.standins || []).length + (p.ledgers || []).length;
+  const before = calls();
+  expect(!(await p.$('#walkText')), 'the version waits for a tap');
+  await p.dblclick('#walkShow'); await p.waitForSelector('#walkText'); await p.waitForTimeout(500);
+  expect(await p.getAttribute('#walkShow', 'aria-pressed') === 'true', 'a double tap counts once');
+  expect(await p.textContent('#walkText') === prompt + '\n\n' + WALK_LINES && await p.textContent('#walkText mark') === WALK_LINES, 'preview is the prompt plus the highlighted lines');
+  await p.click('#walkCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('walkCopy').textContent));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + WALK_LINES, 'the step by step version is on the clipboard');
+  const small = await p.$$eval('#walkShow, #walkCopy', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '48px buttons, no sideways scroll');
+  expect(await p.inputValue('#output') === prompt && calls() === before, 'the prompt is unchanged and no Gemini call: ' + before + ' to ' + calls());
+  await p.click('#copy'); await p.waitForTimeout(300);
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'Copy prompt still copies the plain prompt');
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+  await p.click('#walkCopy'); await p.waitForFunction(() => /Press and hold/.test(document.querySelector('#walkCard .said').textContent));
+  expect(await p.evaluate(() => String(getSelection())) === prompt + '\n\n' + WALK_LINES, 'a blocked copy selects the whole version');
+  await menuTap(p, '#reset'); await p.waitForSelector('#walkCard', { state: 'detached', timeout: 5000 });
+  await p.fill('#thoughts', 'how do I set up voicemail again on my phone'); await p.click('#build'); await done(p); await p.waitForSelector('#walkCard');
+  expect(!(await p.$('#walkText')) && await p.getAttribute('#walkShow', 'aria-pressed') === 'false', 'a new prompt starts closed');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk me through it (AGT-169): works with no key, and a poem ask shows no card', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'write a birthday poem for my mom'); await p.click('#build'); await done(p); await p.waitForTimeout(500);
+  expect(!(await p.$('#walkCard')), 'no card for a poem');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'how do I set up my new wifi router at home'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#walkCard', { timeout: 5000 }); await p.click('#walkShow'); await p.waitForSelector('#walkText mark');
+  expect((await p.textContent('#walkText')).startsWith((await p.inputValue('#output')).trimEnd()), 'the whole quick prompt is kept');
+  expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
+});
+
 await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
   const { FIXES, versionTwo, toggleFix } = await import('../app/lib/fixChips.js');
   expect(FIXES.length === 5 && new Set(FIXES.map((f) => f.line)).size === 5, 'five different lines');

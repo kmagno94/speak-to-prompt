@@ -21,3 +21,8 @@ export function versionTwo(prompt, picks) {
   const lines = fixLines(picks);
   return lines.length ? String(prompt || '').trimEnd() + '\n\n' + lines.join('\n') : String(prompt || '');
 }
+
+/* Walk me through it (AGT-169, Slice 1): your whole prompt, then a blank line and the lines that
+   make your AI hand out one step at a time. */
+export const WALK_LINES = "Don't give me the whole list at once. Walk me through it one step at a time: give me only step 1 in plain words, tell me what I should see when it's done, then stop and wait until I say done or stuck. If I say stuck, ask what I see before you guess.";
+export const walkVersion = (prompt) => String(prompt || '').trimEnd() + '\n\n' + WALK_LINES;
