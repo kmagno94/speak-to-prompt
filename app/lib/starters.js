@@ -72,6 +72,13 @@ export const CATEGORIES = [
       { q: 'Who are you calling?', say: 'Who I\'m calling', choices: ['Phone or internet company', 'Subscription or gym', 'Bank or card', 'Insurance', 'A store'] },
       { q: 'What do you want from the call?', say: 'What I want', choices: ['Cancel it', 'Dispute a charge', 'Get a refund', 'Lower my bill', 'Fix a problem'],
         also: { 'Cancel it': 'If they offer a deal to keep me, give me a polite line that says no and asks them to confirm the cancellation.' } } ] },
+  /* Homework help (AGT-200): two taps, then a prompt that makes the AI tutor the child instead of
+     doing the work. The problem itself goes in "Anything else I should know?". */
+  { id: 'homework', emoji: '\u{1F4DA}', label: 'Homework help', phrase: 'helping my kid with homework',
+    ask: 'What I want back: act as a patient tutor for my child, not an answer machine. Never give the final answer, even if they ask for it. Ask one question at a time and wait for their reply. If they\'re stuck, give hints in 3 levels: a small nudge, a bigger clue, then a worked example of a similar problem (not this one). Use words a kid that age understands. When they get it, ask them to explain it back in their own words. Keep it short and encouraging. Don\'t ask for my child\'s name, school, or anything personal.',
+    questions: [
+      { q: 'What grade are they in?', say: 'Grade', choices: ['Kindergarten to 2nd', '3rd to 5th', 'Middle school', 'High school'] },
+      { q: 'Which subject?', say: 'Subject', all: true, choices: ['Math', 'Reading', 'Writing', 'Science', 'Social studies'] } ] },
   /* DEVELOPMENT ONLY: prompts for improving Speak to Prompt itself, with the app's
      background built in. Remove before shipping, along with "Your core". */
   { id: 'app', emoji: '\u{1F6E0}\uFE0F', label: 'Improve this app', phrase: 'improving my Speak to Prompt web app', dev: true,

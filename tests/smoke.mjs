@@ -2149,6 +2149,43 @@ await check('call script: Phone call script takes 2 taps, the built prompt carri
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
+await check('homework starter: Homework help takes 2 taps, the built prompt carries grade, subject, the typed problem, and the tutor lines, with and without a key, and #start=homework opens it (AGT-200)', async () => {
+  const run = async (p, grade, subject, extra) => {
+    await p.waitForSelector('#starter .msg.ai >> text=What grade are they in?');
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 4 && !(await p.$('#rotateMore')), 'all 4 grades show at once');
+    await p.click(`#starter .chips button:text-is("${grade}")`);
+    await p.waitForSelector('#starter .msg.ai >> text=Which subject?');
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 5 && !(await p.$('#rotateMore')), 'all 5 subjects show at once');
+    await p.click(`#starter .chips button:text-is("${subject}")`);
+    await p.waitForSelector("#starter .chips button >> text=That's it");
+    if (extra) { await p.fill('#starterOwn', extra); await p.press('#starterOwn', 'Enter'); }
+    else await p.click("#starter .chips button >> text=That's it");
+    await p.waitForSelector('#starterBuild');
+    return p.textContent('#starter .out .text');
+  };
+  const parts = ['helping my kid with homework', 'Grade: Middle school.', 'Subject: Math.', 'patient tutor for my child', 'Never give the final answer', 'one question at a time', 'hints in 3 levels'];
+  const p = await page({ intake: { title: 'Fractions', need: 'N', category: 'School', complexity: 'simple', questions: [] }, write: 'KEYED TUTOR PROMPT' }); await withKey(p); await p.click('#starterBtn');
+  expect((await p.locator('#starter .cats button >> text=Homework help').count()) === 1, 'Homework help shows once in the list');
+  await p.click('#starter .cats button >> text=Homework help');
+  const text = await run(p, 'Middle school', 'Math', 'adding fractions with different bottoms');
+  for (const part of [...parts, 'adding fractions with different bottoms']) expect(text.includes(part), 'preview carries: ' + part + ' in ' + text);
+  expect(!(await p.$('#starterPaste')), 'no paste box');
+  await p.click('#starterBuild'); await done(p);
+  expect(p.calls.length === 2 && p.calls[0].intake, 'keyed build is the usual Read then Write, no extra call: ' + p.calls.length);
+  for (const call of p.calls) expect(call.text.includes('Never give the final answer') && call.text.includes('Grade: Middle school.') && call.text.includes('adding fractions'), 'Gemini gets the answers and tutor lines');
+  expect((await p.inputValue('#output')).includes('KEYED TUTOR PROMPT'), 'keyed prompt shows');
+  expect(await p.isHidden('#numWarn'), 'the fixed tutor block never trips the number check: ' + await p.textContent('#numWarn'));
+  const q = await page({ fresh: true, hash: '#start=homework' });
+  const young = await run(q, '3rd to 5th', 'Reading');
+  expect(young.includes('Grade: 3rd to 5th.') && young.includes('Subject: Reading.') && young.includes('Never give the final answer'), 'no-key preview: ' + young);
+  await q.click('#starterLink'); await q.waitForSelector('#starterLink >> text=Link copied');
+  expect(/#start=homework$/.test(await q.evaluate(() => navigator.clipboard.readText())), 'copies the homework link');
+  await q.click('#starterBuild'); await done(q);
+  const free = await q.inputValue('#output');
+  expect(free.includes('Never give the final answer') && free.includes('Grade: 3rd to 5th.'), 'free no-key prompt: ' + free);
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
+});
+
 await check('floating build: with a finished starter open, the bottom Build uses its answers, keeps typed words once, and leaves an unfinished or unpasted starter alone (polish 11/29 pm)', async () => {
   const count = (s, part) => s.split(part).length - 1;
   const answer = async (p) => {
