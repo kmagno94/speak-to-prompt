@@ -7362,6 +7362,53 @@ await check('fold rows press: every fold row gives under your finger like a butt
   }
 });
 
+await check('where\'s it going (AGT-89): words naming a text, email, checklist, or spreadsheet pre-pick it, others show no card, the paste-ready version copies, Copy prompt stays plain, a new prompt repicks', async () => {
+  const { goesTo, PLACES, placeVersion } = await import('../app/lib/goesTo.js');
+  const line = (id) => PLACES.find((x) => x.id === id).line;
+  const yes = { text: ['text my roommate about the rent', 'I need to send my mom a quick text', 'write a nice text to the landlord', 'help me with texting her back'], email: ['email my landlord about the leak', 'write an email to my boss', 'draft a polite follow up email', 'send my teacher an e-mail'], notes: ['make me a packing list for camping', 'I want a checklist for moving day'], sheet: ['put my budget in a spreadsheet', 'track my hours in Excel', 'make a Google Sheet of chores'] };
+  for (const [id, list] of Object.entries(yes)) for (const w of list) expect(goesTo(w) === id, 'should pick ' + id + ': ' + w + ' got ' + goesTo(w));
+  for (const no of ['is the text my bank sent me a scam', 'what does this email mean', 'help me find a text book', 'write an email newsletter plan', 'I want to excel at my new job', 'help me plan a birthday party', 'fix my email password', 'context my doctor needs', 'someone keeps sending me a text about a package', 'I got a weird text my bank never sends', 'write a plan for my email inbox']) expect(goesTo(no) === null, 'should stay quiet: ' + no + ' got ' + goesTo(no));
+  expect(goesTo('email my boss, then text my wife') === 'email', 'the first one named wins');
+  expect(new Set(PLACES.map((x) => x.line)).size === 4 && placeVersion('Hi.\n\n', 'text') === 'Hi.\n\n' + line('text') && placeVersion('Hi.', 'nope') === 'Hi.', 'one line at the end');
+  const prompt = 'Help me ask my roommate to pay the rent on time. Be friendly.';
+  const p = await page({ intake: noQ, write: prompt });
+  await withKey(p); await p.fill('#thoughts', 'text my roommate about paying rent on time, friendly'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#goesCard', { timeout: 5000 }); await p.waitForTimeout(500);
+  const calls = () => p.calls.length + p.grades.length + p.repairs.length + p.fixes.length + (p.standins || []).length + (p.ledgers || []).length;
+  const before = calls();
+  const on = () => p.$$eval('#goesCard [aria-pressed="true"]', (l) => l.map((b) => b.dataset.place).join());
+  expect(await on() === 'text' && await p.textContent('#goesLine') === line('text'), 'text is pre-picked');
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + line('text'), 'the text version is on the clipboard');
+  await p.click('#goesCard [data-place="email"]');
+  expect(await on() === 'email' && await p.textContent('#goesLine') === line('email') && (await p.textContent('#goesCopy')) === 'Copy paste-ready version', 'switching places resets Copy');
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + line('email'), 'the email version is on the clipboard');
+  const small = await p.$$eval('#goesCard button', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '48px buttons, no sideways scroll');
+  expect(await p.inputValue('#output') === prompt && calls() === before, 'the prompt is unchanged and no Gemini call: ' + before + ' to ' + calls());
+  await p.click('#copy'); await p.waitForTimeout(300);
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'Copy prompt still copies the plain prompt');
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Press and hold/.test(document.querySelector('#goesCard .said').textContent));
+  expect(await p.evaluate(() => String(getSelection())) === prompt + '\n\n' + line('email'), 'a blocked copy selects the whole version');
+  await menuTap(p, '#reset'); await p.waitForSelector('#goesCard', { state: 'detached', timeout: 5000 });
+  await p.fill('#thoughts', 'make me a packing list for a beach weekend'); await p.click('#build'); await done(p); await p.waitForSelector('#goesCard');
+  expect(await on() === 'notes' && !(await p.$('#goesText')), 'a new prompt picks from the new words');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('where\'s it going (AGT-89): works with no key, and an ask with no destination shows no card', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'help me plan a surprise party for my dad'); await p.click('#build'); await done(p); await p.waitForTimeout(500);
+  expect(!(await p.$('#goesCard')), 'no card without a destination');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'email my landlord about the broken heater'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#goesCard', { timeout: 5000 });
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
+  expect((await p.evaluate(() => navigator.clipboard.readText())).startsWith((await p.inputValue('#output')).trimEnd()), 'the whole quick prompt is kept');
+  expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
+});
+
 await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
   const { FIXES, versionTwo, toggleFix } = await import('../app/lib/fixChips.js');
   expect(FIXES.length === 5 && new Set(FIXES.map((f) => f.line)).size === 5, 'five different lines');
