@@ -2191,7 +2191,7 @@ await check('homework starter: Homework help takes 2 taps, the built prompt carr
     await p.waitForSelector('#starterBuild');
     return p.textContent('#starter .out .text');
   };
-  const parts = ['helping my kid with homework', 'Grade: Middle school.', 'Subject: Math.', 'patient tutor for my child', 'Never give the final answer', 'one question at a time', 'hints in 3 levels'];
+  const parts = ['I need help with my kid\'s homework.', 'Grade: Middle school.', 'Subject: Math.', 'patient tutor for my child', 'Never give the final answer', 'one question at a time', 'hints in 3 levels'];
   const p = await page({ intake: { title: 'Fractions', need: 'N', category: 'School', complexity: 'simple', questions: [] }, write: 'KEYED TUTOR PROMPT' }); await withKey(p); await p.click('#starterBtn');
   expect((await p.locator('#starter .cats button >> text=Homework help').count()) === 1, 'Homework help shows once in the list');
   await p.click('#starter .cats button >> text=Homework help');
