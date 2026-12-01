@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.72",
+      "date": "2026-12-01",
+      "title": "Install it like a real app: Add to Home Screen gives a mic and spark icon named Speak to Prompt, and Android Chrome can offer Install app",
+      "items": [
+        "Adding Speak to Prompt to your home screen now gives a real icon (a white mic with a gold spark) and the name Speak to Prompt instead of a blurry screenshot. On Android and on a computer, Chrome can offer Install app, and the installed app opens on its own with a working mic. On iPhone and iPad you get the icon and name, and it still opens like before, so the mic and your saved key keep working. The staging copy is called STP Staging and has an S badge, so the two never get mixed up. Nothing is saved or sent, and there is no extra AI use.",
+        "Building from a starter (or the main box) now lands right on Your prompt is ready. Before, the starter card was still closing while the page scrolled, so you ended up a full screen below your prompt, looking at the footer."
+      ],
+      "checks": [
+        {
+          "say": "On your phone, open staging in Safari (iPhone) or Chrome (Android). iPhone: tap Share, then Add to Home Screen. Android: tap the three dots, then Install app (or Add to Home screen).",
+          "see": "The name box says STP Staging and the icon is a blue square with a white mic, a gold spark, and a small S badge. Tapping the new icon opens the app. On Android the mic works in it."
+        },
+        {
+          "say": "Without a key, tap Not sure where to start?, pick Phone call script, tap Skip on the questions, tap That's it, then tap Build my prompt. Then try the same with the floating Build button at the bottom.",
+          "see": "The page stops with Your prompt is ready near the top of the screen, not the footer or Save to Notes. Same with the floating button and on a small phone."
+        }
+      ]
+    },
+    {
       "version": "2.1.71",
       "date": "2026-11-30",
       "title": "Where's the answer going: when your words say it's for a text, email, notes list, or spreadsheet, one tap copies a version that pastes clean there",
