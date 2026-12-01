@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.71",
+      "date": "2026-11-30",
+      "title": "Where's the answer going: when your words say it's for a text, email, notes list, or spreadsheet, one tap copies a version that pastes clean there",
+      "items": [
+        "When your words say where the answer is headed (text my roommate, write an email to my boss, a packing list, put it in a spreadsheet), a Where's the answer going? card shows under your prompt with that place already picked. Copy paste-ready version copies your prompt plus one highlighted line asking the AI for an answer with no stray stars or pound signs, shaped for that place. Tap Text, Email, Notes list, or Spreadsheet to switch. Your prompt and Copy prompt stay exactly the same, there is no extra AI use, it works with no key, and asks that don't name a place show no card.",
+        "In the scam check and confusing letter starters, tapping Build with nothing pasted no longer builds an empty check: both Build buttons jump to the paste box and say Paste the message first (or Paste the letter first). Typing the words in the main box still works."
+      ],
+      "checks": [
+        {
+          "say": "Without a key, say or type: ok so i gotta text my neighbor dave that his dog keeps getting out of the fence and like be nice about it cuz hes older. Build it, scroll under the prompt, tap Copy paste-ready version, then tap Email.",
+          "see": "A card that says Where's the answer going? with Text already checked and a highlighted line starting Format your answer so I can paste it straight into a text message. Copy turns to Copied. Tapping Email swaps the line to the email one and the button goes back to Copy paste-ready version. On a phone the four choices sit in two even rows."
+        },
+        {
+          "say": "Open the scam check starter, tap Skip on the questions, tap That's it, then tap Build my prompt without pasting anything.",
+          "see": "Nothing builds. The page jumps to the paste box, it gets a blue outline, and Paste the message first. shows under it. Paste any message and Build works."
+        }
+      ]
+    },
+    {
       "version": "2.1.70",
       "date": "2026-11-30",
       "title": "Walk me through it: for hands-on jobs, one tap gives a prompt that makes your AI hand out one step at a time",
