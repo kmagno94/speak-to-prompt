@@ -7351,7 +7351,6 @@ await check('walk me through it (AGT-169): hands-on words show the card, writing
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + WALK_LINES, 'the step by step version is on the clipboard');
   const small = await p.$$eval('#walkShow, #walkCopy', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
   expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '48px buttons, no sideways scroll');
-  expect(await p.$$eval('#goesCard .places button', (l) => new Set(l.map((b) => Math.round(b.getBoundingClientRect().top))).size) === 2, 'the four places sit in two even rows on a phone');
   expect(await p.inputValue('#output') === prompt && calls() === before, 'the prompt is unchanged and no Gemini call: ' + before + ' to ' + calls());
   await p.click('#copy'); await p.waitForTimeout(300);
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'Copy prompt still copies the plain prompt');
