@@ -24,7 +24,6 @@
   import { core } from './lib/core.svelte.js';
   import { memory } from './lib/memory.svelte.js';
   import MemorySuggest from './MemorySuggest.svelte';
-  import IdeasTab from './IdeasTab.svelte';
   import Lazy from './Lazy.svelte';
   import { lab } from './lib/testlab.svelte.js';
   import Notice from './Notice.svelte';
@@ -41,7 +40,7 @@
   import QualityCheck from './QualityCheck.svelte';
   import RoundBanner from './RoundBanner.svelte';
   import { context } from './lib/context.svelte.js';
-  import { ideas } from './lib/ideas.svelte.js';
+  import { ideas, startTrail } from './lib/ideas.svelte.js';
   import NextDock from './NextDock.svelte';
   import QuickSwitch from './QuickSwitch.svelte';
   import ContextNudge from './ContextNudge.svelte';
@@ -60,6 +59,8 @@
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
   const micLogPart = () => import('./MicLog.svelte');
+  /* The Ideas tab is opt in (More options > Show my Ideas tab), so its code is fetched only once it is on. */
+  const ideasPart = () => import('./IdeasTab.svelte');
   let labWanted = $state(false);
   $effect.pre(() => { if (lab.visible) labWanted = true; });
   /* v2.1.27: where the browser has speech-to-text, Talk it out is the mic and the shortcut hides
@@ -77,6 +78,7 @@
   function leaveSimple() { exitSimple(); ui.simple = false; }
   onMount(() => {
     syncSimple();
+    startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
     window.addEventListener('hashchange', syncSimple);
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
@@ -407,7 +409,7 @@
 
   <Tutorial bind:this={tutorial} />
   <SaveContext />
-  <IdeasTab />
+  {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if labWanted}<Lazy load={testLabPart} />{/if}
   <Guide />
   <KeyboardCoach />

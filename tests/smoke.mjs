@@ -7776,6 +7776,19 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
   await k.context().close();
 });
 
+await check('lighter first load: the Ideas tab code is fetched only once Show my Ideas tab is on (polish)', async () => {
+  const p = await page();
+  const got = [];
+  p.on('request', (r) => { if (/IdeasTab/.test(r.url())) got.push(r.url()); });
+  await p.reload(); await p.waitForTimeout(800);
+  expect(!got.length && !(await p.$('#ideaTab')), 'a normal visit fetches no Ideas tab code: ' + got.join(','));
+  await ideasOn(p);
+  await p.waitForSelector('#ideaTab');
+  expect(got.length >= 1, 'turning it on fetches the Ideas tab code');
+  await p.click('#ideaTab'); await p.waitForSelector('#ideaKind-bug');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));
