@@ -437,6 +437,7 @@ details.key[open] summary { margin-bottom: 10px; }
    and the button gets a quick highlight, nothing moves. */
 @media (prefers-reduced-motion: no-preference) {
   #result:not([hidden]) { animation: resultin var(--dur-reveal) var(--ease) both; }
+  #result { scroll-margin-top: 28px; }   /* AGT-239: a scroll aims where the card starts, 28px low, so leave that much room */
   @keyframes resultin { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
   #copy.pulse { animation: dockpulse 650ms var(--ease); }
   @keyframes dockpulse {

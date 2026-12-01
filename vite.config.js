@@ -30,6 +30,40 @@ function versionJson() {
   };
 }
 
+/* Home screen icon and name (AGT-7): the head tags and manifest.webmanifest for this channel, so
+   staging and live install as two different apps. Icons: scripts/make-icons.mjs.
+   The manifest's own link is added by app/lib/install.js, which skips iPhones and iPads. */
+const APP_NAME = CHANNEL === 'staging' ? 'STP Staging' : 'Speak to Prompt';
+function homeScreenApp() {
+  let base = '/';
+  const icon = (size) => `icons/${CHANNEL}-${size}.png`;
+  const manifest = {
+    name: APP_NAME, short_name: APP_NAME, start_url: './', scope: './', display: 'standalone',
+    theme_color: '#e9edf2', background_color: '#e9edf2',
+    icons: [
+      { src: icon('192'), sizes: '192x192', type: 'image/png' },
+      { src: icon('512'), sizes: '512x512', type: 'image/png' },
+      { src: icon('maskable-512'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+    ]
+  };
+  return {
+    name: 'home-screen-app',
+    configResolved(config) { base = config.base; },
+    transformIndexHtml() {
+      const tag = (tag, attrs) => ({ tag, attrs, injectTo: 'head' });
+      return [
+        tag('link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: base + icon('192') }),
+        tag('link', { rel: 'apple-touch-icon', href: base + icon('apple-180') }),
+        tag('meta', { name: 'apple-mobile-web-app-title', content: APP_NAME }),
+        /* the page's own background (app.css --bg), light and dark */
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#e9edf2' }),
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#11161d' })
+      ];
+    },
+    writeBundle(opts) { writeFileSync(path.join(opts.dir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n'); }
+  };
+}
+
 /* "Speak to Prompt stack": the framework and build tool this repo is built with,
    read from the installed packages, so the suggested answer stays right if the
    stack ever changes (for example "Svelte 5 + Vite 8"). */
@@ -70,7 +104,7 @@ export default defineConfig({
   root: path.join(here, 'app'),
   envDir: here,
   base: process.env.BASE_PATH || '/',
-  plugins: [svelte(), rootJson(), versionJson()],
+  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp()],
   define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
   build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16' }
 });

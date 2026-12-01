@@ -51,7 +51,8 @@
   const appleTouch = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
   /* Chrome and Edge on a computer or Android send speech to Google; anything on an iPhone/iPad (all WebKit) and Mac Safari use Apple's. */
   const google = !appleTouch && /Chrome\/|Edg\//.test(ua);
-  const homeScreen = typeof window !== 'undefined' && ((window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+  /* iPhone and iPad only: the Android app you install from Chrome has a working mic (AGT-7). */
+  const homeScreen = typeof window !== 'undefined' && appleTouch && ((window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
 
   let on = $state(false);        // the button is on (listening, or about to restart)
   let note = $state('');         // a problem to show under the button

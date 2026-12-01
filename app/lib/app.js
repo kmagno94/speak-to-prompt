@@ -459,7 +459,8 @@ export function startApp() {
     setChatName(title);
     qa.hidden = true;
     result.hidden = false;
-    result.scrollIntoView({ behavior: "smooth", block: "start" });
+    /* One tick later (AGT-239): the big Build button above steps away first, so the scroll lands on the heading. */
+    setTimeout(function () { if (!result.hidden) result.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
     countRun();   /* first-timer count for the time strip (v2.1.33) */
     window.dispatchEvent(new Event("stp-ready"));   /* a prompt just finished: the dock's Copy prompt pulses once (#31) */
     glideToPrompt();
