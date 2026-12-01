@@ -185,7 +185,7 @@
     {#if !starter.done}
       <div class="composer">
         <input id="starterOwn" bind:value={draft} onkeydown={onKey} autocomplete="off" enterkeyhint="send"
-               placeholder={starter.cat ? 'Or type your own answer' : 'Or describe it in your own words'}
+               placeholder={starter.cat ? 'Your answer' : 'Describe it'}
                aria-label={starter.cat ? 'Type your own answer' : 'Describe what you want help with'} disabled={starter.typing}>
         <button type="button" disabled={!draft.trim() || starter.typing} onclick={send}>Send</button>
       </div>

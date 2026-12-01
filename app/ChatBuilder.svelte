@@ -105,7 +105,7 @@
 
 {#if chat.current >= 0 && !chat.done}
   <form class="composer" onsubmit={send}>
-    <input id="qaOwn" bind:this={own} bind:value={draft} placeholder="Or type your own answer" autocomplete="off"
+    <input id="qaOwn" bind:this={own} bind:value={draft} placeholder="Your answer" autocomplete="off"
            enterkeyhint="send" aria-label="Type your own answer" disabled={chat.busy || chat.typing}>
     <button type="submit" disabled={!draft.trim() || chat.busy || chat.typing}>Send</button>
   </form>

@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.73",
+      "date": "2026-12-01",
+      "title": "Practice a hard talk: two taps, and any AI plays the other person one reply at a time, then coaches you on what to say",
+      "items": [
+        "Not sure where to start? now has Practice a hard talk (right after Phone call script). Tap who the talk is with (your boss, landlord, a family member, a roommate, or a doctor) and what you want from it, type the real details if you like, and build. The prompt asks the AI to play that person, wait for your reply each time, push back like they really might, get tougher if you type harder, and when you type stop (or after about 6 back and forths) tell you 3 things that worked, 3 things to say differently, and one strong opening line. It works with or without a key, #start=practice opens it, and there is no extra AI use.",
+        "The hint inside the answer boxes is no longer cut off on phones. It now says Your answer (or Describe it on the first starter question) and fits whole down to a small 320 phone, even before the app's font loads. Before, it read like Or type your own ans on most phones."
+      ],
+      "checks": [
+        {
+          "say": "Open staging/#start=practice. Tap A roommate, then Set a boundary, type: ugh he keeps eating my food and i hate confrontation, tap Send, then Build my prompt. Copy it and paste it into ChatGPT.",
+          "see": "The preview and the prompt say The talk is with: A roommate. and What I want from it: Set a boundary. ChatGPT answers as your roommate with one short line and waits for you. Typing stop gets a debrief with 3 things that worked, 3 to change, and an opening line."
+        },
+        {
+          "say": "On your phone, tap Not sure where to start? and look at the answer box at the bottom of the card. Then pick any starter and look again.",
+          "see": "The box says Describe it, then Your answer, with nothing cut off at the edge."
+        }
+      ]
+    },
+    {
       "version": "2.1.72",
       "date": "2026-12-01",
       "title": "Install it like a real app: Add to Home Screen gives a mic and spark icon named Speak to Prompt, and Android Chrome can offer Install app",

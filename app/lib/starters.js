@@ -72,6 +72,13 @@ export const CATEGORIES = [
       { q: 'Who are you calling?', say: 'Who I\'m calling', choices: ['Phone or internet company', 'Subscription or gym', 'Bank or card', 'Insurance', 'A store'] },
       { q: 'What do you want from the call?', say: 'What I want', choices: ['Cancel it', 'Dispute a charge', 'Get a refund', 'Lower my bill', 'Fix a problem'],
         also: { 'Cancel it': 'If they offer a deal to keep me, give me a polite line that says no and asks them to confirm the cancellation.' } } ] },
+  /* Practice the talk (AGT-55): two taps, then any AI plays the other person one reply at a time and
+     coaches you after. The real details go in "Anything else I should know?". */
+  { id: 'practice', emoji: '\u{1F3AD}', label: 'Practice a hard talk', phrase: 'practicing a hard conversation before I have it',
+    ask: 'What I want back: play the other person in a practice run of this talk. Stay in character and use the facts I gave. Start with their first line, then stop and wait for my reply. Give one short reply at a time and push back the way they really might. If I type harder, get tougher. When I type stop, or after about 6 back and forths, step out of character and debrief me: 3 things that worked, 3 things to say differently, and one strong opening line I can use for real. Don\'t make up facts about my situation. Don\'t ask for anyone\'s full name, address, or account numbers.',
+    questions: [
+      { q: 'Who\'s the talk with?', say: 'The talk is with', all: true, choices: ['My boss', 'My landlord', 'A family member', 'A roommate', 'A doctor'] },
+      { q: 'What do you want from it?', say: 'What I want from it', all: true, choices: ['Ask for more money', 'Get something fixed', 'Set a boundary', 'Say no', 'Clear the air'] } ] },
   /* Homework help (AGT-200): two taps, then a prompt that makes the AI tutor the child instead of
      doing the work. The problem itself goes in "Anything else I should know?". */
   { id: 'homework', emoji: '\u{1F4DA}', label: 'Homework help', phrase: 'my kid\'s homework',

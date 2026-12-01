@@ -2214,6 +2214,60 @@ await check('homework starter: Homework help takes 2 taps, the built prompt carr
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
+await check('practice starter: Practice a hard talk takes 2 taps, all 5 answers show for both questions, the built prompt carries who, what, the typed details, and the role-play and debrief lines with and without a key, and #start=practice opens it (AGT-55)', async () => {
+  const run = async (p, who, want, extra) => {
+    await p.waitForSelector("#starter .msg.ai >> text=Who's the talk with?");
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 5 && !(await p.$('#rotateMore')), 'all 5 people show at once');
+    await p.click(`#starter .chips button:text-is("${who}")`);
+    await p.waitForSelector('#starter .msg.ai >> text=What do you want from it?');
+    expect((await p.locator('#starter .chips button:not(.skip)').count()) === 5 && !(await p.$('#rotateMore')), 'all 5 goals show at once');
+    await p.click(`#starter .chips button:text-is("${want}")`);
+    await p.waitForSelector("#starter .chips button >> text=That's it");
+    if (extra) { await p.fill('#starterOwn', extra); await p.press('#starterOwn', 'Enter'); }
+    else await p.click("#starter .chips button >> text=That's it");
+    await p.waitForSelector('#starterBuild');
+    return p.textContent('#starter .out .text');
+  };
+  const lines = ['practice run of this talk', 'wait for my reply', 'If I type harder, get tougher', 'debrief me: 3 things that worked, 3 things to say differently', 'strong opening line', 'Don\'t make up facts'];
+  const details = 'he always says he will send someone and never does';
+  const p = await page({ intake: { title: 'Leak talk', need: 'N', category: 'Home', complexity: 'simple', questions: [] }, write: 'KEYED PRACTICE PROMPT: wait for my reply, then debrief me' }); await withKey(p); await p.click('#starterBtn');
+  expect((await p.locator('#starter .cats button >> text=Practice a hard talk').count()) === 1, 'Practice a hard talk shows once in the list');
+  await p.click('#starter .cats button >> text=Practice a hard talk');
+  const text = await run(p, 'My landlord', 'Get something fixed', details);
+  for (const part of ['The talk is with: My landlord.', 'What I want from it: Get something fixed.', details, ...lines]) expect(text.includes(part), 'preview carries: ' + part + ' in ' + text);
+  expect(!(await p.$('#starterPaste')), 'no paste box');
+  await p.click('#starterBuild'); await done(p);
+  expect(p.calls.length === 2 && p.calls[0].intake, 'keyed build is the usual Read then Write, no extra call: ' + p.calls.length);
+  for (const call of p.calls) expect(call.text.includes('wait for my reply') && call.text.includes('debrief me') && call.text.includes(details), 'Gemini gets the answers and role-play lines');
+  expect((await p.inputValue('#output')).includes('KEYED PRACTICE PROMPT'), 'keyed prompt shows');
+  expect(await p.isHidden('#numWarn'), 'the fixed practice block never trips the number check: ' + await p.textContent('#numWarn'));
+  const q = await page({ fresh: true, hash: '#start=practice' });
+  const typed = await run(q, 'A roommate', 'Set a boundary');
+  expect(typed.includes('The talk is with: A roommate.') && typed.includes('What I want from it: Set a boundary.'), 'no-key preview: ' + typed);
+  await q.click('#starterLink'); await q.waitForSelector('#starterLink >> text=Link copied');
+  expect(/#start=practice$/.test(await q.evaluate(() => navigator.clipboard.readText())), 'copies the practice link');
+  await q.click('#starterBuild'); await done(q);
+  const free = await q.inputValue('#output');
+  for (const part of ['The talk is with: A roommate.', ...lines]) expect(free.includes(part), 'free no-key prompt carries: ' + part + ' in ' + free);
+  expect(await q.isHidden('#numWarn'), 'no number warning with no key');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
+});
+
+await check('answer box hints: the starter and question boxes show their whole hint on a 320, 360, and 390 phone, even before the web font loads (polish 12/01)', async () => {
+  /* The real font (Atkinson Hyperlegible) is blocked in tests, so this measures the Arial fallback a phone shows before the font loads. It must fit with no allowance. */
+  const cut = (p, sel) => p.$eval(sel, (e) => { const s = getComputedStyle(e), c = document.createElement('canvas').getContext('2d'); c.font = s.font; const need = c.measureText(e.placeholder).width, room = e.offsetWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - 2; return { hint: e.placeholder, need: Math.ceil(need), room: Math.floor(room), font: s.fontSize }; });
+  const fits = (m, w) => expect(m.hint && m.need <= m.room && parseFloat(m.font) >= 16, w + ' hint fits at 16px or more: ' + JSON.stringify(m));
+  const p = await page({ intake: { title: 'Leak', need: 'N', category: 'Home', complexity: 'standard', questions: [{ question: 'Who is it for?', choices: ['Me', 'A friend'] }] }, write: 'P' });
+  await p.click('#starterBtn'); await p.waitForSelector('#starterOwn:not([disabled])');
+  for (const w of [320, 360, 390]) { await p.setViewportSize({ width: w, height: 800 }); fits(await cut(p, '#starterOwn'), w); }
+  await p.click('#starter .cats button >> text=Practice a hard talk'); await p.waitForSelector('#starter .chips button >> text=My boss');
+  for (const w of [320, 360, 390]) { await p.setViewportSize({ width: w, height: 800 }); fits(await cut(p, '#starterOwn'), w); }
+  const q = await page({ intake: { title: 'Leak', need: 'N', category: 'Home', complexity: 'standard', questions: [{ question: 'Who is it for?', choices: ['Me', 'A friend'] }] }, write: 'P' });
+  await withKey(q); await q.fill('#thoughts', 'help me ask my landlord to fix the leaking ceiling'); await q.click('#build'); await q.waitForSelector('#qaOwn:not([disabled])');
+  for (const w of [320, 360, 390]) { await q.setViewportSize({ width: w, height: 800 }); fits(await cut(q, '#qaOwn'), w); }
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
+});
+
 await check('floating build: with a finished starter open, the bottom Build uses its answers, keeps typed words once, and leaves an unfinished or unpasted starter alone (polish 11/29 pm)', async () => {
   const count = (s, part) => s.split(part).length - 1;
   const answer = async (p) => {
