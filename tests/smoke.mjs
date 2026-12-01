@@ -7351,6 +7351,7 @@ await check('walk me through it (AGT-169): hands-on words show the card, writing
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + WALK_LINES, 'the step by step version is on the clipboard');
   const small = await p.$$eval('#walkShow, #walkCopy', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
   expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '48px buttons, no sideways scroll');
+  expect(await p.$$eval('#goesCard .places button', (l) => new Set(l.map((b) => Math.round(b.getBoundingClientRect().top))).size) === 2, 'the four places sit in two even rows on a phone');
   expect(await p.inputValue('#output') === prompt && calls() === before, 'the prompt is unchanged and no Gemini call: ' + before + ' to ' + calls());
   await p.click('#copy'); await p.waitForTimeout(300);
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'Copy prompt still copies the plain prompt');
@@ -7401,7 +7402,7 @@ await check('fold rows press: every fold row gives under your finger like a butt
 await check('where\'s it going (AGT-89): words naming a text, email, checklist, or spreadsheet pre-pick it, others show no card, the paste-ready version copies, Copy prompt stays plain, a new prompt repicks', async () => {
   const { goesTo, PLACES, placeVersion } = await import('../app/lib/goesTo.js');
   const line = (id) => PLACES.find((x) => x.id === id).line;
-  const yes = { text: ['text my roommate about the rent', 'I need to send my mom a quick text', 'write a nice text to the landlord', 'help me with texting her back'], email: ['email my landlord about the leak', 'write an email to my boss', 'draft a polite follow up email', 'send my teacher an e-mail'], notes: ['make me a packing list for camping', 'I want a checklist for moving day'], sheet: ['put my budget in a spreadsheet', 'track my hours in Excel', 'make a Google Sheet of chores'] };
+  const yes = { text: ['text my roommate about the rent', 'I need to send my mom a quick text', 'write a nice text to the landlord', 'help me with texting her back'], email: ['email my landlord about the leak', 'write an email to my boss', 'draft a polite follow up email', 'send my teacher an e-mail'], notes: ['make me a packing list for camping', 'I want a checklist for moving day', 'make my to do list for the week', 'write a todo list for saturday'], sheet: ['put my budget in a spreadsheet', 'track my hours in Excel', 'make a Google Sheet of chores'] };
   for (const [id, list] of Object.entries(yes)) for (const w of list) expect(goesTo(w) === id, 'should pick ' + id + ': ' + w + ' got ' + goesTo(w));
   for (const no of ['is the text my bank sent me a scam', 'what does this email mean', 'help me find a text book', 'write an email newsletter plan', 'I want to excel at my new job', 'help me plan a birthday party', 'fix my email password', 'context my doctor needs', 'someone keeps sending me a text about a package', 'I got a weird text my bank never sends', 'write a plan for my email inbox']) expect(goesTo(no) === null, 'should stay quiet: ' + no + ' got ' + goesTo(no));
   expect(goesTo('email my boss, then text my wife') === 'email', 'the first one named wins');
@@ -7423,6 +7424,7 @@ await check('where\'s it going (AGT-89): words naming a text, email, checklist, 
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + line('email'), 'the email version is on the clipboard');
   const small = await p.$$eval('#goesCard button', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
   expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '48px buttons, no sideways scroll');
+  expect(await p.$$eval('#goesCard .places button', (l) => new Set(l.map((b) => Math.round(b.getBoundingClientRect().top))).size) === 2, 'the four places sit in two even rows on a phone');
   expect(await p.inputValue('#output') === prompt && calls() === before, 'the prompt is unchanged and no Gemini call: ' + before + ' to ' + calls());
   await p.click('#copy'); await p.waitForTimeout(300);
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'Copy prompt still copies the plain prompt');

@@ -11,11 +11,11 @@ const sendTo = (noun) => new RegExp(
   '|\\b(?:send|write|draft|shoot)(?:ing)? (?:(?:(?:my|our|the) [\\w\'’]+|him|her|them) )?(?:a|an) ' + word + '{0,3}?' + noun + '(?: message)?\\b(?! ?(?:book|file|address|list|newsletter))', 'i');
 
 export const PLACES = [
-  { id: 'text', label: 'Text message', into: 'a text message', re: sendTo('text'),
+  { id: 'text', label: 'Text', into: 'a text message', re: sendTo('text'),
     line: 'Format your answer so I can paste it straight into a text message: only the message itself, in plain text with no stars or pound signs, under 300 characters.' },
   { id: 'email', label: 'Email', into: 'an email', re: sendTo('e-?mail'),
     line: 'Format your answer so I can paste it straight into an email: a short subject line first, then the message, in plain text with no stars or pound signs, and nothing before or after it.' },
-  { id: 'notes', label: 'Notes checklist', into: 'your notes app', re: /\b(?:check ?list|(?:packing|grocery|shopping|to-?do) list|notes app|apple notes|google keep)\b/i,
+  { id: 'notes', label: 'Notes list', into: 'your notes app', re: /\b(?:check ?list|(?:packing|grocery|shopping|to[- ]?do) list|notes app|apple notes|google keep)\b/i,
     line: 'Format your answer so I can paste it straight into my notes app: one item per line in plain text, with no bullets, stars, or pound signs, and nothing before or after the list.' },
   { id: 'sheet', label: 'Spreadsheet', into: 'a spreadsheet', re: /\b(?:spread ?sheet|google sheets?|(?:in|into|to|an?) excel(?! (?:at|in)\b)|excel (?:sheet|file))\b/i,
     line: 'Format your answer so I can paste it straight into a spreadsheet: tab-separated columns with one header row, one item per line, no stars or pound signs, and nothing before or after the table.' }

@@ -62,8 +62,10 @@
   .goes { display: grid; gap: var(--sp-2); margin: var(--sp-3) 0 var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--accent-soft); min-width: 0; }
   h3 { margin: 0; font-size: var(--fs-md); color: var(--ink); }
   p { margin: 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--ink); }
-  .places { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .places button { min-height: 48px; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); border: 2px solid transparent; background: var(--surface); color: var(--accent); font-size: var(--fs-sm); font-weight: 700; }
+  /* Two even columns on a phone, one row of four on a wide screen (review 11/30: was three ragged rows). */
+  .places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  @media (min-width: 700px) { .places { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .places button { min-height: 48px; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-pill); border: 2px solid transparent; background: var(--surface); color: var(--accent); font-size: var(--fs-sm); font-weight: 700; }
   .places button[aria-pressed='true'] { border-color: var(--accent); }
   .places button[aria-pressed='true']::before { content: '✓ '; }
   .places button:active { transform: scale(0.97); }
