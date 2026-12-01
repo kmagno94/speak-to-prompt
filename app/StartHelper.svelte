@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { flushSync, onMount } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { starter } from './lib/starter.svelte.js';
   import { CATEGORIES, SLIDERS } from './lib/starters.js';
@@ -24,6 +24,15 @@
   /* Remember the sliders whenever one moves. */
   $effect(() => { starter.saveTune(); });
 
+  /* Building closes the card at once, no slide (AGT-239). The page scrolls to the new prompt right
+     away, and a card still shrinking above it pushed the prompt up off the screen. */
+  let quick = $state(false);
+  function closeForBuild() {
+    flushSync(() => (quick = true));
+    flushSync(() => starter.close());
+  }
+  $effect(() => { if (starter.open) quick = false; });
+
   function send() { starter.reply(draft); draft = ''; }
   /* The helper sits inside the main form, so Return must not submit it. */
   function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); send(); } }
@@ -40,9 +49,9 @@
     const box = document.getElementById('thoughts');
     box.value = starter.use(box.value);
     box.dispatchEvent(new Event('input', { bubbles: true }));
+    if (build) { closeForBuild(); document.getElementById('form').requestSubmit(); return; }
     starter.close();
-    if (build) document.getElementById('form').requestSubmit();
-    else box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
+    box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
   }
 
   /* A scam or letter check with nothing to check isn't built (AGT-237): both Build buttons point at
@@ -69,7 +78,7 @@
       const box = document.getElementById('thoughts');
       box.value = starter.use(box.value);
       box.dispatchEvent(new Event('input', { bubbles: true }));
-      starter.close();
+      closeForBuild();
     };
     document.addEventListener('submit', building, true);
     return () => document.removeEventListener('submit', building, true);
@@ -129,7 +138,7 @@
 </button>
 
 {#if starter.open}
-  <div class="starter" id="starter" bind:this={card} transition:slide={{ duration: ms(220) }}>
+  <div class="starter" id="starter" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
     <div class="head">
       <b>{showCore ? 'Your core' : "Let's find a starting point"}</b>
       <div class="headbtns">

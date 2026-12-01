@@ -2285,6 +2285,27 @@ await check('empty paste (AGT-237): a finished scam or letter starter with nothi
   expect((await box.inputValue('#thoughts')).includes('understanding a confusing letter') && !typed.errors.length && !box.errors.length, 'Put it in the box still works with nothing pasted');
 });
 
+await check('lands on your prompt (AGT-239): a starter Build from either button, and a plain Build, leave Your prompt is ready on screen, with and without Reduce Motion', async () => {
+  for (const reduced of [false, true]) {
+    for (const [w, h] of [[390, 844], [360, 740]]) {
+      for (const button of ['#starterBuild', '#dockBuild', '#build']) {
+        const p = await page({ hash: button === '#build' ? '' : '#start=call', reduced }); await p.setViewportSize({ width: w, height: h });
+        if (button === '#build') await p.fill('#thoughts', 'I need to call the store about a refund');
+        else {
+          for (let i = 0; i < 2; i++) { await p.waitForSelector('#starter button.skip'); await p.click('#starter button.skip'); }
+          const end = "#starter .chips button >> text=That's it";
+          await p.waitForSelector(end); await p.click(end); await p.waitForSelector('#starterBuild'); await p.waitForTimeout(600);
+          await p.locator('#starter .out').scrollIntoViewIfNeeded();
+        }
+        await p.waitForSelector(button, { state: 'visible' }); await p.click(button); await done(p); await p.waitForTimeout(1500);
+        const at = await p.evaluate(() => { const r = document.getElementById('resultHead').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; });
+        expect(at[0] >= 0 && at[1] <= h * 0.6, `${button} ${w}x${h}${reduced ? ' calm' : ''}: heading at ${at}`);
+        expect(!(await p.$('#starter')) && !p.errors.length, 'starter closed, no page errors: ' + p.errors.join('; '));
+      }
+    }
+  }
+});
+
 await check('paste kept: closing the starter and picking the same one again brings the pasted words back, never to another starter, and not after they went into the box (polish 11/28 pm)', async () => {
   const p = await page({ hash: '#start=letter' });
   const finish = async () => {
