@@ -2249,6 +2249,42 @@ await check('floating build: with a finished starter open, the bottom Build uses
   expect(!h.errors.length && !l.errors.length, 'page errors: ' + [...h.errors, ...l.errors].join('; '));
 });
 
+await check('empty paste (AGT-237): a finished scam or letter starter with nothing to check builds nothing from either Build, points at the paste box, and builds once words are pasted or typed', async () => {
+  const open = async (hash) => {
+    const p = await page({ hash }); await p.setViewportSize({ width: 390, height: 844 });
+    for (let i = 0; i < 2; i++) { await p.waitForSelector('#starter button.skip'); await p.click('#starter button.skip'); }
+    const end = "#starter .chips button >> text=That's it";
+    await p.waitForSelector(end); await p.click(end); await p.waitForSelector('#starterPaste'); await p.waitForTimeout(600);
+    return p;
+  };
+  for (const [hash, say] of [['#start=scam', 'Paste the message first.'], ['#start=letter', 'Paste the letter first.']]) {
+    for (const button of ['#starterBuild', '#dockBuild']) {
+      const p = await open(hash);
+      await p.fill('#starterPaste', '   '); await p.locator('#starterPaste').blur();
+      await p.locator('#starter .out').scrollIntoViewIfNeeded();
+      expect(!(await p.$('#starterNeed')), 'quiet until a Build tap');
+      await p.waitForSelector(button, { state: 'visible' }); await p.click(button); await p.waitForSelector('#starterNeed'); await p.waitForTimeout(1200);
+      expect(await p.textContent('#starterNeed') === say, 'says what to paste: ' + await p.textContent('#starterNeed'));
+      expect(await p.evaluate(() => document.activeElement.id === 'starterPaste' && document.getElementById('starterPaste').getAttribute('aria-invalid') === 'true'), 'the paste box is focused and marked');
+      expect(await p.evaluate(() => { const r = document.getElementById('starterNeed').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 40; }), 'the line is on screen');
+      expect(!(await p.inputValue('#output')) && !(await p.inputValue('#thoughts')) && !/Start with a thought/.test(await p.innerText('body')), 'nothing built, no confusing notice');
+      await p.fill('#starterPaste', 'Your package is on hold. Pay the fee today.'); await p.waitForSelector('#starterNeed', { state: 'detached' });
+      expect(!(await p.getAttribute('#starterPaste', 'aria-invalid')), 'mark cleared');
+      await p.locator('#starter .out').scrollIntoViewIfNeeded(); await p.waitForSelector(button, { state: 'visible' }); await p.click(button); await done(p);
+      expect((await p.inputValue('#output')).includes('Your package is on hold.'), 'builds with the pasted words');
+      expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    }
+  }
+  const typed = await open('#start=scam');
+  await typed.click('#starterBuild'); await typed.waitForSelector('#starterNeed');
+  await typed.fill('#thoughts', 'they texted that my account is locked'); await typed.waitForSelector('#starterNeed', { state: 'detached' });
+  await typed.click('#starterBuild'); await done(typed);
+  expect((await typed.inputValue('#output')).includes('my account is locked'), 'words typed in the box still build');
+  const box = await open('#start=letter');
+  await box.click('#starterUse'); await box.waitForSelector('#starter', { state: 'detached' });
+  expect((await box.inputValue('#thoughts')).includes('understanding a confusing letter') && !typed.errors.length && !box.errors.length, 'Put it in the box still works with nothing pasted');
+});
+
 await check('paste kept: closing the starter and picking the same one again brings the pasted words back, never to another starter, and not after they went into the box (polish 11/28 pm)', async () => {
   const p = await page({ hash: '#start=letter' });
   const finish = async () => {
@@ -7360,6 +7396,55 @@ await check('fold rows press: every fold row gives under your finger like a butt
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
+});
+
+await check('where\'s it going (AGT-89): words naming a text, email, checklist, or spreadsheet pre-pick it, others show no card, the paste-ready version copies, Copy prompt stays plain, a new prompt repicks', async () => {
+  const { goesTo, PLACES, placeVersion } = await import('../app/lib/goesTo.js');
+  const line = (id) => PLACES.find((x) => x.id === id).line;
+  const yes = { text: ['text my roommate about the rent', 'I need to send my mom a quick text', 'write a nice text to the landlord', 'help me with texting her back'], email: ['email my landlord about the leak', 'write an email to my boss', 'draft a polite follow up email', 'send my teacher an e-mail'], notes: ['make me a packing list for camping', 'I want a checklist for moving day', 'make my to do list for the week', 'write a todo list for saturday'], sheet: ['put my budget in a spreadsheet', 'track my hours in Excel', 'make a Google Sheet of chores'] };
+  for (const [id, list] of Object.entries(yes)) for (const w of list) expect(goesTo(w) === id, 'should pick ' + id + ': ' + w + ' got ' + goesTo(w));
+  for (const no of ['is the text my bank sent me a scam', 'what does this email mean', 'help me find a text book', 'write an email newsletter plan', 'I want to excel at my new job', 'help me plan a birthday party', 'fix my email password', 'context my doctor needs', 'someone keeps sending me a text about a package', 'I got a weird text my bank never sends', 'write a plan for my email inbox']) expect(goesTo(no) === null, 'should stay quiet: ' + no + ' got ' + goesTo(no));
+  expect(goesTo('email my boss, then text my wife') === 'email', 'the first one named wins');
+  expect(goesTo('I need help with understanding a confusing letter.\nThe letter:\nPlease email our office.') === null, 'a pasted letter is not read');
+  expect(new Set(PLACES.map((x) => x.line)).size === 4 && placeVersion('Hi.\n\n', 'text') === 'Hi.\n\n' + line('text') && placeVersion('Hi.', 'nope') === 'Hi.', 'one line at the end');
+  const prompt = 'Help me ask my roommate to pay the rent on time. Be friendly.';
+  const p = await page({ intake: noQ, write: prompt });
+  await withKey(p); await p.fill('#thoughts', 'text my roommate about paying rent on time, friendly'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#goesCard', { timeout: 5000 }); await p.waitForTimeout(500);
+  const calls = () => p.calls.length + p.grades.length + p.repairs.length + p.fixes.length + (p.standins || []).length + (p.ledgers || []).length;
+  const before = calls();
+  const on = () => p.$$eval('#goesCard [aria-pressed="true"]', (l) => l.map((b) => b.dataset.place).join());
+  expect(await on() === 'text' && await p.textContent('#goesLine') === line('text'), 'text is pre-picked');
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + line('text'), 'the text version is on the clipboard');
+  await p.click('#goesCard [data-place="email"]');
+  expect(await on() === 'email' && await p.textContent('#goesLine') === line('email') && (await p.textContent('#goesCopy')) === 'Copy paste-ready version', 'switching places resets Copy');
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt + '\n\n' + line('email'), 'the email version is on the clipboard');
+  const small = await p.$$eval('#goesCard button', (l) => l.filter((b) => b.getBoundingClientRect().height < 47.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '48px buttons, no sideways scroll');
+  expect(await p.$$eval('#goesCard .places button', (l) => new Set(l.map((b) => Math.round(b.getBoundingClientRect().top))).size) === 2, 'the four places sit in two even rows on a phone');
+  expect(await p.inputValue('#output') === prompt && calls() === before, 'the prompt is unchanged and no Gemini call: ' + before + ' to ' + calls());
+  await p.click('#copy'); await p.waitForTimeout(300);
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'Copy prompt still copies the plain prompt');
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Press and hold/.test(document.querySelector('#goesCard .said').textContent));
+  expect(await p.evaluate(() => String(getSelection())) === prompt + '\n\n' + line('email'), 'a blocked copy selects the whole version');
+  await menuTap(p, '#reset'); await p.waitForSelector('#goesCard', { state: 'detached', timeout: 5000 });
+  await p.fill('#thoughts', 'make me a packing list for a beach weekend'); await p.click('#build'); await done(p); await p.waitForSelector('#goesCard');
+  expect(await on() === 'notes' && !(await p.$('#goesText')), 'a new prompt picks from the new words');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('where\'s it going (AGT-89): works with no key, and an ask with no destination shows no card', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'help me plan a surprise party for my dad'); await p.click('#build'); await done(p); await p.waitForTimeout(500);
+  expect(!(await p.$('#goesCard')), 'no card without a destination');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'email my landlord about the broken heater'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#goesCard', { timeout: 5000 });
+  await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
+  expect((await p.evaluate(() => navigator.clipboard.readText())).startsWith((await p.inputValue('#output')).trimEnd()), 'the whole quick prompt is kept');
+  expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
 });
 
 await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
