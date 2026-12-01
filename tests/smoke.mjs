@@ -7724,6 +7724,58 @@ await check('thumb targets: Options sliders and the More options checkbox rows t
   }
 });
 
+await check('big and simple mode (AGT-36): #simple hides everything but the title, mic, box, Build, questions, prompt and dock, in big sizes; Exit big mode brings it all back; a normal link is unchanged', async () => {
+  const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
+  const HIDE = ['.lede', '.wave', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
+  const SHOW = ['h1', '#micBtn', '#thoughts', '#build'];
+  /* normal link: nothing changes, and no Exit link */
+  const n = await page({ calm: true });
+  for (const sel of ['.lede', '.helpers', '#keyPanel', '#moreOpts']) expect(await vis(n, sel), 'normal page shows ' + sel);
+  expect(!(await n.$('#simpleExit')) && !(await n.evaluate(() => document.documentElement.classList.contains('simple'))), 'normal page has no big mode');
+  await n.context().close();
+  /* 390 and 360 wide, no key */
+  for (const w of [390, 360]) {
+    const p = await page({ calm: true, hash: '#simple' });
+    await p.setViewportSize({ width: w, height: 740 });
+    await p.waitForSelector('#simpleExit');
+    expect(await p.evaluate(() => location.hash === ''), 'the hash is cleared after');
+    for (const sel of HIDE) expect(!(await vis(p, sel)), w + ' hidden in big mode: ' + sel);
+    for (const sel of SHOW) expect(await vis(p, sel), w + ' shown in big mode: ' + sel);
+    const sz = await p.evaluate(() => ({ box: parseFloat(getComputedStyle(document.getElementById('thoughts')).fontSize), build: document.getElementById('build').getBoundingClientRect().height, mic: document.getElementById('micBtn').getBoundingClientRect().height }));
+    expect(sz.box >= 24 && sz.build >= 64 && sz.mic >= 64, w + ' sizes: ' + JSON.stringify(sz));
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + ' sideways scroll');
+      expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+  /* build, read the prompt, reload, and exit (the usual no key page) */
+  {
+    const p = await page({ hash: '#simple' });
+    await p.waitForSelector('#simpleExit');
+    await p.fill('#thoughts', 'help me write a birthday card for my sister'); await p.click('#build'); await done(p);
+    expect(/birthday card/.test(await p.inputValue('#output')), 'a no key build lands a prompt');
+    for (const sel of ['#output', '#nextDock']) expect(await vis(p, sel), 'after Build, shown: ' + sel);
+    for (const sel of ['.finish', '.keep', '#devRow']) expect(!(await vis(p, sel)), 'after Build, hidden: ' + sel);
+    expect(await p.evaluate(() => parseFloat(getComputedStyle(document.getElementById('output')).fontSize) >= 20 && [...document.querySelectorAll('#nextDock button')].filter((b) => b.offsetParent).every((b) => b.getBoundingClientRect().height >= 44)), 'prompt text 20px and dock buttons tall');
+    await p.reload(); await p.waitForSelector('#simpleExit');
+    expect(await p.evaluate(() => sessionStorage.getItem('stp-simple') === '1' && !JSON.stringify({ ...localStorage }).includes('simple')), 'tab only flag');
+    await p.click('#simpleExit');
+    expect(!(await p.$('#simpleExit')) && await vis(p, '.lede') && await vis(p, '#moreOpts'), 'Exit big mode brings the normal page back');
+    expect(await p.evaluate(() => sessionStorage.getItem('stp-simple') === null), 'the flag is cleared');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+  /* with a key: the questions show at big size (the key panel is hidden in big mode, so the key goes in first) */
+  const k = await page({ intake: { title: 'Card', need: 'N', category: 'Writing', complexity: 'standard', questions: [{ question: 'Who is it for?', choices: ['My sister', 'A friend'] }] } });
+  await withKey(k); await k.fill('#thoughts', 'a birthday card for my sister');
+  await k.evaluate(() => { location.hash = '#simple'; });
+  await k.waitForSelector('#simpleExit');
+  await k.click('#build'); await k.waitForSelector('#qaList .chips button');
+  const big = await k.evaluate(() => { const c = document.querySelector('#qaList .chips button'); return { h: c.getBoundingClientRect().height, f: parseFloat(getComputedStyle(c).fontSize), wide: document.documentElement.scrollWidth <= innerWidth }; });
+  expect(big.h >= 56 && big.f >= 20 && big.wide, 'question chips are big: ' + JSON.stringify(big));
+  expect(!k.errors.length, 'page errors: ' + k.errors.join('; '));
+  await k.context().close();
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));

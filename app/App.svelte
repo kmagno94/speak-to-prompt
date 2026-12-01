@@ -47,6 +47,7 @@
   import ContextNudge from './ContextNudge.svelte';
   import SaveContext from './SaveContext.svelte';
   import { ui } from './lib/ui.svelte.js';
+  import { fromHash, exitSimple } from './lib/simple.js';
   import HearSpeed from './HearSpeed.svelte';
   import KeyNudge from './KeyNudge.svelte';
   import KeyCatcher from './KeyCatcher.svelte';
@@ -71,7 +72,12 @@
     memo.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   /* The page markup renders once; app.js wires up the behavior after it mounts. */
+  /* Big and simple mode (AGT-36): #simple, or this tab already chose it. */
+  const syncSimple = () => { ui.simple = fromHash() || ui.simple && document.documentElement.classList.contains('simple'); };
+  function leaveSimple() { exitSimple(); ui.simple = false; }
   onMount(() => {
+    syncSimple();
+    window.addEventListener('hashchange', syncSimple);
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
@@ -80,7 +86,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); };
+    return () => { stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 
@@ -99,7 +105,7 @@
     <!-- .intro groups the title, waveform and description, so Start here can halo them as one. -->
     <div class="intro">
     <h1>Speak to Prompt</h1>
-    <svg class="wave" viewBox="0 0 340 30" aria-hidden="true" focusable="false">
+    <svg class="wave sxh" viewBox="0 0 340 30" aria-hidden="true" focusable="false">
       <g class="v">
         <rect style="--i:0" x="0" y="11" width="4" height="8" rx="2"/><rect style="--i:1" x="8" y="6" width="4" height="18" rx="2"/>
         <rect style="--i:2" x="16" y="2" width="4" height="26" rx="2"/><rect style="--i:3" x="24" y="8" width="4" height="14" rx="2"/>
@@ -115,11 +121,11 @@
         <rect style="--i:2" x="112" y="22" width="140" height="4" rx="2"/>
       </g>
     </svg>
-    <p class="lede"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, messy is fine, and shape it into the prompt that gets you going in any AI.</span></p>
+    <p class="lede sxh"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, messy is fine, and shape it into the prompt that gets you going in any AI.</span></p>
     </div>
   </header>
 
-  <JourneyStrip />
+  <div class="sx"><JourneyStrip /></div>
 
   <form id="form" class="field hero" novalidate>
     <label for="thoughts" class="herolabel">What's on your mind?</label>
@@ -127,8 +133,8 @@
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
       <MicButton />
       <!-- The Voice Memos shortcut: the main way to talk where there's no speech-to-text, otherwise behind dev tools. -->
-      <a class="btnlink" class:away={shortcutAway} id="talkLink" href="shortcuts://run-shortcut?name=Speak%20to%20Prompt">{hasSpeech ? 'Voice Memos shortcut' : 'Talk it out'}</a>
-      <button type="button" class="getlink nosc" class:away={shortcutAway} id="noShortcut" onclick={noShortcut}>No shortcut?</button>
+      <a class="btnlink sxh" class:away={shortcutAway} id="talkLink" href="shortcuts://run-shortcut?name=Speak%20to%20Prompt">{hasSpeech ? 'Voice Memos shortcut' : 'Talk it out'}</a>
+      <button type="button" class="getlink nosc sxh" class:away={shortcutAway} id="noShortcut" onclick={noShortcut}>No shortcut?</button>
       <a class="filelink" id="fileLink" href="shortcuts://run-shortcut?name=File%20Voice%20Note" hidden>🗂️ File voice note</a>
       <div id="pasteWrap" class="pastewrap" hidden>
         <button type="button" class="pastebtn" id="bannerPaste">📋 Paste</button>
@@ -139,7 +145,7 @@
     <RoundBanner place="form" />
     <div class="ideabox">
       <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
-      <div class="ideas gone" id="ideas">
+      <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
           <div class="ideas-top"><span>Swipe for ideas, or tap to type</span><button type="button" class="ideas-pause" id="ideasPause" aria-pressed="false">Pause</button></div>
@@ -147,25 +153,25 @@
           <div class="ideas-bottom"><span id="ideasCat"></span><button type="button" class="ideas-try" id="ideasTry">Try this one</button></div>
         </div>
       </div>
-      <button type="button" class="ideas-show" id="ideasShow" hidden>💡 Show ideas</button>
-      <StartHere />
+      <button type="button" class="ideas-show sxh" id="ideasShow" hidden>💡 Show ideas</button>
+      <div class="sx"><StartHere /></div>
     </div>
     <DraftNote />
-    <StuckNudge />
-    <GhostCoach />
+    <div class="sx"><StuckNudge /></div>
+    <div class="sx"><GhostCoach /></div>
     <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Build my prompt.</p>
     <Notice where="form" />
     <div class="row buildrow">
       <!-- #29 Calm first screen: Mode, the sliders and My context sit behind the Options chip (OptionsChip.svelte). They open inline, and Build my prompt moves down with them. -->
-      <OptionsChip />
+      <div class="sx"><OptionsChip /></div>
       <!-- Build my prompt sits right under the box; the Next step dock (NextDock.svelte, #17) shows its own copy only once this one is out of view. -->
       <button type="submit" class="primary" id="build">Build my prompt</button>
-      <CoreToggle />
-      <WriterPicker />
-      <div class="starterwrap"><StartHelper /></div>
+      <div class="sx"><CoreToggle /></div>
+      <div class="sx"><WriterPicker /></div>
+      <div class="starterwrap sxh"><StartHelper /></div>
     </div>
-    <KeyNudge place="form" />
-    <div class="helpers">
+    <div class="sx"><KeyNudge place="form" /></div>
+    <div class="helpers sxh">
       <AskDoor />
       <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button>
     </div>
@@ -182,7 +188,7 @@
     <p id="stayTip" class="staytip" role="note" hidden><span aria-hidden="true">✋</span> <b>Stay on this page until it's done.</b> Refreshing or leaving stops your prompt.</p>
     <p id="buildStatus" class="buildstatus" role="status"></p>
     <p id="wakeTip" class="hint" hidden>Keep this tab open while it works, so your phone doesn't lock and pause it.</p>
-    <ReportIssue place="front" />
+    <div class="sx"><ReportIssue place="front" /></div>
   </form>
 
   <section class="card" id="qa" hidden>
@@ -193,7 +199,7 @@
 
   <section class="card" id="result" hidden aria-live="polite">
     <h2 id="resultHead">Your prompt is ready</h2>
-    <ProMoment />
+    <div class="sx"><ProMoment /></div>
     <div class="tracker" id="resultTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
       <div class="progress" id="resultProg"><div class="bar"></div></div>
@@ -210,7 +216,7 @@
     {/if}
     {#if ui.build}<div class="waitrow" id="waitRow"><QuickSwitch place="result" /><ContextNudge place="wait" /></div>{/if}
     <p id="madeBy" class="madeby"></p>
-    <KeyNudge place="result" />
+    <div class="sx"><KeyNudge place="result" /></div>
     <Notice where="result" />
     <p id="repairNote" class="repairnote" role="status" hidden></p>
     <p id="gapNote" class="repairnote" role="status" hidden></p>
@@ -222,38 +228,38 @@
     <p id="chatName" class="chatname" hidden></p>
     <p id="categoryLine" class="chatname" hidden>Category: <b id="categoryName"></b></p>
     <!-- Hear it, Glow-Up and X-ray sit right on top of the prompt, in plain view (Kevin, Test lab 11/15: #33's closed row "will never be looked at"). -->
-    <XrayBar />
-    <PromptXray />
+    <div class="sx"><XrayBar /></div>
+    <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
-    <OutputMore />
-    <MoveCard />
-    <CantSee />
+    <div class="sx"><OutputMore /></div>
+    <div class="sx"><MoveCard /></div>
+    <div class="sx"><CantSee /></div>
     <!-- Walk me through it (AGT-169): only for hands-on jobs. -->
-    <WalkThrough />
+    <div class="sx"><WalkThrough /></div>
     <!-- Where's it going? (AGT-89): only when your words name a text, email, checklist, or spreadsheet. -->
-    <GoesTo />
+    <div class="sx"><GoesTo /></div>
     <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
-    <div class="finish">
+    <div class="finish sxh">
       <div class="row secondary">
         <button type="button" id="copyNote">Copy prompt + my note</button>
       </div>
     </div>
     <p id="status" class="status openstatus" role="status"></p>
     <!-- Answer was off? (AGT-62): shows after a copy or Open in. -->
-    <FixChips />
+    <div class="sx"><FixChips /></div>
     <!-- The prompt finished before the offer was answered: it waits here, under the result (#50). -->
     <ContextNudge place="done" />
-    <ReportIssue />
-    <MemorySuggest />
-    <div class="devrow" id="devRow" hidden={!core.dev}>
+    <div class="sx"><ReportIssue /></div>
+    <div class="sx"><MemorySuggest /></div>
+    <div class="devrow sxh" id="devRow" hidden={!core.dev}>
       <p class="devhead">🛠️ Dev tools <span>only you see these</span></p>
       <div class="row">
         <button type="button" id="copyGrader">Copy for grader check</button>
         <button type="button" id="copyAll">Copy full result</button>
       </div>
     </div>
-    <div class="keep">
+    <div class="keep sxh">
       <p class="keephead">Want a record of this?</p>
       <div class="row">
         <button type="button" id="saveNote">Save to Notes</button>
@@ -264,7 +270,7 @@
     </div>
   </section>
 
-  <details class="key" id="keyPanel">
+  <details class="key sxh" id="keyPanel">
     <summary>Unlock smarter prompts (free, 1 minute)</summary>
     <div class="keybody">
       <p>A key lets Gemini ask you follow-up questions first, so your prompt starts with the full picture. It's free and takes about a minute:</p>
@@ -294,7 +300,7 @@
     </div>
   </details>
 
-  <details class="key" id="moreOpts">
+  <details class="key sxh" id="moreOpts">
     <summary>More options</summary>
     <div class="morebody">
       <div class="how">
@@ -406,6 +412,8 @@
   <Guide />
   <KeyboardCoach />
   <NextDock />
+
+  {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
   <footer id="footer"><span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this phone only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this phone only.</span>{/if}{#if lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this phone only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this phone only. See, export, or forget it in Your core.</span>{/if}</footer>
 </div>
