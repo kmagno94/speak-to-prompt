@@ -2285,6 +2285,40 @@ await check('empty paste (AGT-237): a finished scam or letter starter with nothi
   expect((await box.inputValue('#thoughts')).includes('understanding a confusing letter') && !typed.errors.length && !box.errors.length, 'Put it in the box still works with nothing pasted');
 });
 
+await check('home screen app (AGT-7): Android and computers get a manifest Chrome can read, with this channel\'s name and icons; iPhones get the icon and name only; the Android app never says to open Safari', async () => {
+  const stg = process.env.APP_CHANNEL === 'staging', name = stg ? 'STP Staging' : 'Speak to Prompt', pre = stg ? 'staging' : 'live';
+  const android = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+  const head = (p) => p.evaluate(() => ({ manifest: document.querySelector('link[rel=manifest]')?.href || '', apple: document.querySelector('link[rel=apple-touch-icon]')?.href || '', fav: document.querySelector('link[rel=icon]')?.href || '', title: document.querySelector('meta[name=apple-mobile-web-app-title]')?.content, colors: document.querySelectorAll('meta[name=theme-color]').length }));
+  const size = (p, url) => p.evaluate((u) => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => res('missing ' + u); i.src = u; }), url);
+  for (const ua of [android, '']) {
+    const p = await page(ua ? { ua } : {}); await p.waitForSelector('#thoughts');
+    const h = await head(p);
+    expect(h.manifest.endsWith('/manifest.webmanifest') && h.title === name && h.colors === 2, 'head: ' + JSON.stringify(h));
+    expect(h.apple.endsWith(pre + '-apple-180.png') && await size(p, h.apple) === '180x180' && await size(p, h.fav) === '192x192', 'Apple icon and tab icon load');
+    const m = await p.evaluate(async (u) => (await fetch(u)).json(), h.manifest);
+    expect(m.name === name && m.short_name === name && m.start_url === './' && m.scope === './' && m.display === 'standalone' && !('share_target' in m), 'manifest: ' + JSON.stringify(m));
+    expect(m.icons.map((i) => i.sizes + (i.purpose || '')).join() === '192x192,512x512,512x512maskable', 'three icons');
+    for (const i of m.icons) expect(i.src.includes(pre + '-') && await size(p, new URL(i.src, h.manifest).href) === i.sizes, 'icon file: ' + i.src);
+    const cdp = await p.context().newCDPSession(p);
+    const read = await cdp.send('Page.getAppManifest');
+    expect(read.url === h.manifest && !read.errors.length, 'Chrome reads it with no errors: ' + JSON.stringify(read.errors));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+  const i = await page({ ua: iphone }); await i.waitForSelector('#thoughts');
+  const h = await head(i);
+  expect(!h.manifest && h.apple.endsWith(pre + '-apple-180.png') && h.title === name, 'iPhone: icon and name, no manifest: ' + JSON.stringify(h));
+  const installed = () => { const real = window.matchMedia.bind(window); window.matchMedia = (q) => /display-mode: standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : real(q); };
+  for (const [ua, safari] of [[android, false], [iphone, true]]) {
+    const p = await page({ ua }); await p.addInitScript(FAKE_SPEECH); await p.addInitScript(installed); await p.reload();
+    await p.click('#micBtn'); await p.evaluate(() => window.__err('not-allowed')); await p.waitForTimeout(300);
+    const said = await p.innerText('body');
+    expect(/works in Safari, not the Home Screen app/.test(said) === safari, ua.slice(13, 25) + ' blocked mic message, Safari line expected ' + safari);
+    if (!safari) expect(/mic is blocked for this page/.test(said), 'Android says how to allow the mic');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
 await check('lands on your prompt (AGT-239): a starter Build from either button, and a plain Build, leave Your prompt is ready on screen, with and without Reduce Motion', async () => {
   for (const reduced of [false, true]) {
     for (const [w, h] of [[390, 844], [360, 740]]) {
