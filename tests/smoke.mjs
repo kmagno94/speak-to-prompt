@@ -2253,18 +2253,18 @@ await check('practice starter: Practice a hard talk takes 2 taps, all 5 answers 
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
-await check('answer box hints: the starter and question boxes show their whole hint on a 320, 360, and 390 phone (polish 12/01)', async () => {
-  /* The real font (Atkinson Hyperlegible) is blocked in tests. The stand-in runs about 12% wider, so only the 320 phone gets a small allowance. */
+await check('answer box hints: the starter and question boxes show their whole hint on a 320, 360, and 390 phone, even before the web font loads (polish 12/01)', async () => {
+  /* The real font (Atkinson Hyperlegible) is blocked in tests, so this measures the Arial fallback a phone shows before the font loads. It must fit with no allowance. */
   const cut = (p, sel) => p.$eval(sel, (e) => { const s = getComputedStyle(e), c = document.createElement('canvas').getContext('2d'); c.font = s.font; const need = c.measureText(e.placeholder).width, room = e.offsetWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - 2; return { hint: e.placeholder, need: Math.ceil(need), room: Math.floor(room), font: s.fontSize }; });
-  const fits = (m, w, tight) => expect(m.hint && m.need <= m.room + (tight ? 16 : 0) && parseFloat(m.font) >= 16, w + ' hint fits at 16px or more: ' + JSON.stringify(m));
+  const fits = (m, w) => expect(m.hint && m.need <= m.room && parseFloat(m.font) >= 16, w + ' hint fits at 16px or more: ' + JSON.stringify(m));
   const p = await page({ intake: { title: 'Leak', need: 'N', category: 'Home', complexity: 'standard', questions: [{ question: 'Who is it for?', choices: ['Me', 'A friend'] }] }, write: 'P' });
   await p.click('#starterBtn'); await p.waitForSelector('#starterOwn:not([disabled])');
-  for (const w of [320, 360, 390]) { await p.setViewportSize({ width: w, height: 800 }); fits(await cut(p, '#starterOwn'), w, w === 320); }
+  for (const w of [320, 360, 390]) { await p.setViewportSize({ width: w, height: 800 }); fits(await cut(p, '#starterOwn'), w); }
   await p.click('#starter .cats button >> text=Practice a hard talk'); await p.waitForSelector('#starter .chips button >> text=My boss');
-  for (const w of [320, 360, 390]) { await p.setViewportSize({ width: w, height: 800 }); fits(await cut(p, '#starterOwn'), w, w === 320); }
+  for (const w of [320, 360, 390]) { await p.setViewportSize({ width: w, height: 800 }); fits(await cut(p, '#starterOwn'), w); }
   const q = await page({ intake: { title: 'Leak', need: 'N', category: 'Home', complexity: 'standard', questions: [{ question: 'Who is it for?', choices: ['Me', 'A friend'] }] }, write: 'P' });
   await withKey(q); await q.fill('#thoughts', 'help me ask my landlord to fix the leaking ceiling'); await q.click('#build'); await q.waitForSelector('#qaOwn:not([disabled])');
-  for (const w of [320, 360, 390]) { await q.setViewportSize({ width: w, height: 800 }); fits(await cut(q, '#qaOwn'), w, w === 320); }
+  for (const w of [320, 360, 390]) { await q.setViewportSize({ width: w, height: 800 }); fits(await cut(q, '#qaOwn'), w); }
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
