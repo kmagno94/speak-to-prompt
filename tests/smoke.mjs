@@ -7756,7 +7756,7 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
     await p.fill('#thoughts', 'help me write a birthday card for my sister'); await p.click('#build'); await done(p);
     expect(/birthday card/.test(await p.inputValue('#output')), 'a no key build lands a prompt');
     for (const sel of ['#output', '#nextDock']) expect(await vis(p, sel), 'after Build, shown: ' + sel);
-    for (const sel of ['.finish', '.keep', '#devRow']) expect(!(await vis(p, sel)), 'after Build, hidden: ' + sel);
+    for (const sel of ['.finish', '.keep', '#devRow', '#result .report', 'form .report']) expect(!(await vis(p, sel)), 'after Build, hidden: ' + sel);
     expect(await p.evaluate(() => parseFloat(getComputedStyle(document.getElementById('output')).fontSize) >= 20 && [...document.querySelectorAll('#nextDock button')].filter((b) => b.offsetParent).every((b) => b.getBoundingClientRect().height >= 44)), 'prompt text 20px and dock buttons tall');
     await p.reload(); await p.waitForSelector('#simpleExit');
     expect(await p.evaluate(() => sessionStorage.getItem('stp-simple') === '1' && !JSON.stringify({ ...localStorage }).includes('simple')), 'tab only flag');
