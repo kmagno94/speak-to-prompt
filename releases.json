@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.75",
+      "date": "2026-12-01",
+      "title": "Review fix for big and simple mode: the result card keeps its exact order on the normal page",
+      "items": [
+        "Behind the scenes fix for v2.1.74: big and simple mode now hides the Something went wrong? link and the How was the answer? chips by their own names instead of wrapping them, so on the normal page the result card is put together exactly like before (one full test caught the difference). Nothing looks different in either mode, and there is no extra AI use."
+      ],
+      "checks": [
+        {
+          "say": "On plain staging (no #simple) type: plan a trip to the lake, tap Build my prompt, then tap Copy prompt in the dock.",
+          "see": "Under the prompt you see Copy prompt + my note, then How was the answer? chips, then Something went wrong?, same as before. Then open staging/#simple and build again: none of those show, just the prompt and the big Copy dock."
+        }
+      ]
+    },
+    {
       "version": "2.1.74",
       "date": "2026-12-01",
       "title": "Big and simple mode: open the #simple link and the page shows just a big mic, a big box, a big Build button, and then your prompt with Copy",

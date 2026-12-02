@@ -190,7 +190,7 @@
     <p id="stayTip" class="staytip" role="note" hidden><span aria-hidden="true">✋</span> <b>Stay on this page until it's done.</b> Refreshing or leaving stops your prompt.</p>
     <p id="buildStatus" class="buildstatus" role="status"></p>
     <p id="wakeTip" class="hint" hidden>Keep this tab open while it works, so your phone doesn't lock and pause it.</p>
-    <div class="sx"><ReportIssue place="front" /></div>
+    <ReportIssue place="front" />
   </form>
 
   <section class="card" id="qa" hidden>
@@ -249,10 +249,10 @@
     </div>
     <p id="status" class="status openstatus" role="status"></p>
     <!-- Answer was off? (AGT-62): shows after a copy or Open in. -->
-    <div class="sx"><FixChips /></div>
+    <FixChips />
     <!-- The prompt finished before the offer was answered: it waits here, under the result (#50). -->
     <ContextNudge place="done" />
-    <div class="sx"><ReportIssue /></div>
+    <ReportIssue />
     <div class="sx"><MemorySuggest /></div>
     <div class="devrow sxh" id="devRow" hidden={!core.dev}>
       <p class="devhead">🛠️ Dev tools <span>only you see these</span></p>
