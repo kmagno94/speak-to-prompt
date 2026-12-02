@@ -611,3 +611,8 @@ html.simple #qa input, html.simple #qa textarea { font-size: 20px; }
 html.simple #simpleExit { align-self: center; min-height: 44px; margin: 8px 0 24px; }
 /* The answer buttons scroll to just above the dock, never underneath it (polish 12/02). */
 body.dock-on #qaList > :last-child { scroll-margin-bottom: calc(var(--dock-lift) + 8px); }
+/* While the Your answer box follows the questions, leave room for it above the dock too, and give the
+   answer buttons a full 44px tap height (polish 12/02 pm). */
+body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-bottom: calc(var(--dock-lift) + 8px + 58px); }
+html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-bottom: calc(var(--dock-lift) + 8px + 72px); }
+#qaList .chips button { min-height: 44px; }

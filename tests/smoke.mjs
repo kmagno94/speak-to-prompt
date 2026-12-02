@@ -8039,6 +8039,27 @@ await check('group chat: WhatsApp exports are read, lists and forms stay quiet, 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('answer box: when a question lands, the Your answer box and the answer buttons sit above the dock, 44px tall (polish 12/02 pm)', async () => {
+  const intake = { title: 'T', need: 'N', category: 'Messages', complexity: 'standard', questions: [
+    { question: 'What tone should it have?', choices: ['Warm and friendly', 'Short and formal'] }, { question: 'How long?', choices: ['A few lines'] }] };
+  for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 1280, height: 800 }]) {
+    const p = await page({ intake }); await p.setViewportSize(size);
+    await withKey(p); await p.fill('#thoughts', 'thank you note to my soccer coach'); await p.click('#build');
+    for (const q of ['What tone should it have?', 'How long?']) {
+      await p.waitForSelector(`#qaList .msg.ai >> text=${q}`); await p.waitForSelector('#qaList .chips');
+      await p.waitForFunction(() => {
+        const top = Math.min(innerHeight, ...[...document.querySelectorAll('.dock')].map((d) => d.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.top));
+        const all = [document.getElementById('qaOwn'), ...document.querySelectorAll('#qaList .chips button')].map((el) => el.getBoundingClientRect());
+        return all.every((r) => r.top >= 0 && r.bottom <= top + 1);
+      }, null, { timeout: 4000 }).catch(() => { throw new Error(size.width + 'px: answer box or buttons are under the dock on "' + q + '"'); });
+      const small = await p.$$eval('#qaList .chips button', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+      expect(!small, size.width + 'px: ' + small + ' answer buttons under 44px');
+      await p.click('#qaList .chips button >> nth=0');
+    }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));
