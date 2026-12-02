@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.76",
+      "date": "2026-12-02",
+      "title": "Big and simple mode for everyone: try it with a preview, keep it on for this phone, or send the link to someone",
+      "items": [
+        "Big and simple mode is no longer link only (Test lab 12/1: can this option be available for every user if they choose, and give them a preview). A new 🔍 Big and simple mode link sits under the box next to First time? Start here, and opens a card at the top of More options with a small drawing of what it looks like.",
+        "👀 Preview it turns big mode on right away with a bar on top: Keep it on or Go back. Go back returns to the card with nothing saved. Keep it on remembers one on or off flag on this phone (never any words), so big mode opens on every visit until Exit big mode at the bottom turns it off.",
+        "🔗 Copy link to share copies the #simple link, ready to text to a cousin or a parent. Opening that link shows the same bar (Keep it on or Not now), so they can keep it too. The normal page looks the same as before, and there is no extra AI use."
+      ],
+      "checks": [
+        {
+          "say": "On plain staging (no #simple), tap 🔍 Big and simple mode under the box, look at the card, then tap 👀 Preview it. Tap Go back. Then tap Preview it again and tap Keep it on, then OK.",
+          "see": "The card shows a small drawing (title, red Talk it out, lined box, Build button). Preview it shows big mode with a bar on top: This is big and simple mode. Like it?, Keep it on and Go back. Go back lands on the card again. Keep it on says Saved, and OK leaves big mode with no bar."
+        },
+        {
+          "say": "After Keep it on, close the tab and open plain staging again. Tap Exit big mode at the bottom, then reload.",
+          "see": "It opens straight into big and simple mode with no bar. After Exit big mode the normal page is back, and it stays normal after the reload."
+        },
+        {
+          "say": "On plain staging open More options and tap 🔗 Copy link to share. Paste it into Notes, then open #simple in a new tab.",
+          "see": "It says Copied, and the pasted link ends in /staging/#simple. The #simple tab shows a bar: Big and simple mode is on for this tab, with Keep it on and Not now. Not now hides the bar and big mode stays for that tab."
+        }
+      ]
+    },
+    {
       "version": "2.1.75",
       "date": "2026-12-01",
       "title": "Review fix for big and simple mode: the result card keeps its exact order on the normal page",

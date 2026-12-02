@@ -46,7 +46,9 @@
   import ContextNudge from './ContextNudge.svelte';
   import SaveContext from './SaveContext.svelte';
   import { ui } from './lib/ui.svelte.js';
-  import { fromHash, exitSimple } from './lib/simple.js';
+  import { fromHash, exitSimple, isKept } from './lib/simple.js';
+  import SimplePick from './SimplePick.svelte';
+  import SimpleBar from './SimpleBar.svelte';
   import HearSpeed from './HearSpeed.svelte';
   import KeyNudge from './KeyNudge.svelte';
   import KeyCatcher from './KeyCatcher.svelte';
@@ -73,9 +75,15 @@
     memo.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   /* The page markup renders once; app.js wires up the behavior after it mounts. */
-  /* Big and simple mode (AGT-36): #simple, or this tab already chose it. */
-  const syncSimple = () => { ui.simple = fromHash() || ui.simple && document.documentElement.classList.contains('simple'); };
-  function leaveSimple() { exitSimple(); ui.simple = false; }
+  /* Big and simple mode (AGT-36): #simple, this tab already chose it, or Keep it on (v2.1.76, this phone). */
+  const syncSimple = () => { ui.simple = fromHash() || ui.simple && document.documentElement.classList.contains('simple'); ui.simpleKept = ui.simple && isKept(); };
+  function leaveSimple() { exitSimple(); ui.simple = false; ui.simpleKept = false; ui.simplePreview = false; }
+  /* v2.1.76: the first screen's door to big mode opens More options at its card (Preview it, Copy link). */
+  function simpleDoor() {
+    const more = document.getElementById('moreOpts'), card = document.getElementById('simplePick');
+    more.open = true;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
   onMount(() => {
     syncSimple();
     startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
@@ -93,6 +101,7 @@
 </script>
 
 <div class="wrap">
+  <SimpleBar />
   <InAppCard />
   <header>
     <div class="toprow">
@@ -176,6 +185,7 @@
     <div class="helpers sxh">
       <AskDoor />
       <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button>
+      <button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
@@ -305,6 +315,7 @@
   <details class="key sxh" id="moreOpts">
     <summary>More options</summary>
     <div class="morebody">
+      <SimplePick />
       <div class="how">
         <p class="sub">How it works</p>
         <ol>

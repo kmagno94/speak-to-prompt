@@ -7778,6 +7778,61 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
   await k.context().close();
 });
 
+await check('big and simple mode for everyone (v2.1.76): a first screen link and a More options card with a drawing, Preview it with Keep it on or Go back, Keep it on lasts on this phone until Exit, and Copy link to share', async () => {
+  const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
+  const big = (p) => p.evaluate(() => document.documentElement.classList.contains('simple'));
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 360, height: 740 });
+  /* the first screen door opens More options at the card */
+  expect(await vis(p, '#simpleDoor'), 'the first screen shows the Big and simple mode link');
+  await p.click('#simpleDoor');
+  expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'More options opens');
+  for (const sel of ['#simplePick .simprev', '#simplePreviewBtn', '#simpleLinkBtn']) expect(await vis(p, sel), 'card shows ' + sel);
+  /* Preview it, then Go back: nothing kept, back at the card */
+  await p.click('#simplePreviewBtn');
+  expect(await big(p) && await vis(p, '#simpleBar') && await vis(p, '#simpleKeep') && await vis(p, '#simpleBack') && await vis(p, '#simpleExit'), 'preview turns big mode on with Keep it on and Go back');
+  expect(/Like it\?/.test(await p.textContent('#simpleBar')), 'the bar says it is a preview');
+  for (const sel of ['.lede', '#moreOpts', '.helpers']) expect(!(await vis(p, sel)), 'preview hides ' + sel);
+  expect(await p.evaluate(() => document.getElementById('simpleKeep').getBoundingClientRect().height >= 56 && document.documentElement.scrollWidth <= innerWidth), 'big bar buttons, no sideways scroll');
+  await p.click('#simpleBack');
+  expect(!(await big(p)) && !(await p.$('#simpleBar')), 'Go back leaves big mode');
+  await p.waitForTimeout(100);
+  expect(await p.evaluate(() => document.getElementById('moreOpts').open) && await vis(p, '#simplePick'), 'Go back lands on the card in More options');
+  expect(await p.evaluate(() => localStorage.getItem('stp-simple-keep') === null && sessionStorage.getItem('stp-simple') === null), 'Go back keeps nothing');
+  /* Preview it, then Keep it on */
+  await p.click('#simplePreviewBtn'); await p.click('#simpleKeep');
+  expect(await p.evaluate(() => localStorage.getItem('stp-simple-keep') === '1'), 'Keep it on saves one flag on this phone');
+  expect(/every time on this phone/.test(await p.textContent('#simpleBar')), 'a short Saved note');
+  await p.click('#simpleOk');
+  expect(!(await p.$('#simpleBar')) && await big(p), 'OK leaves big mode on with no bar');
+  expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /lake|trip/.test(v))), 'no words saved');
+  /* a new tab on the same phone opens in big mode, with no bar */
+  const q = await p.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message));
+  await q.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await q.goto(BASE); await q.waitForSelector('#simpleExit');
+  expect(await big(q) && !(await q.$('#simpleBar')) && !(await vis(q, '.lede')), 'kept: a new visit opens big and simple');
+  await q.click('#simpleExit');
+  expect(!(await big(q)) && await vis(q, '.lede') && await q.evaluate(() => localStorage.getItem('stp-simple-keep') === null), 'Exit big mode turns it off on this phone');
+  await q.reload(); await q.waitForSelector('#build');
+  expect(!(await big(q)) && !(await q.$('#simpleExit')), 'after Exit, a reload is the normal page');
+  expect(!q.errors.length, 'page errors (new tab): ' + q.errors.join('; '));
+  /* Copy link to share */
+  await q.click('#moreOpts summary'); await q.click('#simpleLinkBtn');
+  await q.waitForSelector('#simpleLinkMsg');
+  const clip = await q.evaluate(() => navigator.clipboard.readText());
+  expect(/#simple$/.test(clip) && !/lake|trip/.test(clip), 'the shared link ends with #simple: ' + clip);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+  /* the #simple link: Keep it on or Not now, and Not now keeps nothing */
+  const l = await page({ calm: true, hash: '#simple' });
+  await l.waitForSelector('#simpleBar');
+  expect(/for this tab/.test(await l.textContent('#simpleBar')) && await vis(l, '#simpleNotNow') && !(await l.$('#simpleBack')), 'link: Keep it on or Not now');
+  await l.click('#simpleNotNow');
+  expect(!(await l.$('#simpleBar')) && await big(l) && await l.evaluate(() => localStorage.getItem('stp-simple-keep') === null), 'Not now: big mode stays for this tab, nothing kept');
+  expect(!l.errors.length, 'page errors: ' + l.errors.join('; '));
+  await l.context().close();
+});
+
 await check('lighter first load: the Ideas tab code is fetched only once Show my Ideas tab is on (polish)', async () => {
   const p = await page();
   const got = [];

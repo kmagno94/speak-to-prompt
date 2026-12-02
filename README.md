@@ -28,6 +28,10 @@ Most people who try ChatGPT, Claude, or Gemini get mediocre answers because they
 
 The smoke tests written before R4 start with Options open (the test-only `window.__openRows` hook, set in `page()`); `page({ calm: true })` keeps it closed, the way a real visitor sees it.
 
+### Big and simple mode (v2.1.74, for everyone since v2.1.76)
+
+Bigger words and buttons (24px box, 64px Build, mic and Copy, 20px prompt), and only the title, Talk it out, Paste, the box, Build, any questions, the prompt and the Copy dock. Ways in: the **🔍 Big and simple mode** link under the box (next to First time? Start here) opens a card at the top of **More options** with a small drawing of it. **👀 Preview it** turns it on for this tab with a bar on top: **Keep it on** or **Go back** (back to the card, nothing saved). The `#simple` link does the same for this tab, with **Keep it on** or **Not now**; **🔗 Copy link to share** on the card copies it, to text to a cousin or a parent. Keep it on saves one flag on this phone (`stp-simple-keep`), so it opens every visit; the tab flag is `stp-simple` (sessionStorage). **Exit big mode** at the bottom clears both. Never any words. `app/lib/simple.js`, `app/SimplePick.svelte`, `app/SimpleBar.svelte`; app.css hides the `.sx` / `.sxh` parts under `html.simple`.
+
 ### With or without a key
 
 | | Quick version | With a free Gemini key |
