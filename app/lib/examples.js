@@ -53,6 +53,17 @@ export const EXAMPLES = [
   }
 ];
 
+/* The "See what a key adds" sample (AGT-63): one made up story, played by SampleRun.svelte on the
+   no key quick result. All of it lives on the page: no AI call, nothing saved. */
+export const SAMPLE = {
+  note: 'need to ask my boss for saturdays off bc of a class, dont want her to think im slacking',
+  asks: [
+    { q: 'How long does the class run?', chips: ['A few weeks', 'All semester', 'Not sure'], pick: 'All semester' },
+    { q: 'What can you offer instead?', chips: ['Cover Sundays', 'Close on weeknights', 'Nothing yet'], pick: 'Cover Sundays' }
+  ],
+  prompt: 'Help me write a short, friendly message to my boss asking to have Saturdays off for the whole semester because I have a class. I can cover Sundays instead. I do not want her to think I am slacking, so show that I still care about the job. Give me a version to text and a version to say in person.'
+};
+
 export function pick(not) {
   const pool = EXAMPLES.filter((e) => e !== not);
   return pool[Math.floor(Math.random() * pool.length)];

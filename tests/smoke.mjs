@@ -305,6 +305,51 @@ await check('key nudge: Quick mode line and result card point to the key panel, 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('see what a key adds (AGT-63): the no key quick result plays a sample (note, two questions, sharper prompt), nothing is sent, Get my free key opens the panel, and a key, a rebuild, or big mode puts it away', async () => {
+  const p = await page({ hooks: { __sampleMs: 60 } });
+  expect(!(await p.$('#sampleGo')), 'nothing before a result');
+  await p.fill('#thoughts', 'help me figure out what to cook this week, i am tired of pasta'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#sampleGo', { timeout: 5000 });
+  expect(!(await p.$('#sampleRun')) && /See what a key adds \(20 sec\)/.test(await p.textContent('#sampleGo')), 'closed until tapped');
+  const out = await p.inputValue('#output');
+  const kept = await p.evaluate(() => JSON.stringify(Object.keys(localStorage).sort()));
+  await p.click('#sampleGo');
+  await p.waitForSelector('#sampleKey', { timeout: 5000 });
+  expect(await p.$$eval('#sampleRun [data-step]', (l) => l.map((e) => e.dataset.step).join('')) === '12345', 'all five steps in order');
+  expect(await p.$$eval('#sampleRun li.on', (l) => l.map((e) => e.firstChild.textContent.trim()).join('|')) === 'All semester|Cover Sundays', 'one chip lights up per question');
+  const text = await p.textContent('#sampleRun');
+  expect(/Sample, not your words/.test(text) && /The messy note/.test(text) && /The prompt it writes/.test(text) && !(await p.$('#sampleSkip')), 'labelled as a sample, Skip gone at the end');
+  await p.click('#sampleAgain'); await p.waitForSelector('#sampleKey', { timeout: 5000 });
+  expect(p.calls.length === 0 && await p.inputValue('#output') === out && await p.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())) === kept, 'no Gemini call, your prompt unchanged, nothing new saved');
+  await p.setViewportSize({ width: 360, height: 740 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at 360');
+  await p.click('#sampleGo'); await p.waitForSelector('#sampleRun', { state: 'detached', timeout: 5000 });
+  await p.click('#sampleGo'); await p.waitForSelector('#sampleRun');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#sampleRun', { state: 'detached', timeout: 5000 });
+  await p.click('#sampleGo'); await p.waitForSelector('#sampleKey', { timeout: 5000 });
+  await p.click('#sampleKey');
+  await p.waitForFunction(() => document.getElementById('keyPanel').open, null, { timeout: 3000 });
+  await p.fill('#gkey', 'FAKE');
+  await p.waitForFunction(() => !document.getElementById('sampleGo') && !document.getElementById('sampleRun'), null, { timeout: 3000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+
+  /* Skip jumps to the end; Reduce Motion shows every step at once */
+  const s = await page({ hooks: { __sampleMs: 600000 } });
+  await s.fill('#thoughts', 'help me plan a 5k'); await s.click('#build'); await done(s);
+  await s.click('#sampleGo'); await s.click('#sampleSkip'); await s.waitForSelector('#sampleKey', { timeout: 3000 });
+  expect(await s.$$eval('#sampleRun [data-step]', (l) => l.length) === 5, 'Skip shows everything');
+  const r = await page({ reduced: true });
+  await r.fill('#thoughts', 'help me plan a 5k'); await r.click('#build'); await done(r);
+  await r.click('#sampleGo'); await r.waitForSelector('#sampleKey', { timeout: 2000 });
+
+  /* big and simple mode keeps it out of the way */
+  const b = await page({ hash: '#simple' });
+  await b.fill('#thoughts', 'help me plan a 5k'); await b.click('#build'); await done(b); await b.waitForTimeout(300);
+  expect(!(await b.isVisible('#sampleGo')), 'hidden in big mode');
+  expect(!s.errors.length && !r.errors.length && !b.errors.length, 'page errors: ' + [...s.errors, ...r.errors, ...b.errors].join('; '));
+});
+
 /* Talk here (AGT-2): a fake webkitSpeechRecognition stands in for the browser's speech engine. */
 const FAKE_SPEECH = () => {
   window.__recs = [];
