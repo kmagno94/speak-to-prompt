@@ -4593,7 +4593,7 @@ await check('ask me: if the question call fails the phone asks its own questions
   expect(/Tip: It could say how-to steps\.$/.test((await p.textContent('#qualityCheck .tip')).trim()) && /One quick question/.test(await p.textContent('#guideHint')), 'one weak spot, one question');
   await p.click('#guideBtn');
   await p.waitForSelector('#qaList .q >> text=Do you want how-to steps?');
-  expect((await p.$$('#qaList .chips button:not(.skip)')).length === 3, 'the phone question comes with answers to tap');
+  expect((await p.$$('#qaList .chips button:not(.skip):not(.pick)')).length === 3, 'the phone question comes with answers to tap (plus You pick and Skip)');
   await p.click('#roundBackAsk');
   expect(await p.isVisible('#result') && await p.isHidden('#qa') && await p.inputValue('#output') === 'First prompt' && await p.isVisible('#guideBtn'), 'Back brings round 1 back as it was');
   expect(await p.inputValue('#thoughts') === RAW_BAKE, 'your words stay in the box');
