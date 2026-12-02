@@ -6,6 +6,9 @@ import { ms } from './motion.js';
 
 let nextId = 1;
 export const GOAL_MAX = 200;
+/* You pick (AGT-101): the answer when the person hands a question to their AI. It travels like a
+   typed answer; the phone skips it where it would be mistaken for a fact about them. */
+export const HANDOFF = 'You pick: choose what makes sense here and tell me what you chose';
 
 class ChatSession {
   title = $state('');
@@ -79,6 +82,15 @@ class ChatSession {
     this.answers[this.current] = '';
     this.tapped[this.current] = false;
     this.#say('me', 'Skip', this.current);
+    this.#ask(this.#nextOpen());
+  }
+
+  /* You pick (AGT-101): not a skip, the prompt asks the AI to choose and say what it chose. */
+  handOff() {
+    if (this.typing || this.current < 0 || this.done) return;
+    this.answers[this.current] = HANDOFF;
+    this.tapped[this.current] = false;
+    this.#say('me', 'You pick', this.current);
     this.#ask(this.#nextOpen());
   }
 

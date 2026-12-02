@@ -1825,6 +1825,88 @@ await check('chat questions: tap, type, skip, edit an answer, live summary, all 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('chat questions: You pick hands a choice to the AI, shows in the summary, reaches the writer, and costs no extra call (AGT-101)', async () => {
+  const LINE = 'You pick: choose what makes sense here and tell me what you chose';
+  const intake = { title: 'Coach Thank You', need: 'N', category: 'Messages', complexity: 'standard', questions: [
+    { question: 'What tone?', choices: ['Friendly', 'Formal'] }, { question: 'How long?', choices: ['Short'] }] };
+  /* The writer ignores the hand-off on purpose: it must not look like a dropped detail and trigger Auto-Repair. */
+  const p = await page({ intake, write: 'Write a thank you note to my soccer coach now that the season ended.' });
+  await withKey(p); await p.fill('#thoughts', 'thank you note to my soccer coach, season ended'); await p.click('#build');
+  await p.waitForSelector('#qaList .chips .pick');
+  const chips = await p.$$eval('#qaList .chips button', l => l.map(b => b.textContent.trim()));
+  expect(chips.join('|') === 'Friendly|Formal|🤷 You pick|Skip', 'You pick sits between the choices and Skip: ' + chips.join('|'));
+  await p.click('#qaList .chips .pick');
+  await p.waitForSelector('#qaList .msg.ai >> text=How long?');
+  expect((await p.textContent('#qaList .msg.me .mine')).trim() === 'You pick', 'the bubble just says You pick');
+  expect(await p.$$eval('#qaList .chips .pick', l => l.length) === 1, 'every question has You pick');
+  await p.click('#qaList .chips .skip');
+  await p.waitForSelector('#qaList .msg.ai >> text=everything I need');
+  expect((await p.textContent('.brief li b')) === 'You pick (your AI chooses)', 'summary label');
+  expect(await p.$$eval('.brief li em.tapped', l => l.length) === 0, 'not marked as a suggested answer');
+  await p.click('.brief li button');
+  await p.waitForSelector('#qaList .msg.ai >> text=let\'s change that');
+  expect(await p.inputValue('#qaOwn') === '', 'changing a You pick leaves the box empty');
+  await p.click('#qaList .chips .pick');
+  await p.waitForSelector('#qaGo'); await p.click('#qaGo'); await done(p);
+  const write = p.calls.filter(c => !c.intake);
+  expect(write.length === 1 && write[0].text.includes('Q: What tone?\nA: ' + LINE) && !write[0].text.includes(LINE + ' (tapped'), 'writer gets the hand-off as the person\'s own words: ' + write[0].text.slice(-200));
+  expect(!p.repairs.length && !p.fixes.length, 'an ignored hand-off costs no repair call: ' + p.repairs.length + '/' + p.fixes.length);
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+  const xs = await p.textContent('#xraySummary');
+  expect(!/isn't in it|aren't in it/.test(xs) && !(await p.locator('#xray .kchip.dropped').count()), 'X-ray never calls the You pick line something you said that went missing: ' + xs);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+
+  const q = await page({ intake: { ...intake, questions: [{ question: 'What tone should the note have?', choices: ['Warm and friendly', 'Short and formal', 'A little funny'] }] } });
+  await q.setViewportSize({ width: 320, height: 640 });
+  await withKey(q); await q.fill('#thoughts', 'thank you note to my soccer coach'); await q.click('#build');
+  await q.waitForSelector('#qaList .chips .pick');
+  await q.evaluate(() => document.documentElement.classList.add('simple'));   /* the #simple look; its key panel is hidden, so the class goes on here */
+  expect(await q.evaluate(() => document.documentElement.classList.contains('simple') && document.documentElement.scrollWidth <= 320), 'big mode at 320: no sideways scroll');
+  const h = await q.$eval('#qaList .chips .pick', b => b.getBoundingClientRect().height);
+  expect(h >= 56, 'big mode makes You pick big too: ' + h);
+  expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+});
+
+await check('chat questions: a double tap on You pick or Skip answers once and never reopens the question (review 12/02)', async () => {
+  const intake = { title: 'Coach Thank You', need: 'N', category: 'Messages', complexity: 'standard', questions: [
+    { question: 'What tone should it have?', choices: ['Warm and friendly', 'Short and formal', 'A little funny'] }, { question: 'How long?', choices: ['A few lines'] }, { question: 'Anything specific?', choices: ['The big win'] }] };
+  const p = await page({ intake });
+  await p.setViewportSize({ width: 1280, height: 800 });   /* the new bubble lands right under the You pick chip here */
+  await withKey(p); await p.fill('#thoughts', 'thank you note to my soccer coach'); await p.click('#build');
+  await p.waitForSelector('#qaList .chips .pick');
+  await p.dblclick('#qaList .chips .pick');
+  await p.waitForSelector('#qaList .msg.ai >> text=How long?');
+  await p.dblclick('#qaList .chips .skip');
+  await p.waitForSelector('#qaList .msg.ai >> text=Anything specific?');
+  await p.waitForTimeout(600);
+  const thread = await p.textContent('#qaList');
+  expect(!/let's change that/.test(thread), 'a double tap reopened a question: ' + thread.slice(-200));
+  expect((await p.$$eval('#qaList .msg.me .mine', l => l.map(b => b.textContent.trim()))).join('|') === 'You pick|Skip', 'one answer per double tap');
+  await p.click('#qaList .msg.me .mine >> nth=0');
+  await p.waitForSelector('#qaList .msg.ai >> text=let\'s change that');   /* a real tap on an earlier answer still changes it */
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('chat questions: the answer buttons scroll to above the dock, never underneath it (polish 12/02)', async () => {
+  const intake = { title: 'Coach Thank You', need: 'Write a thank you note', category: 'Messages', complexity: 'standard', questions: [
+    { question: 'What tone should it have?', choices: ['Warm and friendly', 'Short and formal', 'A little funny'] }, { question: 'How long?', choices: ['A few lines', 'Half a page', 'One page'] }] };
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    const p = await page({ intake });
+    await p.setViewportSize({ width, height });
+    await withKey(p); await p.fill('#thoughts', 'thank you note to my soccer coach'); await p.click('#build');
+    for (const q of ['What tone', 'How long']) {
+      await p.waitForSelector('#qaList .msg.ai >> text=' + q);
+      await p.waitForFunction(() => { const d = document.querySelector('.dock'), c = [...document.querySelectorAll('#qaList .chips button')];
+        if (!d || !c.length || getComputedStyle(d).visibility === 'hidden') return false;
+        const top = d.getBoundingClientRect().top;
+        return c.every((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= top; }); }, null, { timeout: 8000 })
+        .catch(() => { throw new Error('answer buttons under the dock at ' + width + 'x' + height + ' on ' + q); });
+      await p.click('#qaList .chips .pick');
+    }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
 await check('chat questions: Clarity mirror shows Your goal with Edit, and the goal reaches the writer, edited or kept (AGT-13, v2.1.29)', async () => {
   const GOAL = 'Plan a trip to Japan for 2 under $3,000';
   const intake = { title: 'Japan Trip', need: GOAL, category: 'Travel', complexity: 'standard', questions: [{ question: 'How long?', choices: ['5 days', '10 days'] }] };

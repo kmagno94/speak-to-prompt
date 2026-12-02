@@ -1,7 +1,7 @@
 <script>
   import { fly } from 'svelte/transition';
   import { flip } from 'svelte/animate';
-  import { chat, GOAL_MAX } from './lib/chat.svelte.js';
+  import { chat, GOAL_MAX, HANDOFF } from './lib/chat.svelte.js';
   import { ms } from './lib/motion.js';
 
   let draft = $state('');
@@ -48,8 +48,9 @@
 
 {#snippet bubble(m)}
   {#if m.from === 'me'}
+    <!-- The new bubble lands where the chip was, so the second tap of a double tap is ignored while the next question types. -->
     <button type="button" class="mine" class:skipped={m.text === 'Skip'} disabled={chat.busy}
-            onclick={() => change(m.q)} aria-label="Your answer: {m.text}. Tap to change it">{m.text}</button>
+            onclick={() => { if (!chat.typing) change(m.q); }} aria-label="Your answer: {m.text}. Tap to change it">{m.text}</button>
   {:else}
     <p class:q={m.kind === 'q'} class:help={m.kind === 'help'}>{m.text}</p>
   {/if}
@@ -98,6 +99,8 @@
       {#each chat.questions[chat.current].choices as c}
         <button type="button" disabled={chat.busy} onclick={() => chat.reply(c, true)}>{c}</button>
       {/each}
+      <button type="button" class="pick" disabled={chat.busy} onclick={() => chat.handOff()}
+              aria-label="You pick: let your AI choose this one">🤷 You pick</button>
       <button type="button" class="skip" disabled={chat.busy} onclick={() => chat.skip()}>Skip</button>
     </div>
   {/if}
@@ -118,7 +121,7 @@
       {#each chat.brief as a (a.i)}
         <li animate:flip={{ duration: ms(250) }}>
           <button type="button" disabled={chat.busy} onclick={() => change(a.i)}>
-            <span>{a.question}{#if a.tapped}<em class="tapped"> (suggested, tap to say it your way)</em>{/if}</span><b>{a.answer}</b>
+            <span>{a.question}{#if a.tapped}<em class="tapped"> (suggested, tap to say it your way)</em>{/if}</span><b>{a.answer === HANDOFF ? 'You pick (your AI chooses)' : a.answer}</b>
           </button>
         </li>
       {/each}
