@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.74",
+      "date": "2026-12-01",
+      "title": "Big and simple mode: open the #simple link and the page shows just a big mic, a big box, a big Build button, and then your prompt with Copy",
+      "items": [
+        "Opening the app with #simple at the end of the link (for example staging/#simple) turns on big and simple mode for that tab. You only see the title, Talk it out, Paste, the words box, Build my prompt, any questions, your prompt and the Copy dock. Text and buttons are much bigger (24px words, 64px tall Build and Copy buttons, 20px prompt), and the extra cards, sliders, ideas and tips are tucked away. A reload in the same tab keeps it, nothing but an on or off flag is stored, and Exit big mode at the bottom brings the normal page back. The normal link looks exactly like before, with or without a key, and there is no extra AI use.",
+        "The first load is lighter: the Ideas tab code now only downloads once you turn on Show my Ideas tab in More options, so the main script is about 64 kB smaller (about 22 kB less to download) for everyone who doesn't use it."
+      ],
+      "checks": [
+        {
+          "say": "On your phone open staging/#simple. Tap Talk it out (or type): my grandson says i can ask the computer to help me write a birthday card for my sister, she likes gardening. Then tap Build my prompt.",
+          "see": "Only the title, Talk it out, Paste, a big lined box with its hint, and a big Build my prompt button show before you build. After, you see Your prompt is ready, the prompt in big text, and the big Copy prompt dock, with no extra cards. Exit big mode at the bottom puts everything back."
+        },
+        {
+          "say": "Open plain staging (no #simple) in a new tab. Open More options and turn on Show my Ideas tab.",
+          "see": "The page looks the same as before. The Ideas tab shows up a moment after you turn it on and works like always."
+        }
+      ]
+    },
+    {
       "version": "2.1.73",
       "date": "2026-12-01",
       "title": "Practice a hard talk: two taps, and any AI plays the other person one reply at a time, then coaches you on what to say",

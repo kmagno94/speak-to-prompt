@@ -941,7 +941,8 @@ export function startApp() {
     if (!ideasEl) return;
     /* Start here (StartHere.svelte) shows first; the ideas come in when it ends. */
     /* Talk it out (MicButton.svelte) sets data-listening, so the ideas stay away while the mic is on. */
-    if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active) { ideasHide(); return; }
+    /* Big and simple mode (AGT-36) has no idea strip, so the box keeps its own hint there. */
+    if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active || document.documentElement.classList.contains("simple")) { ideasHide(); return; }
     var wasGone = ideasEl.classList.contains("gone");
     ideasEl.classList.remove("gone");
     ideasBtnSync();
