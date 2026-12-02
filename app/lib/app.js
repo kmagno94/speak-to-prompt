@@ -45,6 +45,8 @@ export function startApp() {
     return core.background ? a.concat([{ question: "My standing context (my core)", answer: core.background }]) : a;
   }
   function picks(ans) { return (ans || []).filter(function (a) { return a.answer === HANDOFF; }).length; }
+  /* You pick answers are the app's words, not yours: the X-ray and the dropped-detail check skip them. */
+  function ownAnswers(ans) { return (ans || []).filter(function (a) { return a.answer !== HANDOFF; }); }
   function sessionKnown() { return (session && session.known) || ""; }
   /* Ideas tab signals: names and fixed notes only, never the user's words (lib/ideas.svelte.js). */
   function signal(name, note) { try { window.dispatchEvent(new CustomEvent("stp-signal", { detail: { s: name, note: note || "" } })); } catch (e) {} }
@@ -448,7 +450,7 @@ export function startApp() {
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
     if (typeof resetKeep === "function") resetKeep();
     report.reset();
-    xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(session.answers) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
+    xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(ownAnswers(session.answers)) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
     setCategoryLine();
     setReady(true);
     output.value = text;
@@ -556,7 +558,7 @@ export function startApp() {
     if (ans.length) { out.push("", "MY ANSWERS"); ans.forEach(function (a) { out.push("Q: " + a.question, "A: " + a.answer + (a.tapped ? " (tapped)" : "")); }); }
     var shown = ["madeBy", "chatName", "categoryLine", "repairNote", "numWarn", "gradeNote"].map(function (id) { var el = document.getElementById(id); return el && !el.hidden ? el.textContent.trim() : ""; }).filter(Boolean);
     if (shown.length) out.push("", "ON SCREEN", shown.join("\n"));
-    var x = analyze(output.value, raw, ans, extraBlock(), sessionKnown());
+    var x = analyze(output.value, raw, ownAnswers(ans), extraBlock(), sessionKnown());
     out.push("", "X-RAY", x.pct + "% your words, " + x.added + " parts added to help");
     x.sources.filter(function (z) { return !z.used; }).forEach(function (z) { out.push("Not in the prompt: " + z.text); });
     var stray = [].concat.apply([], x.segments.map(function (g) { return g.stray; }));
@@ -700,7 +702,7 @@ export function startApp() {
       output.value = u.result.output;
       setReady(true);
       restoreResult(u.result.dom);
-      xray.set({ prompt: output.value, raw: session.raw, answers: withMem(session.answers), core: extraBlock(), known: sessionKnown() });
+      xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
       ui.grade = u.result.grade;
       ui.round = u.result.round;
       rounds = u.result.rounds || [];
@@ -2881,7 +2883,7 @@ export function startApp() {
     if (!session) return;
     session.basePrompt = text;
     output.value = extras(text);
-    xray.set({ prompt: output.value, raw: session.raw, answers: withMem(session.answers), core: extraBlock(), known: sessionKnown() });
+    xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
     showNumberCheck(text);
   }
   function gapAdd(row) {
@@ -3577,7 +3579,7 @@ export function startApp() {
     restoreResult(r.dom);
     if (typeof resetKeep === "function") resetKeep();
     setReady(true);
-    xray.set({ prompt: output.value, raw: session.raw, answers: withMem(session.answers), core: extraBlock(), known: sessionKnown() });
+    xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
     ui.grade = r.grade;
     qa.hidden = true;
     result.hidden = false;
@@ -3938,7 +3940,7 @@ export function startApp() {
           session.basePrompt = fixed;
           if (!session.cooking) {   /* while cooking, the reveal shows the fixed version */
             output.value = extras(fixed);
-            xray.set({ prompt: output.value, raw: session.raw, answers: withMem(session.answers), core: extraBlock(), known: sessionKnown() });
+            xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
           }
           var nc = session.cooking ? promptFlags(fixed) : showNumberCheck(fixed);
           session.numFlags = nc.extra.length + nc.missing.length + nc.dates.length;
@@ -3969,7 +3971,7 @@ export function startApp() {
      missing (the number check). score = how many things a fix would address. */
   function qualityCheck(prompt) {
     /* You pick (AGT-101): the app's own words, so a rewording never costs a repair call. */
-    var x = analyze(prompt, session.raw, withMem(session.answers).filter(function (a) { return a.answer !== HANDOFF; }));
+    var x = analyze(prompt, session.raw, withMem(ownAnswers(session.answers)));
     var dropped = x.sources.filter(function (s) { return !s.used && words(s.text) >= 4 && !isAside(s.text); }).map(function (s) { return s.text; });
     var n = numberIssues(prompt), strict = strictAdds(prompt);
     return { pct: x.pct, dropped: dropped, stray: n.extra, missingNums: n.missing, strict: strict, score: dropped.length + n.extra.length + n.missing.length + strict.length };

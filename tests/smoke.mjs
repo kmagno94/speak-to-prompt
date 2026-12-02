@@ -1851,6 +1851,9 @@ await check('chat questions: You pick hands a choice to the AI, shows in the sum
   const write = p.calls.filter(c => !c.intake);
   expect(write.length === 1 && write[0].text.includes('Q: What tone?\nA: ' + LINE) && !write[0].text.includes(LINE + ' (tapped'), 'writer gets the hand-off as the person\'s own words: ' + write[0].text.slice(-200));
   expect(!p.repairs.length && !p.fixes.length, 'an ignored hand-off costs no repair call: ' + p.repairs.length + '/' + p.fixes.length);
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+  const xs = await p.textContent('#xraySummary');
+  expect(!/isn't in it|aren't in it/.test(xs) && !(await p.locator('#xray .kchip.dropped').count()), 'X-ray never calls the You pick line something you said that went missing: ' + xs);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 
   const q = await page({ intake: { ...intake, questions: [{ question: 'What tone should the note have?', choices: ['Warm and friendly', 'Short and formal', 'A little funny'] }] } });
@@ -1862,6 +1865,26 @@ await check('chat questions: You pick hands a choice to the AI, shows in the sum
   const h = await q.$eval('#qaList .chips .pick', b => b.getBoundingClientRect().height);
   expect(h >= 56, 'big mode makes You pick big too: ' + h);
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+});
+
+await check('chat questions: a double tap on You pick or Skip answers once and never reopens the question (review 12/02)', async () => {
+  const intake = { title: 'Coach Thank You', need: 'N', category: 'Messages', complexity: 'standard', questions: [
+    { question: 'What tone should it have?', choices: ['Warm and friendly', 'Short and formal', 'A little funny'] }, { question: 'How long?', choices: ['A few lines'] }, { question: 'Anything specific?', choices: ['The big win'] }] };
+  const p = await page({ intake });
+  await p.setViewportSize({ width: 1280, height: 800 });   /* the new bubble lands right under the You pick chip here */
+  await withKey(p); await p.fill('#thoughts', 'thank you note to my soccer coach'); await p.click('#build');
+  await p.waitForSelector('#qaList .chips .pick');
+  await p.dblclick('#qaList .chips .pick');
+  await p.waitForSelector('#qaList .msg.ai >> text=How long?');
+  await p.dblclick('#qaList .chips .skip');
+  await p.waitForSelector('#qaList .msg.ai >> text=Anything specific?');
+  await p.waitForTimeout(600);
+  const thread = await p.textContent('#qaList');
+  expect(!/let's change that/.test(thread), 'a double tap reopened a question: ' + thread.slice(-200));
+  expect((await p.$$eval('#qaList .msg.me .mine', l => l.map(b => b.textContent.trim()))).join('|') === 'You pick|Skip', 'one answer per double tap');
+  await p.click('#qaList .msg.me .mine >> nth=0');
+  await p.waitForSelector('#qaList .msg.ai >> text=let\'s change that');   /* a real tap on an earlier answer still changes it */
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('chat questions: the answer buttons scroll to above the dock, never underneath it (polish 12/02)', async () => {

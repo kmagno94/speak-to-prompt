@@ -48,8 +48,9 @@
 
 {#snippet bubble(m)}
   {#if m.from === 'me'}
+    <!-- The new bubble lands where the chip was, so the second tap of a double tap is ignored while the next question types. -->
     <button type="button" class="mine" class:skipped={m.text === 'Skip'} disabled={chat.busy}
-            onclick={() => change(m.q)} aria-label="Your answer: {m.text}. Tap to change it">{m.text}</button>
+            onclick={() => { if (!chat.typing) change(m.q); }} aria-label="Your answer: {m.text}. Tap to change it">{m.text}</button>
   {:else}
     <p class:q={m.kind === 'q'} class:help={m.kind === 'help'}>{m.text}</p>
   {/if}
