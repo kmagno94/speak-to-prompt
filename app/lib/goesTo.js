@@ -21,13 +21,18 @@ export const PLACES = [
     line: 'Format your answer so I can paste it straight into a spreadsheet: tab-separated columns with one header row, one item per line, no stars or pound signs, and nothing before or after the table.' }
 ];
 
-/* The place your words point to first, or null. A letter or message you pasted into a starter is
+/* A second job in the same note ("and also make me a packing list", "i also gotta message my
+   boss"). "and also mention..." or "also tell her..." belong to the first job, so they don't count. */
+const secondJob = /\b(?:also|plus)\s+(?:i\s+)?(?:(?:also|still|gotta|need(?: to)?|have to|want to|wanna|can you|could you|please)\s+)*(?:make|write|draft|send|help|plan|build|create|figure|find|message|text|e-?mail)\b/i;
+
+/* The one place your words point to, or null. Every added line says "nothing else", so when the
+   note holds a second job (two places, or the words above) there is no card: better none than an
+   answer that drops half of what you asked (AGT-240). A letter or message you pasted into a starter is
    someone else's words ("email our office"), so it isn't read. */
 export function goesTo(text) {
   const mine = String(text || '').split(/^The (?:letter|message):$/m)[0];
-  let best = null, at = Infinity;
-  for (const p of PLACES) { const m = p.re.exec(mine); if (m && m.index < at) { best = p.id; at = m.index; } }
-  return best;
+  const hits = PLACES.filter((p) => p.re.test(mine));
+  return hits.length === 1 && !secondJob.test(mine) ? hits[0].id : null;
 }
 export const placeVersion = (prompt, id) => {
   const place = PLACES.find((p) => p.id === id);

@@ -7560,7 +7560,7 @@ await check('where\'s it going (AGT-89): words naming a text, email, checklist, 
   const yes = { text: ['text my roommate about the rent', 'I need to send my mom a quick text', 'write a nice text to the landlord', 'help me with texting her back'], email: ['email my landlord about the leak', 'write an email to my boss', 'draft a polite follow up email', 'send my teacher an e-mail'], notes: ['make me a packing list for camping', 'I want a checklist for moving day', 'make my to do list for the week', 'write a todo list for saturday'], sheet: ['put my budget in a spreadsheet', 'track my hours in Excel', 'make a Google Sheet of chores'] };
   for (const [id, list] of Object.entries(yes)) for (const w of list) expect(goesTo(w) === id, 'should pick ' + id + ': ' + w + ' got ' + goesTo(w));
   for (const no of ['is the text my bank sent me a scam', 'what does this email mean', 'help me find a text book', 'write an email newsletter plan', 'I want to excel at my new job', 'help me plan a birthday party', 'fix my email password', 'context my doctor needs', 'someone keeps sending me a text about a package', 'I got a weird text my bank never sends', 'write a plan for my email inbox']) expect(goesTo(no) === null, 'should stay quiet: ' + no + ' got ' + goesTo(no));
-  expect(goesTo('email my boss, then text my wife') === 'email', 'the first one named wins');
+  expect(goesTo('email my boss about the email to my team') === 'email', 'the same place twice still picks it');
   expect(goesTo('I need help with understanding a confusing letter.\nThe letter:\nPlease email our office.') === null, 'a pasted letter is not read');
   expect(new Set(PLACES.map((x) => x.line)).size === 4 && placeVersion('Hi.\n\n', 'text') === 'Hi.\n\n' + line('text') && placeVersion('Hi.', 'nope') === 'Hi.', 'one line at the end');
   const prompt = 'Help me ask my roommate to pay the rent on time. Be friendly.';
@@ -7601,6 +7601,24 @@ await check('where\'s it going (AGT-89): works with no key, and an ask with no d
   await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
   expect((await p.evaluate(() => navigator.clipboard.readText())).startsWith((await p.inputValue('#output')).trimEnd()), 'the whole quick prompt is kept');
   expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
+});
+
+await check('where\'s it going (AGT-240): a note with a second job shows no card, so the added line can never drop it', async () => {
+  const { goesTo } = await import('../app/lib/goesTo.js');
+  const two = ['i need a spreadsheet for my bills, rent is 900 and phone is 40, and i also gotta message my boss about swapping saturday',
+    'text my sister about saturday and also make me a packing list for the lake trip', 'email my boss, then text my wife',
+    'write an email to my landlord and also help me plan the move', 'make me a grocery list for tacos, also i need to figure out who is driving',
+    'text mom i will be late plus write a cover letter for the cafe job'];
+  for (const w of two) expect(goesTo(w) === null, 'two jobs, no card: ' + w + ' got ' + goesTo(w));
+  const one = { text: ['text my sister about saturday, also tell her to bring chairs'], email: ['write an email to my boss asking for friday off and also mention i will finish the report', 'email my landlord about the leak, it is also getting moldy'],
+    notes: ['make me a packing list for camping and also bug spray'], sheet: ['put my budget in a spreadsheet'] };
+  for (const [id, list] of Object.entries(one)) for (const w of list) expect(goesTo(w) === id, 'one job keeps its card: ' + w + ' got ' + goesTo(w));
+  const p = await page();
+  await p.fill('#thoughts', two[1]); await p.click('#build'); await done(p); await p.waitForTimeout(500);
+  expect(!(await p.$('#goesCard')), 'no card on the result for two jobs');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', one.email[1]); await p.click('#build'); await done(p);
+  await p.waitForSelector('#goesCard', { timeout: 5000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {
