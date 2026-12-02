@@ -6,8 +6,11 @@
        place="result" on the finished prompt card: what Normal would have done differently.
      Both disappear the moment a key is typed or saved (ui.hasKey). Nothing is saved:
      "Not now" lives in memory, so a refresh brings the line back. */
+  import { untrack } from 'svelte';
   import { slide } from 'svelte/transition';
+  import Lazy from './Lazy.svelte';
   import { ui } from './lib/ui.svelte.js';
+  import { xray } from './lib/xray.svelte.js';
   import { ms } from './lib/motion.js';
 
   let { place = 'form' } = $props();
@@ -15,6 +18,12 @@
   const unlock = () => window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'key', where: place } }));
   const later = () => { ui.keyNudgeHidden = true; };
   const show = $derived(!ui.hasKey && (place === 'result' ? ui.quickResult : !ui.keyNudgeHidden));
+
+  /* "See what a key adds" (AGT-63): the sample's code loads on the first tap. A new prompt, or a
+     key arriving, puts it away. */
+  const samplePart = () => import('./SampleRun.svelte');
+  let sample = $state(false);
+  $effect(() => { xray.run; ui.hasKey; untrack(() => { sample = false; }); });
 </script>
 
 {#if show}
@@ -30,6 +39,8 @@
     <div class="card" id="keyNudgeResult" role="note">
       <p><b>This was the quick version.</b> With a free key, Gemini asks you 2 or 3 quick questions first (like who it's for or what you've tried), so the prompt fits you.</p>
       <button type="button" class="primary" id="keyNudgeResultGo" onclick={unlock}>Unlock smarter prompts (free, 1 min)</button>
+      <button type="button" id="sampleGo" aria-expanded={sample} onclick={() => (sample = !sample)}>{sample ? 'Hide the sample' : '▶ See what a key adds (20 sec)'}</button>
+      {#if sample}<Lazy load={samplePart} {unlock} />{/if}
     </div>
   {/if}
 {/if}
@@ -47,5 +58,6 @@
   .card { margin: 12px 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--accent-soft);
     border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
   .card p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink); }
-  .card .primary { width: 100%; }
+  .card .primary, #sampleGo { width: 100%; }
+  #sampleGo { margin-top: 8px; font-size: 15px; font-weight: 600; color: var(--accent); }
 </style>

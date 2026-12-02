@@ -305,6 +305,51 @@ await check('key nudge: Quick mode line and result card point to the key panel, 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('see what a key adds (AGT-63): the no key quick result plays a sample (note, two questions, sharper prompt), nothing is sent, Get my free key opens the panel, and a key, a rebuild, or big mode puts it away', async () => {
+  const p = await page({ hooks: { __sampleMs: 60 } });
+  expect(!(await p.$('#sampleGo')), 'nothing before a result');
+  await p.fill('#thoughts', 'help me figure out what to cook this week, i am tired of pasta'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#sampleGo', { timeout: 5000 });
+  expect(!(await p.$('#sampleRun')) && /See what a key adds \(20 sec\)/.test(await p.textContent('#sampleGo')), 'closed until tapped');
+  const out = await p.inputValue('#output');
+  const kept = await p.evaluate(() => JSON.stringify(Object.keys(localStorage).sort()));
+  await p.click('#sampleGo');
+  await p.waitForSelector('#sampleKey', { timeout: 5000 });
+  expect(await p.$$eval('#sampleRun [data-step]', (l) => l.map((e) => e.dataset.step).join('')) === '12345', 'all five steps in order');
+  expect(await p.$$eval('#sampleRun li.on', (l) => l.map((e) => e.firstChild.textContent.trim()).join('|')) === 'All semester|Cover Sundays', 'one chip lights up per question');
+  const text = await p.textContent('#sampleRun');
+  expect(/Sample, not your words/.test(text) && /The messy note/.test(text) && /The prompt it writes/.test(text) && !(await p.$('#sampleSkip')), 'labelled as a sample, Skip gone at the end');
+  await p.click('#sampleAgain'); await p.waitForSelector('#sampleKey', { timeout: 5000 });
+  expect(p.calls.length === 0 && await p.inputValue('#output') === out && await p.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())) === kept, 'no Gemini call, your prompt unchanged, nothing new saved');
+  await p.setViewportSize({ width: 360, height: 740 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at 360');
+  await p.click('#sampleGo'); await p.waitForSelector('#sampleRun', { state: 'detached', timeout: 5000 });
+  await p.click('#sampleGo'); await p.waitForSelector('#sampleRun');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#sampleRun', { state: 'detached', timeout: 5000 });
+  await p.click('#sampleGo'); await p.waitForSelector('#sampleKey', { timeout: 5000 });
+  await p.click('#sampleKey');
+  await p.waitForFunction(() => document.getElementById('keyPanel').open, null, { timeout: 3000 });
+  await p.fill('#gkey', 'FAKE');
+  await p.waitForFunction(() => !document.getElementById('sampleGo') && !document.getElementById('sampleRun'), null, { timeout: 3000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+
+  /* Skip jumps to the end; Reduce Motion shows every step at once */
+  const s = await page({ hooks: { __sampleMs: 600000 } });
+  await s.fill('#thoughts', 'help me plan a 5k'); await s.click('#build'); await done(s);
+  await s.click('#sampleGo'); await s.click('#sampleSkip'); await s.waitForSelector('#sampleKey', { timeout: 3000 });
+  expect(await s.$$eval('#sampleRun [data-step]', (l) => l.length) === 5, 'Skip shows everything');
+  const r = await page({ reduced: true });
+  await r.fill('#thoughts', 'help me plan a 5k'); await r.click('#build'); await done(r);
+  await r.click('#sampleGo'); await r.waitForSelector('#sampleKey', { timeout: 2000 });
+
+  /* big and simple mode keeps it out of the way */
+  const b = await page({ hash: '#simple' });
+  await b.fill('#thoughts', 'help me plan a 5k'); await b.click('#build'); await done(b); await b.waitForTimeout(300);
+  expect(!(await b.isVisible('#sampleGo')), 'hidden in big mode');
+  expect(!s.errors.length && !r.errors.length && !b.errors.length, 'page errors: ' + [...s.errors, ...r.errors, ...b.errors].join('; '));
+});
+
 /* Talk here (AGT-2): a fake webkitSpeechRecognition stands in for the browser's speech engine. */
 const FAKE_SPEECH = () => {
   window.__recs = [];
@@ -7515,7 +7560,7 @@ await check('where\'s it going (AGT-89): words naming a text, email, checklist, 
   const yes = { text: ['text my roommate about the rent', 'I need to send my mom a quick text', 'write a nice text to the landlord', 'help me with texting her back'], email: ['email my landlord about the leak', 'write an email to my boss', 'draft a polite follow up email', 'send my teacher an e-mail'], notes: ['make me a packing list for camping', 'I want a checklist for moving day', 'make my to do list for the week', 'write a todo list for saturday'], sheet: ['put my budget in a spreadsheet', 'track my hours in Excel', 'make a Google Sheet of chores'] };
   for (const [id, list] of Object.entries(yes)) for (const w of list) expect(goesTo(w) === id, 'should pick ' + id + ': ' + w + ' got ' + goesTo(w));
   for (const no of ['is the text my bank sent me a scam', 'what does this email mean', 'help me find a text book', 'write an email newsletter plan', 'I want to excel at my new job', 'help me plan a birthday party', 'fix my email password', 'context my doctor needs', 'someone keeps sending me a text about a package', 'I got a weird text my bank never sends', 'write a plan for my email inbox']) expect(goesTo(no) === null, 'should stay quiet: ' + no + ' got ' + goesTo(no));
-  expect(goesTo('email my boss, then text my wife') === 'email', 'the first one named wins');
+  expect(goesTo('email my boss about the email to my team') === 'email', 'the same place twice still picks it');
   expect(goesTo('I need help with understanding a confusing letter.\nThe letter:\nPlease email our office.') === null, 'a pasted letter is not read');
   expect(new Set(PLACES.map((x) => x.line)).size === 4 && placeVersion('Hi.\n\n', 'text') === 'Hi.\n\n' + line('text') && placeVersion('Hi.', 'nope') === 'Hi.', 'one line at the end');
   const prompt = 'Help me ask my roommate to pay the rent on time. Be friendly.';
@@ -7556,6 +7601,24 @@ await check('where\'s it going (AGT-89): works with no key, and an ask with no d
   await p.click('#goesCopy'); await p.waitForFunction(() => /Copied/.test(document.getElementById('goesCopy').textContent));
   expect((await p.evaluate(() => navigator.clipboard.readText())).startsWith((await p.inputValue('#output')).trimEnd()), 'the whole quick prompt is kept');
   expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
+});
+
+await check('where\'s it going (AGT-240): a note with a second job shows no card, so the added line can never drop it', async () => {
+  const { goesTo } = await import('../app/lib/goesTo.js');
+  const two = ['i need a spreadsheet for my bills, rent is 900 and phone is 40, and i also gotta message my boss about swapping saturday',
+    'text my sister about saturday and also make me a packing list for the lake trip', 'email my boss, then text my wife',
+    'write an email to my landlord and also help me plan the move', 'make me a grocery list for tacos, also i need to figure out who is driving',
+    'text mom i will be late plus write a cover letter for the cafe job'];
+  for (const w of two) expect(goesTo(w) === null, 'two jobs, no card: ' + w + ' got ' + goesTo(w));
+  const one = { text: ['text my sister about saturday, also tell her to bring chairs'], email: ['write an email to my boss asking for friday off and also mention i will finish the report', 'email my landlord about the leak, it is also getting moldy', 'email my landlord, also can you make it sound polite'],
+    notes: ['make me a packing list for camping and also bug spray'], sheet: ['put my budget in a spreadsheet'] };
+  for (const [id, list] of Object.entries(one)) for (const w of list) expect(goesTo(w) === id, 'one job keeps its card: ' + w + ' got ' + goesTo(w));
+  const p = await page();
+  await p.fill('#thoughts', two[1]); await p.click('#build'); await done(p); await p.waitForTimeout(500);
+  expect(!(await p.$('#goesCard')), 'no card on the result for two jobs');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', one.email[1]); await p.click('#build'); await done(p);
+  await p.waitForSelector('#goesCard', { timeout: 5000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('answer was off (AGT-62): chips show after Copy, coming back brings them into view, a double tap counts once, add exactly their lines, Copy version 2 works, a third is blocked, New prompt clears it', async () => {

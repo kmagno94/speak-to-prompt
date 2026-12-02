@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.77",
+      "date": "2026-12-02",
+      "title": "See what a key adds: a 20 second sample on the no key quick result",
+      "items": [
+        "With no key, the This was the quick version card now has a ▶ See what a key adds (20 sec) button under Unlock smarter prompts (AGT-63, slice 1). It plays a made up sample one step at a time: a messy note, two questions where one chip lights up as picked, then the sharper prompt Gemini writes, and ends on Get my free key and Replay. It is labelled Sample, not your words, Skip jumps to the end, Reduce Motion shows it all at once, and it is hidden in big and simple mode. Nothing is sent or saved and there is no AI call.",
+        "Polish (AGT-240): when your note holds two jobs (text my sister and also make me a packing list, or email my boss then text my wife), the 📋 Where's the answer going? card no longer shows, so its paste-ready line can never make your AI drop the second job. A note with one job keeps its card."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in a private tab (no key), type help me figure out what to cook this week, im tired of pasta, tap Build my prompt, then tap ▶ See what a key adds (20 sec) and wait about 20 seconds.",
+          "see": "A card labelled Sample, not your words plays the messy note, Gemini asks with All semester lighting up, a second question with Cover Sundays lighting up, The prompt it writes, then Get my free key and Replay. Tapping Get my free key opens the key panel."
+        },
+        {
+          "say": "Tap New prompt, type text my sister about saturday and also make me a packing list for the lake trip, Build my prompt. Then New prompt again with text my sister about saturday, also tell her to bring chairs.",
+          "see": "The first result has no 📋 Where's the answer going? card. The second one shows the card with Text picked."
+        }
+      ]
+    },
+    {
       "version": "2.1.76",
       "date": "2026-12-02",
       "title": "Big and simple mode for everyone: try it with a preview, keep it on for this phone, or send the link to someone",
