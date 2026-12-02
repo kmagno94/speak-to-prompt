@@ -7743,8 +7743,10 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
     for (const sel of SHOW) expect(await vis(p, sel), w + ' shown in big mode: ' + sel);
     const sz = await p.evaluate(() => ({ box: parseFloat(getComputedStyle(document.getElementById('thoughts')).fontSize), build: document.getElementById('build').getBoundingClientRect().height, mic: document.getElementById('micBtn').getBoundingClientRect().height }));
     expect(sz.box >= 24 && sz.build >= 64 && sz.mic >= 64, w + ' sizes: ' + JSON.stringify(sz));
+    expect(await p.evaluate(() => /Messy is fine/.test(document.getElementById('thoughts').placeholder)), w + ' the empty box keeps its hint (no idea strip in big mode)');
+    expect(await p.evaluate(() => { const t = getComputedStyle(document.getElementById('thoughts')); return t.lineHeight === '36px' && t.backgroundImage.includes('35px'); }), w + ' ruled lines match the bigger text');
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + ' sideways scroll');
-      expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
   /* build, read the prompt, reload, and exit (the usual no key page) */

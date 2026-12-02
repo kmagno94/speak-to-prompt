@@ -597,11 +597,13 @@ label.check.keep-halo { border-radius: 12px; padding: 8px 10px; margin: -4px -6p
    (display: contents) so the normal page lays out exactly as before; in big mode they disappear. */
 .sx { display: contents; }
 html.simple .sx, html.simple .sxh { display: none !important; }   /* .sxh: plain elements that only hide */
-html.simple #thoughts { font-size: 24px; line-height: 1.4; min-height: 7.5em; }
+html.simple #thoughts { font-size: 24px; line-height: 36px; min-height: 7.5em;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 35px, var(--rule) 35px 36px); }   /* ruled lines match the bigger text */
 html.simple #micBtn { min-height: 64px; min-width: 64px; font-size: 22px; }
 html.simple button.primary, html.simple #build { min-height: 64px; font-size: 22px; }
 html.simple .dock button, html.simple .dock a { min-height: 64px; font-size: 22px; }
-html.simple #output { font-size: 20px; line-height: 1.5; }
+html.simple #output { font-size: 20px; line-height: 32px;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); }
 html.simple #qa button, html.simple #qa label { font-size: 20px; min-height: 56px; }
 html.simple #qa input, html.simple #qa textarea { font-size: 20px; }
 html.simple #simpleExit { align-self: center; min-height: 44px; margin: 8px 0 24px; }
