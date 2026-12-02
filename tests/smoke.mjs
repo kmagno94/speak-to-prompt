@@ -3199,6 +3199,8 @@ await check('auto-repair never strips real times; corrected numbers and "two wee
   const intake = { title: 'Exam Plan', need: 'N', category: 'School', complexity: 'standard', questions: [] };
   async function run(opts) {
     const p = await page({ intake, ...opts });
+    /* "Saturday, October 31st" is only right in 2026: after it passes, the date check reads the next one (2027, a Sunday). */
+    await p.clock.setFixedTime(new Date('2026-10-20T12:00:00-04:00'));
     await withKey(p); await p.fill('#thoughts', RAW); await p.click('#build'); await done(p);
     return p;
   }
