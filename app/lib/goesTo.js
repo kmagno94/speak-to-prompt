@@ -22,8 +22,9 @@ export const PLACES = [
 ];
 
 /* A second job in the same note ("and also make me a packing list", "i also gotta message my
-   boss"). "and also mention..." or "also tell her..." belong to the first job, so they don't count. */
-const secondJob = /\b(?:also|plus)\s+(?:i\s+)?(?:(?:also|still|gotta|need(?: to)?|have to|want to|wanna|can you|could you|please)\s+)*(?:make|write|draft|send|help|plan|build|create|figure|find|message|text|e-?mail)\b/i;
+   boss"). "and also mention...", "also tell her...", or "also can you make it polite" belong to the first job,
+   so they don't count. */
+const secondJob = /\b(?:also|plus)\s+(?:i\s+)?(?:(?:also|still|gotta|need(?: to)?|have to|want to|wanna|can you|could you|please)\s+)*(?:make|write|draft|send|help|plan|build|create|figure|find|message|text|e-?mail)\b(?!\s+(?:it|this|that|sure)\b)/i;
 
 /* The one place your words point to, or null. Every added line says "nothing else", so when the
    note holds a second job (two places, or the words above) there is no card: better none than an

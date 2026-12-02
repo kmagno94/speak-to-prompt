@@ -7610,7 +7610,7 @@ await check('where\'s it going (AGT-240): a note with a second job shows no card
     'write an email to my landlord and also help me plan the move', 'make me a grocery list for tacos, also i need to figure out who is driving',
     'text mom i will be late plus write a cover letter for the cafe job'];
   for (const w of two) expect(goesTo(w) === null, 'two jobs, no card: ' + w + ' got ' + goesTo(w));
-  const one = { text: ['text my sister about saturday, also tell her to bring chairs'], email: ['write an email to my boss asking for friday off and also mention i will finish the report', 'email my landlord about the leak, it is also getting moldy'],
+  const one = { text: ['text my sister about saturday, also tell her to bring chairs'], email: ['write an email to my boss asking for friday off and also mention i will finish the report', 'email my landlord about the leak, it is also getting moldy', 'email my landlord, also can you make it sound polite'],
     notes: ['make me a packing list for camping and also bug spray'], sheet: ['put my budget in a spreadsheet'] };
   for (const [id, list] of Object.entries(one)) for (const w of list) expect(goesTo(w) === id, 'one job keeps its card: ' + w + ' got ' + goesTo(w));
   const p = await page();
