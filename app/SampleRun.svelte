@@ -47,7 +47,7 @@
     <span class="tag">Sample, not your words</span>
     {#if step < 5}<button type="button" class="link" id="sampleSkip" onclick={() => { finish(); reveal(); }}>Skip</button>{/if}
   </div>
-  <div class="steps" aria-live="polite" bind:this={box}>
+  <div class="beats" aria-live="polite" bind:this={box}>
     <div class="step" data-step="1">
       <b>The messy note</b>
       <p class="bubble">{SAMPLE.note}</p>
@@ -72,7 +72,7 @@
       </div>
     {/if}
     {#if step >= 5}
-      <div class="step end" data-step="5">
+      <div class="step cta" data-step="5">
         <b>Want this for your own words?</b>
         <button type="button" class="primary" id="sampleKey" onclick={unlock}>Get my free key</button>
         <button type="button" class="link" id="sampleAgain" onclick={replay}>Replay</button>
@@ -86,7 +86,7 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
   .tag { font-size: 13px; font-weight: 700; color: var(--muted); }
   .top button { min-height: 44px; }
-  .steps { display: grid; gap: var(--sp-3); }
+  .beats { display: grid; gap: var(--sp-3); }
   .step { display: grid; gap: 6px; min-width: 0; scroll-margin-bottom: 110px; }
   .step b { font-size: var(--fs-sm); color: var(--ink); }
   .step p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
@@ -97,7 +97,7 @@
   .chips li.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
   .chips li.on::before { content: '✓ '; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .end .primary { width: 100%; }
+  .cta .primary { width: 100%; }
   @media (prefers-reduced-motion: no-preference) {
     .step { animation: in var(--dur-reveal) var(--ease); }
     @keyframes in { from { opacity: 0; translate: 0 8px; } }
