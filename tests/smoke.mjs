@@ -1864,6 +1864,26 @@ await check('chat questions: You pick hands a choice to the AI, shows in the sum
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
 });
 
+await check('chat questions: the answer buttons scroll to above the dock, never underneath it (polish 12/02)', async () => {
+  const intake = { title: 'Coach Thank You', need: 'Write a thank you note', category: 'Messages', complexity: 'standard', questions: [
+    { question: 'What tone should it have?', choices: ['Warm and friendly', 'Short and formal', 'A little funny'] }, { question: 'How long?', choices: ['A few lines', 'Half a page', 'One page'] }] };
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    const p = await page({ intake });
+    await p.setViewportSize({ width, height });
+    await withKey(p); await p.fill('#thoughts', 'thank you note to my soccer coach'); await p.click('#build');
+    for (const q of ['What tone', 'How long']) {
+      await p.waitForSelector('#qaList .msg.ai >> text=' + q);
+      await p.waitForFunction(() => { const d = document.querySelector('.dock'), c = [...document.querySelectorAll('#qaList .chips button')];
+        if (!d || !c.length || getComputedStyle(d).visibility === 'hidden') return false;
+        const top = d.getBoundingClientRect().top;
+        return c.every((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= top; }); }, null, { timeout: 8000 })
+        .catch(() => { throw new Error('answer buttons under the dock at ' + width + 'x' + height + ' on ' + q); });
+      await p.click('#qaList .chips .pick');
+    }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
 await check('chat questions: Clarity mirror shows Your goal with Edit, and the goal reaches the writer, edited or kept (AGT-13, v2.1.29)', async () => {
   const GOAL = 'Plan a trip to Japan for 2 under $3,000';
   const intake = { title: 'Japan Trip', need: GOAL, category: 'Travel', complexity: 'standard', questions: [{ question: 'How long?', choices: ['5 days', '10 days'] }] };
