@@ -9,7 +9,7 @@ import { ui, notify, saveMode, manualModes } from "./ui.svelte.js";
 import { startHere } from './starthere.svelte.js';
 import { inApp } from './inapp.svelte.js';   /* AGT-147 */
 import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
-import { chat } from './chat.svelte.js';
+import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
 import { context, blockTokens } from './context.svelte.js';   /* My context: main app, opt-in save, see context.svelte.js */
@@ -44,6 +44,7 @@ export function startApp() {
     var a = (session && session.answers) || [];
     return core.background ? a.concat([{ question: "My standing context (my core)", answer: core.background }]) : a;
   }
+  function picks(ans) { return (ans || []).filter(function (a) { return a.answer === HANDOFF; }).length; }
   function sessionKnown() { return (session && session.known) || ""; }
   /* Ideas tab signals: names and fixed notes only, never the user's words (lib/ideas.svelte.js). */
   function signal(name, note) { try { window.dispatchEvent(new CustomEvent("stp-signal", { detail: { s: name, note: note || "" } })); } catch (e) {} }
@@ -2718,7 +2719,7 @@ export function startApp() {
      plan, and usage count as everything else; with no key it asks its five fixed questions. */
   function saveAsContext(from) {
     var s = session, said = s ? s.raw : thoughts.value.trim();
-    var ans = (s && s.answers || []).filter(function (a) { return a.answer && !a.tapped; }).map(function (a) { return a.question + " " + a.answer; });
+    var ans = (s && s.answers || []).filter(function (a) { return a.answer && !a.tapped && a.answer !== HANDOFF; }).map(function (a) { return a.question + " " + a.answer; });
     var title = savectx.candidate ? savectx.candidate.title : "";
     savectx.start(from, title, [said].concat(ans).filter(Boolean).join("\n"));
   }
@@ -3406,7 +3407,7 @@ export function startApp() {
               what: l.status === "ok" ? plural(l.items.length, "must-keep item", "must-keep items") + (l.dropped ? " (" + plural(l.dropped, "unbacked item", "unbacked items") + " thrown out)" : "") : l.status === "empty" ? "Nothing it listed was backed by your words" : l.status === "skipped" ? "Short note, nothing to list" : l.status === "failed" ? "Didn't come through, skipped" : "Didn't run" });
             if (session.prepWaitMs >= 500) rows.push({ name: "Prep wait", who: "Waiting", secs: session.prepWaitMs / 1000, what: "Clean or the ledger was still going when you finished, so writing waited for it" });
             var a = (session.answers || []).length, tapped = (session.answers || []).filter(function (x) { return x.tapped; }).length;
-            rows.push({ name: "Ask", who: "You", secs: null, skip: !q, what: q ? plural(a, "answer", "answers") + " of " + q + (tapped ? " (" + tapped + " tapped)" : "") + (session.goal && session.goal.edited ? "; you fixed the goal line" : "") : session.strongSkip ? "Skipped: your note had everything" : "No questions this time" });
+            rows.push({ name: "Ask", who: "You", secs: null, skip: !q, what: q ? plural(a, "answer", "answers") + " of " + q + (tapped ? " (" + tapped + " tapped)" : "") + (picks(session.answers) ? " (" + picks(session.answers) + " you pick)" : "") + (session.goal && session.goal.edited ? "; you fixed the goal line" : "") : session.strongSkip ? "Skipped: your note had everything" : "No questions this time" });
           }
           rows.push({ name: "Write", who: /^shortcut-/.test(r.model) ? "Shortcut" : /lite/.test(r.model) ? "Flash-Lite (quick)" : "Flash", model: r.model, secs: r.ms / 1000,
             what: (r.history && r.history.length ? plural(r.history.length, "hand-off", "hand-offs") + " before it wrote" : "Written on the first try") + ((session.ledger && session.ledger.items && session.ledger.items.length) ? ", with the must-keep list" : "") });
@@ -3967,7 +3968,8 @@ export function startApp() {
      skipping short filler and feelings), numbers nobody said, and numbers you said that went
      missing (the number check). score = how many things a fix would address. */
   function qualityCheck(prompt) {
-    var x = analyze(prompt, session.raw, withMem(session.answers));
+    /* You pick (AGT-101): the app's own words, so a rewording never costs a repair call. */
+    var x = analyze(prompt, session.raw, withMem(session.answers).filter(function (a) { return a.answer !== HANDOFF; }));
     var dropped = x.sources.filter(function (s) { return !s.used && words(s.text) >= 4 && !isAside(s.text); }).map(function (s) { return s.text; });
     var n = numberIssues(prompt), strict = strictAdds(prompt);
     return { pct: x.pct, dropped: dropped, stray: n.extra, missingNums: n.missing, strict: strict, score: dropped.length + n.extra.length + n.missing.length + strict.length };
@@ -4327,7 +4329,7 @@ export function startApp() {
       ["Words in", words(s.raw)],
       ["Words out", words(output.value)],
       ["Request size", s.complexity || ""],
-      ["Questions", qs.length ? qs.length + " asked, " + ans.length + " answered (" + tapped + " tapped, " + (ans.length - tapped) + " typed), " + (qs.length - ans.length) + " skipped" : "none"],
+      ["Questions", qs.length ? qs.length + " asked, " + ans.length + " answered (" + tapped + " tapped, " + (ans.length - tapped - picks(ans)) + " typed" + (picks(ans) ? ", " + picks(ans) + " you pick" : "") + "), " + (qs.length - ans.length) + " skipped" : "none"],
       ["Read step", s.intakeModel ? s.intakeModel + ", " + (Math.round((s.intakeMs || 0) / 100) / 10) + "s" : ""],
       ["Write step", w ? w.model + ", " + w.thinking + ", " + w.secs + "s (" + w.depth + ")" : ""],
       ["Model detours", w && w.detours ? w.detours : ""],
