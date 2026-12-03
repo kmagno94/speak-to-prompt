@@ -8072,6 +8072,20 @@ await check('tap size: the first-time tour and the report panel give every butto
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('secret spotter: a Build while the mic is on pauses, stops the mic, and the mic cannot type the secret back (AGT-158)', async () => {
+  const p = await page({ hooks: { __micRestartMs: 20 } });
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await p.click('#micBtn');
+  await p.evaluate(() => window.__say(['the wifi password is hunter2', true]));
+  await p.click('#build'); await p.waitForSelector('#secretCard');
+  await p.waitForFunction(() => document.getElementById('micBtn').getAttribute('aria-pressed') === 'false');
+  expect(await p.evaluate(() => window.__recs.at(-1).stopped), 'the recognizer is stopped');
+  await p.click('#secretBlank'); await done(p);
+  await p.waitForTimeout(200);
+  expect(await p.inputValue('#thoughts') === 'the wifi password is [removed]', 'box: ' + await p.inputValue('#thoughts'));
+  expect(!/hunter2/.test(await p.inputValue('#output')) && !p.errors.length, 'prompt is clean, no errors: ' + p.errors.join('; '));
+});
+
 await check('group chat: a pasted thread gets a card, Tidy swaps sender names, and the built prompt asks what is agreed and open (AGT-127)', async () => {
   const chat = "Mom: I'll do the turkey\nJay: can't do thursday, friday?\nMom: friday works\nSam: who's bringing pie";
   const p = await page();
