@@ -766,6 +766,8 @@ export function startApp() {
       if (wrap) text = wrap(text);
       thoughts.value = current ? current + "\n\n" + text : text;
       thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
+      /* The 📋 Paste button counts as a paste too (AGT-170). A shortcut transcript is your own words, so it doesn't. */
+      if (!fromShortcut && !wrap) thoughts.dispatchEvent(new CustomEvent("stp:pasted", { detail: text }));
       notify("form");
       setShortcutMode(false);
       if (fromShortcut) handoff.hidden = false;

@@ -21,9 +21,10 @@
   onMount(() => {
     box = document.getElementById('thoughts');
     const sync = () => { text = box.value; };
-    /* The paste event fires before the words land; the input event right after shows them. */
+    /* The paste event fires before the words land; the input event right after shows them.
+       stp:pasted is the 📋 Paste button. */
     const onPaste = (e) => {
-      const hit = longPaste(e.clipboardData?.getData('text/plain'));
+      const hit = longPaste(e.type === 'paste' ? e.clipboardData?.getData('text/plain') : e.detail);
       if (!hit) return;
       pasted = hit;
       dismissed = null;
@@ -34,10 +35,11 @@
       }, ms(220));
     };
     box.addEventListener('paste', onPaste);
+    box.addEventListener('stp:pasted', onPaste);
     box.addEventListener('input', sync);
     box.addEventListener('stp:changed', sync);
     sync();
-    return () => { box.removeEventListener('paste', onPaste); box.removeEventListener('input', sync); box.removeEventListener('stp:changed', sync); };
+    return () => { box.removeEventListener('paste', onPaste); box.removeEventListener('stp:pasted', onPaste); box.removeEventListener('input', sync); box.removeEventListener('stp:changed', sync); };
   });
 
   /* An input event, so the draft, the box height and the other cards all hear about it. */

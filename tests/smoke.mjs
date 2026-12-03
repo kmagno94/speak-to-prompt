@@ -8182,6 +8182,10 @@ await check('pasted text: a long paste gets a card, Keep it to my text fences it
   const out = await p.inputValue('#output');
   expect(out.includes("the text doesn't say") && out.includes('The text:\n' + LEASE), 'no-key prompt carries both');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* the 📋 Paste button on top of the box counts as a paste too */
+  const b = await page();
+  await b.evaluate((t) => navigator.clipboard.writeText(t), LEASE);
+  await b.click('#bannerPaste'); await b.waitForSelector('#pasteCard');
   /* No thanks hides it for that paste; a short paste never shows it; a group chat gets its own card only */
   const q = await page();
   await pasteIn(q, LEASE.split('\n').slice(0, 3).join('\n'));
