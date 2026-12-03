@@ -765,7 +765,7 @@ export function startApp() {
       if (wrap) text = wrap(text);
       thoughts.value = current ? current + "\n\n" + text : text;
       thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
-      /* The 📋 Paste button tells the paste helper cards (the group chat card scrolls into view). A shortcut transcript doesn't. */
+      /* The 📋 Paste button tells the paste helper cards: the long text card offers Keep it to my text, the group chat card scrolls into view. A shortcut transcript doesn't. */
       if (!fromShortcut && !wrap) thoughts.dispatchEvent(new CustomEvent("stp:pasted", { detail: text }));
       notify("form");
       setShortcutMode(false);

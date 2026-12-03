@@ -8182,11 +8182,6 @@ await check('pasted text: a long paste gets a card, Keep it to my text fences it
   const out = await p.inputValue('#output');
   expect(out.includes("the text doesn't say") && out.includes('The text:\n' + LEASE), 'no-key prompt carries both');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
-  /* the 📋 Paste button brings in a Voice Memos transcript (your own words), so no card */
-  const b = await page();
-  await b.evaluate((t) => navigator.clipboard.writeText(t), LEASE);
-  await b.click('#bannerPaste'); await b.waitForFunction((t) => document.getElementById('thoughts').value.includes(t.slice(0, 40)), LEASE); await b.waitForTimeout(600);
-  expect(!(await b.$('#pasteCard')), 'a Paste button transcript shows no card');
   /* No thanks hides it for that paste; a short paste never shows it; a group chat gets its own card only */
   const q = await page();
   await pasteIn(q, LEASE.split('\n').slice(0, 3).join('\n'));
@@ -8206,6 +8201,33 @@ await check('pasted text: a long paste gets a card, Keep it to my text fences it
   await pasteIn(q, chat); await q.waitForSelector('#threadCard'); await q.waitForTimeout(400);
   expect(!(await q.$('#pasteCard')), 'a group chat only gets the chat card');
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+});
+
+await check('pasted text: the 📋 Paste button gets the card too, with the word count, Keep it to my text and a prompt that keeps the whole text (Test lab 12/3, AGT-170)', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'can they charge me for the carpet when i move out');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), LEASE);
+  await p.click('#bannerPaste'); await p.waitForSelector('#pasteCard');
+  const words = LEASE.split(/\s+/).length;
+  expect((await p.textContent('#pasteCard')).includes('(' + words + ' words)'), 'word count on the card');
+  /* under the box, above Build my prompt (only Prompt strength sits between, as on a typed-in paste) */
+  const at = await p.evaluate(() => { const y = (id) => document.getElementById(id).getBoundingClientRect(); return [y('thoughts').bottom, y('pasteCard').top, y('pasteCard').bottom, y('build').top]; });
+  expect(at[0] <= at[1] && at[2] <= at[3], 'card sits between the box and Build: ' + at.join(', '));
+  await p.waitForFunction(() => { const r = document.getElementById('pasteKeep').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+  await p.click('#pasteKeep'); await p.waitForSelector('#pasteDone'); await p.waitForSelector('#pasteUndo');
+  const after = await p.inputValue('#thoughts');
+  expect(after.startsWith('can they charge me for the carpet when i move out\n\nAnswer only from the text below.') && after.endsWith('The text:\n' + LEASE), 'fenced box: ' + after.slice(0, 300));
+  await p.click('#build'); await done(p);
+  const out = await p.inputValue('#output');
+  expect(out.includes('Answer only from the text below.') && out.includes('The text:\n' + LEASE), 'prompt keeps the line and the whole text');
+  /* the shortcut's transcript hand-off is your own words: no card */
+  const s = await page();
+  await s.evaluate((t) => navigator.clipboard.writeText(t), LEASE);
+  await s.evaluate(() => { location.hash = 'paste'; });
+  await s.waitForSelector('#pasteWrap.banner'); await s.click('#bannerPaste');
+  await s.waitForFunction((t) => document.getElementById('thoughts').value.includes(t.slice(0, 40)), LEASE); await s.waitForTimeout(600);
+  expect(!(await s.$('#pasteCard')), 'a shortcut transcript shows no card');
+  expect(!p.errors.length && !s.errors.length, 'page errors: ' + p.errors.concat(s.errors).join('; '));
 });
 
 await check('pasted text: with a key, the writer gets your words, the stick to it line and the whole text (AGT-170)', async () => {
