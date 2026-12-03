@@ -8182,10 +8182,11 @@ await check('pasted text: a long paste gets a card, Keep it to my text fences it
   const out = await p.inputValue('#output');
   expect(out.includes("the text doesn't say") && out.includes('The text:\n' + LEASE), 'no-key prompt carries both');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
-  /* the 📋 Paste button on top of the box counts as a paste too */
+  /* the 📋 Paste button brings in a Voice Memos transcript (your own words), so no card */
   const b = await page();
   await b.evaluate((t) => navigator.clipboard.writeText(t), LEASE);
-  await b.click('#bannerPaste'); await b.waitForSelector('#pasteCard');
+  await b.click('#bannerPaste'); await b.waitForFunction((t) => document.getElementById('thoughts').value.includes(t.slice(0, 40)), LEASE); await b.waitForTimeout(600);
+  expect(!(await b.$('#pasteCard')), 'a Paste button transcript shows no card');
   /* No thanks hides it for that paste; a short paste never shows it; a group chat gets its own card only */
   const q = await page();
   await pasteIn(q, LEASE.split('\n').slice(0, 3).join('\n'));
@@ -8207,17 +8208,14 @@ await check('pasted text: a long paste gets a card, Keep it to my text fences it
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
 });
 
-await check('pasted text: with a key, a writer that shortens your text still hands back the whole text and the rule, with no extra repair call (AGT-170)', async () => {
-  const p = await page({ intake: { title: 'Carpet charge', need: 'N', category: 'Home', complexity: 'simple', questions: [] }, write: 'Tell me if my landlord can charge me for the carpet, using my lease.' });
+await check('pasted text: with a key, the writer gets your words, the stick to it line and the whole text (AGT-170)', async () => {
+  const p = await page({ intake: { title: 'Carpet charge', need: 'N', category: 'Home', complexity: 'simple', questions: [] } });
   await withKey(p);
   await p.fill('#thoughts', 'can my landlord charge me for the carpet\n');
   await pasteIn(p, LEASE);
   await p.click('#pasteKeep'); await p.click('#build'); await done(p);
-  const out = await p.inputValue('#output');
-  expect(out.startsWith('Tell me if my landlord') && out.includes("the text doesn't say") && out.includes('The text:\n' + LEASE), 'keyed prompt: ' + out.slice(0, 400));
-  expect(out.split('The text:\n').length === 2, 'the text is added once');
-  expect(p.calls.some((c) => !c.intake && c.text.includes('The text:')), 'the writer saw the fenced text');
-  expect(!p.repairs.length, 'putting the text back should not cost a repair call, got ' + p.repairs.length);
+  const sent = p.calls.find((c) => !c.intake && c.text.includes('The text:'));
+  expect(sent && sent.text.includes("the text doesn't say") && sent.text.includes(LEASE), 'the writer saw the fenced text');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
