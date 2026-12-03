@@ -8012,8 +8012,10 @@ await check('secret spotter: a password pauses Build, Blank it out builds with [
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   /* Keep: sent as typed, and a second Build of the same words doesn't ask again */
   const k = await page({ intake });
-  await withKey(k); await k.fill('#thoughts', words); await k.click('#build'); await k.waitForSelector('#secretCard');
-  await k.click('#secretKeep');   /* too soon (a double tap): ignored */
+  await withKey(k); await k.fill('#thoughts', words);
+  /* Build then Keep 100ms apart, like a double tap that lands as the page moves: ignored */
+  await k.evaluate(async () => { document.getElementById('build').click(); await new Promise((r) => setTimeout(r, 100)); document.getElementById('secretKeep').click(); });
+  await k.waitForTimeout(200);
   expect(k.calls.length === 0 && await k.$('#secretCard'), 'a double tap must not send');
   await k.waitForTimeout(600); await k.click('#secretKeep'); await done(k);
   expect(/Tiger!2291/.test(k.calls.map((c) => c.text).join('\n')), 'Keep sends the words as typed');
