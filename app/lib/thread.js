@@ -20,6 +20,8 @@ function speakerLine(raw) {
   if (!m) return { stamped, rest };
   const name = m[1].trim();
   const words = name.split(/\s+/);
+  /* "Milk: 2" or "Rent: $900" is a list amount, not something a person said */
+  if (!stamped && !/\p{L}/u.test(m[2])) return { stamped, rest };
   const ok = PHONE.test(name) || (words.length <= 3 && !NOT_NAMES.test(name) && !/\.$|[!?,;()"\/\\]/.test(name)
     /* without a timestamp, a name has to look like one: a capital or an emoji */
     && (stamped || /^[\p{Lu}\p{Lo}~\p{Extended_Pictographic}]/u.test(name)));

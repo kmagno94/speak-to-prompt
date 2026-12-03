@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.79",
+      "date": "2026-12-02",
+      "title": "Group chat in: paste a messy thread and get one clear ask",
+      "items": [
+        "Paste a group chat into the words box and a 💬 Looks like a group chat card shows how many people and messages it found (AGT-127, slice 1). Tap Tidy it for the AI and the box becomes a clear ask: what everyone agreed on, what's still open, who said what, and the one next message to send, with the chat under The group chat: and timestamps removed. Senders' names are swapped for Person A, B by default (untick to keep them), Undo puts the paste back exactly, and Not a chat hides the card. Lists like Monday: gym or Milk: 2 stay quiet. All on the phone, no new AI calls.",
+        "Polish: when a follow-up question lands on a phone, the Your answer box now sits above the bottom bar too (390x844: the whole box was hidden under it on every question, now 0), and the answer buttons are a full 44px tall (were 41px)."
+      ],
+      "checks": [
+        {
+          "say": "On staging, paste these 4 lines into the box, each on its own line: Mom: I'll do the turkey / Jay: can't do thursday, friday? / Mom: friday works / Sam: who's bringing pie. Tap Tidy it for the AI, then Build my prompt.",
+          "see": "A 💬 card says 3 people, 4 messages. After Tidy the box starts with Help me with this group chat, the chat shows Person A, B, C with no real names, and ✓ Tidied for your AI with Undo shows. The finished prompt asks what's agreed, what's still open, and the next message."
+        },
+        {
+          "say": "On your phone with your key, start any prompt that asks questions and watch each question arrive.",
+          "see": "The answer buttons and the Your answer box both sit fully above the bottom bar every time, no scrolling needed, and the buttons feel easy to tap."
+        }
+      ]
+    },
+    {
       "version": "2.1.78",
       "date": "2026-12-02",
       "title": "You pick: hand a follow-up question to your AI instead of skipping it",

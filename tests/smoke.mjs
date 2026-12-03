@@ -8024,7 +8024,7 @@ await check('group chat: WhatsApp exports are read, lists and forms stay quiet, 
   expect(/help me answer them\n\nkeep it short\n\nThe group chat:\nPerson A: I can host\nPerson B: Will you need chairs Person A\?\nfolding ones\nPerson A: yes, thanks will\nPerson C: im in$/.test(out), 'tidied export: ' + out);
   expect(/Aunt Linda: I can host/.test(tidyChat(wa, { swapNames: false })) && !/9:14/.test(tidyChat(wa, { swapNames: false })), 'names stay when the box is unticked, times still go');
   expect(/^Me: ok$/m.test(tidyChat('Ana: hi\nMe: ok\nAna: yes\nBo: no')), 'Me stays Me');
-  for (const no of ['Monday: gym\nTuesday: run\nMonday: swim\nFriday: rest\nSaturday: x', 'Item: milk\nQty: 2\nItem: eggs\nQty: 1\nItem: bread', 'Option A: bus\nOption B: car\nOption A: cheaper\nOption B: faster', 'milk\neggs\nbread\ncoffee\nrice', 'Mom: hi\nDad: hey\nMom: ok']) expect(!looksLikeChat(no), 'should stay quiet: ' + no);
+  for (const no of ['Monday: gym\nTuesday: run\nMonday: swim\nFriday: rest\nSaturday: x', 'Item: milk\nQty: 2\nItem: eggs\nQty: 1\nItem: bread', 'Option A: bus\nOption B: car\nOption A: cheaper\nOption B: faster', 'milk\neggs\nbread\ncoffee\nrice', 'Mom: hi\nDad: hey\nMom: ok', 'Milk: 2\nEggs: 12\nBread: 1\nMilk: oat\nRent: $900']) expect(!looksLikeChat(no), 'should stay quiet: ' + no);
   const { goesTo } = await import('../app/lib/goesTo.js');
   expect(goesTo('what did we agree on\nThe group chat:\nPerson A: text my sister') === null, 'words inside the chat are not read as yours');
   const p = await page();
