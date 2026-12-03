@@ -1,4 +1,5 @@
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
+import { keepText } from './pasted.js';
 import { memory, answerFact } from './memory.svelte.js';   /* memory: dev-only, see memory.svelte.js */
 import { analyze, spokenNumbers } from './xray.js';
 import { numberTokens, normalizeSpokenTimes, numberIssuesFor, numberFlags, flagText, numberDock } from './numcheck.js';
@@ -3324,7 +3325,7 @@ export function startApp() {
       : viaSc ? askShortcut(scText(), run, onWriter) : askGemini(text, false, models, depth.level, onWriter, WRITE_LIMIT, hedgeAfter, handle)).then(function (r) {
       if (slowWrite && slowWrite.run === run) { if (slowWrite.offered) notify("result"); stopSlowWrite(); }
       if (run !== writeRun) { setBusy(false); return; }
-      var draft = cleanPrompt(r.text);
+      var draft = keepText(cleanPrompt(r.text), session.raw);   /* AGT-170: your pasted text stays whole */
       /* Auto-Repair: check the draft on the phone; only a real problem costs a Gemini call. */
       var before = fullCheck(draft);
       if (!before.score) return showWritten(draft, r, { status: "none" }, before);
@@ -3338,7 +3339,7 @@ export function startApp() {
       var asks = { dropped: before.dropped.concat(before.facts), stray: before.stray, missingNums: before.missingNums, strict: before.strict };
       return askGemini(repairPrompt(draft, session.raw, withMem(session.answers), asks), false, writeModels(true), "low", null, 60000).then(function (r2) {
         if (run !== writeRun) { setBusy(false); return; }
-        var fixed = cleanPrompt(r2.text), after = fullCheck(fixed);
+        var fixed = keepText(cleanPrompt(r2.text), session.raw), after = fullCheck(fixed);
         var secs = Math.round((Date.now() - t0) / 100) / 10;
         if (isBetter(after, before, fixed, draft)) return showWritten(fixed, r, { status: "fixed", secs: secs, model: r2.model, before: before, after: after }, after);
         showWritten(draft, r, { status: "kept original", secs: secs, model: r2.model, before: before }, before);
