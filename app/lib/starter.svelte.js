@@ -66,10 +66,18 @@ class StarterSession {
   #put = null;   // { out, mine, kept }: what the starter last put in the box, held in memory only
   #held = {};    // starter id -> a paste not used yet, held in memory only so a stray close loses nothing
   #used = false; // this round's paste already went into the box
+  idea = '';     // the last ready-made idea put in the box (Not sure what to ask?, the idea strip), memory only
+
+  /* The words in the box that are yours. A ready-made idea you haven't changed isn't (AGT-238),
+     so a starter takes its place instead of carrying it along. */
+  yours(box) {
+    const had = String(box || '').trim();
+    return had === this.idea.trim() ? '' : had;
+  }
 
   #hold() { if (this.cat?.paste && !this.#used) this.#held[this.cat.id] = this.pasted; }
 
-  /* The starting point never wipes words already in the box: they go under it, then anything
+  /* The starting point never wipes your words already in the box: they go under it, then anything
      from the paste box. Using the starter again on its own untouched text swaps the starting
      point and keeps your words and your paste once. */
   withWords(box) {
@@ -87,7 +95,7 @@ class StarterSession {
 
   /* mine: your own words from the box. kept: the paste, under its label ("The letter:"). */
   #parts(box) {
-    const had = String(box || '').trim();
+    const had = this.yours(box);
     const again = this.#put && had === this.#put.out ? this.#put : null;
     const say = this.cat?.paste?.say, now = say ? this.pasted.trim() : '';
     return { mine: again ? again.mine : had, kept: now ? say + ':\n' + now : again?.kept || '' };

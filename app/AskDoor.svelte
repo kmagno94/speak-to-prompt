@@ -54,7 +54,7 @@
 
   async function use(idea) {
     const b = box();
-    put = idea.text;
+    put = starter.idea = idea.text;
     b.value = idea.text;
     b.dispatchEvent(new Event('input', { bubbles: true }));   /* the rest of the page treats it as typed */
     open = false; asking = ''; filled = true;

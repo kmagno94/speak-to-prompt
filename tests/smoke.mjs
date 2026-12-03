@@ -8251,6 +8251,48 @@ await check('group chat card: a pasted thread brings its card into view, typing 
   expect(!p.errors.length && !b.errors.length && !t.errors.length, 'page errors');
 });
 
+/* AGT-238: an untouched ready-made idea in the box is not "your own words" */
+await check('idea then starter (AGT-238): a tapped idea still untouched in the box is left out of a finished starter, from either idea source and either Build, while words you typed or changed are kept', async () => {
+  const finish = async (p) => {
+    await p.click('#starterBtn'); await p.waitForSelector('#starter .cats button');
+    await p.click('#starter .cats button >> nth=0'); await p.waitForSelector('#starter button.skip');
+    for (let i = 0; i < 6 && !(await p.$('#starterBuild')); i++) {
+      const end = await p.$("#starter .chips button >> text=That's it");
+      if (end) await end.click(); else await p.click('#starter button.skip');
+      await p.waitForTimeout(900);
+    }
+    await p.waitForSelector('#starterBuild');
+  };
+  const askIdea = async (p) => { await askThrough(p, ['Meals and shopping', 'Nothing', 'Nothing']); await p.click('#askDoor [data-idea="meals"]'); await p.waitForSelector('#askDoor', { state: 'detached' }); };
+  const stripIdea = async (p) => { await p.click('#ideasTry'); };
+  for (const [from, tap, button] of [['ask door', askIdea, '#starterBuild'], ['ask door', askIdea, '#dockBuild'], ['idea strip', stripIdea, '#starterBuild']]) {
+    const p = await page({ calm: true });
+    await tap(p);
+    const idea = await p.inputValue('#thoughts'); expect(idea.length > 20, from + ' filled the box');
+    await finish(p);
+    expect(!(await p.textContent('#starter .out')).includes(idea), from + ': the preview still carries the idea');
+    await p.locator('#starter .out').scrollIntoViewIfNeeded(); await p.waitForSelector(button, { state: 'visible' }); await p.click(button); await done(p);
+    const out = await p.inputValue('#output'), box = await p.inputValue('#thoughts');
+    expect(!out.includes(idea) && !box.includes(idea) && !/In my own words/.test(box), from + ' then ' + button + ': the idea rode along: ' + box);
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+  for (const mine of ['typed', 'changed']) {
+    const p = await page({ calm: true });
+    if (mine === 'changed') await askIdea(p);
+    const words = mine === 'changed' ? (await p.inputValue('#thoughts')) + ' We are vegetarian.' : 'my gym keeps charging me';
+    await p.fill('#thoughts', words); await finish(p); await p.click('#starterUse');
+    expect((await p.inputValue('#thoughts')).includes('In my own words: ' + words), mine + ' words were dropped: ' + await p.inputValue('#thoughts'));
+  }
+  const s = await page({ calm: true });
+  await askIdea(s); await s.click('#starterBtn'); await s.click('#starterClose');
+  await s.evaluate(() => { location.hash = '#start=scam'; });
+  for (let i = 0; i < 2; i++) { await s.waitForSelector('#starter button.skip'); await s.click('#starter button.skip'); await s.waitForTimeout(900); }
+  await s.click("#starter .chips button >> text=That's it"); await s.waitForSelector('#starterPaste'); await s.waitForTimeout(600);
+  await s.click('#starterBuild'); await s.waitForSelector('#starterNeed');
+  expect(!(await s.inputValue('#output')), 'a scam check built with only an idea in the box');
+  expect(!s.errors.length, 'page errors: ' + s.errors.join('; '));
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));

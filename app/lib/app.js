@@ -1029,7 +1029,7 @@ export function startApp() {
     if (ideasPaused) { ideasStop(); clearTimeout(ideasIdle); } else ideasStart();
   });
   ideasTry.addEventListener("click", function () {
-    thoughts.value = DECK[ideasIdx][2];
+    thoughts.value = starter.idea = DECK[ideasIdx][2];
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
     notify("form");
     handoff.hidden = true;

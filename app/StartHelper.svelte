@@ -55,10 +55,10 @@
   }
 
   /* A scam or letter check with nothing to check isn't built (AGT-237): both Build buttons point at
-     the empty paste box instead. Words already in the main box count (people type the message there). */
+     the empty paste box instead. Your own words already in the main box count (people type the message there). */
   let needPaste = $state(false);
   let pasteBox = $state();
-  const noPaste = () => !!starter.cat?.paste && !starter.pasted.trim() && !document.getElementById('thoughts')?.value.trim();
+  const noPaste = () => !!starter.cat?.paste && !starter.pasted.trim() && !starter.yours(document.getElementById('thoughts')?.value);
   function askPaste() {
     needPaste = true;
     pasteBox?.focus({ preventScroll: true });
@@ -194,8 +194,8 @@
         <div class="paste" in:fly={{ y: 8, duration: ms(220) }}>
           <label for="starterPaste">{starter.cat.paste.label}</label>
           <p id="starterPasteTip">{starter.cat.paste.tip}</p>
-          <textarea id="starterPaste" rows="5" bind:value={starter.pasted} bind:this={pasteBox} aria-describedby={needPaste && !boxWords.trim() ? 'starterNeed starterPasteTip' : 'starterPasteTip'} aria-invalid={needPaste && !boxWords.trim() ? 'true' : undefined}></textarea>
-          {#if needPaste && !boxWords.trim()}<p id="starterNeed" role="alert" transition:slide={{ duration: ms(220) }}>Paste {starter.cat.paste.say.toLowerCase()} first.</p>{/if}
+          <textarea id="starterPaste" rows="5" bind:value={starter.pasted} bind:this={pasteBox} aria-describedby={needPaste && !starter.yours(boxWords) ? 'starterNeed starterPasteTip' : 'starterPasteTip'} aria-invalid={needPaste && !starter.yours(boxWords) ? 'true' : undefined}></textarea>
+          {#if needPaste && !starter.yours(boxWords)}<p id="starterNeed" role="alert" transition:slide={{ duration: ms(220) }}>Paste {starter.cat.paste.say.toLowerCase()} first.</p>{/if}
         </div>
       {/if}
       <div class="tune" in:fly={{ y: 8, duration: ms(220) }}>
