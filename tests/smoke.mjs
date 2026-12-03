@@ -8221,6 +8221,16 @@ await check('pasted text: with a key, a writer that shortens your text still han
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('group chat card: a pasted thread brings its card into view, typing the same words never moves the page (polish)', async () => {
+  const chat = "Mom: I'll do the turkey\nJay: can't do thursday, friday?\nMom: friday works\nSam: who's bringing pie";
+  const onTop = (p) => p.waitForFunction(() => { const b = document.getElementById('threadTidy'); if (!b) return false; const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }, null, { timeout: 4000 });
+  const p = await page(); await pasteIn(p, chat); await onTop(p);
+  const b = await page(); await b.evaluate((t) => navigator.clipboard.writeText(t), chat); await b.click('#bannerPaste'); await onTop(b);
+  const t = await page(); await t.fill('#thoughts', chat); await t.waitForSelector('#threadCard'); await t.waitForTimeout(600);
+  expect(await t.evaluate(() => scrollY) === 0, 'typing moved the page to ' + await t.evaluate(() => scrollY));
+  expect(!p.errors.length && !b.errors.length && !t.errors.length, 'page errors');
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));
