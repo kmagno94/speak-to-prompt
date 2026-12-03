@@ -145,7 +145,7 @@
   .sheet { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px 18px; display: grid; gap: 14px; }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   h2 { font-family: var(--display); font-size: 26px; line-height: 1.1; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
-  .x { min-height: 40px; min-width: 40px; padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); font-size: 16px; flex: none; }
+  .x { min-height: var(--tap); min-width: var(--tap); padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); font-size: 16px; flex: none; }
   .intro { margin: 0; color: var(--muted); }
 
   /* Same red record dot as Talk it out, so it reads as the voice way in. */
@@ -187,9 +187,11 @@
   .chips i.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .ais i { color: var(--accent); font-weight: 700; }
   .inline { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
+  .inline { position: relative; }
+  .inline::after { content: ''; position: absolute; inset: -12px -4px; }   /* a 44px tap area, same look */
 
-  .extras { border-top: 1px solid var(--line); padding-top: 10px; }
-  .extras summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+  .extras { border-top: 1px solid var(--line); }
+  .extras summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 10px 0; line-height: 24px; }
   .extras ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 15px; }
   .safe { margin: 0; font-size: 14px; color: var(--ok); font-weight: 700; }
   .actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; position: sticky; bottom: -18px; background: var(--surface); padding: 10px 0 2px; }

@@ -375,7 +375,7 @@ button.getlink { color: var(--accent); font-weight: 700; text-decoration: underl
 .q { display: flex; flex-direction: column; gap: 8px; }
 .q > p { margin: 0; font-weight: 700; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips button { padding: 8px 14px; min-height: 40px; border-radius: 999px; font-size: 15px; background: var(--surface); border: 1.5px solid var(--line); }
+.chips button { padding: 8px 14px; min-height: var(--tap); border-radius: 999px; font-size: 15px; background: var(--surface); border: 1.5px solid var(--line); }
 .chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .q input { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg); width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .q input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

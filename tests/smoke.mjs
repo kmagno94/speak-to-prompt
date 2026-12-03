@@ -8052,6 +8052,26 @@ await check('secret spotter: a finished scam starter is filled into the box firs
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('tap size: the first-time tour and the report panel give every button a 44px tap area', async () => {
+  /* how tall a tap still reaches the control, including invisible padding */
+  const short = (p, scope) => p.evaluate((scope) => [...document.querySelectorAll(scope)].map((e) => {
+    e.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const r = e.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 30), cy = r.top + r.height / 2;
+    const mine = (y) => { const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h)); };
+    let up = 0, down = 0; if (mine(cy)) { while (up < 40 && mine(cy - up - 1)) up++; while (down < 40 && mine(cy + down + 1)) down++; }
+    return { t: e.id || e.textContent.trim().slice(0, 30), h: up + down + 1 };
+  }).filter((x) => x.h < 44), scope);
+  const p = await page({ reduced: true });
+  await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]'); await p.waitForTimeout(500);
+  let bad = await short(p, '#tutClose, #tutShowMic, #tutShuffle, #tutKey, #tutorial summary');
+  expect(!bad.length, 'tour: ' + JSON.stringify(bad));
+  await p.click('#tutClose'); await p.click('#frontReportBtn'); await p.waitForSelector('#frontReportBox'); await p.waitForTimeout(500);
+  bad = await short(p, '#frontReportBox .chips button, #frontReportBox summary');
+  expect(!bad.length, 'report: ' + JSON.stringify(bad));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('group chat: a pasted thread gets a card, Tidy swaps sender names, and the built prompt asks what is agreed and open (AGT-127)', async () => {
   const chat = "Mom: I'll do the turkey\nJay: can't do thursday, friday?\nMom: friday works\nSam: who's bringing pie";
   const p = await page();
