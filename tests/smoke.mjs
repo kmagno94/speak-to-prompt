@@ -7993,6 +7993,73 @@ await check('lighter first load: the Ideas tab code is fetched only once Show my
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('group chat: a pasted thread gets a card, Tidy swaps sender names, and the built prompt asks what is agreed and open (AGT-127)', async () => {
+  const chat = "Mom: I'll do the turkey\nJay: can't do thursday, friday?\nMom: friday works\nSam: who's bringing pie";
+  const p = await page();
+  await p.fill('#thoughts', chat); await p.waitForSelector('#threadCard');
+  expect(/\(3 people, 4 messages\)/.test(await p.textContent('#threadCard')), 'counts: ' + await p.textContent('#threadCard'));
+  await p.click('#threadTidy'); await p.waitForSelector('#threadDone'); await p.waitForSelector('#threadCard', { state: 'detached' });
+  const tidy = await p.inputValue('#thoughts');
+  expect(/\nThe group chat:\nPerson A: I'll do the turkey\nPerson B: /.test(tidy) && !/Mom|Jay|Sam/.test(tidy), 'tidied box: ' + tidy);
+  await p.click('#threadUndo'); await p.waitForSelector('#threadCard');
+  expect(await p.inputValue('#thoughts') === chat, 'Undo puts the paste back exactly');
+  await p.click('#threadTidy'); await p.click('#build'); await done(p);
+  const out = await p.inputValue('#output');
+  expect(/agreed on/.test(out) && /still open/.test(out) && /next message/.test(out) && /The group chat:\nPerson A/.test(out) && !/Mom|Jay|Sam/.test(out), 'no-key prompt: ' + out);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* with a key, no sender name leaves the phone after Tidy */
+  const k = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
+  await withKey(k); await k.fill('#thoughts', chat); await k.click('#threadTidy'); await k.click('#build'); await done(k);
+  const sent = k.calls.map((c) => c.text).join('\n');
+  expect(/Person A: I'll do the turkey/.test(sent) && !/Mom: |Jay: |Sam: /.test(sent), 'keyed calls should carry the swapped thread only');
+  expect(!k.errors.length, 'page errors: ' + k.errors.join('; '));
+});
+
+await check('group chat: WhatsApp exports are read, lists and forms stay quiet, Not a chat hides it (AGT-127)', async () => {
+  const { looksLikeChat, tidyChat } = await import('../app/lib/thread.js');
+  const wa = "help me answer them\n\n12/1/26, 9:14 PM - Messages are end-to-end encrypted.\n12/1/26, 9:14 PM - Aunt Linda: I can host\n12/1/26, 9:15 PM - Will Park: Will you need chairs Linda?\nfolding ones\n[12/1/26, 9:16:02 PM] Aunt Linda: yes, thanks will\n12/1/26, 9:17 PM - +1 (555) 010-2233: im in\n\nkeep it short";
+  const found = looksLikeChat(wa);
+  expect(found && found.speakers.length === 3 && found.messages === 4, 'WhatsApp counts: ' + JSON.stringify(found && found.speakers));
+  const out = tidyChat(wa);
+  expect(/help me answer them\n\nkeep it short\n\nThe group chat:\nPerson A: I can host\nPerson B: Will you need chairs Person A\?\nfolding ones\nPerson A: yes, thanks will\nPerson C: im in$/.test(out), 'tidied export: ' + out);
+  expect(/Aunt Linda: I can host/.test(tidyChat(wa, { swapNames: false })) && !/9:14/.test(tidyChat(wa, { swapNames: false })), 'names stay when the box is unticked, times still go');
+  expect(/^Me: ok$/m.test(tidyChat('Ana: hi\nMe: ok\nAna: yes\nBo: no')), 'Me stays Me');
+  for (const no of ['Monday: gym\nTuesday: run\nMonday: swim\nFriday: rest\nSaturday: x', 'Item: milk\nQty: 2\nItem: eggs\nQty: 1\nItem: bread', 'Option A: bus\nOption B: car\nOption A: cheaper\nOption B: faster', 'milk\neggs\nbread\ncoffee\nrice', 'Mom: hi\nDad: hey\nMom: ok', 'Milk: 2\nEggs: 12\nBread: 1\nMilk: oat\nRent: $900']) expect(!looksLikeChat(no), 'should stay quiet: ' + no);
+  const { goesTo } = await import('../app/lib/goesTo.js');
+  expect(goesTo('what did we agree on\nThe group chat:\nPerson A: text my sister') === null, 'words inside the chat are not read as yours');
+  const p = await page();
+  await p.fill('#thoughts', 'Milk: 2\nEggs: 12\nBread: 1\nRice: 3\nBeans: 4'); await p.waitForTimeout(300);
+  expect(!(await p.$('#threadCard')), 'a grocery list should not trigger');
+  await p.fill('#thoughts', wa); await p.waitForSelector('#threadCard');
+  const box = await p.$eval('#threadTidy', (b) => b.getBoundingClientRect().height);
+  expect(box >= 44 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tap size and no sideways scroll');
+  await p.click('#threadNo'); await p.waitForSelector('#threadCard', { state: 'detached' });
+  await p.fill('#thoughts', wa + ' please'); await p.waitForTimeout(300);
+  expect(!(await p.$('#threadCard')), 'Not a chat stays hidden for this chat');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('answer box: when a question lands, the Your answer box and the answer buttons sit above the dock, 44px tall (polish 12/02 pm)', async () => {
+  const intake = { title: 'T', need: 'N', category: 'Messages', complexity: 'standard', questions: [
+    { question: 'What tone should it have?', choices: ['Warm and friendly', 'Short and formal'] }, { question: 'How long?', choices: ['A few lines'] }] };
+  for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 1280, height: 800 }]) {
+    const p = await page({ intake }); await p.setViewportSize(size);
+    await withKey(p); await p.fill('#thoughts', 'thank you note to my soccer coach'); await p.click('#build');
+    for (const q of ['What tone should it have?', 'How long?']) {
+      await p.waitForSelector(`#qaList .msg.ai >> text=${q}`); await p.waitForSelector('#qaList .chips');
+      await p.waitForFunction(() => {
+        const top = Math.min(innerHeight, ...[...document.querySelectorAll('.dock')].map((d) => d.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.top));
+        const all = [document.getElementById('qaOwn'), ...document.querySelectorAll('#qaList .chips button')].map((el) => el.getBoundingClientRect());
+        return all.every((r) => r.top >= 0 && r.bottom <= top + 1);
+      }, null, { timeout: 4000 }).catch(() => { throw new Error(size.width + 'px: answer box or buttons are under the dock on "' + q + '"'); });
+      const small = await p.$$eval('#qaList .chips button', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+      expect(!small, size.width + 'px: ' + small + ' answer buttons under 44px');
+      await p.click('#qaList .chips button >> nth=0');
+    }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));

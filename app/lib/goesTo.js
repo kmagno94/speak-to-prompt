@@ -28,10 +28,10 @@ const secondJob = /\b(?:also|plus)\s+(?:i\s+)?(?:(?:also|still|gotta|need(?: to)
 
 /* The one place your words point to, or null. Every added line says "nothing else", so when the
    note holds a second job (two places, or the words above) there is no card: better none than an
-   answer that drops half of what you asked (AGT-240). A letter or message you pasted into a starter is
-   someone else's words ("email our office"), so it isn't read. */
+   answer that drops half of what you asked (AGT-240). A letter or message you pasted into a starter, or a
+   pasted group chat, is someone else's words ("email our office"), so it isn't read. */
 export function goesTo(text) {
-  const mine = String(text || '').split(/^The (?:letter|message):$/m)[0];
+  const mine = String(text || '').split(/^The (?:letter|message|group chat):$/m)[0];
   const hits = PLACES.filter((p) => p.re.test(mine));
   return hits.length === 1 && !secondJob.test(mine) ? hits[0].id : null;
 }
