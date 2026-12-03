@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.80",
+      "date": "2026-12-03",
+      "title": "Secret spotter: Build pauses on a password, key, card number or SSN",
+      "items": [
+        "If your words hold a password, an API key, a card number or a Social Security number, Build pauses once and a 🔒 card names what it found (never the secret itself) (AGT-158, slice 1). Blank it out and build swaps each one for [removed] and carries on; Keep it and build sends your words as typed and won't ask again for the same words. Phone numbers, order numbers and zip codes stay quiet. All on the phone, nothing new is sent or saved, and the mic stops while the card is up.",
+        "Polish: every button in the first-time tour and the report panel now has a full 44px tap area (390x844: 12 controls were under 44px, some as small as 21px, now 0), and answer chips are 44px tall everywhere (were 40px)."
+      ],
+      "checks": [
+        {
+          "say": "On staging, type: router keeps dropping every night, settings page says admin password: Tiger!2291 firmware 3.2 whats wrong. Tap Build my prompt, then Blank it out and build.",
+          "see": "Build stops and a red 🔒 This looks like a password (1 found) card shows without the password in it. After the tap the box says admin password: [removed] and the prompt builds with no Tiger in it."
+        },
+        {
+          "say": "On your phone, tap First time? Start here and tap through the tour links, then open Something went wrong? and tap the reason chips.",
+          "see": "Every link and chip is easy to hit on the first try, nothing looks bigger or different, and the page never scrolls sideways."
+        }
+      ]
+    },
+    {
       "version": "2.1.79",
       "date": "2026-12-02",
       "title": "Group chat in: paste a messy thread and get one clear ask",
