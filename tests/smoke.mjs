@@ -7993,6 +7993,63 @@ await check('lighter first load: the Ideas tab code is fetched only once Show my
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('secret spotter: a password pauses Build, Blank it out builds with [removed], Keep goes as typed, phone numbers stay quiet (AGT-158)', async () => {
+  const words = 'my wifi router keeps dropping, admin password: Tiger!2291 firmware 3.2';
+  const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
+  const p = await page({ intake });
+  await withKey(p); await p.fill('#thoughts', words); await p.click('#build'); await p.waitForSelector('#secretCard');
+  await p.waitForTimeout(400);
+  const card = await p.textContent('#secretCard');
+  expect(/looks like a password/.test(card) && /\(1 found\)/.test(card) && !/Tiger/.test(card), 'card: ' + card);
+  expect(p.calls.length === 0 && await p.isHidden('#result') && await p.isHidden('#qa'), 'nothing sent while the card is up');
+  const h = await p.$$eval('#secretCard button', (b) => b.map((x) => x.getBoundingClientRect().height));
+  expect(h.every((x) => x >= 44) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tap size and no sideways scroll: ' + h);
+  await p.click('#secretBlank'); await done(p);
+  expect(await p.inputValue('#thoughts') === words.replace('Tiger!2291', '[removed]'), 'box: ' + await p.inputValue('#thoughts'));
+  const sent = p.calls.map((c) => c.text).join('\n');
+  expect(p.calls.length > 0 && /\[removed\]/.test(sent) && !/Tiger/.test(sent), 'the keyed calls carry [removed] only');
+  await p.waitForSelector('#secretCard', { state: 'detached' });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* Keep: sent as typed, and a second Build of the same words doesn't ask again */
+  const k = await page({ intake });
+  await withKey(k); await k.fill('#thoughts', words); await k.click('#build'); await k.waitForSelector('#secretCard');
+  await k.click('#secretKeep');   /* too soon (a double tap): ignored */
+  expect(k.calls.length === 0 && await k.$('#secretCard'), 'a double tap must not send');
+  await k.waitForTimeout(600); await k.click('#secretKeep'); await done(k);
+  expect(/Tiger!2291/.test(k.calls.map((c) => c.text).join('\n')), 'Keep sends the words as typed');
+  await k.evaluate(() => document.getElementById('form').requestSubmit()); await k.waitForTimeout(300);
+  expect(!(await k.$('#secretCard')), 'same words, no second ask');
+  expect(!k.errors.length, 'page errors: ' + k.errors.join('; '));
+});
+
+await check('secret spotter: no key, edits clear the card, a tidied group chat is checked, phone numbers build at once (AGT-158)', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'help me reply to the plumber at 555-010-2233 about tuesday'); await p.click('#build'); await done(p);
+  expect(!(await p.$('#secretCard')), 'a phone number is quiet');
+  await p.fill('#thoughts', 'is this charge real, card 4111 1111 1111 1111'); await p.keyboard.press('Control+Enter'); await p.waitForSelector('#secretCard');
+  expect(/a card number/.test(await p.textContent('#secretCard')), 'names the kind');
+  await p.fill('#thoughts', 'is this charge real'); await p.waitForSelector('#secretCard', { state: 'detached' });
+  await p.fill('#thoughts', "Mom: wifi pw: Tiger!2291\nJay: thanks mom\nMom: dinner friday?\nSam: yes"); await p.click('#threadTidy');
+  await p.click('#build'); await p.waitForSelector('#secretCard'); await p.click('#secretBlank');
+  await p.waitForFunction(() => /wifi pw/.test(document.getElementById('output').value));
+  const out = await p.inputValue('#output');
+  expect(/\[removed\]/.test(out) && !/Tiger/.test(out), 'no-key prompt: ' + out);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('secret spotter: a finished scam starter is filled into the box first, then checked, and goes in once (AGT-158)', async () => {
+  const p = await page({ hash: '#start=scam' });
+  for (let i = 0; i < 2; i++) { await p.waitForSelector('#starter button.skip'); await p.click('#starter button.skip'); }
+  const end = "#starter .chips button >> text=That's it";
+  await p.waitForSelector(end); await p.click(end);
+  await p.fill('#starterPaste', 'Your SSN 123-45-6789 is suspended, click here'); await p.click('#starterBuild'); await p.waitForSelector('#secretCard');
+  expect(/a Social Security number/.test(await p.textContent('#secretCard')) && await p.isHidden('#result'), 'paused on the pasted message');
+  await p.click('#secretBlank'); await done(p);
+  const out = await p.inputValue('#output');
+  expect(/SSN \[removed\] is suspended/.test(out) && !/123-45/.test(out) && out.split('is suspended').length === 2, 'in once, blanked: ' + out);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('group chat: a pasted thread gets a card, Tidy swaps sender names, and the built prompt asks what is agreed and open (AGT-127)', async () => {
   const chat = "Mom: I'll do the turkey\nJay: can't do thursday, friday?\nMom: friday works\nSam: who's bringing pie";
   const p = await page();

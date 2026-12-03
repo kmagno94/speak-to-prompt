@@ -11,6 +11,7 @@
   import ReportIssue from './ReportIssue.svelte';
   import GhostCoach from './GhostCoach.svelte';
   import ThreadCard from './ThreadCard.svelte';
+  import SecretCard from './SecretCard.svelte';
   import StartHere from './StartHere.svelte';
   import StuckNudge from './StuckNudge.svelte';
   import KeyboardCoach from './KeyboardCoach.svelte';
@@ -172,6 +173,7 @@
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><GhostCoach /></div>
     <div class="sx"><ThreadCard /></div>
+    <SecretCard />
     <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Build my prompt.</p>
     <Notice where="form" />
     <div class="row buildrow">

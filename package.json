@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node --test tests/releases.test.mjs && VITE_REPORT_RELAY=https://relay.test/report vite build && node tests/smoke.mjs",
+    "test": "node --test tests/releases.test.mjs tests/secrets.test.mjs && VITE_REPORT_RELAY=https://relay.test/report vite build && node tests/smoke.mjs",
     "check:release": "node scripts/check-release.mjs"
   },
   "devDependencies": {

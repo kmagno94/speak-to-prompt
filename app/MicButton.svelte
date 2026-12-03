@@ -291,6 +291,7 @@
     const off = () => { if (on) stop(); };
     const hide = () => { if (document.hidden) { if (on) mark(runN, 'page hidden'); off(); } };
     form && form.addEventListener('submit', off, true);
+    document.addEventListener('stp:held', off);   /* Build paused by the secret check (AGT-158) */
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('pagehide', off);
     document.addEventListener('input', typed, true);
@@ -298,6 +299,7 @@
       off();
       document.removeEventListener('input', typed, true);
       form && form.removeEventListener('submit', off, true);
+      document.removeEventListener('stp:held', off);
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('pagehide', off);
     };
