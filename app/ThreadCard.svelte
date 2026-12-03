@@ -1,7 +1,7 @@
 <script>
   /* Group chat in (AGT-127, slice 1): when the box holds a pasted thread, offer to turn it into a
      clear ask. All on the phone (lib/thread.js). Undo puts your paste back exactly as it was. */
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
   import { looksLikeChat, tidyChat } from './lib/thread.js';
   import { ms } from './lib/motion.js';
@@ -11,6 +11,7 @@
   let dismissed = $state(null);   // the chat's first message, for "Not a chat"
   let done = $state(null);        // { before, after } while the tidied text is still in the box
   let box;
+  let card = $state();
 
   const found = $derived(looksLikeChat(text));
   const key = $derived(found ? found.chat[0].name + ':' + found.chat[0].msg : null);
@@ -22,8 +23,17 @@
     const sync = () => { text = box.value; };
     box.addEventListener('input', sync);
     box.addEventListener('stp:changed', sync);
+    /* A pasted chat fills the box and pushes the card off screen, so bring it into view. Only on a
+       paste: typing or a restored draft never moves the page. */
+    const onPaste = () => setTimeout(async () => {
+      sync();
+      await tick();
+      card?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
+    }, ms(220));
+    box.addEventListener('paste', onPaste);
+    box.addEventListener('stp:pasted', onPaste);
     sync();
-    return () => { box.removeEventListener('input', sync); box.removeEventListener('stp:changed', sync); };
+    return () => { box.removeEventListener('input', sync); box.removeEventListener('stp:changed', sync); box.removeEventListener('paste', onPaste); box.removeEventListener('stp:pasted', onPaste); };
   });
 
   /* An input event, so the draft, the box height and the other cards all hear about it. */
@@ -41,7 +51,7 @@
 </script>
 
 {#if show}
-  <div class="thread" id="threadCard" role="group" aria-label="Group chat" transition:slide={{ duration: ms(200) }}>
+  <div class="thread" id="threadCard" role="group" aria-label="Group chat" bind:this={card} transition:slide={{ duration: ms(200) }}>
     <p class="head"><span aria-hidden="true">💬</span> <b>Looks like a group chat</b> ({found.speakers.length} people, {n(found.messages, 'message')}).</p>
     <p class="sub">Tidy it so your AI sorts out what's agreed, what's still open, and what to send next.</p>
     <label class="check"><input type="checkbox" id="threadSwap" bind:checked={swapNames}> Swap the senders' names for Person A, B</label>
@@ -60,7 +70,7 @@
 
 <style>
   .thread { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--accent-soft);
-    border: 1.5px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+    border: 1.5px solid color-mix(in srgb, var(--accent) 35%, transparent); scroll-margin-bottom: 110px; }
   .thread p { margin: 0; }
   .sub { font-size: 14px; color: var(--muted); }
   .check { min-height: 44px; margin: 0; font-size: 15px; }

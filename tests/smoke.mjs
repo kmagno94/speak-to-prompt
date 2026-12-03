@@ -8153,6 +8153,82 @@ await check('answer box: when a question lands, the Your answer box and the answ
   }
 });
 
+/* Stick to what I pasted (AGT-170): a real clipboard paste at the end of the box */
+const LEASE = Array.from({ length: 12 }, (_, i) => `Section ${i + 1}. The tenant keeps the carpet clean and pays only for damage beyond normal wear and tear.`).join('\n');
+async function pasteIn(p, text) {
+  await p.evaluate((t) => navigator.clipboard.writeText(t), text);
+  await p.focus('#thoughts');
+  await p.evaluate(() => { const b = document.getElementById('thoughts'); b.setSelectionRange(b.value.length, b.value.length); });
+  await p.keyboard.press('Control+V');
+}
+
+await check('pasted text: a long paste gets a card, Keep it to my text fences it off with the stick to it line, Undo and No thanks work (AGT-170)', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'can my landlord charge me for the carpet\n');
+  await pasteIn(p, LEASE);
+  await p.waitForSelector('#pasteCard');
+  const words = LEASE.split(/\s+/).length, card = await p.textContent('#pasteCard');
+  expect(words >= 120 && card.includes('(' + words + ' words)'), 'word count: ' + card);
+  await p.waitForFunction(() => { const r = document.getElementById('pasteKeep').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+  for (const id of ['#pasteKeep', '#pasteNo']) expect((await p.$eval(id, (b) => b.offsetHeight)) >= 44, id + ' is under 44px');
+  const before = await p.inputValue('#thoughts');
+  await p.click('#pasteKeep'); await p.waitForSelector('#pasteDone'); await p.waitForSelector('#pasteCard', { state: 'detached' });
+  const after = await p.inputValue('#thoughts');
+  expect(after.startsWith('can my landlord charge me for the carpet\n\nAnswer only from the text below.') && after.endsWith("instead of guessing.\n\nThe text:\n" + LEASE), 'fenced box: ' + after.slice(0, 300));
+  expect(!/Add your question/.test(await p.textContent('#pasteDone')), 'no nudge when you already asked');
+  await p.click('#pasteUndo'); await p.waitForSelector('#pasteCard');
+  expect(await p.inputValue('#thoughts') === before, 'Undo puts the box back exactly');
+  await p.click('#pasteKeep'); await p.click('#build'); await done(p);
+  const out = await p.inputValue('#output');
+  expect(out.includes("the text doesn't say") && out.includes('The text:\n' + LEASE), 'no-key prompt carries both');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* the 📋 Paste button brings in a Voice Memos transcript (your own words), so no card */
+  const b = await page();
+  await b.evaluate((t) => navigator.clipboard.writeText(t), LEASE);
+  await b.click('#bannerPaste'); await b.waitForFunction((t) => document.getElementById('thoughts').value.includes(t.slice(0, 40)), LEASE); await b.waitForTimeout(600);
+  expect(!(await b.$('#pasteCard')), 'a Paste button transcript shows no card');
+  /* No thanks hides it for that paste; a short paste never shows it; a group chat gets its own card only */
+  const q = await page();
+  await pasteIn(q, LEASE.split('\n').slice(0, 3).join('\n'));
+  await q.waitForTimeout(600);
+  expect(!(await q.$('#pasteCard')), 'a short paste shows no card');
+  await q.fill('#thoughts', ''); await pasteIn(q, LEASE); await q.waitForSelector('#pasteCard');
+  await q.click('#pasteNo'); await q.waitForSelector('#pasteCard', { state: 'detached' });
+  await q.type('#thoughts', ' thanks'); await q.waitForTimeout(400);
+  expect(!(await q.$('#pasteCard')) && (await q.inputValue('#thoughts')) === LEASE + ' thanks', 'No thanks stays hidden and changes nothing');
+  /* editing the pasted part away puts the card away; a paste with no question says to add one */
+  await q.fill('#thoughts', ''); await pasteIn(q, LEASE); await q.waitForSelector('#pasteCard');
+  await q.fill('#thoughts', 'never mind'); await q.waitForSelector('#pasteCard', { state: 'detached' });
+  await q.fill('#thoughts', ''); await pasteIn(q, LEASE); await q.click('#pasteKeep');
+  expect(/Add your question at the very top/.test(await q.textContent('#pasteDone')), 'nudge to add a question');
+  await q.fill('#thoughts', '');
+  const chat = Array.from({ length: 12 }, (_, i) => `${i % 2 ? 'Jay' : 'Mom'}: i can bring the big turkey on friday if somebody else grabs the pie`).join('\n');
+  await pasteIn(q, chat); await q.waitForSelector('#threadCard'); await q.waitForTimeout(400);
+  expect(!(await q.$('#pasteCard')), 'a group chat only gets the chat card');
+  expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+});
+
+await check('pasted text: with a key, the writer gets your words, the stick to it line and the whole text (AGT-170)', async () => {
+  const p = await page({ intake: { title: 'Carpet charge', need: 'N', category: 'Home', complexity: 'simple', questions: [] } });
+  await withKey(p);
+  await p.fill('#thoughts', 'can my landlord charge me for the carpet\n');
+  await pasteIn(p, LEASE);
+  await p.click('#pasteKeep'); await p.click('#build'); await done(p);
+  const sent = p.calls.find((c) => !c.intake && c.text.includes('The text:'));
+  expect(sent && sent.text.includes("the text doesn't say") && sent.text.includes(LEASE), 'the writer saw the fenced text');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('group chat card: a pasted thread brings its card into view, typing the same words never moves the page (polish)', async () => {
+  const chat = "Mom: I'll do the turkey\nJay: can't do thursday, friday?\nMom: friday works\nSam: who's bringing pie";
+  const onTop = (p) => p.waitForFunction(() => { const b = document.getElementById('threadTidy'); if (!b) return false; const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }, null, { timeout: 4000 });
+  const p = await page(); await pasteIn(p, chat); await onTop(p);
+  const b = await page(); await b.evaluate((t) => navigator.clipboard.writeText(t), chat); await b.click('#bannerPaste'); await onTop(b);
+  const t = await page(); await t.fill('#thoughts', chat); await t.waitForSelector('#threadCard'); await t.waitForTimeout(600);
+  expect(await t.evaluate(() => scrollY) === 0, 'typing moved the page to ' + await t.evaluate(() => scrollY));
+  expect(!p.errors.length && !b.errors.length && !t.errors.length, 'page errors');
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));

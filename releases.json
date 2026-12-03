@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.81",
+      "date": "2026-12-03",
+      "title": "Stick to what I pasted: keep your AI to a long text you paste",
+      "items": [
+        "Paste a long text into the words box (a lease, an assignment, a work policy, 120 words or more) and a 📄 You pasted a long text card shows the word count (AGT-170, slice 1). Tap Keep it to my text and the box keeps your question first, then one line telling your AI to answer only from the text, quote the line it used, and say \"the text doesn't say\" instead of guessing, then your paste under The text:. Undo puts the box back exactly, No thanks hides the card, short pastes and group chats stay quiet, and texts over 12,000 characters get a heads up that some AIs may cut them. All on the phone, no new AI calls.",
+        "Polish: pasting a group chat now brings the 💬 card into view instead of leaving it below the screen (16 runs on 4 phone and computer sizes: card fully on screen 0 of 16, now 16 of 16; up to 780px of it was off screen, now 0). Typing never moves the page."
+      ],
+      "checks": [
+        {
+          "say": "On staging, type: can they charge me for the carpet when i move out. Then copy the sample lease below, press and hold at the end of the box and paste it. Tap Keep it to my text, then Build my prompt.",
+          "paste": "Maple Court Apartments, sample rental agreement. 1. Rent is due on the first day of each month and is late after the fifth. 2. The security deposit is one month of rent and is returned within 30 days after move out, minus any charges listed in this agreement. 3. The tenant keeps the unit clean and reports leaks or broken appliances within three days. 4. Carpet: the tenant is not charged for normal wear and tear such as light traffic marks or fading from sunlight. The tenant pays for stains, burns, pet damage or tears beyond normal wear, at the cost of cleaning or, if cleaning fails, the cost of replacing the damaged area only. 5. Painting: small nail holes are normal wear. Large holes or unapproved paint colors are charged at the cost of repair. 6. Pets are allowed only with written permission and a pet fee. 7. The tenant gives 30 days of written notice before moving out. 8. Keys not returned on move out day are charged at the cost of changing the locks.",
+          "see": "A 📄 You pasted a long text card shows the word count right under the box. After the tap the box starts with your question, then Answer only from the text below..., then The text: and your paste, and ✓ Your AI will stick to it shows with Undo. The finished prompt keeps that line and the whole text."
+        },
+        {
+          "say": "On your phone, copy a short group chat from your messages (3 or 4 lines like Mom: friday works) and paste it into the box.",
+          "see": "The page glides down so the whole 💬 Looks like a group chat card and its Tidy button are on screen, with nothing jumping around."
+        }
+      ]
+    },
+    {
       "version": "2.1.80",
       "date": "2026-12-03",
       "title": "Secret spotter: Build pauses on a password, key, card number or SSN",
