@@ -1,7 +1,7 @@
 <script>
   /* My context: pick pieces of background for this prompt, or open the editor to write a new
      one (a title and a big text box). In the main app since v2.1.21 (#4): saving is opt-in
-     (Save on this phone), and each piece shows its size against the 3,800 character cap.
+     (Save in this browser), and each piece shows its size against the 3,800 character cap.
      See lib/context.svelte.js. */
   import { tick, onMount } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -174,7 +174,7 @@
        without asking. Those open the overlap screen (old vs new: Update, Keep both, Skip). */
     const clash = r.conflicts.length;
     const bits = [r.added && r.added + ' added', r.same && r.same + ' already here', clash && clash + (clash === 1 ? ' needs your pick' : ' need your pick')].filter(Boolean).join(', ');
-    say('Brought in: ' + bits + '.' + (context.keep ? '' : ' Turn on Save on this phone to keep them after you close the tab.'));
+    say('Brought in: ' + bits + '.' + (context.keep ? '' : ' Turn on Save in this browser to keep them after you close the tab.'));
     if (clash) savectx.review(r.conflicts, r);
   }
   async function bringIn() {
@@ -242,7 +242,7 @@
       {/if}
       <label class="keep" for="contextKeep">
         <input type="checkbox" id="contextKeep" checked={context.keep} onchange={(e) => context.setKeep(e.currentTarget.checked)}>
-        <span><b>Save on this phone</b><small>{context.keep ? 'Saved in this browser on this phone only, never sent anywhere except inside prompts you build. Turn off to delete them from this phone.' : 'Off: these pieces go away when you close or refresh. Turn on to keep them on this phone only.'}</small></span>
+        <span><b>Save in this browser</b><small>{context.keep ? 'Saved in this browser only, never sent anywhere except inside prompts you build. Turn off to delete them from this browser.' : 'Off: these pieces go away when you close or refresh. Turn on to keep them on this browser only.'}</small></span>
       </label>
       <div class="sync" id="contextSync">
         <b>📲 On all your devices</b>

@@ -67,7 +67,7 @@
   }
 
   async function copyFix() {
-    const p = fixPrompt();
+    const p = __DEV_OK__ ? fixPrompt() : '';   /* the Fix session is a dev tool: left out of the live build (AGT-251) */
     try { await navigator.clipboard.writeText(p); fixMsg = 'Copied. Open Claude and paste it into a new chat.'; }
     catch (e) { fixMsg = 'Couldn’t copy. It’s selected below: copy it by hand.'; await tick(); fixBox?.select(); }
   }
@@ -171,7 +171,7 @@
     <div class="head">
       <div>
         <h2 id="ideaTitle">💡 Ideas jar</h2>
-        <p class="sub">Bugs, ideas, faster ways. Saved on this phone only{ideas.todayCount ? ` · ${ideas.todayCount} today` : ''}.</p>
+        <p class="sub">Bugs, ideas, faster ways. Saved on this browser only{ideas.todayCount ? ` · ${ideas.todayCount} today` : ''}.</p>
       </div>
       <button type="button" class="x" onclick={close} aria-label="Close">✕</button>
     </div>
@@ -233,7 +233,7 @@
     {/if}
     {#if saved}<p class="saved" id="ideaSaved" role="status">{saved}</p>{/if}
 
-    {#if owner}
+    {#if __DEV_OK__ && owner}
     <section class="fix" id="ideaFixBox">
       <p class="lbl">🛠️ Fix session</p>
       <p class="sub">{ideas.openList.length ? `Hands all ${ideas.openList.length} open idea${ideas.openList.length === 1 ? '' : 's'} to a new Claude chat, oldest first, with the repo and the staging rules.` : 'No open ideas yet. Log one above and it shows up here.'}</p>
@@ -242,7 +242,7 @@
         <a class="openclaude" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a>
       </div>
       {#if fixMsg}<p class="sub" role="status" id="ideaFixMsg">{fixMsg}</p>{/if}
-      {#if fixMsg.startsWith('Couldn')}<textarea class="fixbox" readonly bind:this={fixBox} value={fixPrompt()} aria-label="Fix session prompt"></textarea>{/if}
+      {#if fixMsg.startsWith('Couldn')}<textarea class="fixbox" readonly bind:this={fixBox} value={__DEV_OK__ ? fixPrompt() : ''} aria-label="Fix session prompt"></textarea>{/if}
     </section>
     {/if}
 
@@ -314,7 +314,7 @@
       {/if}
     </section>
 
-    <p class="privacy">Only what you type here is saved, on this phone. Nothing from your prompt box, questions, or results is ever kept, and the site sends nothing: Copy my ideas only goes where you paste it. Turn off in More options.</p>
+    <p class="privacy">Only what you type here is saved, in this browser. Nothing from your prompt box, questions, or results is ever kept, and the site sends nothing: Copy my ideas only goes where you paste it. Turn off in More options.</p>
   </aside>
 {/if}
 

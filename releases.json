@@ -2,6 +2,104 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.87",
+      "date": "2026-12-04",
+      "title": "The Latest pill shows the version number",
+      "items": [
+        "The pill at the top right now reads Latest with the version number, like Latest v2.1.87, so you can tell which version you are on at a glance.",
+        "Holding a mouse over the pill also shows the version and the build it came from. Update ready and Refresh look the same as before."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.87 in green, on one line, next to Nothing is saved."
+        },
+        {
+          "say": "Tap the pill.",
+          "see": "The page reloads and the pill comes back as Latest v2.1.87."
+        }
+      ]
+    },
+    {
+      "version": "2.1.86",
+      "date": "2026-12-04",
+      "title": "Privacy card and save notes say browser, not phone",
+      "items": [
+        "The privacy card now reads Your words, your browser, and says Speak to Prompt works in any browser, on any device. Your prompt is put together in your browser, and with a key your words go straight from your browser to Google.",
+        "The mic line now says your browser's own speech-to-text does the listening, run by its maker, like Apple, Google or Microsoft.",
+        "Everywhere the app said saved on this phone only, it now says saved in this browser only, including the Save in this browser switch, the footer, Ideas, memory, and big mode."
+      ],
+      "checks": [
+        {
+          "say": "Tap Nothing is saved under the box.",
+          "see": "The card says Your words, your browser, and the paragraph starts Speak to Prompt works in any browser, on any device."
+        },
+        {
+          "say": "Open the same staging link on a laptop and tap Your privacy in the footer.",
+          "see": "The same card, with no mention of a phone."
+        }
+      ]
+    },
+    {
+      "version": "2.1.85",
+      "date": "2026-12-04",
+      "title": "Dev tools stay on staging; the run log needs your pass",
+      "items": [
+        "The live build now leaves dev tools out entirely: Show my dev tools, run stats, the grader, flow and bench builder benches, the Test lab, the Mic log, Your core, Write with, and Improve this app are not in the live files at all. Staging keeps every one of them, unchanged.",
+        "Because Your core is a dev tool, Tailored to you (memory) and Use my core also stay on staging only for now.",
+        "Run log pass: under Show run stats there's a new Run log pass box. The relay only takes runs that carry the pass (the RUN_TOKEN secret in Cloudflare), so nobody else can write to your run log. It's kept on this phone only and never in the page's code. The relay change goes live with the next promote."
+      ],
+      "checks": [
+        {
+          "say": "On staging, open More options.",
+          "see": "Show my dev tools, Show run stats and daily usage, and the grader and bench tools are all still there and work like before. Under Show run stats there's a Run log pass box."
+        },
+        {
+          "say": "On live (after a promote), open More options.",
+          "see": "No dev tools switch, no run stats switch, no benches. Everything a beginner uses is the same."
+        }
+      ]
+    },
+    {
+      "version": "2.1.84",
+      "date": "2026-12-04",
+      "title": "Your privacy: one plain paragraph, one tap from the first screen",
+      "items": [
+        "Tap Nothing is saved at the top of the page (or 🛡️ Your privacy under the box or at the very bottom) and a short card says, in plain words, where your words go: no accounts, nothing saved by default, no key means it all happens on your phone, with your own key your words go straight to Google, the mic uses your phone's own dictation, Tailored to you stays on this phone, reports go on the public bug list. It says usage may be counted anonymously, never your words.",
+        "A link ending in #privacy opens the card straight away, so it can be shared."
+      ],
+      "checks": [
+        {
+          "say": "Open staging fresh. Before typing anything, tap Nothing is saved at the top.",
+          "see": "A card titled Your words, your phone opens with one short paragraph. It reads in about 20 seconds. Got it, the ✕, tapping outside, or Escape closes it."
+        },
+        {
+          "say": "Scroll to the bottom of the page and tap 🛡️ Your privacy. Then open the staging link with #privacy on the end.",
+          "see": "The same card both times. With #privacy it opens by itself and the #privacy part disappears from the address bar."
+        }
+      ]
+    },
+    {
+      "version": "2.1.83",
+      "date": "2026-12-04",
+      "title": "Security pass: tighter relay, run log keeps labels only, page safety rules",
+      "items": [
+        "Run log: before a run record leaves the phone, Google's own error wording is cut to just the error number, and any text that isn't a short label is dropped. The relay drops the same things again on its side. Checked all 522 past run log comments: none held anyone's words.",
+        "Report relay (Worker): the allowed web addresses are now a list (jumblepal.com and its subdomains are written in, switched off until the domain goes live), POST only, JSON only, a size cap on every request, the same per-person hourly limits, and short generic error replies. The Worker change goes live with the next promote, since only main deploys it.",
+        "The page now carries a Content-Security-Policy: it only runs its own scripts and only talks to itself, Google's Gemini API, and the report relay. The font sheet switch moved out of an inline onload so the rule can stay strict."
+      ],
+      "checks": [
+        {
+          "say": "On staging with your key, type: plan a picnic for 6 on sunday under 40 dollars. Tap Build my prompt and answer the questions.",
+          "see": "Everything works as before: questions, the prompt, Quality check, Glow-Up, X-ray, Hear it. The fonts look the same as live."
+        },
+        {
+          "say": "With run stats on, build one prompt, copy it, then open the Run log issue on GitHub (issue 2).",
+          "see": "A new comment shows up with only numbers and short labels (mode, timings, grade, copied). None of your words."
+        }
+      ]
+    },
+    {
       "version": "2.1.82",
       "date": "2026-12-03",
       "title": "Fix: the 📋 Paste button gets the pasted text card too",

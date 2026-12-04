@@ -1,7 +1,7 @@
 /* 🧪 Test lab (staging only): walk every check from releases.json for the builds that aren't
    live yet, mark each ✓ Works or ✗ Broken, and get a promote verdict. Ported from B&B Daily.
    - Staging build only. Shown with the Ideas tab toggle, or opened straight from #testlab.
-   - Results are saved on this phone only ("stp-testlab", under stg: like everything on staging).
+   - Results are saved on this browser only ("stp-testlab", under stg: like everything on staging).
    - A ✗ can go straight into the 💡 Ideas jar, so it rides the next Fix session, or
      📋 Copy report puts every broken check (with your notes) on the clipboard for the chat.
    - Live's version is baked into the staging build by the deploy (LIVE_SEMVER). Staging only,
@@ -72,4 +72,5 @@ class TestLab {
     try { localStorage.setItem(KEY, JSON.stringify(this.results)); } catch (e) {}
   }
 }
-export const lab = new TestLab();
+/* Live builds get a closed, empty stand-in (AGT-251), so the Test lab's code is left out of the live files. */
+export const lab = __CHANNEL__ === 'staging' ? new TestLab() : { enabled: false, open: false, visible: false, results: {}, load() {} };

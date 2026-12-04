@@ -42,7 +42,7 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'questions card (idea mwk245csqohp)', 'auto (#56): with a key'
+  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:'
 ];
 const QUICK = process.env.QUICK === '1';
 /* SHARD=2/3: run only every third check, starting with the second, so CI can split the full
@@ -235,6 +235,54 @@ await check('quick version works with no key', async () => {
   await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
   const out = await p.inputValue('#output');
   expect(/MY RAW THOUGHTS/.test(out) && /help me plan a 5k/.test(out), 'quick prompt missing raw thoughts');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* Security pass 12/04: the built page carries a strict CSP, and a keyed build (Gemini straight from
+   the phone), a quick build, and opening the result extras trip no CSP violation. */
+await check('security pass: the CSP is in the built page, blocks inline scripts, and a keyed build breaks none of it', async () => {
+  const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
+  await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); });
+  await p.reload();
+  const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  expect(/script-src 'self'(;|$)/.test(csp) && /connect-src 'self' https:\/\/generativelanguage\.googleapis\.com https:\/\/relay\.test/.test(csp) && /object-src 'none'/.test(csp), 'CSP rules: ' + csp);
+  expect(!(await p.$('[onload]')), 'no inline onload left in the page');
+  const ran = await p.evaluate(async () => { const s = document.createElement('script'); s.textContent = 'window.__inlineRan = true'; document.head.appendChild(s); await new Promise((r) => setTimeout(r, 50)); return !!window.__inlineRan; });
+  expect(!ran, 'an injected inline script should be blocked by the CSP');
+  await p.evaluate(() => { window.__csp = []; });
+  await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await p.click('#build'); await done(p);
+  expect(/Ready in/.test(await p.textContent('#madeBy')) && (await p.inputValue('#output')).trim().length > 0, 'keyed build should finish');
+  const hits = await p.evaluate(() => window.__csp);
+  expect(!hits.length, 'no CSP violations during a keyed build: ' + hits.join('; '));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* Your privacy (AGT-246): one honest paragraph, reachable from the first screen and the footer, and by #privacy. */
+await check('privacy card: the link shows on the first screen without scrolling, the paragraph is true (Gemini from the browser, no Worker, no promise of no tracking), #privacy opens it', async () => {
+  const p = await page({ calm: true });
+  const box = await p.$eval('#saveChip', (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  expect(box.bottom <= 844 && /Nothing is saved/.test(await p.textContent('#saveChip')), 'the Nothing is saved chip (the privacy door) is above the fold at 390x844: ' + JSON.stringify(box));
+  await p.click('#saveChip');
+  await p.waitForSelector('#privacyCard[open]');
+  await p.click('#privacyClose');
+  expect(await p.isVisible('#privacyLink'), 'the 🛡️ Your privacy link sits under the box too');
+  await p.click('#privacyLink');
+  await p.waitForSelector('#privacyCard[open]');
+  const t = await p.textContent('#privacyText');
+  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We may count anonymous usage', 'We never see or save your words', 'public bug list'])
+    expect(t.includes(part), 'privacy paragraph says: ' + part);
+  expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
+  expect(t.split(/\s+/).length < 140, 'one short paragraph');
+  await p.click('#privacyDone');
+  expect(!(await p.$('#privacyCard[open]')), 'Got it closes it');
+  await p.click('#privacyFooter');
+  await p.waitForSelector('#privacyCard[open]');
+  await p.keyboard.press('Escape');
+  expect(!(await p.$('#privacyCard[open]')), 'Escape closes it');
+  await p.goto(p.url().split('#')[0] + '#privacy');
+  await p.reload();
+  await p.waitForSelector('#privacyCard[open]');
+  expect(!p.url().includes('#privacy'), 'the #privacy link is cleared from the address bar');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3462,6 +3510,8 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   // Version pill, top right: Latest now; Update ready when a newer build is live; tapping reloads (asks twice if a prompt is on screen)
   await p.waitForFunction(() => document.getElementById('versionPill').dataset.state === 'latest');
   expect(/Latest/.test(await p.textContent('#versionPill')), 'pill should say Latest when the version matches');
+  const sv = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  expect((await p.textContent('#versionPill')).includes('Latest v' + sv), 'pill should show the release number (2C): ' + await p.textContent('#versionPill'));
   const box = await p.evaluate(() => { const r = document.getElementById('versionPill').getBoundingClientRect(); return [r.right, r.top, innerWidth]; });
   expect(box[2] - box[0] < 40 && box[1] < 80, 'pill should sit at the top right: ' + box.join());
   await p.route(/version\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"version":"newer123"}' }));
@@ -3491,7 +3541,7 @@ await check('memory (Tailored to you): opt-in, only picked facts go in, nothing 
   expect((await p.$$eval('#memoryFacts li', l => l.length)) === 2, 'two facts saved');
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Your core must not push the page sideways');
   await p.click('#coreDone');
-  expect(/Tailored to you · this phone only/.test(await p.textContent('#saveChip')) && /saved on this phone only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
+  expect(/Tailored to you · this browser only/.test(await p.textContent('#saveChip')) && /saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
   // Build: intake sees the numbered facts (newest first); the writer gets only the picked one (1 = iPhone)
   await withKey(p); await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
   await p.waitForSelector('#qaList .chips button'); await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
@@ -3570,7 +3620,7 @@ await check('report relay (Cloudflare Worker): only the app, only reports, no pi
   const sent = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => { sent.push({ url, init }); return new Response(JSON.stringify({ number: 42 }), { status: 201 }); };
-  const APP = 'https://kmagno94.github.io', env = { GITHUB_TOKEN: 'tok' };
+  const APP = 'https://kmagno94.github.io', env = { GITHUB_TOKEN: 'tok', RUN_TOKEN: 'pass1' };
   const post = (body, origin = APP, ip = '1.1.1.1', e = env) => relay.fetch(new Request('https://relay.example/', { method: 'POST',
     headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify(body) }), e);
   const good = { title: 'Report: Too long', body: 'Speak to Prompt report\n\nWhat went wrong: Too long\nNote: ask @kmagno94 <b>now</b>' };
@@ -3580,7 +3630,8 @@ await check('report relay (Cloudflare Worker): only the app, only reports, no pi
     const evilPre = await relay.fetch(new Request('https://relay.example/', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }), env);
     expect(evilPre.status === 403, 'preflight from other sites should fail');
     expect((await post(good, 'https://evil.example')).status === 403, 'posts from other sites should be refused');
-    expect((await post(good, APP, '2.2.2.2', {})).status === 500, 'missing key should fail clearly');
+    const noKey = await post(good, APP, '2.2.2.2', {});   /* security pass 12/04: a generic answer, no setup hints */
+    expect(noKey.status === 503 && !/github|key|token|secret/i.test(JSON.stringify(await noKey.json())), 'missing key should fail with a generic answer');
     expect((await post({ title: 'hello', body: 'spam' }, APP, '3.3.3.3')).status === 400, 'non-report text should be refused');
     expect(sent.length === 0, 'nothing should reach GitHub for refused requests');
     const ok = await post(good, APP, '4.4.4.4');
@@ -3593,7 +3644,7 @@ await check('report relay (Cloudflare Worker): only the app, only reports, no pi
     expect(!JSON.stringify(out).includes('tok'), 'the key must never come back to the page');
     // /run: one comment on the Run log issue, known fields only
     const postRun = (run, ip) => relay.fetch(new Request('https://relay.example/run', { method: 'POST',
-      headers: { Origin: APP, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify({ run }) }), env);
+      headers: { Origin: APP, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify({ run, pass: 'pass1' }) }), env);
     sent.length = 0;
     const r1 = await postRun({ mode: 'Full', words_in: 12, write_s: 9.5, core: true, outcome: 'ok', repair: 'fixed', xray_pct: 54, coach: 4, action: 'copied', xray_opened: true, est_intake_s: 3, hidden_s: 41.2, lessons_v: 2, grade: 4, grade_rearranged: false, grade_missing: 'format+success', grade_model: '3.5-flash-lite', secret: 'my words', nested: { a: 1 }, detours: 'x'.repeat(500) + ' | @kmagno94' }, '6.6.6.6');
     expect(r1.status === 201 && sent.length === 1 && sent[0].url === 'https://api.github.com/repos/kmagno94/speak-to-prompt/issues/2/comments', 'run should become a comment on issue #2');
@@ -4820,7 +4871,7 @@ await check('wake lock: the screen stays awake only while Gemini works, and phon
 });
 
 /* My context: reusable background picked per prompt. In the main app since v2.1.21 (#4, idea
-   mvxaikmmygq5): shown without dev tools, saved only after Save on this phone is on. */
+   mvxaikmmygq5): shown without dev tools, saved only after Save in this browser is on. */
 await check('my context sync (v2.1.28): Send to Notes packs every piece into one note, Bring in on another device reads it back, adds or updates by title, and never saves without opt-in', async () => {
   const p = await page();
   await p.click('#contextNew');
@@ -4845,7 +4896,7 @@ await check('my context sync (v2.1.28): Send to Notes packs every piece into one
   expect(await q.isVisible('#contextRow .ctxchip:has-text("Corner bakery orders")') && await q.isVisible('#contextRow .ctxchip:has-text("Weekend soccer team")'), 'both pieces come in as chips');
   const texts = await ctxTexts(q);
   expect(texts.some((t) => /Café ☕/.test(t) && /jalapeño/.test(t)), 'emoji and accents survive the trip: ' + JSON.stringify(texts));
-  expect(/Turn on Save on this phone/.test(await q.textContent('#contextSyncMsg')) && !(await q.evaluate(() => Object.keys(localStorage).some((k) => /stp-context/.test(k)))), 'brought-in pieces are not saved until Save on this phone is on');
+  expect(/Turn on Save in this browser/.test(await q.textContent('#contextSyncMsg')) && !(await q.evaluate(() => Object.keys(localStorage).some((k) => /stp-context/.test(k)))), 'brought-in pieces are not saved until Save in this browser is on');
   // Again, with one piece changed on the first device: 1 already here, and the changed one is never overwritten without asking (v2.1.37, #50)
   await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'U10 Rockets, practice moved to Sunday 10am at Elm Park.');
   await p.click('#contextSend');
@@ -4953,7 +5004,7 @@ await check('my context compact (v2.1.28): recently used pieces go first, only 3
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('my context: shown without dev tools, saves nothing until Save on this phone is on, then write, edit, delete, and it survives a reload', async () => {
+await check('my context: shown without dev tools, saves nothing until Save in this browser is on, then write, edit, delete, and it survives a reload', async () => {
   const p = await page();
   expect(await p.isVisible('#contextRow'), 'My context should show without dev tools');
   await p.click('#contextNew');
@@ -4973,7 +5024,7 @@ await check('my context: shown without dev tools, saves nothing until Save on th
   await p.reload();
   expect(await p.isVisible('#contextRow .ctxchip:has-text("Bean N Bean roasting")'), 'saved context should come back as a chip');
   await p.click('#contextEdit');
-  expect(await p.isChecked('#contextKeep'), 'Save on this phone should stay on after a reload');
+  expect(await p.isChecked('#contextKeep'), 'Save in this browser should stay on after a reload');
   await p.fill('#contextEditor .ctxtitle', 'Roastery');
   await p.click('#contextEditor button:text-is("Done")');
   expect(await p.isVisible('#contextRow .ctxchip:has-text("Roastery")'), 'edit should rename the chip');
@@ -5328,7 +5379,7 @@ await check('ideas tab: never saves the prompt box, sends nothing, and the fix s
   expect(/staging\/#testlab/.test(clip), 'fix session should hand over the Test lab link');
   expect(/QUICK=1 npm test/.test(clip) && /Full tests \(staging, background\)/.test(clip) && /Promote check/.test(clip), 'fix session should carry the two test speeds');
   expect(!/SECRET-THOUGHTS/.test(clip), 'fix session must not include the prompt box text');
-  expect(/saved on this phone only/i.test(await p.textContent('#footer')), 'footer should say ideas are saved on this phone');
+  expect(/saved on this browser only/i.test(await p.textContent('#footer')), 'footer should say ideas are saved in this browser');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -6577,12 +6628,12 @@ await check('save as context: Read spots background with no extra call, the nudg
   await p.waitForSelector('#ctxPiece', { timeout: 8000 });
   expect(p.interviews.length === 2 && /a weekly plan I can follow/.test(p.interviews[1].text), 'it checks again after each answer and stops when nothing important is missing');
   expect(p.irons.length === 1 && /a weekly plan I can follow/.test(p.irons[0].text) && await p.inputValue('#ctxPiece') === IRON, 'one iron pass writes the labeled note');
-  // 4. Save: a normal piece, following Save on this phone; picked for the next prompt, not this one
+  // 4. Save: a normal piece, following Save in this browser; picked for the next prompt, not this one
   await p.click('#ctxSave');
   await p.waitForSelector('#ctxDoneLine:has-text("Saved to My context")');
-  expect(await p.evaluate(() => !Object.keys(localStorage).some((k) => /stp-context/.test(k))), 'with Save on this phone off, nothing is written to the phone');
+  expect(await p.evaluate(() => !Object.keys(localStorage).some((k) => /stp-context/.test(k))), 'with Save in this browser off, nothing is written to the phone');
   await p.check('#ctxKeepHere');
-  expect(await p.evaluate(() => /Tuesday and Friday/.test(localStorage.getItem('stp-context') || '')), 'turning Save on this phone on keeps it, like any piece');
+  expect(await p.evaluate(() => /Tuesday and Friday/.test(localStorage.getItem('stp-context') || '')), 'turning Save in this browser on keeps it, like any piece');
   await p.click('#ctxDone');
   await p.waitForFunction(() => !document.getElementById('saveCtx').open);
   expect(!(await p.$('#ctxNudge')), 'the offer is done once it is saved');
@@ -7949,7 +8000,7 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   /* Preview it, then Keep it on */
   await p.click('#simplePreviewBtn'); await p.click('#simpleKeep');
   expect(await p.evaluate(() => localStorage.getItem('stp-simple-keep') === '1'), 'Keep it on saves one flag on this phone');
-  expect(/every time on this phone/.test(await p.textContent('#simpleBar')), 'a short Saved note');
+  expect(/every time in this browser/.test(await p.textContent('#simpleBar')), 'a short Saved note');
   await p.click('#simpleOk');
   expect(!(await p.$('#simpleBar')) && await big(p), 'OK leaves big mode on with no bar');
   expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /lake|trip/.test(v))), 'no words saved');

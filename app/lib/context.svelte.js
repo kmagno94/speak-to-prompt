@@ -3,8 +3,8 @@
 
    In the main app since v2.1.21 (#4, idea mvxaikmmygq5). The hard rule is that the site never
    saves your words, so saving is opt-in, like Remember my key: pieces live in this tab only
-   until you turn on "Save on this phone" (KEEP_KEY), which keeps them in this browser
-   (localStorage, stp-context) on this phone only. Turning it off deletes what it saved and
+   until you turn on "Save in this browser" (KEEP_KEY), which keeps them in this browser
+   (localStorage, stp-context) on this browser only. Turning it off deletes what it saved and
    keeps the pieces for this visit. A phone that already had saved pieces from the dev tools
    days counts as opted in. Picks are per visit and never saved.
    Each piece has a CAP of 3,800 characters: you can type past it (up to MAX_TEXT) so nothing
@@ -38,7 +38,7 @@ class Context {
   list = $state([]);       // [{ id, title, text }]
   picked = $state([]);     // ids picked for the next prompt (memory only)
   open = $state(false);    // the My context editor
-  keep = $state(false);    // Save on this phone (opt-in)
+  keep = $state(false);    // Save in this browser (opt-in)
 
   usable = $derived(this.list.filter((c) => c.text.trim()));
   chosen = $derived(this.usable.filter((c) => this.picked.includes(c.id)));
@@ -119,7 +119,7 @@ class Context {
     if (gone.picked && !this.picked.includes(gone.piece.id)) this.picked = [...this.picked, gone.piece.id];
     this.save();
   }
-  /* Bring in pieces from another device (lib/contextsync.js). Saved only if Save on this phone is on.
+  /* Bring in pieces from another device (lib/contextsync.js). Saved only if Save in this browser is on.
      New titles come in; a title that's already here with different words is NOT changed any more
      (v2.1.37, #50): it comes back in r.conflicts for the overlap screen to settle. */
   bringIn(incoming) {

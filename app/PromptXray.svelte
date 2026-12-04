@@ -85,7 +85,7 @@
         {/each}
       </ol>
     </details>
-    <p class="fine">X-ray matches words on your phone. If something was reworded a lot, it can show as added even though the idea was yours.</p>
+    <p class="fine">X-ray matches words in your browser. If something was reworded a lot, it can show as added even though the idea was yours.</p>
 
     <!-- The color key stays docked at the bottom of the screen while you scroll the X-ray. -->
     <div class="dock" id="xrayDock">

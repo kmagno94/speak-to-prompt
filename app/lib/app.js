@@ -248,6 +248,7 @@ export function startApp() {
       return head + "\n" + COLS.join("\t") + "\n" + runs().map(function (r) { return COLS.map(function (c) { return r[c] == null ? "" : String(r[c]); }).join("\t"); }).join("\n");
     }
     function init() {
+      if (!__DEV_OK__) { ui.statsOn = false; return; }   /* run stats are a dev tool: left out of the live build (AGT-251) */
       setOn(read(TEST_FLAG) === "1");
       var ts = document.getElementById("testStatus");
       document.getElementById("statsToggle").addEventListener("change", function (e) {
@@ -261,7 +262,7 @@ export function startApp() {
     }
     /* A new Gemini key starts today's count fresh (v2.1.28). Run history stays. */
     function newKey() { store(TEST_USAGE, null); if (on) render(); }
-    return { init: init, add: add, mark: mark, request: request, miss: miss, runs: runs, newKey: newKey, on: function () { return on; }, refresh: function () { if (on) render(); } };
+    return { init: init, add: add, mark: mark, request: request, miss: miss, runs: runs, newKey: newKey, on: function () { return __DEV_OK__ && on; }, refresh: function () { if (on) render(); } };
   })();
   function words(t) { return (t || "").trim() ? t.trim().split(/\s+/).length : 0; }
   /* One log entry per run, built from what the session already knows. */
@@ -281,7 +282,7 @@ export function startApp() {
       ledger: session.ledger ? session.ledger.status : null, ledger_items: session.ledger && session.ledger.items ? session.ledger.items.length : null, ledger_model: session.ledger && session.ledger.model || null,
       shape: session.shape ? !!(session.shape.success || session.shape.format) : null,
       ctx_nudge: savectx.stat || null,   /* Save as context (#50): a fixed label only (shown, tapped, saved, not now, manual, manual saved) */
-      inapp: inApp.stat || null   /* AGT-147: a fixed label only (shown, continued here). Stays on this phone. */
+      inapp: inApp.stat || null   /* AGT-147: a fixed label only (shown, continued here). Stays in this browser. */
     };
     for (var k in extra) r[k] = extra[k];
     testLog.add(r);
@@ -386,8 +387,10 @@ export function startApp() {
     document.getElementById("result").classList.toggle("cooking", !ready);
     if (!ready) xray.clear();
     document.getElementById("copy").disabled = !ready;
+    if (__DEV_OK__) {   /* Copy for grader check, Copy full result: left out of the live build (AGT-251) */
     document.getElementById("copyAll").disabled = !ready;
     document.getElementById("copyGrader").disabled = !ready;
+    }
     document.getElementById("copyNote").disabled = !ready;
     document.getElementById("saveNote").disabled = !ready;
     document.getElementById("saveShare").disabled = !ready;
@@ -584,6 +587,7 @@ export function startApp() {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) { selectFallback(); return; }
     navigator.clipboard.writeText(promptWithNote()).then(function () { promptCopied = true; status.textContent = "Copied your prompt with your note under it. Now paste it into your AI."; }, selectFallback);
   });
+  if (__DEV_OK__) {   /* Copy for grader check, Copy full result: left out of the live build (AGT-251) */
   document.getElementById("copyGrader").addEventListener("click", function () {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) return;
     navigator.clipboard.writeText("regular run\n\n" + fullResult()).then(function () { status.textContent = "Copied for a grader check. Paste it into Claude."; }, function () { status.textContent = "Couldn't copy."; });
@@ -592,6 +596,7 @@ export function startApp() {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) return;
     navigator.clipboard.writeText(fullResult()).then(function () { status.textContent = "Copied the full result. Paste it into the stress test chat."; }, function () { status.textContent = "Couldn't copy."; });
   });
+  }
   document.getElementById("copy").addEventListener("click", function () {
     var text = output.value;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1152,7 +1157,7 @@ export function startApp() {
     gkey.value = saved;
     remember.checked = true;
     gemini.key = saved;
-    setKeyStatus("Key saved on this phone. Tap Check key to test it.");
+    setKeyStatus("Key saved in this browser. Tap Check key to test it.");
   }
 
   gkey.addEventListener("input", function () { setKeyStatus(""); gemini.model = ""; gemini.plan = null; });
@@ -1228,7 +1233,7 @@ export function startApp() {
     gemini.model = ""; gemini.plan = null;
     storeDel();
     updateKeyState();   /* the Quick mode nudges come back (v2.1.23) */
-    setKeyStatus("Key removed from this page and this phone.");
+    setKeyStatus("Key removed from this page and this browser.");
   });
 
   /* Gemini flow: read the thoughts, ask up to 3 questions, then write one complete prompt.
@@ -1677,6 +1682,7 @@ export function startApp() {
     fetch("lessons.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { liveLessons = lessonsFrom(j); liveLessons.src = "live"; applySrc(); }, function () {});
   }
+  if (__DEV_OK__) {   /* grader source: left out of the live build (AGT-251) */
   document.getElementById("srcLive").addEventListener("click", function () { lsSet(SRC_KEY, "live"); applySrc(); });
   document.getElementById("srcDraft").addEventListener("click", function () { lsSet(SRC_KEY, "draft"); applySrc(); });
   document.getElementById("draftClear").addEventListener("click", function () { lsSet(DRAFT_KEY, null); lsSet(SRC_KEY, "live"); applySrc(); });
@@ -1688,12 +1694,13 @@ export function startApp() {
       if (!takeDraft(draftFrom(t))) info.textContent = "No draft link on the clipboard. Copy the whole link from Claude, then tap Paste draft link.";
     }, function () { info.textContent = "Couldn't read the clipboard."; });
   });
+  }
   /* Grader bench (dev tools): bench.json holds fixed prompts with Claude's answer
      key. One tap grades them all with the current grader (Live or Draft) and shows
      how often it agrees. Same prompts every time, so a change in agreement comes
      from the grader, not from the writer. Results stay on this device. */
   var BENCH_KEY = "stp-bench", benchText = "", BENCH_RETRY_MS = window.__benchRetryMs || 4000;
-  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function sameSet(a, b) { a = (a || []).slice().sort(); b = (b || []).slice().sort(); return a.join() === b.join(); }
   function benchLabel() { return (lessons.src === "draft" ? "Draft " + lessons.id : "Live") + " g" + lessons.gv; }
   function benchRun() {
@@ -1777,14 +1784,16 @@ export function startApp() {
     })).join("\n");
     document.getElementById("benchCopy").disabled = false;
   }
+  if (__DEV_OK__) {   /* grader bench: left out of the live build (AGT-251) */
   document.getElementById("benchRun").addEventListener("click", benchRun);
+  }
 
   /* Flow bench (dev tools, v2.1.20, #47): the 5 hardest notes in flowbench.json, each run
      through the old flow (like live: Read, Write, Polish) and the new flow (Prep crew,
      fact ledger, shape, Polish with the ledger, stand-in AI). One shared Read per note sets
      the thinking depth for both, the answers come from the file, and your core, My context,
      and memory stay out, so the flow is the only difference. The flows take turns going
-     first. Copy for Claude labels each pair A and B at random (the key stays on this phone
+     first. Copy for Claude labels each pair A and B at random (the key stays in this browser
      until Copy reveal), so Claude scores them blind. About 10 Flash writes. */
   var FLOW_KEY = "stp-flowbench", FLOW_LAST = "stp-flowbench-last", flowText = "", flowReveal = "", flowLast = null, FLOW_RETRY_MS = window.__flowRetryMs || 10000;
   /* Run 1 lost 3 of 5 pairs to busy errors: a busy flow gets one more try after a short wait,
@@ -1932,6 +1941,7 @@ export function startApp() {
     document.getElementById("flowCopy").disabled = false;
     document.getElementById("flowReveal").disabled = false;
   }
+  if (__DEV_OK__) {   /* flow bench: left out of the live build (AGT-251) */
   document.getElementById("flowRun").addEventListener("click", function () { flowRun(false); });
   document.getElementById("flowRetry").addEventListener("click", function () { flowRun(true); });
   document.getElementById("flowRetry").disabled = !flowFailed();
@@ -1946,6 +1956,7 @@ export function startApp() {
     if (!flowReveal || !navigator.clipboard) return;
     navigator.clipboard.writeText(flowReveal).then(function () { document.getElementById("flowInfo").textContent = "Copied the reveal (which is which, times, and checks)."; }, function () {});
   });
+  }
   /* Read for a bench note (Flow bench and Bench builder, fix 11/14): the same Read call a real
      build makes, with the same one retry on another model when the answer isn't clean JSON
      (Flash-Lite sometimes drops a quote or leaves a trailing comma). If the retry is no good
@@ -2197,6 +2208,7 @@ export function startApp() {
     });
     return lines.join("\n");
   }
+  if (__DEV_OK__) {   /* bench builder, bench and draft copies: left out of the live build (AGT-251) */
   document.getElementById("bbBuild").addEventListener("click", bbBuild);
   document.getElementById("bbRunSc").addEventListener("click", function () { bbRunSc(false); });
   document.getElementById("bbRetry").addEventListener("click", function () { bbRunSc(true); });
@@ -2228,6 +2240,7 @@ export function startApp() {
     var d = savedDraft(); if (!d || !navigator.clipboard) return;
     navigator.clipboard.writeText(location.origin + location.pathname + "#draft=" + d.b64).then(function () { document.getElementById("srcInfo").textContent = "Copied draft " + d.id + "'s link."; }, function () {});
   });
+  }
   /* The grader also gets the writer lessons, with their ids (L1, L2...), as the
      rubric of what not to do, and says which ones a prompt broke. */
   function lessonsFrom(j) {
@@ -2301,7 +2314,7 @@ export function startApp() {
   /* Time strip at Ready: one bar split by how long each part took (Prep, Write, Polish,
      Check), with a small legend. Machine time only; your answering time isn't counted. */
   /* First-timers (v2.1.33): the time strip and Step by step stay out of the way for the first
-     3 prompts on this phone, so the result is calmer. Run stats or dev tools always show it.
+     3 prompts in this browser, so the result is calmer. Run stats or dev tools always show it.
      Only a count is saved (stp-runs, capped at 3), never anything typed. The choice is made
      once per prompt, so a grade that lands later doesn't make it pop in. */
   var RUNS_KEY = "stp-runs", FIRST_RUNS = 3;
@@ -4225,11 +4238,27 @@ export function startApp() {
     }
     postRun(run);
   }
+  /* Error kinds only: Google's own error text is cut (it's not ours to publish), and any
+     text that isn't a short label is dropped before it leaves the phone (security pass 12/04). */
+  function runSafe(run) {
+    for (var k in run) {
+      var v = run[k];
+      if (typeof v !== "string") continue;
+      v = v.replace(/(Google returned an error \(\d+\)\.).*$/, "$1").replace(/\s+/g, " ").trim();
+      run[k] = v.length > 160 || !/^[\w .,:;+\-\/()%'\u00d7\u00b7]*$/.test(v) ? "(dropped)" : v;
+    }
+    return run;
+  }
   function postRun(run) {
+    if (!__DEV_OK__) return;   /* the run log is a dev tool: never posted from the live build (AGT-251) */
+    runSafe(run);
     if (run.outcome === "ok") lastSent = run;
     try {
+      /* The run log pass (AGT-251): typed once under Show run stats, kept on this browser only.
+         The relay refuses runs without it. Never in the page's code. */
+      var pass = ""; try { pass = localStorage.getItem("stp-run-pass") || ""; } catch (e) {}
       fetch(RELAY.replace(/\/+$/, "") + "/run", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ run: run }), keepalive: true }).catch(function () {});
+        body: JSON.stringify({ run: run, pass: pass }), keepalive: true }).catch(function () {});
     } catch (e) {}
   }
   /* 👍 Worked great (#5, v2.1.38): one tap under a finished prompt, only with run stats on, so
@@ -4268,13 +4297,16 @@ export function startApp() {
      couldn't check. Tapping always reloads, which is the only refresh a Home Screen
      web app has. If a prompt is on screen, the first tap asks to tap again. */
   var MY_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
+  /* 2C (v2.1.87): the release number rides in the Latest pill ("✓ Latest v2.1.87"), so a
+     tester can say which version they're on without opening anything. */
+  var MY_SEMVER = typeof __SEMVER__ !== "undefined" && __SEMVER__ ? "v" + __SEMVER__ : "";
   var pill = document.getElementById("versionPill"), pillText = document.getElementById("versionText");
   var pillState = "checking", confirmTimer = 0;
   function setPill(state) {
     pillState = state;
     pill.dataset.state = state;
-    pillText.textContent = { checking: "Checking...", latest: "\u2713 Latest", update: "Update ready", refresh: "Refresh", confirm: "Tap again to reload (clears this prompt)" }[state];
-    pill.title = state === "latest" ? "You're on the newest version (" + MY_VERSION + "). Tap to refresh." : state === "update" ? "A newer version is live. Tap to reload." : "Tap to refresh";
+    pillText.textContent = { checking: "Checking...", latest: "\u2713 Latest" + (MY_SEMVER ? " " + MY_SEMVER : ""), update: "Update ready", refresh: "Refresh", confirm: "Tap again to reload (clears this prompt)" }[state];
+    pill.title = state === "latest" ? "You're on the newest version (" + (MY_SEMVER ? MY_SEMVER + ", " : "") + MY_VERSION + "). Tap to refresh." : state === "update" ? "A newer version is live. Tap to reload." : "Tap to refresh";
   }
   function checkVersion() {
     if (MY_VERSION === "dev") { setPill("refresh"); return; }

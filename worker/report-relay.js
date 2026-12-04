@@ -5,6 +5,9 @@
    report need no account. The GitHub key lives only in this Worker's secret
    settings (GITHUB_TOKEN), never in the app's public code.
 
+   This Worker never talks to Gemini and holds no Gemini key. Every Gemini call
+   goes straight from the person's phone to Google with their own key.
+
    Setup: paste this whole file into a new Worker, then add a Secret named
    GITHUB_TOKEN: a fine-grained GitHub token for kmagno94/speak-to-prompt only,
    with Issues: Read and write and nothing else.
@@ -12,16 +15,34 @@
    Updates: GitHub Actions deploys this file after the tests pass (deploy.yml,
    wrangler.toml) once the repo has CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
    secrets. Until then, paste it by hand. Deploys never touch GITHUB_TOKEN.
+   Only a push to main deploys it, so a staging push never changes the live relay.
 
-   Guards: only the app's own web address, only report-shaped text, size caps,
-   a few reports per person per hour, no @mentions, and the label is fixed here.
+   Guards (security pass 12/04): only the app's own web addresses (ALLOWED_ORIGINS),
+   POST only (plus the browser's OPTIONS check), JSON only, a size cap on every
+   request, a per-person (by IP) hourly limit, no @mentions, the label is fixed
+   here, and error replies are short and generic (no GitHub codes, no setup hints).
 
-   POST /run: automatic run stats (only from phones with "Show run stats" on).
-   Each run becomes one comment on the locked Run log issue (#2). Numbers and
-   short labels only: unknown fields, long text, and nested data are dropped. */
+   POST /run: automatic run stats (only from phones with "Show run stats" on, a staging-only
+   dev tool). Since AGT-251 every run must carry the run log pass ("pass" in the JSON body),
+   which must match the RUN_TOKEN Worker secret. No secret set, or no match: refused. The pass
+   is typed once on Kevin's phone and kept there; it is never in the page's code.
+   Each run becomes one comment on the locked Run log issue (#2), which is public.
+   Metadata only: time, mode, lengths, timings, models, grade, and error kinds.
+   Unknown fields, nested data, and any text that isn't a short label are dropped,
+   so a person's words can never land there. */
 
 const REPO = 'kmagno94/speak-to-prompt';
-const ALLOWED_ORIGINS = ['https://kmagno94.github.io'];
+
+/* Who may call this Worker. Exact addresses, or "https://*.example.com" for every
+   subdomain of a site (the bare site itself needs its own line). */
+export const ALLOWED_ORIGINS = [
+  'https://kmagno94.github.io',
+  // Later, when the domain goes live (Agent Inbox "Clean URLs: jumblepal.com"):
+  // 'https://jumblepal.com',
+  // 'https://*.jumblepal.com',
+];
+
+const MAX_REQUEST = 8000;      // bytes, the whole JSON body
 const MAX_TITLE = 120;
 const MAX_BODY = 4000;
 const PER_HOUR = 5;            // reports per person (by IP), best effort
@@ -33,6 +54,28 @@ const hits = new Map();         // key -> [timestamps], lives only in this Worke
 const RUN_FIELDS = ['app', 'device', 'mode', 'complexity', 'depth', 'est_intake_s', 'est_s', 'est_from', 'intake_model', 'intake_s', 'intake_tokens', 'write_model', 'thinking',
   'write_s', 'write_tokens', 'thinking_tokens', 'detours', 'words_in', 'questions', 'answered', 'tapped', 'words_out', 'num_flags', 'coach', 'xray_pct', 'xray_dropped', 'xray_stray', 'repair', 'repair_s', 'core', 'outcome', 'action', 'xray_opened', 'hidden_s',
   'lessons_v', 'busy_plan', 'grade', 'grade_pass', 'grade_broke', 'grade_rearranged', 'grade_invented', 'grade_missing', 'grade_model', 'grade_s', 'grade_before', 'label_fix', 'label_fix_s', 'label_fix_tries', 'grade_confirm', 'grade_numcheck', 'ctx_nudge', 'worked'];
+
+/* A run label is short and plain: letters, numbers, spaces and a few marks.
+   Longer text (or anything with quotes, brackets, or line breaks) is dropped. */
+const LABEL_MAX = 160;
+const LABEL_RE = /^[\w .,:;+\-/()%'×x·]*$/u;
+export function runLabel(v) {
+  const s = String(v).replace(/\s+/g, ' ').trim();
+  if (!s || s.length > LABEL_MAX || !LABEL_RE.test(s)) return '';
+  return s.replace(/@/g, '');
+}
+
+export function originAllowed(origin, list = ALLOWED_ORIGINS) {
+  if (!origin || typeof origin !== 'string') return false;
+  let u;
+  try { u = new URL(origin); } catch (e) { return false; }
+  if (u.protocol !== 'https:' || u.origin !== origin) return false;
+  return list.some((rule) => {
+    if (!rule.includes('*.')) return rule === origin;
+    const base = rule.replace('https://*.', '');
+    return u.hostname.endsWith('.' + base) && u.hostname.length > base.length + 1;
+  });
+}
 
 function cors(origin) {
   return {
@@ -47,9 +90,15 @@ function cors(origin) {
 function reply(status, data, origin) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...(origin ? cors(origin) : {}) }
+    headers: { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', ...(origin ? cors(origin) : {}) }
   });
 }
+
+/* Generic answers only: nothing about GitHub, secrets, or how the Worker is set up. */
+const NOPE = { ok: false, error: 'Not allowed' };
+const BAD = { ok: false, error: 'Bad request' };
+const BUSY = { ok: false, error: 'Too many tries. Try again in an hour.' };
+const DOWN = { ok: false, error: 'Could not send right now. Try again later.' };
 
 function tooMany(ip, now, limit = PER_HOUR) {
   const recent = (hits.get(ip) || []).filter((t) => now - t < 3600000);
@@ -71,8 +120,8 @@ function clean(text, max) {
 }
 
 /* One run -> one short comment. Only known fields; values must be numbers,
-   true or false, or short text. Returns '' if nothing usable is left. */
-function runComment(run) {
+   true or false, or short labels. Returns '' if nothing usable is left. */
+export function runComment(run, now = new Date()) {
   if (!run || typeof run !== 'object' || Array.isArray(run)) return '';
   const rows = [];
   for (const k of RUN_FIELDS) {
@@ -80,10 +129,19 @@ function runComment(run) {
     if (v === undefined || v === null || v === '') continue;
     if (typeof v === 'number' && isFinite(v)) rows.push('| ' + k + ' | ' + v + ' |');
     else if (typeof v === 'boolean') rows.push('| ' + k + ' | ' + (v ? 'yes' : 'no') + ' |');
-    else if (typeof v === 'string') rows.push('| ' + k + ' | ' + clean(v, 160).replace(/[|\n]/g, ' ') + ' |');
+    else if (typeof v === 'string') { const s = runLabel(v); if (s) rows.push('| ' + k + ' | ' + s + ' |'); }
   }
   if (!rows.length || run.mode === undefined) return '';
-  return '**Run ' + new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC**\n\n| field | value |\n|---|---|\n' + rows.join('\n');
+  return '**Run ' + now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC**\n\n| field | value |\n|---|---|\n' + rows.join('\n');
+}
+
+/* Same length, every character checked, so a wrong pass takes the same time however close it is. */
+export function samePass(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }
 
 async function github(env, path, payload) {
@@ -100,40 +158,50 @@ async function github(env, path, payload) {
   });
 }
 
+/* Reads the body with a hard size cap, whatever Content-Length claims. */
+async function readCapped(request) {
+  const said = Number(request.headers.get('Content-Length') || 0);
+  if (said > MAX_REQUEST) return null;
+  const text = await request.text();
+  if (text.length > MAX_REQUEST) return null;
+  try { return JSON.parse(text); } catch (e) { return undefined; }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
-    const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : '';
+    const allowed = originAllowed(origin) ? origin : '';
 
     if (request.method === 'OPTIONS') {
       return allowed ? new Response(null, { status: 204, headers: cors(allowed) }) : new Response(null, { status: 403 });
     }
-    if (request.method !== 'POST') return reply(405, { ok: false, error: 'Use POST' }, allowed);
-    if (!allowed) return reply(403, { ok: false, error: 'Not from the app' }, '');
-    if (!env.GITHUB_TOKEN) return reply(500, { ok: false, error: 'Relay is missing its GitHub key' }, allowed);
+    if (request.method !== 'POST') return reply(405, NOPE, allowed);
+    if (!allowed) return reply(403, NOPE, '');
+    if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return reply(415, BAD, allowed);
+    if (!env.GITHUB_TOKEN) return reply(503, DOWN, allowed);
 
-    let data;
-    try { data = await request.json(); } catch (e) { return reply(400, { ok: false, error: 'Bad report' }, allowed); }
+    const data = await readCapped(request);
+    if (data === null) return reply(413, BAD, allowed);
+    if (data === undefined || !data || typeof data !== 'object') return reply(400, BAD, allowed);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
 
     if (new URL(request.url).pathname.replace(/\/+$/, '') === '/run') {
-      const body = runComment(data && data.run);
-      if (!body || body.length > 4000) return reply(400, { ok: false, error: 'Not a run record' }, allowed);
-      if (tooMany('run:' + ip, Date.now(), RUNS_PER_HOUR)) return reply(429, { ok: false, error: 'Too many runs' }, allowed);
+      if (!samePass(data.pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);   /* dev-only: the run log pass (AGT-251) */
+      const body = runComment(data.run);
+      if (!body || body.length > 4000) return reply(400, BAD, allowed);
+      if (tooMany('run:' + ip, Date.now(), RUNS_PER_HOUR)) return reply(429, BUSY, allowed);
       const gh = await github(env, '/issues/' + RUN_LOG_ISSUE + '/comments', { body });
-      if (!gh.ok) return reply(502, { ok: false, error: 'GitHub said ' + gh.status }, allowed);
+      if (!gh.ok) return reply(502, DOWN, allowed);
       return reply(201, { ok: true }, allowed);
     }
-    const title = clean(data && data.title, MAX_TITLE);
-    const body = clean(data && data.body, MAX_BODY);
-    if (!title.startsWith('Report:') || !body.startsWith('Speak to Prompt report')) {
-      return reply(400, { ok: false, error: 'Not a Speak to Prompt report' }, allowed);
-    }
+    const title = clean(data.title, MAX_TITLE);
+    const body = clean(data.body, MAX_BODY);
+    if (!title.startsWith('Report:') || !body.startsWith('Speak to Prompt report')) return reply(400, BAD, allowed);
 
-    if (tooMany(ip, Date.now())) return reply(429, { ok: false, error: 'Too many reports. Try again in an hour.' }, allowed);
+    if (tooMany(ip, Date.now())) return reply(429, BUSY, allowed);
 
     const gh = await github(env, '/issues', { title, body: body + '\n\n_Sent from the app\'s Something went wrong? button._', labels: ['report'] });
-    if (!gh.ok) return reply(502, { ok: false, error: 'GitHub said ' + gh.status }, allowed);
+    if (!gh.ok) return reply(502, DOWN, allowed);
     const issue = await gh.json();
     return reply(201, { ok: true, number: issue.number }, allowed);
   }

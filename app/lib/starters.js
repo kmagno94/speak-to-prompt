@@ -88,7 +88,8 @@ export const CATEGORIES = [
       { q: 'Which subject?', say: 'Subject', all: true, choices: ['Math', 'Reading', 'Writing', 'Science', 'Social studies'] } ] },
   /* DEVELOPMENT ONLY: prompts for improving Speak to Prompt itself, with the app's
      background built in. Remove before shipping, along with "Your core". */
-  { id: 'app', emoji: '\u{1F6E0}\uFE0F', label: 'Improve this app', phrase: 'improving my Speak to Prompt web app', dev: true,
+  /* Spread in only on dev builds (AGT-251): the live build leaves this whole entry out. */
+  ...(__DEV_OK__ ? [{ id: 'app', emoji: '\u{1F6E0}\uFE0F', label: 'Improve this app', phrase: 'improving my Speak to Prompt web app', dev: true,
     context: [
       'About the app: Speak to Prompt turns messy typed or spoken thoughts into one ready-to-paste AI prompt. It is a Svelte 5 + Vite site on GitHub Pages (repo kmagno94/speak-to-prompt) that uses my own free Gemini key and saves nothing.',
       'How changes ship: the smoke tests in tests/smoke.mjs must pass, then GitHub Actions publishes it. Every change gets a Building Log row in Notion. No em dashes in anything user-facing.'
@@ -97,7 +98,7 @@ export const CATEGORIES = [
     questions: [
       { q: 'What do you want to change?', say: 'Change', choices: ['Add a feature', 'Fix something broken', 'Change how it looks', 'Make it faster', 'Change the wording', 'Remove something', 'Review how it\'s going'] },
       { q: 'Which part of the app?', say: 'Part of the app', choices: ['Idea strip', 'Not sure where to start', 'Follow-up questions', 'Your prompt and copy buttons', 'Quick and Normal modes', 'Talk it out and the shortcut', 'Your core', 'Run stats', 'The whole page'] }
-    ] }
+    ] }] : [])
 ];
 
 /* Fine-tune sliders on the starting point. 3 is the middle and adds nothing;

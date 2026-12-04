@@ -1,7 +1,7 @@
 /* 💡 Ideas tab: Kevin's own bug, idea, and "faster way" jar for improving Speak to Prompt.
    Ported from B&B Daily's Ideas tab, cut down for a static site:
    - Owner only. Hidden until "Show my Ideas tab" is on in More options.
-   - Saved on this phone only (localStorage). Nothing goes to a server. Shared ideas
+   - Saved on this browser only (localStorage). Nothing goes to a server. Shared ideas
      (v2.1.48) travel only as a note the person copies and texts themselves.
    - Never holds the user's words: the panel saves only what is typed into the panel
      itself. The context trail keeps area names and problem signals (like "Gemini
@@ -73,7 +73,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 
 class Ideas {
   on = $state(false);        // "Show my Ideas tab"
-  list = $state([]);         // every idea on this phone
+  list = $state([]);         // every idea in this browser
   open = $state(false);      // the panel
   trail = $state([]);        // last places, newest first: [{ area, signals: [{ s, note }] }]
 
@@ -145,7 +145,7 @@ class Ideas {
     return { added, same, from };
   }
 
-  /* Clear done: removes every fixed and won't-do idea from this phone. */
+  /* Clear done: removes every fixed and won't-do idea from this browser. */
   clearDone() { this.list = this.list.filter((i) => i.status === 'open'); writeList(this.list); }
 
   /* Fixes close their own ideas: each fix commit adds the idea's id to ideas-done.json

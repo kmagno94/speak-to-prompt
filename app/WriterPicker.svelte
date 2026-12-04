@@ -14,7 +14,7 @@
   );
 </script>
 
-{#if core.dev}
+{#if __DEV_OK__ && core.dev}   <!-- dev builds only (AGT-251) -->
   <div class="writer" id="writerSrc">
     <span class="lbl">🛠️ Write with</span>
     <div class="seg" role="group" aria-label="Who writes the prompt">

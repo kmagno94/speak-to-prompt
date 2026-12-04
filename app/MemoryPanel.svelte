@@ -40,7 +40,7 @@
 <section class="mem" id="memoryPanel">
   <h3><span>MEMORY</span> What it knows about you</h3>
   <label class="check"><input type="checkbox" id="memoryOn" checked={memory.on} onchange={(e) => memory.setOn(e.target.checked)}> Tailor prompts to me</label>
-  <p class="hint">Short facts like your devices, school, or job, so Gemini stops asking what you've already told it. Only the facts that matter for a request go into that prompt. Saved on this phone only, never on a server.</p>
+  <p class="hint">Short facts like your devices, school, or job, so Gemini stops asking what you've already told it. Only the facts that matter for a request go into that prompt. Saved on this browser only, never on a server.</p>
 
   {#if memory.facts.length}
     <ul class="facts" id="memoryFacts">

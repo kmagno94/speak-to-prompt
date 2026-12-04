@@ -32,7 +32,7 @@
     good: "You said what a great result looks like, so it comes back in the shape you need."
   };
 
-  let had = seen();             // a first pro prompt already happened on this phone
+  let had = seen();             // a first pro prompt already happened in this browser
   let firstRaw = $state(null);  // the note that was the first pro prompt (this visit)
   let lastRaw = '';
   let open = $state(false);
@@ -53,7 +53,7 @@
     const r = raw;
     if (r !== lastRaw) { lastRaw = r; open = false; pops = 0; tapped = false; }
   });
-  /* The first pro prompt on this phone: remember only that it happened. */
+  /* The first pro prompt in this browser: remember only that it happened. */
   $effect(() => {
     if (!reason || had) return;
     had = true; firstRaw = raw;

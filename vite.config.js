@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { readFileSync, copyFileSync, existsSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -10,6 +10,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 /* "staging" when the deploy builds the staging branch (APP_CHANNEL=staging), else "live".
    lib/channel.js uses it for the STAGING badge and the separate saved data. */
 const CHANNEL = process.env.APP_CHANNEL === 'staging' ? 'staging' : 'live';
+/* Dev tools (AGT-251): only staging builds, the dev server, and the test build (DEV_TOOLS=1, set by
+   npm test) carry them. The live build leaves them out at build time, so their code never ships. */
+const DEV_OK = CHANNEL === 'staging' || process.env.DEV_TOOLS === '1' || process.argv.includes('serve') || !process.argv.includes('build');
 const SEMVER = JSON.parse(readFileSync(path.join(here, 'package.json'), 'utf8')).version;
 /* Staging only: live's version, passed in by the deploy (LIVE_SEMVER), so the Test lab knows
    which releases.json builds aren't live yet. Empty locally and in tests. */
@@ -64,6 +67,41 @@ function homeScreenApp() {
   };
 }
 
+/* Content-Security-Policy (security pass 12/04), built pages only (the dev server needs
+   its own inline scripts). The page may only run its own scripts, and may only talk to
+   itself, Google's Gemini API (straight from the phone with the person's own key), and the
+   report relay (from .env). Fonts come from Google Fonts. Styles allow inline because Svelte
+   sets style attributes. GitHub Pages can't send headers, so frame-ancestors can't be set here. */
+function csp(relay) {
+  let relayOrigin = '';
+  try { relayOrigin = relay ? new URL(relay).origin : ''; } catch (e) { relayOrigin = ''; }
+  const rules = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' https://generativelanguage.googleapis.com" + (relayOrigin ? ' ' + relayOrigin : ''),
+    "manifest-src 'self'",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-src 'none'",
+    "worker-src 'self'"
+  ];
+  return {
+    name: 'csp',
+    apply: 'build',
+    transformIndexHtml() {
+      return [
+        { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: rules.join('; ') }, injectTo: 'head-prepend' },
+        { tag: 'meta', attrs: { name: 'referrer', content: 'strict-origin-when-cross-origin' }, injectTo: 'head-prepend' }
+      ];
+    }
+  };
+}
+
 /* "Speak to Prompt stack": the framework and build tool this repo is built with,
    read from the installed packages, so the suggested answer stays right if the
    stack ever changes (for example "Svelte 5 + Vite 8"). */
@@ -104,7 +142,7 @@ export default defineConfig({
   root: path.join(here, 'app'),
   envDir: here,
   base: process.env.BASE_PATH || '/',
-  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp()],
-  define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
+  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(loadEnv('production', here, 'VITE_').VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '')],
+  define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __DEV_OK__: JSON.stringify(DEV_OK), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
   build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16' }
 });

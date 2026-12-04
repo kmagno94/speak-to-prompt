@@ -1,0 +1,45 @@
+/* Dev tools off the live site (AGT-251): build exactly what the deploy builds for live (no
+   APP_CHANNEL, no DEV_TOOLS) into a temp folder and search every file for dev tools code.
+   Then build staging the same way and make sure the dev tools are still there. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const vite = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+
+function build(env) {
+  const out = mkdtempSync(path.join(tmpdir(), 'stp-build-'));
+  const clean = { ...process.env };
+  delete clean.APP_CHANNEL; delete clean.DEV_TOOLS; delete clean.GITHUB_SHA;
+  execFileSync(process.execPath, [vite, 'build', '--outDir', out, '--logLevel', 'error'], { cwd: root, env: { ...clean, ...env }, stdio: 'pipe' });
+  const files = [];
+  const walk = (d) => { for (const f of readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/\.(js|html|css)$/.test(f.name)) files.push(p); } };
+  walk(out);
+  const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+  rmSync(out, { recursive: true, force: true });
+  return { text, names: files.map((f) => path.basename(f)) };
+}
+
+/* Words only dev tools use: their switches, the benches, the Test lab, the Mic log, the grader tools. */
+const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run grader bench', 'Flow bench', 'Bench builder', 'STP Bench Runner',
+  'bench.json', 'flowbench.json', 'benchbuild.json', 'Copy for grader check', 'Copy full result', 'Grader on this device', 'Paste draft link',
+  'Mic log', 'Paste for Improve this app', 'Improve this app', 'Set up your core', 'Write with', 'Run log pass', 'stp-run-pass', '#benchback', 'lowgrade', 'writefail'];
+
+test('the live build carries no dev tools code', () => {
+  const live = build({});
+  const found = DEV_MARKERS.filter((m) => live.text.includes(m));
+  assert.deepEqual(found, [], 'dev tools code in the live build: ' + found.join(', '));
+  assert.ok(!live.names.some((n) => /^(TestLab|CoreEditor|MicLog)-/.test(n)), 'no Test lab, Your core, or Mic log files in live: ' + live.names.join(', '));
+});
+
+test('the staging build keeps every dev tool', () => {
+  const stg = build({ APP_CHANNEL: 'staging' });
+  const missing = DEV_MARKERS.filter((m) => !stg.text.includes(m));
+  assert.deepEqual(missing, [], 'missing from staging: ' + missing.join(', '));
+  assert.ok(stg.names.some((n) => /^TestLab-/.test(n)), 'staging has the Test lab');
+});

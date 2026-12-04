@@ -89,6 +89,10 @@ h1 { font-family: var(--display); font-size: clamp(36px, 10vw, 52px); line-heigh
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 /* Memory on: say so up front, in the accent color instead of the "nothing saved" green. */
 .chip.tailored { color: var(--accent); background: var(--accent-soft); }
+button.chip { border: 0; font-family: inherit; line-height: 1.2; min-height: 32px; cursor: pointer; position: relative; }
+button.chip::after { content: ''; position: absolute; inset: -6px -2px; }   /* a 44px tap area, same look */
+button.chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.chipgo { font-size: 15px; line-height: 1; margin-left: -2px; }
 .chip.tailored::before { display: none; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .steps li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--muted); }
@@ -257,6 +261,8 @@ details.benchfold .benchbody { display: flex; flex-direction: column; gap: 10px;
 .verpill[data-state="latest"] .ic { display: none; }
 .verpill[data-state="update"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .verpill[data-state="confirm"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+/* 2C: "✓ Latest v2.1.87" still fits beside the save chip on a 320px phone. */
+@media (max-width: 359px) { .verpill { padding: 4px 9px; font-size: 12px; } .toprow { column-gap: 6px; } }
 .verpill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .verpill[data-state="update"] .ic { animation: spinonce 1.2s ease-in-out 2; }
@@ -616,3 +622,9 @@ body.dock-on #qaList > :last-child { scroll-margin-bottom: calc(var(--dock-lift)
 body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-bottom: calc(var(--dock-lift) + 8px + 58px); }
 html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-bottom: calc(var(--dock-lift) + 8px + 72px); }
 #qaList .chips button { min-height: 44px; }
+/* Your privacy (AGT-246): the footer's link sits on its own line above the footer text. */
+#privacyFooter { display: block; margin: 0 0 4px -2px; }
+
+/* Run log pass (AGT-251, staging dev tools only) */
+.runpass { display: block; font-weight: 700; margin-top: 8px; }
+#runPass { width: 100%; min-height: var(--tap); font-size: 16px; }

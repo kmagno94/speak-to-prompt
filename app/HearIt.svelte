@@ -123,7 +123,7 @@
   </button>
   {#if note}
     <span class="hearnote" id="hearNote" role="status">
-      {note === 'stuck' ? "Your phone didn't start reading. Turn off Silent mode, turn the volume up, then tap Hear it again." : 'No sound? Silent mode mutes it on iPhone.'}
+      {note === 'stuck' ? "Your device didn't start reading. Turn off Silent mode, turn the volume up, then tap Hear it again." : 'No sound? Silent mode mutes it on iPhone.'}
     </span>
   {/if}
 {/if}
