@@ -19,6 +19,11 @@
   import CookPot from './CookPot.svelte';
   import { cookDemo } from './lib/cook.svelte.js';
   import { IS_STAGING } from './lib/channel.js';
+  /* Dev tools ship on staging only (AGT-251): __DEV_OK__ is false in the live build, so these parts are left out of its files. */
+  const DEV = __DEV_OK__;
+  /* The run log pass (AGT-251): kept on this phone only, sent with each run, checked by the relay. */
+  let runPass = $state(DEV ? (() => { try { return localStorage.getItem('stp-run-pass') || ''; } catch (e) { return ''; } })() : '');
+  function saveRunPass(v) { runPass = String(v || '').trim(); try { if (runPass) localStorage.setItem('stp-run-pass', runPass); else localStorage.removeItem('stp-run-pass'); } catch (e) {} }
   import { watchKeyboard } from './lib/keyboard.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
@@ -155,7 +160,7 @@
       <a class="filelink" id="fileLink" href="shortcuts://run-shortcut?name=File%20Voice%20Note" hidden>🗂️ File voice note</a>
       <div id="pasteWrap" class="pastewrap" hidden>
         <button type="button" class="pastebtn" id="bannerPaste">📋 Paste</button>
-        {#if core.dev}<button type="button" class="pastebtn devpaste" id="pasteImprove">🛠️ Paste for Improve this app</button>{/if}
+        {#if DEV && core.dev}<button type="button" class="pastebtn devpaste" id="pasteImprove">🛠️ Paste for Improve this app</button>{/if}
         <p id="pasteHelp" hidden>Safari will show a small Paste button. Tap it to bring the full transcript in.</p>
       </div>
     </div>
@@ -274,6 +279,7 @@
     <ContextNudge place="done" />
     <ReportIssue />
     <div class="sx"><MemorySuggest /></div>
+    {#if DEV}
     <div class="devrow sxh" id="devRow" hidden={!core.dev}>
       <p class="devhead">🛠️ Dev tools <span>only you see these</span></p>
       <div class="row">
@@ -281,6 +287,7 @@
         <button type="button" id="copyAll">Copy full result</button>
       </div>
     </div>
+    {/if}
     <div class="keep sxh">
       <p class="keephead">Want a record of this?</p>
       <div class="row">
@@ -345,14 +352,17 @@
       <p>Needs iOS 18 or later on an iPhone 12 or newer. The transcript is made on your phone.</p>
     </details>
       <HearSpeed />
+      {#if DEV}
       <div class="stats">
         <label class="check"><input type="checkbox" id="devTools" bind:checked={core.dev} onchange={() => core.saveDev()}> Show my dev tools</label>
         <p class="hint">Adds <b>Your core</b> and <b>Improve this app</b> to Not sure where to start?, the Use my core switch, and <b>Write with</b> under Build my prompt. For building the app, not for everyday users.</p>
       </div>
+      {/if}
       <div class="stats">
         <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
         <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to Kevin (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, on this phone.</p>
       </div>
+      {#if DEV}
       <div class="stats gradersrc" id="graderSrc" hidden={!core.dev}>
         <p class="srchead">Grader on this device</p>
         <div class="seg" role="group" aria-label="Grader source">
@@ -400,18 +410,26 @@
         <p class="hint" id="bbInfo">Makes new grader bench cases: 6 notes get Read, Clean, and the fact ledger here, then one tap hands every write to the STP Bench Runner shortcut (ChatGPT, Cloud, On-Device). Paste results brings them back for Polish, the phone adds 2 seeded flaws, and Copy for answer key shows up at 8 of 8.</p>
         <div id="bbOut" class="benchout" hidden></div>
       </div>
-      {#if core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
+      {/if}
+      {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
       <div class="stats" id="myShortcutsRow" hidden>
         <label class="check"><input type="checkbox" id="myShortcuts"> Use my Notes shortcuts</label>
         <p class="hint">Save to Notes runs <b>Save Voice Note</b>, and a <b>File voice note</b> button shows up top to send a saved note to Claude. Turn on only if both shortcuts are on this phone.</p>
       </div>
+      {#if DEV}
       <div class="stats">
         <label class="check"><input type="checkbox" id="statsToggle"> Show run stats and daily usage</label>
         <p class="hint">For testing. Saves timings and counts on this device, never your words. Turning it off deletes them.</p>
+        <label class="runpass" for="runPass">Run log pass</label>
+        <input type="password" id="runPass" autocomplete="off" spellcheck="false" placeholder="Paste your run log pass" value={runPass}
+               onchange={(e) => saveRunPass(e.currentTarget.value)}>
+        <p class="hint" id="runPassInfo">{runPass ? 'Pass saved on this phone only. Runs go to your run log.' : 'The run log only takes runs that carry your pass (the RUN_TOKEN secret in Cloudflare). Paste it once; it stays on this phone only.'}</p>
       </div>
+      {/if}
     </div>
   </details>
 
+  {#if DEV}
   <details class="key" id="testLog" hidden>
     <summary id="testLogHead">Run stats</summary>
     <div class="statsbody">
@@ -427,17 +445,18 @@
     <p id="testStatus" class="status" role="status"></p>
     </div>
   </details>
+  {/if}
 
   <Tutorial bind:this={tutorial} />
   <PrivacyCard bind:this={privacy} />
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
-  {#if labWanted}<Lazy load={testLabPart} />{/if}
+  {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
   <Guide />
   <KeyboardCoach />
   <NextDock />
 
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
-  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this phone only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this phone only.</span>{/if}{#if lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this phone only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this phone only. See, export, or forget it in Your core.</span>{/if}</footer>
+  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this phone only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this phone only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this phone only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this phone only. See, export, or forget it in Your core.</span>{/if}</footer>
 </div>

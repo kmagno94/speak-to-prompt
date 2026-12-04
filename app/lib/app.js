@@ -248,6 +248,7 @@ export function startApp() {
       return head + "\n" + COLS.join("\t") + "\n" + runs().map(function (r) { return COLS.map(function (c) { return r[c] == null ? "" : String(r[c]); }).join("\t"); }).join("\n");
     }
     function init() {
+      if (!__DEV_OK__) { ui.statsOn = false; return; }   /* run stats are a dev tool: left out of the live build (AGT-251) */
       setOn(read(TEST_FLAG) === "1");
       var ts = document.getElementById("testStatus");
       document.getElementById("statsToggle").addEventListener("change", function (e) {
@@ -261,7 +262,7 @@ export function startApp() {
     }
     /* A new Gemini key starts today's count fresh (v2.1.28). Run history stays. */
     function newKey() { store(TEST_USAGE, null); if (on) render(); }
-    return { init: init, add: add, mark: mark, request: request, miss: miss, runs: runs, newKey: newKey, on: function () { return on; }, refresh: function () { if (on) render(); } };
+    return { init: init, add: add, mark: mark, request: request, miss: miss, runs: runs, newKey: newKey, on: function () { return __DEV_OK__ && on; }, refresh: function () { if (on) render(); } };
   })();
   function words(t) { return (t || "").trim() ? t.trim().split(/\s+/).length : 0; }
   /* One log entry per run, built from what the session already knows. */
@@ -386,8 +387,10 @@ export function startApp() {
     document.getElementById("result").classList.toggle("cooking", !ready);
     if (!ready) xray.clear();
     document.getElementById("copy").disabled = !ready;
+    if (__DEV_OK__) {   /* Copy for grader check, Copy full result: left out of the live build (AGT-251) */
     document.getElementById("copyAll").disabled = !ready;
     document.getElementById("copyGrader").disabled = !ready;
+    }
     document.getElementById("copyNote").disabled = !ready;
     document.getElementById("saveNote").disabled = !ready;
     document.getElementById("saveShare").disabled = !ready;
@@ -584,6 +587,7 @@ export function startApp() {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) { selectFallback(); return; }
     navigator.clipboard.writeText(promptWithNote()).then(function () { promptCopied = true; status.textContent = "Copied your prompt with your note under it. Now paste it into your AI."; }, selectFallback);
   });
+  if (__DEV_OK__) {   /* Copy for grader check, Copy full result: left out of the live build (AGT-251) */
   document.getElementById("copyGrader").addEventListener("click", function () {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) return;
     navigator.clipboard.writeText("regular run\n\n" + fullResult()).then(function () { status.textContent = "Copied for a grader check. Paste it into Claude."; }, function () { status.textContent = "Couldn't copy."; });
@@ -592,6 +596,7 @@ export function startApp() {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) return;
     navigator.clipboard.writeText(fullResult()).then(function () { status.textContent = "Copied the full result. Paste it into the stress test chat."; }, function () { status.textContent = "Couldn't copy."; });
   });
+  }
   document.getElementById("copy").addEventListener("click", function () {
     var text = output.value;
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1677,6 +1682,7 @@ export function startApp() {
     fetch("lessons.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { liveLessons = lessonsFrom(j); liveLessons.src = "live"; applySrc(); }, function () {});
   }
+  if (__DEV_OK__) {   /* grader source: left out of the live build (AGT-251) */
   document.getElementById("srcLive").addEventListener("click", function () { lsSet(SRC_KEY, "live"); applySrc(); });
   document.getElementById("srcDraft").addEventListener("click", function () { lsSet(SRC_KEY, "draft"); applySrc(); });
   document.getElementById("draftClear").addEventListener("click", function () { lsSet(DRAFT_KEY, null); lsSet(SRC_KEY, "live"); applySrc(); });
@@ -1688,6 +1694,7 @@ export function startApp() {
       if (!takeDraft(draftFrom(t))) info.textContent = "No draft link on the clipboard. Copy the whole link from Claude, then tap Paste draft link.";
     }, function () { info.textContent = "Couldn't read the clipboard."; });
   });
+  }
   /* Grader bench (dev tools): bench.json holds fixed prompts with Claude's answer
      key. One tap grades them all with the current grader (Live or Draft) and shows
      how often it agrees. Same prompts every time, so a change in agreement comes
@@ -1777,7 +1784,9 @@ export function startApp() {
     })).join("\n");
     document.getElementById("benchCopy").disabled = false;
   }
+  if (__DEV_OK__) {   /* grader bench: left out of the live build (AGT-251) */
   document.getElementById("benchRun").addEventListener("click", benchRun);
+  }
 
   /* Flow bench (dev tools, v2.1.20, #47): the 5 hardest notes in flowbench.json, each run
      through the old flow (like live: Read, Write, Polish) and the new flow (Prep crew,
@@ -1932,6 +1941,7 @@ export function startApp() {
     document.getElementById("flowCopy").disabled = false;
     document.getElementById("flowReveal").disabled = false;
   }
+  if (__DEV_OK__) {   /* flow bench: left out of the live build (AGT-251) */
   document.getElementById("flowRun").addEventListener("click", function () { flowRun(false); });
   document.getElementById("flowRetry").addEventListener("click", function () { flowRun(true); });
   document.getElementById("flowRetry").disabled = !flowFailed();
@@ -1946,6 +1956,7 @@ export function startApp() {
     if (!flowReveal || !navigator.clipboard) return;
     navigator.clipboard.writeText(flowReveal).then(function () { document.getElementById("flowInfo").textContent = "Copied the reveal (which is which, times, and checks)."; }, function () {});
   });
+  }
   /* Read for a bench note (Flow bench and Bench builder, fix 11/14): the same Read call a real
      build makes, with the same one retry on another model when the answer isn't clean JSON
      (Flash-Lite sometimes drops a quote or leaves a trailing comma). If the retry is no good
@@ -2197,6 +2208,7 @@ export function startApp() {
     });
     return lines.join("\n");
   }
+  if (__DEV_OK__) {   /* bench builder, bench and draft copies: left out of the live build (AGT-251) */
   document.getElementById("bbBuild").addEventListener("click", bbBuild);
   document.getElementById("bbRunSc").addEventListener("click", function () { bbRunSc(false); });
   document.getElementById("bbRetry").addEventListener("click", function () { bbRunSc(true); });
@@ -2228,6 +2240,7 @@ export function startApp() {
     var d = savedDraft(); if (!d || !navigator.clipboard) return;
     navigator.clipboard.writeText(location.origin + location.pathname + "#draft=" + d.b64).then(function () { document.getElementById("srcInfo").textContent = "Copied draft " + d.id + "'s link."; }, function () {});
   });
+  }
   /* The grader also gets the writer lessons, with their ids (L1, L2...), as the
      rubric of what not to do, and says which ones a prompt broke. */
   function lessonsFrom(j) {
@@ -4237,11 +4250,15 @@ export function startApp() {
     return run;
   }
   function postRun(run) {
+    if (!__DEV_OK__) return;   /* the run log is a dev tool: never posted from the live build (AGT-251) */
     runSafe(run);
     if (run.outcome === "ok") lastSent = run;
     try {
+      /* The run log pass (AGT-251): typed once under Show run stats, kept on this phone only.
+         The relay refuses runs without it. Never in the page's code. */
+      var pass = ""; try { pass = localStorage.getItem("stp-run-pass") || ""; } catch (e) {}
       fetch(RELAY.replace(/\/+$/, "") + "/run", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ run: run }), keepalive: true }).catch(function () {});
+        body: JSON.stringify({ run: run, pass: pass }), keepalive: true }).catch(function () {});
     } catch (e) {}
   }
   /* 👍 Worked great (#5, v2.1.38): one tap under a finished prompt, only with run stats on, so

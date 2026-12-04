@@ -143,7 +143,7 @@
       <b>{showCore ? 'Your core' : "Let's find a starting point"}</b>
       <div class="headbtns">
         {#if starter.cat && !starter.cat.dev && !showCore}<button type="button" class="corebtn" id="starterLink" onclick={copyLink}>{copied === 'Link copied' ? '✓ Link copied' : '🔗 Copy link'}</button>{/if}
-        {#if core.dev}<button type="button" class="corebtn" id="coreBtn" aria-pressed={showCore} onclick={() => (showCore = !showCore)}>
+        {#if __DEV_OK__ && core.dev}<button type="button" class="corebtn" id="coreBtn" aria-pressed={showCore} onclick={() => (showCore = !showCore)}>
           {showCore ? 'Back' : core.has ? '🧬 Your core' : '🧬 Set up your core'}
         </button>{/if}
         <button type="button" class="x" id="starterClose" aria-label="Close" onclick={() => starter.close()}>✕</button>
@@ -151,7 +151,7 @@
     </div>
 
     {#if copied && copied !== 'Link copied'}<p class="linkout" id="starterLinkText">Copy this link: <span>{copied}</span></p>{/if}
-    {#if showCore}
+    {#if __DEV_OK__ && showCore}
       <Lazy load={coreEditorPart} waiting="Opening your core…" onclose={() => (showCore = false)} />
     {:else}
 

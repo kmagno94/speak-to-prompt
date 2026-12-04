@@ -72,4 +72,5 @@ class TestLab {
     try { localStorage.setItem(KEY, JSON.stringify(this.results)); } catch (e) {}
   }
 }
-export const lab = new TestLab();
+/* Live builds get a closed, empty stand-in (AGT-251), so the Test lab's code is left out of the live files. */
+export const lab = __CHANNEL__ === 'staging' ? new TestLab() : { enabled: false, open: false, visible: false, results: {}, load() {} };

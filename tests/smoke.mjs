@@ -3618,7 +3618,7 @@ await check('report relay (Cloudflare Worker): only the app, only reports, no pi
   const sent = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => { sent.push({ url, init }); return new Response(JSON.stringify({ number: 42 }), { status: 201 }); };
-  const APP = 'https://kmagno94.github.io', env = { GITHUB_TOKEN: 'tok' };
+  const APP = 'https://kmagno94.github.io', env = { GITHUB_TOKEN: 'tok', RUN_TOKEN: 'pass1' };
   const post = (body, origin = APP, ip = '1.1.1.1', e = env) => relay.fetch(new Request('https://relay.example/', { method: 'POST',
     headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify(body) }), e);
   const good = { title: 'Report: Too long', body: 'Speak to Prompt report\n\nWhat went wrong: Too long\nNote: ask @kmagno94 <b>now</b>' };
@@ -3642,7 +3642,7 @@ await check('report relay (Cloudflare Worker): only the app, only reports, no pi
     expect(!JSON.stringify(out).includes('tok'), 'the key must never come back to the page');
     // /run: one comment on the Run log issue, known fields only
     const postRun = (run, ip) => relay.fetch(new Request('https://relay.example/run', { method: 'POST',
-      headers: { Origin: APP, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify({ run }) }), env);
+      headers: { Origin: APP, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify({ run, pass: 'pass1' }) }), env);
     sent.length = 0;
     const r1 = await postRun({ mode: 'Full', words_in: 12, write_s: 9.5, core: true, outcome: 'ok', repair: 'fixed', xray_pct: 54, coach: 4, action: 'copied', xray_opened: true, est_intake_s: 3, hidden_s: 41.2, lessons_v: 2, grade: 4, grade_rearranged: false, grade_missing: 'format+success', grade_model: '3.5-flash-lite', secret: 'my words', nested: { a: 1 }, detours: 'x'.repeat(500) + ' | @kmagno94' }, '6.6.6.6');
     expect(r1.status === 201 && sent.length === 1 && sent[0].url === 'https://api.github.com/repos/kmagno94/speak-to-prompt/issues/2/comments', 'run should become a comment on issue #2');

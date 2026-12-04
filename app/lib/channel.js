@@ -8,6 +8,9 @@
    reads storage. The live build skips all of it. */
 export const CHANNEL = typeof __CHANNEL__ !== 'undefined' ? __CHANNEL__ : 'live';
 export const IS_STAGING = CHANNEL === 'staging';
+/* Dev tools ship only on staging (and the dev server and test build). On live this is false at
+   build time, so every dev-only part is left out of the files (AGT-251). */
+export const DEV_OK = typeof __DEV_OK__ !== 'undefined' ? __DEV_OK__ : false;
 export const SEMVER = typeof __SEMVER__ !== 'undefined' ? __SEMVER__ : '';
 const PREFIX = 'stg:';
 

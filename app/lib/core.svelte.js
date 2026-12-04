@@ -6,6 +6,7 @@
    DEVELOPMENT ONLY: saved in this browser (localStorage) while the app is being
    shaped, like run stats. To remove later, delete this file, CoreEditor.svelte,
    CoreToggle.svelte, and the lines in app.js marked "core". */
+import { DEV_OK } from './channel.js';
 const KEY = 'stp-core';
 /* "Show my dev tools" (More options): Your core and Improve this app only show
    when it's on. Off by default; turns itself on for a phone that already has a core. */
@@ -54,8 +55,8 @@ class Core {
     if (this.soul.includes(OLD_ASK)) { this.soul = this.soul.split(OLD_ASK).join(NEW_ASK); this.save(); }
     let d = null;
     try { d = localStorage.getItem(DEV_KEY); } catch (e) {}
-    this.dev = d === '1' || (d === null && !!v);
-    if (d === null && v) this.saveDev();
+    this.dev = DEV_OK && (d === '1' || (d === null && !!v));   /* live: never (AGT-251) */
+    if (DEV_OK && d === null && v) this.saveDev();
     try { const w = localStorage.getItem(WRITER_KEY); if (w === 'cloud' || w === 'gpt' || w === 'device') this.writer = w;   /* a saved 'pro' (Cloud Pro, removed) goes back to Flash */ } catch (e) {}
   }
 
@@ -92,7 +93,7 @@ class Core {
   /* What the core adds when it's on, as plain background ("" when off). */
   get background() { return this.active ? this.facts : ''; }
 
-  saveDev() { try { if (this.dev) localStorage.setItem(DEV_KEY, '1'); else localStorage.setItem(DEV_KEY, '0'); } catch (e) {} }
+  saveDev() { if (!DEV_OK) { this.dev = false; return; } try { if (this.dev) localStorage.setItem(DEV_KEY, '1'); else localStorage.setItem(DEV_KEY, '0'); } catch (e) {} }
 }
 
 export const core = new Core();

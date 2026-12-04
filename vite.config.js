@@ -10,6 +10,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 /* "staging" when the deploy builds the staging branch (APP_CHANNEL=staging), else "live".
    lib/channel.js uses it for the STAGING badge and the separate saved data. */
 const CHANNEL = process.env.APP_CHANNEL === 'staging' ? 'staging' : 'live';
+/* Dev tools (AGT-251): only staging builds, the dev server, and the test build (DEV_TOOLS=1, set by
+   npm test) carry them. The live build leaves them out at build time, so their code never ships. */
+const DEV_OK = CHANNEL === 'staging' || process.env.DEV_TOOLS === '1' || process.argv.includes('serve') || !process.argv.includes('build');
 const SEMVER = JSON.parse(readFileSync(path.join(here, 'package.json'), 'utf8')).version;
 /* Staging only: live's version, passed in by the deploy (LIVE_SEMVER), so the Test lab knows
    which releases.json builds aren't live yet. Empty locally and in tests. */
@@ -140,6 +143,6 @@ export default defineConfig({
   envDir: here,
   base: process.env.BASE_PATH || '/',
   plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(loadEnv('production', here, 'VITE_').VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '')],
-  define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
+  define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __DEV_OK__: JSON.stringify(DEV_OK), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
   build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16' }
 });

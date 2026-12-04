@@ -22,7 +22,10 @@
    request, a per-person (by IP) hourly limit, no @mentions, the label is fixed
    here, and error replies are short and generic (no GitHub codes, no setup hints).
 
-   POST /run: automatic run stats (only from phones with "Show run stats" on).
+   POST /run: automatic run stats (only from phones with "Show run stats" on, a staging-only
+   dev tool). Since AGT-251 every run must carry the run log pass ("pass" in the JSON body),
+   which must match the RUN_TOKEN Worker secret. No secret set, or no match: refused. The pass
+   is typed once on Kevin's phone and kept there; it is never in the page's code.
    Each run becomes one comment on the locked Run log issue (#2), which is public.
    Metadata only: time, mode, lengths, timings, models, grade, and error kinds.
    Unknown fields, nested data, and any text that isn't a short label are dropped,
@@ -132,6 +135,15 @@ export function runComment(run, now = new Date()) {
   return '**Run ' + now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC**\n\n| field | value |\n|---|---|\n' + rows.join('\n');
 }
 
+/* Same length, every character checked, so a wrong pass takes the same time however close it is. */
+export function samePass(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 async function github(env, path, payload) {
   return fetch('https://api.github.com/repos/' + REPO + path, {
     method: 'POST',
@@ -174,6 +186,7 @@ export default {
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
 
     if (new URL(request.url).pathname.replace(/\/+$/, '') === '/run') {
+      if (!samePass(data.pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);   /* dev-only: the run log pass (AGT-251) */
       const body = runComment(data.run);
       if (!body || body.length > 4000) return reply(400, BAD, allowed);
       if (tooMany('run:' + ip, Date.now(), RUNS_PER_HOUR)) return reply(429, BUSY, allowed);

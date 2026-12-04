@@ -3,10 +3,11 @@
    per-IP limit, generic errors, and run records that keep metadata only. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { originAllowed, runComment, runLabel } from '../worker/report-relay.js';
+import worker, { originAllowed, runComment, runLabel, samePass } from '../worker/report-relay.js';
 
 const APP = 'https://kmagno94.github.io';
-const env = { GITHUB_TOKEN: 'test-token' };
+const env = { GITHUB_TOKEN: 'test-token', RUN_TOKEN: 'run-pass-123' };
+const PASS = 'run-pass-123';
 let posted = [];
 globalThis.fetch = async (url, init) => { posted.push({ url, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ number: 9 }), { status: 201 }); };
 
@@ -70,7 +71,7 @@ test('per-IP limit: 5 reports an hour, then 429', async () => {
 
 test('run log: metadata only, never words', async () => {
   posted = [];
-  const r = await worker.fetch(req('/run', { body: { run: { ...run, secret_note: 'my landlord Bob', nested: { a: 1 } } } }), env);
+  const r = await worker.fetch(req('/run', { body: { pass: PASS, run: { ...run, secret_note: 'my landlord Bob', nested: { a: 1 } } } }), env);
   assert.equal(r.status, 201);
   assert.match(posted[0].url, /\/issues\/2\/comments$/);
   assert.doesNotMatch(posted[0].body.body, /landlord|secret_note|nested/);
@@ -80,5 +81,20 @@ test('run log: metadata only, never words', async () => {
   assert.doesNotMatch(c, /call me|outcome|action/);
   assert.equal(runLabel('write failed: Couldn\'t reach Google. Check your connection and try again.'), 'write failed: Couldn\'t reach Google. Check your connection and try again.');
   assert.equal(runLabel('<b>hi</b>'), '');
-  assert.equal((await worker.fetch(req('/run', { body: { run: { words_in: 3 } } }), env)).status, 400);
+  assert.equal((await worker.fetch(req('/run', { body: { pass: PASS, run: { words_in: 3 } } }), env)).status, 400);
+});
+
+test('dev-only run log: refused without the pass, refused with a wrong one, refused when no secret is set (AGT-251)', async () => {
+  posted = [];
+  const noPass = await worker.fetch(req('/run', { body: { run } }), env);
+  assert.equal(noPass.status, 403);
+  assert.deepEqual(await noPass.json(), { ok: false, error: 'Not allowed' });
+  assert.equal((await worker.fetch(req('/run', { body: { pass: 'run-pass-124', run } }), env)).status, 403);
+  assert.equal((await worker.fetch(req('/run', { body: { pass: PASS, run } }), { GITHUB_TOKEN: 't' })).status, 403);
+  assert.equal((await worker.fetch(req('/run', { body: { pass: '', run } }), { GITHUB_TOKEN: 't', RUN_TOKEN: '' })).status, 403);
+  assert.equal(posted.length, 0, 'nothing reaches GitHub without the pass');
+  assert.equal((await worker.fetch(req('/run', { body: { pass: PASS, run } }), env)).status, 201);
+  assert.equal(samePass('abc', 'abc'), true); assert.equal(samePass('abc', 'abd'), false); assert.equal(samePass('', ''), false);
+  /* reports stay open to everyone, no pass needed */
+  assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);
 });
