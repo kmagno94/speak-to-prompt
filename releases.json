@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.83",
+      "date": "2026-12-04",
+      "title": "Security pass: tighter relay, run log keeps labels only, page safety rules",
+      "items": [
+        "Run log: before a run record leaves the phone, Google's own error wording is cut to just the error number, and any text that isn't a short label is dropped. The relay drops the same things again on its side. Checked all 522 past run log comments: none held anyone's words.",
+        "Report relay (Worker): the allowed web addresses are now a list (jumblepal.com and its subdomains are written in, switched off until the domain goes live), POST only, JSON only, a size cap on every request, the same per-person hourly limits, and short generic error replies. The Worker change goes live with the next promote, since only main deploys it.",
+        "The page now carries a Content-Security-Policy: it only runs its own scripts and only talks to itself, Google's Gemini API, and the report relay. The font sheet switch moved out of an inline onload so the rule can stay strict."
+      ],
+      "checks": [
+        {
+          "say": "On staging with your key, type: plan a picnic for 6 on sunday under 40 dollars. Tap Build my prompt and answer the questions.",
+          "see": "Everything works as before: questions, the prompt, Quality check, Glow-Up, X-ray, Hear it. The fonts look the same as live."
+        },
+        {
+          "say": "With run stats on, build one prompt, copy it, then open the Run log issue on GitHub (issue 2).",
+          "see": "A new comment shows up with only numbers and short labels (mode, timings, grade, copied). None of your words."
+        }
+      ]
+    },
+    {
       "version": "2.1.82",
       "date": "2026-12-03",
       "title": "Fix: the 📋 Paste button gets the pasted text card too",

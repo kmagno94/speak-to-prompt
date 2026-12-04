@@ -1693,7 +1693,7 @@ export function startApp() {
      how often it agrees. Same prompts every time, so a change in agreement comes
      from the grader, not from the writer. Results stay on this device. */
   var BENCH_KEY = "stp-bench", benchText = "", BENCH_RETRY_MS = window.__benchRetryMs || 4000;
-  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function sameSet(a, b) { a = (a || []).slice().sort(); b = (b || []).slice().sort(); return a.join() === b.join(); }
   function benchLabel() { return (lessons.src === "draft" ? "Draft " + lessons.id : "Live") + " g" + lessons.gv; }
   function benchRun() {
@@ -4225,7 +4225,19 @@ export function startApp() {
     }
     postRun(run);
   }
+  /* Error kinds only: Google's own error text is cut (it's not ours to publish), and any
+     text that isn't a short label is dropped before it leaves the phone (security pass 12/04). */
+  function runSafe(run) {
+    for (var k in run) {
+      var v = run[k];
+      if (typeof v !== "string") continue;
+      v = v.replace(/(Google returned an error \(\d+\)\.).*$/, "$1").replace(/\s+/g, " ").trim();
+      run[k] = v.length > 160 || !/^[\w .,:;+\-\/()%'\u00d7\u00b7]*$/.test(v) ? "(dropped)" : v;
+    }
+    return run;
+  }
   function postRun(run) {
+    runSafe(run);
     if (run.outcome === "ok") lastSent = run;
     try {
       fetch(RELAY.replace(/\/+$/, "") + "/run", { method: "POST", headers: { "Content-Type": "application/json" },

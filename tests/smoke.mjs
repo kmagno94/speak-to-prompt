@@ -42,7 +42,7 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'questions card (idea mwk245csqohp)', 'auto (#56): with a key'
+  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:'
 ];
 const QUICK = process.env.QUICK === '1';
 /* SHARD=2/3: run only every third check, starting with the second, so CI can split the full
@@ -235,6 +235,25 @@ await check('quick version works with no key', async () => {
   await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
   const out = await p.inputValue('#output');
   expect(/MY RAW THOUGHTS/.test(out) && /help me plan a 5k/.test(out), 'quick prompt missing raw thoughts');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* Security pass 12/04: the built page carries a strict CSP, and a keyed build (Gemini straight from
+   the phone), a quick build, and opening the result extras trip no CSP violation. */
+await check('security pass: the CSP is in the built page, blocks inline scripts, and a keyed build breaks none of it', async () => {
+  const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
+  await p.addInitScript(() => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)); });
+  await p.reload();
+  const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  expect(/script-src 'self'(;|$)/.test(csp) && /connect-src 'self' https:\/\/generativelanguage\.googleapis\.com https:\/\/relay\.test/.test(csp) && /object-src 'none'/.test(csp), 'CSP rules: ' + csp);
+  expect(!(await p.$('[onload]')), 'no inline onload left in the page');
+  const ran = await p.evaluate(async () => { const s = document.createElement('script'); s.textContent = 'window.__inlineRan = true'; document.head.appendChild(s); await new Promise((r) => setTimeout(r, 50)); return !!window.__inlineRan; });
+  expect(!ran, 'an injected inline script should be blocked by the CSP');
+  await p.evaluate(() => { window.__csp = []; });
+  await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await p.click('#build'); await done(p);
+  expect(/Ready in/.test(await p.textContent('#madeBy')) && (await p.inputValue('#output')).trim().length > 0, 'keyed build should finish');
+  const hits = await p.evaluate(() => window.__csp);
+  expect(!hits.length, 'no CSP violations during a keyed build: ' + hits.join('; '));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
