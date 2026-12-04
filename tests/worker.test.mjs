@@ -102,3 +102,10 @@ test('dev-only run log: refused without the pass, refused with a wrong one, refu
   /* reports stay open to everyone, no pass needed */
   assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);
 });
+
+test('reports: both the old and the new app name are accepted (JumblePal rename, v2.1.90)', async () => {
+  const jp = { title: 'Report: Too long', body: 'JumblePal report\n\nWhere: front page' };
+  assert.equal((await worker.fetch(req('/', { body: jp, origin: 'https://jumblepal.com' }), env)).status, 201);
+  assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);
+  assert.equal((await worker.fetch(req('/', { body: { title: 'Report: x', body: 'Someone else report' } }), env)).status, 400);
+});

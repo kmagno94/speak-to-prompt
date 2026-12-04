@@ -55,7 +55,7 @@
         () => { status = "Couldn't copy. Open \"See exactly what's sent\" and copy it."; });
     };
     if (navigator.share) {
-      navigator.share({ title: 'Speak to Prompt report', text }).then(
+      navigator.share({ title: 'JumblePal report', text }).then(
         () => done(lead ? lead + 'it went through your share sheet instead. Thanks!' : 'Sent. Thanks, this helps fix it.'),
         (e) => { if (e?.name !== 'AbortError') copy(); });
     } else copy();

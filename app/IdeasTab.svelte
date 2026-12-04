@@ -106,7 +106,7 @@
   }
   function takeShared(t) {
     const note = ideas.readShared(t);
-    if (!note) return sayShare('That isn’t a shared ideas message. Copy the whole text, from “Speak to Prompt · Shared ideas” to the end line.', true);
+    if (!note) return sayShare('That isn’t a shared ideas message. Copy the whole text, from “JumblePal · Shared ideas” to the end line.', true);
     if (!note.ideas.length) return sayShare('That message has no ideas in it.', true);
     const r = ideas.bringIn(note);
     pasteOpen = false; pasteText = '';

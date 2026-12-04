@@ -197,7 +197,7 @@ export default {
     }
     const title = clean(data.title, MAX_TITLE);
     const body = clean(data.body, MAX_BODY);
-    if (!title.startsWith('Report:') || !body.startsWith('Speak to Prompt report')) return reply(400, BAD, allowed);
+    if (!title.startsWith('Report:') || !(body.startsWith('Speak to Prompt report') || body.startsWith('JumblePal report'))) return reply(400, BAD, allowed);
 
     if (tooMany(ip, Date.now())) return reply(429, BUSY, allowed);
 

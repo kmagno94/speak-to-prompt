@@ -7,7 +7,7 @@
   import { xray } from './lib/xray.svelte.js';
   import { analyze } from './lib/xray.js';
 
-  const APP_URL = 'kmagno94.github.io/speak-to-prompt';
+  const APP_URL = (location.host + location.pathname).replace(/\/$/, '');   /* jumblepal.com after the switch-over */
   const SHORT_WORDS = 45;
 
   let dialog;
@@ -141,7 +141,7 @@
 
     // Footer
     ctx.fillStyle = C.line; ctx.fillRect(P, H - P - 64, W - P * 2, 2);
-    ctx.fillStyle = C.ink; ctx.font = '700 30px ' + DISPLAY; ctx.fillText('Speak to Prompt', P, H - P - 40);
+    ctx.fillStyle = C.ink; ctx.font = '700 30px ' + DISPLAY; ctx.fillText('JumblePal', P, H - P - 40);
     ctx.fillStyle = C.muted; ctx.font = '26px ' + BODY; ctx.textAlign = 'right'; ctx.fillText(APP_URL, W - P, H - P - 36); ctx.textAlign = 'left';
     return canvas;
   }

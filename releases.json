@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.90",
+      "date": "2026-12-04",
+      "title": "Speak to Prompt is now JumblePal",
+      "items": [
+        "The app is called JumblePal now: the heading, the browser tab, the home screen name, the Glow up card, and the notes you copy out (My context, Shared ideas, memory, mic log).",
+        "Notes copied before the rename, with the old name at the top, still bring back in fine.",
+        "The tip for locking your Gemini key to this site now shows this site's own address, so it stays right after the move to jumblepal.com.",
+        "Your Voice Memos shortcut keeps its name, Speak to Prompt, so nothing on your phone needs changing.",
+        "Behind the scenes, live now finds its files next to the page too, ready for the new address."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.",
+          "see": "The heading says JumblePal, the pill says Latest v2.1.90, and the browser tab says JumblePal."
+        },
+        {
+          "say": "Tap your Gemini key area, then Optional: lock your key to this site.",
+          "see": "It says to add https://kmagno94.github.io/* for now. After the move it will show https://jumblepal.com/*."
+        },
+        {
+          "say": "Open My context and copy it out.",
+          "see": "The note starts JumblePal \u00b7 My context. Bring in still takes an older note that starts Speak to Prompt."
+        },
+        {
+          "say": "Send a test report from Something went wrong?",
+          "see": "It sends as before and a new report issue appears."
+        }
+      ]
+    },
+    {
       "version": "2.1.89",
       "date": "2026-12-04",
       "title": "Staging works at any web address",

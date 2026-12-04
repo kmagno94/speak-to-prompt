@@ -17,7 +17,7 @@
     const file = new File([blob], 'memory.md', { type: 'text/markdown' });
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-        await navigator.share({ files: [file], title: 'Speak to Prompt memory' });
+        await navigator.share({ files: [file], title: 'JumblePal memory' });
         status = 'Shared. Save to Files to keep it in iCloud Drive.';
         return;
       }

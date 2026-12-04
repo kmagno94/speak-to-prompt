@@ -228,10 +228,10 @@ export function fixPrompt(list = ideas.openList) {
     const ctx = [i.context?.trail?.length ? 'trail: ' + i.context.trail.map((a) => areaOf(a)?.label || a).join(' > ') : '', i.context?.signals?.length ? 'signals: ' + i.context.signals.map((g) => SIGNAL_LABEL[g.s] + ' in ' + (areaOf(g.area)?.label || g.area)).join(', ') : ''].filter(Boolean).join('; ');
     return `${n + 1}. ${k(i.kind).icon} ${k(i.kind).label} · ${s(i.soon).icon} ${s(i.soon).label} · ${i.where}${i.topicLabel ? ' > ' + i.topicLabel : ''}${i.from ? ' · from ' + i.from : ''} · logged ${i.date}${i.version ? ' on v' + i.version : ''} (id ${i.id})\n   ${i.text}${ctx ? '\n   Context: ' + ctx : ''}`;
   });
-  return `Fix session: Speak to Prompt, ${list.length} open idea${list.length === 1 ? '' : 's'} from my Ideas tab.
+  return `Fix session: JumblePal, ${list.length} open idea${list.length === 1 ? '' : 's'} from my Ideas tab.
 
 Start your first reply with this chat name in its own code block, plus "Rename this chat to this":
-Speak to Prompt · Fix session · ${new Date().getMonth() + 1}/${new Date().getDate()}
+JumblePal · Fix session · ${new Date().getMonth() + 1}/${new Date().getDate()}
 
 Project facts:
 - Repo: ${REPO}. Ask me to attach it if you can't reach it.

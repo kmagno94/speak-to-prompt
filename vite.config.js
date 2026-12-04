@@ -36,7 +36,7 @@ function versionJson() {
 /* Home screen icon and name (AGT-7): the head tags and manifest.webmanifest for this channel, so
    staging and live install as two different apps. Icons: scripts/make-icons.mjs.
    The manifest's own link is added by app/lib/install.js, which skips iPhones and iPads. */
-const APP_NAME = CHANNEL === 'staging' ? 'STP Staging' : 'Speak to Prompt';
+const APP_NAME = CHANNEL === 'staging' ? 'JP Staging' : 'JumblePal';
 function homeScreenApp() {
   let base = '/';
   const icon = (size) => `icons/${CHANNEL}-${size}.png`;

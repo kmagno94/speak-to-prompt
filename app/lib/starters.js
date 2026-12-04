@@ -89,9 +89,9 @@ export const CATEGORIES = [
   /* DEVELOPMENT ONLY: prompts for improving Speak to Prompt itself, with the app's
      background built in. Remove before shipping, along with "Your core". */
   /* Spread in only on dev builds (AGT-251): the live build leaves this whole entry out. */
-  ...(__DEV_OK__ ? [{ id: 'app', emoji: '\u{1F6E0}\uFE0F', label: 'Improve this app', phrase: 'improving my Speak to Prompt web app', dev: true,
+  ...(__DEV_OK__ ? [{ id: 'app', emoji: '\u{1F6E0}\uFE0F', label: 'Improve this app', phrase: 'improving my JumblePal web app', dev: true,
     context: [
-      'About the app: Speak to Prompt turns messy typed or spoken thoughts into one ready-to-paste AI prompt. It is a Svelte 5 + Vite site on GitHub Pages (repo kmagno94/speak-to-prompt) that uses my own free Gemini key and saves nothing.',
+      'About the app: JumblePal (formerly Speak to Prompt) turns messy typed or spoken thoughts into one ready-to-paste AI prompt. It is a Svelte 5 + Vite site on GitHub Pages (repo kmagno94/speak-to-prompt) that uses my own free Gemini key and saves nothing.',
       'How changes ship: the smoke tests in tests/smoke.mjs must pass, then GitHub Actions publishes it. Every change gets a Building Log row in Notion. No em dashes in anything user-facing.'
     ],
     ask: 'What I want back: the change and why it helps, the exact steps to build it, and how we will know it worked.',

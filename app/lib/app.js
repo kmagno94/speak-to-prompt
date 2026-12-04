@@ -4161,7 +4161,7 @@ export function startApp() {
   function keepDone(msg) { noteSaved = true; saveBtn.classList.remove("primary"); keepStatus.textContent = msg; }
   function shareNote() {
     var note = buildNote("notes", true);
-    var title = (session && session.title) || "Speak to Prompt note";
+    var title = (session && session.title) || "JumblePal note";
     function copyNote() {
       if (!navigator.clipboard || !navigator.clipboard.writeText) { keepStatus.textContent = "This browser can't save notes from here."; return; }
       navigator.clipboard.writeText(note).then(function () {

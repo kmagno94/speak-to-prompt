@@ -62,7 +62,7 @@ class Memory {
   }
 
   toMarkdown() {
-    return ['# Speak to Prompt memory', '', 'Saved on my phone only. One fact per line; edit freely, then Import it back.', '', ...this.facts.map((f) => '- ' + f.t), ''].join('\n');
+    return ['# JumblePal memory', '', 'Saved on my phone only. One fact per line; edit freely, then Import it back.', '', ...this.facts.map((f) => '- ' + f.t), ''].join('\n');
   }
   /* Adds every "- fact" line (or any plain line) that isn't a heading or the note. Returns how many were new. */
   importMarkdown(text) {
