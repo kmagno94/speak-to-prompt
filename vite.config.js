@@ -138,6 +138,8 @@ function rootJson() {
 
 // The app's source lives in app/. GitHub Pages serves it at /speak-to-prompt/,
 // so the deploy workflow passes that in BASE_PATH; locally it stays "/".
+// Staging passes "./" (v2.1.89): every file is found next to the page, so the build works at
+// any address and needs no rebuild when the site moves to jumblepal.com (Phase 3).
 export default defineConfig({
   root: path.join(here, 'app'),
   envDir: here,
