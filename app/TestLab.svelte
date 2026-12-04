@@ -174,7 +174,7 @@
       {/each}
 
       <button type="button" class="link del" id="labReset" onclick={reset}>{resetArmed ? 'Tap again to clear every result' : 'Clear results'}</button>
-      <p class="privacy">Staging only. Results are saved on this phone only. Rewording a check in releases.json resets that check.</p>
+      <p class="privacy">Staging only. Results are saved on this browser only. Rewording a check in releases.json resets that check.</p>
     {/if}
   </aside>
 {/if}

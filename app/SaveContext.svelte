@@ -4,7 +4,7 @@
      Bring in uses too. All the thinking lives in lib/savectx.svelte.js; this only draws it.
      One question at a time, no cap, and Save what we have is always on screen. Nothing is
      saved until Save, and then only the way every My context piece is: in this tab, and on
-     this phone only when Save on this phone is on. */
+     this browser only when Save in this browser is on. */
   import { tick } from 'svelte';
   import { savectx, PARTS } from './lib/savectx.svelte.js';
   import { context, CAP } from './lib/context.svelte.js';
@@ -115,10 +115,10 @@
         {#if savectx.from !== 'bringin'}
           <p class="intro">{savectx.pickedNow ? 'It is picked for your next prompt.' : 'It will be picked for your next prompt when you tap New prompt.'} Find it any time under My context.</p>
         {/if}
-        <!-- The same Save on this phone switch as the My context editor: pieces only stay on the phone when it's on. -->
+        <!-- The same Save in this browser switch as the My context editor: pieces only stay on the phone when it's on. -->
         <label class="keepsw" for="ctxKeepHere">
           <input type="checkbox" id="ctxKeepHere" checked={context.keep} onchange={(e) => context.setKeep(e.currentTarget.checked)}>
-          <span><b>Save on this phone</b><small>{context.keep ? 'On: saved in this browser on this phone only. Turn off to delete your pieces from this phone.' : 'Off right now, so your pieces go away when you close or refresh. Turn on to keep them on this phone only.'}</small></span>
+          <span><b>Save in this browser</b><small>{context.keep ? 'On: saved in this browser only. Turn off to delete your pieces from this browser.' : 'Off right now, so your pieces go away when you close or refresh. Turn on to keep them on this browser only.'}</small></span>
         </label>
         <button type="button" class="primary" id="ctxDone" onclick={close}>Done</button>
       {/if}

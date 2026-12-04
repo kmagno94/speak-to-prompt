@@ -190,7 +190,7 @@
     <p class="glowstats" id="glowStats"><b>{words(raw)}</b> messy words → <b>{words(prompt)}</b> clear ones · <b>{pct}%</b> your words</p>
 
     <label class="check"><input type="checkbox" id="glowFull" bind:checked={full}> Show more of my words</label>
-    <p class="fine">Shows the first few lines unless you turn this on. The image is made on your phone and only goes where you send it. Your core is never on it.</p>
+    <p class="fine">Shows the first few lines unless you turn this on. The image is made in your browser and only goes where you send it. Your core is never on it.</p>
 
     <div class="actions">
       <button type="button" class="primary" id="glowSave" onclick={save} disabled={saving}>{saving ? 'Making it...' : 'Save as image'}</button>

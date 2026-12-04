@@ -23,7 +23,7 @@
          later taps on Talk it out go straight to the keyboard instead of pretending to listen. A reload
          gives a fresh page. Test hook: window.__micDeafMs shortens the wait.
        - Websites can't start the keyboard's own mic (no iOS API for it), so the closest is one tap away:
-         once this Safari version has gone deaf on this phone (saved as just the version number,
+         once this Safari version has gone deaf in this browser (saved as just the version number,
          stp-mic-deaf), every page after its first run turns the button into Keep talking, which opens the
          keyboard with the cursor at the end, so its 🎤 is the next tap. No 5 second wait, no auto restart
          into a deaf mic. If a later run on that version does hear speech, the flag clears itself, and a

@@ -258,7 +258,7 @@ await check('security pass: the CSP is in the built page, blocks inline scripts,
 });
 
 /* Your privacy (AGT-246): one honest paragraph, reachable from the first screen and the footer, and by #privacy. */
-await check('privacy card: the link shows on the first screen without scrolling, the paragraph is true (Gemini from the phone, no Worker, no promise of no tracking), #privacy opens it', async () => {
+await check('privacy card: the link shows on the first screen without scrolling, the paragraph is true (Gemini from the browser, no Worker, no promise of no tracking), #privacy opens it', async () => {
   const p = await page({ calm: true });
   const box = await p.$eval('#saveChip', (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
   expect(box.bottom <= 844 && /Nothing is saved/.test(await p.textContent('#saveChip')), 'the Nothing is saved chip (the privacy door) is above the fold at 390x844: ' + JSON.stringify(box));
@@ -269,7 +269,7 @@ await check('privacy card: the link shows on the first screen without scrolling,
   await p.click('#privacyLink');
   await p.waitForSelector('#privacyCard[open]');
   const t = await p.textContent('#privacyText');
-  for (const part of ['no accounts', 'saves nothing by default', 'straight from your phone to Google', 'Tailored to you', 'stays on this phone', 'We may count anonymous usage', 'We never see or save your words', 'public bug list'])
+  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We may count anonymous usage', 'We never see or save your words', 'public bug list'])
     expect(t.includes(part), 'privacy paragraph says: ' + part);
   expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
   expect(t.split(/\s+/).length < 140, 'one short paragraph');
@@ -3539,7 +3539,7 @@ await check('memory (Tailored to you): opt-in, only picked facts go in, nothing 
   expect((await p.$$eval('#memoryFacts li', l => l.length)) === 2, 'two facts saved');
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Your core must not push the page sideways');
   await p.click('#coreDone');
-  expect(/Tailored to you · this phone only/.test(await p.textContent('#saveChip')) && /saved on this phone only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
+  expect(/Tailored to you · this browser only/.test(await p.textContent('#saveChip')) && /saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
   // Build: intake sees the numbered facts (newest first); the writer gets only the picked one (1 = iPhone)
   await withKey(p); await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
   await p.waitForSelector('#qaList .chips button'); await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
@@ -4869,7 +4869,7 @@ await check('wake lock: the screen stays awake only while Gemini works, and phon
 });
 
 /* My context: reusable background picked per prompt. In the main app since v2.1.21 (#4, idea
-   mvxaikmmygq5): shown without dev tools, saved only after Save on this phone is on. */
+   mvxaikmmygq5): shown without dev tools, saved only after Save in this browser is on. */
 await check('my context sync (v2.1.28): Send to Notes packs every piece into one note, Bring in on another device reads it back, adds or updates by title, and never saves without opt-in', async () => {
   const p = await page();
   await p.click('#contextNew');
@@ -4894,7 +4894,7 @@ await check('my context sync (v2.1.28): Send to Notes packs every piece into one
   expect(await q.isVisible('#contextRow .ctxchip:has-text("Corner bakery orders")') && await q.isVisible('#contextRow .ctxchip:has-text("Weekend soccer team")'), 'both pieces come in as chips');
   const texts = await ctxTexts(q);
   expect(texts.some((t) => /Café ☕/.test(t) && /jalapeño/.test(t)), 'emoji and accents survive the trip: ' + JSON.stringify(texts));
-  expect(/Turn on Save on this phone/.test(await q.textContent('#contextSyncMsg')) && !(await q.evaluate(() => Object.keys(localStorage).some((k) => /stp-context/.test(k)))), 'brought-in pieces are not saved until Save on this phone is on');
+  expect(/Turn on Save in this browser/.test(await q.textContent('#contextSyncMsg')) && !(await q.evaluate(() => Object.keys(localStorage).some((k) => /stp-context/.test(k)))), 'brought-in pieces are not saved until Save in this browser is on');
   // Again, with one piece changed on the first device: 1 already here, and the changed one is never overwritten without asking (v2.1.37, #50)
   await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'U10 Rockets, practice moved to Sunday 10am at Elm Park.');
   await p.click('#contextSend');
@@ -5002,7 +5002,7 @@ await check('my context compact (v2.1.28): recently used pieces go first, only 3
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('my context: shown without dev tools, saves nothing until Save on this phone is on, then write, edit, delete, and it survives a reload', async () => {
+await check('my context: shown without dev tools, saves nothing until Save in this browser is on, then write, edit, delete, and it survives a reload', async () => {
   const p = await page();
   expect(await p.isVisible('#contextRow'), 'My context should show without dev tools');
   await p.click('#contextNew');
@@ -5022,7 +5022,7 @@ await check('my context: shown without dev tools, saves nothing until Save on th
   await p.reload();
   expect(await p.isVisible('#contextRow .ctxchip:has-text("Bean N Bean roasting")'), 'saved context should come back as a chip');
   await p.click('#contextEdit');
-  expect(await p.isChecked('#contextKeep'), 'Save on this phone should stay on after a reload');
+  expect(await p.isChecked('#contextKeep'), 'Save in this browser should stay on after a reload');
   await p.fill('#contextEditor .ctxtitle', 'Roastery');
   await p.click('#contextEditor button:text-is("Done")');
   expect(await p.isVisible('#contextRow .ctxchip:has-text("Roastery")'), 'edit should rename the chip');
@@ -5377,7 +5377,7 @@ await check('ideas tab: never saves the prompt box, sends nothing, and the fix s
   expect(/staging\/#testlab/.test(clip), 'fix session should hand over the Test lab link');
   expect(/QUICK=1 npm test/.test(clip) && /Full tests \(staging, background\)/.test(clip) && /Promote check/.test(clip), 'fix session should carry the two test speeds');
   expect(!/SECRET-THOUGHTS/.test(clip), 'fix session must not include the prompt box text');
-  expect(/saved on this phone only/i.test(await p.textContent('#footer')), 'footer should say ideas are saved on this phone');
+  expect(/saved on this browser only/i.test(await p.textContent('#footer')), 'footer should say ideas are saved in this browser');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -6626,12 +6626,12 @@ await check('save as context: Read spots background with no extra call, the nudg
   await p.waitForSelector('#ctxPiece', { timeout: 8000 });
   expect(p.interviews.length === 2 && /a weekly plan I can follow/.test(p.interviews[1].text), 'it checks again after each answer and stops when nothing important is missing');
   expect(p.irons.length === 1 && /a weekly plan I can follow/.test(p.irons[0].text) && await p.inputValue('#ctxPiece') === IRON, 'one iron pass writes the labeled note');
-  // 4. Save: a normal piece, following Save on this phone; picked for the next prompt, not this one
+  // 4. Save: a normal piece, following Save in this browser; picked for the next prompt, not this one
   await p.click('#ctxSave');
   await p.waitForSelector('#ctxDoneLine:has-text("Saved to My context")');
-  expect(await p.evaluate(() => !Object.keys(localStorage).some((k) => /stp-context/.test(k))), 'with Save on this phone off, nothing is written to the phone');
+  expect(await p.evaluate(() => !Object.keys(localStorage).some((k) => /stp-context/.test(k))), 'with Save in this browser off, nothing is written to the phone');
   await p.check('#ctxKeepHere');
-  expect(await p.evaluate(() => /Tuesday and Friday/.test(localStorage.getItem('stp-context') || '')), 'turning Save on this phone on keeps it, like any piece');
+  expect(await p.evaluate(() => /Tuesday and Friday/.test(localStorage.getItem('stp-context') || '')), 'turning Save in this browser on keeps it, like any piece');
   await p.click('#ctxDone');
   await p.waitForFunction(() => !document.getElementById('saveCtx').open);
   expect(!(await p.$('#ctxNudge')), 'the offer is done once it is saved');
@@ -7998,7 +7998,7 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   /* Preview it, then Keep it on */
   await p.click('#simplePreviewBtn'); await p.click('#simpleKeep');
   expect(await p.evaluate(() => localStorage.getItem('stp-simple-keep') === '1'), 'Keep it on saves one flag on this phone');
-  expect(/every time on this phone/.test(await p.textContent('#simpleBar')), 'a short Saved note');
+  expect(/every time in this browser/.test(await p.textContent('#simpleBar')), 'a short Saved note');
   await p.click('#simpleOk');
   expect(!(await p.$('#simpleBar')) && await big(p), 'OK leaves big mode on with no bar');
   expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /lake|trip/.test(v))), 'no words saved');

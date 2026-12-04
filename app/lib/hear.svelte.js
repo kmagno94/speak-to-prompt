@@ -1,4 +1,4 @@
-/* Hear it speed (v2.1.36, Kevin's ask): picked in More options, remembered on this phone.
+/* Hear it speed (v2.1.36, Kevin's ask): picked in More options, remembered in this browser.
    Only the number is saved (stp-hear-rate), never anything typed. 1.5x by default. */
 const KEY = 'stp-hear-rate';
 export const RATES = [1, 1.25, 1.5, 2];

@@ -1,6 +1,6 @@
 /* Memory ("Tailored to you"): short facts about your world (devices, school,
    job, tools) so Gemini stops asking what you've already told it. Opt-in, and
-   saved only on this phone (localStorage). Export and Import memory.md through
+   saved only in this browser (localStorage). Export and Import memory.md through
    the share sheet is how it gets to iCloud Drive or another browser.
 
    How it's used, so prompts don't get bulky:

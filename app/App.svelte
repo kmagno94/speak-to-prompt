@@ -21,7 +21,7 @@
   import { IS_STAGING } from './lib/channel.js';
   /* Dev tools ship on staging only (AGT-251): __DEV_OK__ is false in the live build, so these parts are left out of its files. */
   const DEV = __DEV_OK__;
-  /* The run log pass (AGT-251): kept on this phone only, sent with each run, checked by the relay. */
+  /* The run log pass (AGT-251): kept on this browser only, sent with each run, checked by the relay. */
   let runPass = $state(DEV ? (() => { try { return localStorage.getItem('stp-run-pass') || ''; } catch (e) { return ''; } })() : '');
   function saveRunPass(v) { runPass = String(v || '').trim(); try { if (runPass) localStorage.setItem('stp-run-pass', runPass); else localStorage.removeItem('stp-run-pass'); } catch (e) {} }
   import { watchKeyboard } from './lib/keyboard.svelte.js';
@@ -117,7 +117,7 @@
     <div class="toprow">
       <!-- The save chip is also the first-screen door to Your privacy (AGT-246). -->
       {#if memory.active}
-        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>🧠 Tailored to you · this phone only <span class="chipgo" aria-hidden="true">›</span></button>
+        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>🧠 Tailored to you · this browser only <span class="chipgo" aria-hidden="true">›</span></button>
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
@@ -214,7 +214,7 @@
     <!-- Right under the tracker, where your eyes already are (Kevin 11/14: "very small and I almost missed it") -->
     <p id="stayTip" class="staytip" role="note" hidden><span aria-hidden="true">✋</span> <b>Stay on this page until it's done.</b> Refreshing or leaving stops your prompt.</p>
     <p id="buildStatus" class="buildstatus" role="status"></p>
-    <p id="wakeTip" class="hint" hidden>Keep this tab open while it works, so your phone doesn't lock and pause it.</p>
+    <p id="wakeTip" class="hint" hidden>Keep this tab open while it works, so your screen doesn't lock and pause it.</p>
     <ReportIssue place="front" />
   </form>
 
@@ -315,7 +315,7 @@
       </details>
       <label for="gkey" class="hint">Gemini API key</label>
       <input id="gkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key">
-      <label class="check"><input type="checkbox" id="remember"> Remember my key on this phone</label>
+      <label class="check"><input type="checkbox" id="remember"> Remember my key in this browser</label>
       <div class="row">
         <button type="button" class="primary" id="checkKey">Check key</button>
         <button type="button" id="removeKey">Remove key</button>
@@ -360,7 +360,7 @@
       {/if}
       <div class="stats">
         <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
-        <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to Kevin (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, on this phone.</p>
+        <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to Kevin (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
       </div>
       {#if DEV}
       <div class="stats gradersrc" id="graderSrc" hidden={!core.dev}>
@@ -414,7 +414,7 @@
       {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
       <div class="stats" id="myShortcutsRow" hidden>
         <label class="check"><input type="checkbox" id="myShortcuts"> Use my Notes shortcuts</label>
-        <p class="hint">Save to Notes runs <b>Save Voice Note</b>, and a <b>File voice note</b> button shows up top to send a saved note to Claude. Turn on only if both shortcuts are on this phone.</p>
+        <p class="hint">Save to Notes runs <b>Save Voice Note</b>, and a <b>File voice note</b> button shows up top to send a saved note to Claude. Turn on only if both shortcuts are in this browser.</p>
       </div>
       {#if DEV}
       <div class="stats">
@@ -423,7 +423,7 @@
         <label class="runpass" for="runPass">Run log pass</label>
         <input type="password" id="runPass" autocomplete="off" spellcheck="false" placeholder="Paste your run log pass" value={runPass}
                onchange={(e) => saveRunPass(e.currentTarget.value)}>
-        <p class="hint" id="runPassInfo">{runPass ? 'Pass saved on this phone only. Runs go to your run log.' : 'The run log only takes runs that carry your pass (the RUN_TOKEN secret in Cloudflare). Paste it once; it stays on this phone only.'}</p>
+        <p class="hint" id="runPassInfo">{runPass ? 'Pass saved on this browser only. Runs go to your run log.' : 'The run log only takes runs that carry your pass (the RUN_TOKEN secret in Cloudflare). Paste it once; it stays on this browser only.'}</p>
       </div>
       {/if}
     </div>
@@ -458,5 +458,5 @@
 
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
-  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this phone only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this phone only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this phone only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this phone only. See, export, or forget it in Your core.</span>{/if}</footer>
+  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in Your core.</span>{/if}</footer>
 </div>

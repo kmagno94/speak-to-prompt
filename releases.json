@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.86",
+      "date": "2026-12-04",
+      "title": "Privacy card and save notes say browser, not phone",
+      "items": [
+        "The privacy card now reads Your words, your browser, and says Speak to Prompt works in any browser, on any device. Your prompt is put together in your browser, and with a key your words go straight from your browser to Google.",
+        "The mic line now says your browser's own speech-to-text does the listening, run by its maker, like Apple, Google or Microsoft.",
+        "Everywhere the app said saved on this phone only, it now says saved in this browser only, including the Save in this browser switch, the footer, Ideas, memory, and big mode."
+      ],
+      "checks": [
+        {
+          "say": "Tap Nothing is saved under the box.",
+          "see": "The card says Your words, your browser, and the paragraph starts Speak to Prompt works in any browser, on any device."
+        },
+        {
+          "say": "Open the same staging link on a laptop and tap Your privacy in the footer.",
+          "see": "The same card, with no mention of a phone."
+        }
+      ]
+    },
+    {
       "version": "2.1.85",
       "date": "2026-12-04",
       "title": "Dev tools stay on staging; the run log needs your pass",

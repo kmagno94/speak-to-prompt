@@ -1,7 +1,7 @@
 <script>
   /* The bar on top of big and simple mode until it is kept (v2.1.76). From Preview it: Keep it on or
      Go back (to More options, where you were). From the #simple link: Keep it on or Not now (stays on for
-     this tab). Keep it on saves one flag on this phone, so big mode opens every visit; Exit big mode at
+     this tab). Keep it on saves one flag in this browser, so big mode opens every visit; Exit big mode at
      the bottom turns it off again. */
   import { tick } from 'svelte';
   import { ui } from './lib/ui.svelte.js';
@@ -22,7 +22,7 @@
 
 {#if ui.simple && saved}
   <div class="simbar" id="simpleBar" role="status">
-    <p>Saved. Big and simple mode opens every time on this phone. <b>Exit big mode</b> at the bottom turns it off.</p>
+    <p>Saved. Big and simple mode opens every time in this browser. <b>Exit big mode</b> at the bottom turns it off.</p>
     <div class="row"><button type="button" class="primary" id="simpleOk" onclick={() => (saved = false)}>OK</button></div>
   </div>
 {:else if ui.simple && !ui.simpleKept && !hidden}

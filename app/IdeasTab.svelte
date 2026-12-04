@@ -171,7 +171,7 @@
     <div class="head">
       <div>
         <h2 id="ideaTitle">💡 Ideas jar</h2>
-        <p class="sub">Bugs, ideas, faster ways. Saved on this phone only{ideas.todayCount ? ` · ${ideas.todayCount} today` : ''}.</p>
+        <p class="sub">Bugs, ideas, faster ways. Saved on this browser only{ideas.todayCount ? ` · ${ideas.todayCount} today` : ''}.</p>
       </div>
       <button type="button" class="x" onclick={close} aria-label="Close">✕</button>
     </div>
@@ -314,7 +314,7 @@
       {/if}
     </section>
 
-    <p class="privacy">Only what you type here is saved, on this phone. Nothing from your prompt box, questions, or results is ever kept, and the site sends nothing: Copy my ideas only goes where you paste it. Turn off in More options.</p>
+    <p class="privacy">Only what you type here is saved, in this browser. Nothing from your prompt box, questions, or results is ever kept, and the site sends nothing: Copy my ideas only goes where you paste it. Turn off in More options.</p>
   </aside>
 {/if}
 

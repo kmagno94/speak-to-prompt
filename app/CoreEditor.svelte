@@ -54,7 +54,7 @@
     </details>
   {/if}
 
-  <p class="dev">Saved on this phone only, for testing while the app is being built.</p>
+  <p class="dev">Saved on this browser only, for testing while the app is being built.</p>
   <div class="row">
     <button type="button" class="primary" id="coreDone" onclick={onclose}>Done</button>
     {#if core.has}

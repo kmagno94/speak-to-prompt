@@ -13,7 +13,7 @@ export function enterSimple() {
   document.documentElement.classList.add('simple');
   try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
 }
-/* Keep it on: big mode opens on every visit on this phone. */
+/* Keep it on: big mode opens on every visit in this browser. */
 export function keepSimple() {
   enterSimple();
   try { localStorage.setItem(KEEP, '1'); } catch (e) {}

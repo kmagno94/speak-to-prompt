@@ -1,8 +1,8 @@
 <script>
   /* Your privacy (AGT-246): one plain paragraph, opened from "🛡️ Your privacy" under the box
      and in the footer, or straight from a #privacy link. Every line has to stay true:
-     - Gemini is called straight from the phone with the person's own key (app.js callGoogle),
-       never through the Worker. The Worker only files reports and, on testing phones, the
+     - Gemini is called straight from the browser with the person's own key (app.js callGoogle),
+       never through the Worker. The Worker only files reports and, on staging, the
        run log (labels only, security pass v2.1.83).
      - Usage counting (Agent Inbox "Privacy-first usage stats") isn't built yet, so it says
        "may count", never "no tracking". Update this card before that ships.
@@ -25,10 +25,10 @@
 <dialog class="privacy" id="privacyCard" bind:this={dialog} onclick={backdrop} aria-labelledby="privacyTitle">
   <div class="sheet">
     <div class="top">
-      <h2 id="privacyTitle">Your words, your phone</h2>
+      <h2 id="privacyTitle">Your words, your browser</h2>
       <button type="button" class="x" id="privacyClose" onclick={close} aria-label="Close">✕</button>
     </div>
-    <p id="privacyText">Speak to Prompt has no accounts and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is put together right on your phone. If you add your own free Gemini key, your words go straight from your phone to Google to build your prompt, and nowhere else. The mic uses your phone's own dictation, so Apple or Google turns your voice into words. If you turn on Tailored to you, what it remembers stays on this phone, and you can forget it anytime. If you send a report, it goes on our public bug list, so leave out private details. We may count anonymous usage, like how many prompts get built. We never see or save your words.</p>
+    <p id="privacyText">Speak to Prompt works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is put together right in your browser. If you add your own free Gemini key, your words go straight from your browser to Google to build your prompt, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. If you turn on Tailored to you, what it remembers stays in this browser, and you can forget it anytime. If you send a report, it goes on our public bug list, so leave out private details. We may count anonymous usage, like how many prompts get built. We never see or save your words.</p>
     <button type="button" class="primary" id="privacyDone" onclick={close}>Got it</button>
   </div>
 </dialog>

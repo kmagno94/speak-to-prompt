@@ -282,7 +282,7 @@ export function startApp() {
       ledger: session.ledger ? session.ledger.status : null, ledger_items: session.ledger && session.ledger.items ? session.ledger.items.length : null, ledger_model: session.ledger && session.ledger.model || null,
       shape: session.shape ? !!(session.shape.success || session.shape.format) : null,
       ctx_nudge: savectx.stat || null,   /* Save as context (#50): a fixed label only (shown, tapped, saved, not now, manual, manual saved) */
-      inapp: inApp.stat || null   /* AGT-147: a fixed label only (shown, continued here). Stays on this phone. */
+      inapp: inApp.stat || null   /* AGT-147: a fixed label only (shown, continued here). Stays in this browser. */
     };
     for (var k in extra) r[k] = extra[k];
     testLog.add(r);
@@ -1157,7 +1157,7 @@ export function startApp() {
     gkey.value = saved;
     remember.checked = true;
     gemini.key = saved;
-    setKeyStatus("Key saved on this phone. Tap Check key to test it.");
+    setKeyStatus("Key saved in this browser. Tap Check key to test it.");
   }
 
   gkey.addEventListener("input", function () { setKeyStatus(""); gemini.model = ""; gemini.plan = null; });
@@ -1233,7 +1233,7 @@ export function startApp() {
     gemini.model = ""; gemini.plan = null;
     storeDel();
     updateKeyState();   /* the Quick mode nudges come back (v2.1.23) */
-    setKeyStatus("Key removed from this page and this phone.");
+    setKeyStatus("Key removed from this page and this browser.");
   });
 
   /* Gemini flow: read the thoughts, ask up to 3 questions, then write one complete prompt.
@@ -1793,7 +1793,7 @@ export function startApp() {
      fact ledger, shape, Polish with the ledger, stand-in AI). One shared Read per note sets
      the thinking depth for both, the answers come from the file, and your core, My context,
      and memory stay out, so the flow is the only difference. The flows take turns going
-     first. Copy for Claude labels each pair A and B at random (the key stays on this phone
+     first. Copy for Claude labels each pair A and B at random (the key stays in this browser
      until Copy reveal), so Claude scores them blind. About 10 Flash writes. */
   var FLOW_KEY = "stp-flowbench", FLOW_LAST = "stp-flowbench-last", flowText = "", flowReveal = "", flowLast = null, FLOW_RETRY_MS = window.__flowRetryMs || 10000;
   /* Run 1 lost 3 of 5 pairs to busy errors: a busy flow gets one more try after a short wait,
@@ -2314,7 +2314,7 @@ export function startApp() {
   /* Time strip at Ready: one bar split by how long each part took (Prep, Write, Polish,
      Check), with a small legend. Machine time only; your answering time isn't counted. */
   /* First-timers (v2.1.33): the time strip and Step by step stay out of the way for the first
-     3 prompts on this phone, so the result is calmer. Run stats or dev tools always show it.
+     3 prompts in this browser, so the result is calmer. Run stats or dev tools always show it.
      Only a count is saved (stp-runs, capped at 3), never anything typed. The choice is made
      once per prompt, so a grade that lands later doesn't make it pop in. */
   var RUNS_KEY = "stp-runs", FIRST_RUNS = 3;
@@ -4254,7 +4254,7 @@ export function startApp() {
     runSafe(run);
     if (run.outcome === "ok") lastSent = run;
     try {
-      /* The run log pass (AGT-251): typed once under Show run stats, kept on this phone only.
+      /* The run log pass (AGT-251): typed once under Show run stats, kept on this browser only.
          The relay refuses runs without it. Never in the page's code. */
       var pass = ""; try { pass = localStorage.getItem("stp-run-pass") || ""; } catch (e) {}
       fetch(RELAY.replace(/\/+$/, "") + "/run", { method: "POST", headers: { "Content-Type": "application/json" },
