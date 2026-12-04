@@ -28,6 +28,10 @@ Most people who try ChatGPT, Claude, or Gemini get mediocre answers because they
 
 The smoke tests written before R4 start with Options open (the test-only `window.__openRows` hook, set in `page()`); `page({ calm: true })` keeps it closed, the way a real visitor sees it.
 
+### Big and simple mode (v2.1.74, for everyone since v2.1.76)
+
+Bigger words and buttons (24px box, 64px Build, mic and Copy, 20px prompt), and only the title, Talk it out, Paste, the box, Build, any questions, the prompt and the Copy dock. Ways in: the **🔍 Big and simple mode** link under the box (next to First time? Start here) opens a card at the top of **More options** with a small drawing of it. **👀 Preview it** turns it on for this tab with a bar on top: **Keep it on** or **Go back** (back to the card, nothing saved). The `#simple` link does the same for this tab, with **Keep it on** or **Not now**; **🔗 Copy link to share** on the card copies it, to text to a cousin or a parent. Keep it on saves one flag on this phone (`stp-simple-keep`), so it opens every visit; the tab flag is `stp-simple` (sessionStorage). **Exit big mode** at the bottom clears both. Never any words. `app/lib/simple.js`, `app/SimplePick.svelte`, `app/SimpleBar.svelte`; app.css hides the `.sx` / `.sxh` parts under `html.simple`.
+
 ### With or without a key
 
 | | Quick version | With a free Gemini key |
@@ -45,6 +49,14 @@ The smoke tests written before R4 start with Options open (the test-only `window
 **Can't-see-it radar (v2.1.51, AGT-71):** when your words point at something your AI can't see (this email, my resume, the rubric, the attached file, the screenshot), a card under the prompt says to paste it right under the prompt, or to attach it in the chat for a file, screenshot, or photo. It skips the card when a big block (over about 150 words) already follows, since the text is probably pasted in. **Got it** hides it until the next prompt. A plain word list on the phone (`app/lib/coach.js`, `app/CantSee.svelte`): free, no Gemini call, nothing saved or sent, and the prompt itself never changes.
 
 **Hear it back (v2.1.33):** **🔊 Hear it**, next to Glow-Up, reads the prompt out loud with the phone's own voice (speechSynthesis, at 1.5x by default since v2.1.35; **More options > 🔊 Hear it speed** picks 1x, 1.25x, 1.5x or 2x since v2.1.36, only the number is saved as `stp-hear-rate`, in short pieces so long prompts don't cut off). Tap **Stop** to end it; a new prompt, hiding the page, or leaving stops it too. It only shows where the browser can speak. Nothing is sent or saved (`app/HearIt.svelte`). v2.1.34 fixed silence on iPhone: Safari drops a speak that comes right after a cancel in the same tap, so it only cancels when something is playing, resumes first, sets the language (and an on-device English voice when listed), speaks the first piece inside the tap and each next piece when the last one ends. While it plays, a small line says Silent mode mutes it on iPhone; if the phone never starts talking within 3 seconds, the button resets and says to check Silent mode and the volume.
+
+**Confusing letter:** this starter (`#start=letter`) asks who sent it and what you need to do with it, gives you a box to paste the letter's words (remove account numbers first, text only), then asks the AI for what it means in plain words, any deadline and money involved, what to do next, what to ask, and anything that looks off. Any Build takes the pasted letter along.
+
+**Is this a scam?:** this starter (`#start=scam`) asks who the message says it's from and whether you clicked or replied, gives you a box to paste the message (words only, no screenshots), then asks the AI for the red flags in plain words, how likely it is a scam, and what to do next, always without clicking its links or calling its numbers. If you tap **I gave info or money**, it asks for the urgent steps first. The pasted message goes to the AI like any other note.
+
+**A stray close keeps your paste:** close a starter with a paste box and pick it again, and the pasted words are still there (in memory only, gone on reload or once they go into the box).
+
+**Appointment prep:** the Walk in ready starter (`#start=appointment`) asks what the appointment is, when it started, what you tried, and what you want to leave with, then asks the AI for a short timeline, the 3 questions most worth asking, what to bring, and how to say it in under a minute. Using any starter keeps words already in the box, under **In my own words:**, and the preview shows exactly what goes in.
 
 **Starter links (v2.1.33):** every starter category has a link, like `#start=food`, that opens Not sure where to start? with that category picked (Start here steps aside, and the link is cleared from the address bar). Once a category is picked, **🔗 Copy link** in the starter copies it. The dev-only Improve this app category never opens from a link. Only the category id is in the link (`app/lib/startlink.js`).
 
@@ -240,7 +252,7 @@ Voice Memos transcripts are made on the phone and need iOS 18 or later on an iPh
   | `app/JourneyStrip.svelte`, `app/QualityCheck.svelte`, `app/OutputMore.svelte` | Speak › Answer › Copy, the glanceable Quality check, and Show the whole prompt |
   | `app/ModePicker.svelte` | The Quick and Normal picker, the first part rebuilt as a Svelte component |
   | `app/OptionsChip.svelte`, `app/XrayBar.svelte` | R4 Calm first screen (v2.1.42): the Options chip under the box (Mode, the sliders, My context), and the Hear it, Glow-Up, X-ray bar on top of the prompt |
-  | `app/StartHelper.svelte`, `app/lib/starter.svelte.js`, `app/lib/starters.js` | Not sure where to start?: 11 categories with tap-or-type questions and fine-tune sliders that write a starting point |
+  | `app/StartHelper.svelte`, `app/lib/starter.svelte.js`, `app/lib/starters.js` | Not sure where to start?: 12 categories with tap-or-type questions and fine-tune sliders that write a starting point |
   | `app/lib/rotate.js` | Picks which 5 starter answers show, from the current 3-hour window (no storage) |
   | `app/lib/core.svelte.js`, `app/CoreEditor.svelte`, `app/CoreToggle.svelte` | Your core (USER, SOUL, IDENTITY): the writer uses it to shape each prompt, never tacked onto the end. Testing only; remove these files, the lines marked "core" in app.js, and the "Improve this app" category in starters.js before shipping |
   | `app/ChatBuilder.svelte`, `app/lib/chat.svelte.js` | The follow-up questions as a chat: tap, type, or skip, edit any answer, live summary. See `docs/chat-builder.md` |

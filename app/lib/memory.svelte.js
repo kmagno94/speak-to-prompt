@@ -11,6 +11,7 @@
      lasting facts Gemini spotted. Nothing is saved without a tap.
 
    DEVELOPMENT ONLY for now: only with "Show my dev tools" on, like your core. */
+import { HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
 
 const KEY = 'stp-memory';
@@ -80,6 +81,7 @@ export const memory = new Memory();
 /* An answer to a follow-up question, worded as a fact to remember:
    "Which devices and versions?" + "iPhone 16 on iOS 27" -> "Which devices and versions: iPhone 16 on iOS 27". */
 export function answerFact(a) {
+  if (a.answer === HANDOFF) return '';   /* You pick (AGT-101): not a fact to remember */
   const q = String(a.question || '').replace(/\?+\s*$/, '').trim();
   const ans = String(a.answer || '').trim();
   return q && ans ? norm(q + ': ' + ans) : '';

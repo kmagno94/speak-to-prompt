@@ -28,6 +28,7 @@ class StarterSession {
   typing = $state(false);
   page = $state(0);          // taps on "More options" for the current question
   tune = $state(savedTune());   // fine-tune sliders, 1 to 5, remembered on this device
+  pasted = $state('');       // a starter with its own paste box (the letter): held in memory only
 
   questions = $derived(this.cat ? [...this.cat.questions, EXTRA] : []);
   done = $derived(this.cat !== null && this.current >= this.questions.length);
@@ -36,14 +37,14 @@ class StarterSession {
   choices = $derived.by(() => {
     const q = this.questions[this.current];
     if (!q) return [];
-    return this.cat.dev ? q.choices.slice() : rotating(q.choices, this.cat.id + ':' + this.current, this.page);
+    return this.cat.dev || q.all ? q.choices.slice() : rotating(q.choices, this.cat.id + ':' + this.current, this.page);
   });
   tuned = $derived(SLIDERS.some((s) => Number(this.tune[s.key]) !== 3));
   /* #29 (v2.1.42): the sliders also sit in Options under the box, so they shape any build, not
      only a starting point. Each slider off the middle is one plain line, the same line the
      starter writes. */
   tuneLines = $derived(SLIDERS.map((s) => { const said = s.steps[this.tune[s.key] - 1]; return said ? { say: s.say, line: s.say + ': ' + said + '.' } : null; }).filter(Boolean));
-  canRotate = $derived(!!this.cat && !this.cat.dev && (this.questions[this.current]?.choices.length || 0) > SHOW);
+  canRotate = $derived(!!this.cat && !this.cat.dev && !this.questions[this.current]?.all && (this.questions[this.current]?.choices.length || 0) > SHOW);
   /* The starting text, rebuilt as answers change. */
   text = $derived.by(() => {
     if (!this.cat) return '';
@@ -51,6 +52,8 @@ class StarterSession {
     this.questions.forEach((q, i) => {
       const a = this.answers[i];
       if (a) lines.push(q.say + ': ' + a.replace(/[.\s]+$/, '') + '.');
+      const more = a && (q.choices.includes(a) ? q.also?.[a] : q.typed);
+      if (more) lines.push(more);
     });
     SLIDERS.forEach((s) => {
       const said = s.steps[this.tune[s.key] - 1];
@@ -60,11 +63,41 @@ class StarterSession {
     return lines.join('\n');
   });
   #timer = 0;
+  #put = null;   // { out, mine, kept }: what the starter last put in the box, held in memory only
+  #held = {};    // starter id -> a paste not used yet, held in memory only so a stray close loses nothing
+  #used = false; // this round's paste already went into the box
+
+  #hold() { if (this.cat?.paste && !this.#used) this.#held[this.cat.id] = this.pasted; }
+
+  /* The starting point never wipes words already in the box: they go under it, then anything
+     from the paste box. Using the starter again on its own untouched text swaps the starting
+     point and keeps your words and your paste once. */
+  withWords(box) {
+    const { mine, kept } = this.#parts(box);
+    return this.text + (mine ? '\nIn my own words: ' + mine : '') + (kept ? '\n' + kept : '');
+  }
+
+  /* The text to put in the box, remembered so a second round doesn't stack on the first. */
+  use(box) {
+    const parts = this.#parts(box), out = this.withWords(box);
+    this.#put = { out: out.trim(), ...parts };
+    if (this.cat?.paste) { delete this.#held[this.cat.id]; this.#used = true; }
+    return out;
+  }
+
+  /* mine: your own words from the box. kept: the paste, under its label ("The letter:"). */
+  #parts(box) {
+    const had = String(box || '').trim();
+    const again = this.#put && had === this.#put.out ? this.#put : null;
+    const say = this.cat?.paste?.say, now = say ? this.pasted.trim() : '';
+    return { mine: again ? again.mine : had, kept: now ? say + ':\n' + now : again?.kept || '' };
+  }
 
   begin() {
     clearTimeout(this.#timer);
+    this.#hold();
     this.open = true; this.cat = null; this.answers = []; this.messages = [];
-    this.current = -1; this.typing = false;
+    this.current = -1; this.typing = false; this.pasted = '';
     const t = savedTune();
     SLIDERS.forEach((s) => { this.tune[s.key] = t[s.key]; });
     this.#say('ai', 'No problem. What do you want help with?', 'q');
@@ -89,11 +122,13 @@ class StarterSession {
 
   resetTune() { SLIDERS.forEach((s) => { this.tune[s.key] = 3; }); }
 
-  close() { clearTimeout(this.#timer); this.open = false; }
+  close() { clearTimeout(this.#timer); this.#hold(); this.open = false; }
 
   pick(cat) {
     if (this.typing || this.cat) return;
     this.cat = cat;
+    this.pasted = this.#held[cat.id] || '';
+    this.#used = false;
     this.answers = this.questions.map(() => null);
     this.#say('me', cat.emoji + ' ' + cat.label);
     this.#ask(0);
@@ -152,7 +187,7 @@ class StarterSession {
     this.typing = true;
     this.#timer = setTimeout(() => {
       this.typing = false;
-      if (i >= this.questions.length) this.#say('ai', 'Here\'s your starting point. Slide to dial anything up or down, then build your prompt or put it in the box to add more.', 'help');
+      if (i >= this.questions.length) this.#say('ai', this.cat.paste ? this.cat.paste.now : 'Here\'s your starting point. Slide to dial anything up or down, then build your prompt or put it in the box to add more.', 'help');
       else this.#say('ai', this.questions[i].q, 'q');
     }, ms(400));
   }

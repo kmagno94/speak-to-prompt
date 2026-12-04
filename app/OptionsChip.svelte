@@ -87,7 +87,8 @@
   .reset { background: none; border: none; padding: 4px 2px; min-height: 0; box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .slider { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; }
   .slider label { font-weight: 700; font-size: 15px; }
-  .slider input { width: 100%; margin: 0; height: 32px; accent-color: var(--accent); cursor: pointer; }
+  /* 44px to grab, the same space on the page: the extra overlaps the row gaps (polish, mid 1129). */
+  .slider input { width: 100%; margin: -6px 0; height: var(--tap, 44px); position: relative; accent-color: var(--accent); cursor: pointer; }
   .slider .ends, .slider b { grid-column: 2; }
   .slider .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
   .slider b { font-size: 13px; color: var(--accent); }

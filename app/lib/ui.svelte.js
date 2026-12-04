@@ -22,6 +22,9 @@ export function rowsOpen() { return typeof window !== 'undefined' && !!window.__
 export const ui = $state({
   mode: mode0 || 'quick',   // 'quick', 'normal' or 'auto' (#56: the only mode with a key). Quick until a key exists (ModePicker), unless picked
   modePicked: !!mode0,      // the person chose a mode themselves (now or on an earlier visit), so it no longer follows the key
+  simple: false,      // Big and simple mode (AGT-36): the #simple link or Preview it (this tab), or Keep it on (this phone). lib/simple.js
+  simpleKept: false,  // v2.1.76: Keep it on was tapped, so big mode opens on every visit on this phone
+  simplePreview: false, // v2.1.76: big mode came from More options > Preview it, so the bar offers Go back
   hasKey: false,      // a Gemini key is typed in or saved
   quickResult: false,      // the prompt on screen is the quick version (KeyNudge on the result card)
   keyNudgeHidden: false,   // "Not now" on the Quick mode key line (KeyNudge.svelte). Memory only, back on refresh

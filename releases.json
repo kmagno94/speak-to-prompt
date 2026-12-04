@@ -2,6 +2,391 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.82",
+      "date": "2026-12-03",
+      "title": "Fix: the 📋 Paste button gets the pasted text card too",
+      "items": [
+        "Test lab fix (v2.1.81, Stick to what I pasted): a long text brought in with the 📋 Paste button over the box now gets the 📄 You pasted a long text card with its word count and Keep it to my text, the same as press and hold, then Paste. Before, only a paste typed into the box counted. A transcript handed back by the Voice Memos shortcut is your own words, so it still gets no card."
+      ],
+      "checks": [
+        {
+          "say": "On staging, type: can they charge me for the carpet when i move out. Then copy the sample lease below, come back and tap 📋 Paste over the box (not press and hold). Tap Keep it to my text, then Build my prompt.",
+          "paste": "Maple Court Apartments, sample rental agreement. 1. Rent is due on the first day of each month and is late after the fifth. 2. The security deposit is one month of rent and is returned within 30 days after move out, minus any charges listed in this agreement. 3. The tenant keeps the unit clean and reports leaks or broken appliances within three days. 4. Carpet: the tenant is not charged for normal wear and tear such as light traffic marks or fading from sunlight. The tenant pays for stains, burns, pet damage or tears beyond normal wear, at the cost of cleaning or, if cleaning fails, the cost of replacing the damaged area only. 5. Painting: small nail holes are normal wear. Large holes or unapproved paint colors are charged at the cost of repair. 6. Pets are allowed only with written permission and a pet fee. 7. The tenant gives 30 days of written notice before moving out. 8. Keys not returned on move out day are charged at the cost of changing the locks.",
+          "see": "A 📄 You pasted a long text card with the word count shows under the box (below the 👻 Prompt strength line). After the tap the box starts with your question, then Answer only from the text below..., then The text: and your paste, and ✓ Your AI will stick to it shows with Undo. The finished prompt keeps that line and the whole text."
+        },
+        {
+          "say": "Tap Undo, clear the box, copy the lease again, then press and hold in the box and tap Paste.",
+          "see": "The same 📄 card shows. Pasting either way gives the card once, never two."
+        }
+      ]
+    },
+    {
+      "version": "2.1.81",
+      "date": "2026-12-03",
+      "title": "Stick to what I pasted: keep your AI to a long text you paste",
+      "items": [
+        "Paste a long text into the words box (a lease, an assignment, a work policy, 120 words or more) and a 📄 You pasted a long text card shows the word count (AGT-170, slice 1). Tap Keep it to my text and the box keeps your question first, then one line telling your AI to answer only from the text, quote the line it used, and say \"the text doesn't say\" instead of guessing, then your paste under The text:. Undo puts the box back exactly, No thanks hides the card, short pastes and group chats stay quiet, and texts over 12,000 characters get a heads up that some AIs may cut them. All on the phone, no new AI calls.",
+        "Polish: pasting a group chat now brings the 💬 card into view instead of leaving it below the screen (16 runs on 4 phone and computer sizes: card fully on screen 0 of 16, now 16 of 16; up to 780px of it was off screen, now 0). Typing never moves the page."
+      ],
+      "checks": [
+        {
+          "say": "On staging, type: can they charge me for the carpet when i move out. Then copy the sample lease below, press and hold at the end of the box and paste it. Tap Keep it to my text, then Build my prompt.",
+          "paste": "Maple Court Apartments, sample rental agreement. 1. Rent is due on the first day of each month and is late after the fifth. 2. The security deposit is one month of rent and is returned within 30 days after move out, minus any charges listed in this agreement. 3. The tenant keeps the unit clean and reports leaks or broken appliances within three days. 4. Carpet: the tenant is not charged for normal wear and tear such as light traffic marks or fading from sunlight. The tenant pays for stains, burns, pet damage or tears beyond normal wear, at the cost of cleaning or, if cleaning fails, the cost of replacing the damaged area only. 5. Painting: small nail holes are normal wear. Large holes or unapproved paint colors are charged at the cost of repair. 6. Pets are allowed only with written permission and a pet fee. 7. The tenant gives 30 days of written notice before moving out. 8. Keys not returned on move out day are charged at the cost of changing the locks.",
+          "see": "A 📄 You pasted a long text card shows the word count right under the box. After the tap the box starts with your question, then Answer only from the text below..., then The text: and your paste, and ✓ Your AI will stick to it shows with Undo. The finished prompt keeps that line and the whole text."
+        },
+        {
+          "say": "On your phone, copy a short group chat from your messages (3 or 4 lines like Mom: friday works) and paste it into the box.",
+          "see": "The page glides down so the whole 💬 Looks like a group chat card and its Tidy button are on screen, with nothing jumping around."
+        }
+      ]
+    },
+    {
+      "version": "2.1.80",
+      "date": "2026-12-03",
+      "title": "Secret spotter: Build pauses on a password, key, card number or SSN",
+      "items": [
+        "If your words hold a password, an API key, a card number or a Social Security number, Build pauses once and a 🔒 card names what it found (never the secret itself) (AGT-158, slice 1). Blank it out and build swaps each one for [removed] and carries on; Keep it and build sends your words as typed and won't ask again for the same words. Phone numbers, order numbers and zip codes stay quiet. All on the phone, nothing new is sent or saved, and the mic stops while the card is up.",
+        "Polish: every button in the first-time tour and the report panel now has a full 44px tap area (390x844: 12 controls were under 44px, some as small as 21px, now 0), and answer chips are 44px tall everywhere (were 40px)."
+      ],
+      "checks": [
+        {
+          "say": "On staging, type: router keeps dropping every night, settings page says admin password: Tiger!2291 firmware 3.2 whats wrong. Tap Build my prompt, then Blank it out and build.",
+          "see": "Build stops and a red 🔒 This looks like a password (1 found) card shows without the password in it. After the tap the box says admin password: [removed] and the prompt builds with no Tiger in it."
+        },
+        {
+          "say": "On your phone, tap First time? Start here and tap through the tour links, then open Something went wrong? and tap the reason chips.",
+          "see": "Every link and chip is easy to hit on the first try, nothing looks bigger or different, and the page never scrolls sideways."
+        }
+      ]
+    },
+    {
+      "version": "2.1.79",
+      "date": "2026-12-02",
+      "title": "Group chat in: paste a messy thread and get one clear ask",
+      "items": [
+        "Paste a group chat into the words box and a 💬 Looks like a group chat card shows how many people and messages it found (AGT-127, slice 1). Tap Tidy it for the AI and the box becomes a clear ask: what everyone agreed on, what's still open, who said what, and the one next message to send, with the chat under The group chat: and timestamps removed. Senders' names are swapped for Person A, B by default (untick to keep them), Undo puts the paste back exactly, and Not a chat hides the card. Lists like Monday: gym or Milk: 2 stay quiet. All on the phone, no new AI calls.",
+        "Polish: when a follow-up question lands on a phone, the Your answer box now sits above the bottom bar too (390x844: the whole box was hidden under it on every question, now 0), and the answer buttons are a full 44px tall (were 41px)."
+      ],
+      "checks": [
+        {
+          "say": "On staging, paste these 4 lines into the box, each on its own line: Mom: I'll do the turkey / Jay: can't do thursday, friday? / Mom: friday works / Sam: who's bringing pie. Tap Tidy it for the AI, then Build my prompt.",
+          "see": "A 💬 card says 3 people, 4 messages. After Tidy the box starts with Help me with this group chat, the chat shows Person A, B, C with no real names, and ✓ Tidied for your AI with Undo shows. The finished prompt asks what's agreed, what's still open, and the next message."
+        },
+        {
+          "say": "On your phone with your key, start any prompt that asks questions and watch each question arrive.",
+          "see": "The answer buttons and the Your answer box both sit fully above the bottom bar every time, no scrolling needed, and the buttons feel easy to tap."
+        }
+      ]
+    },
+    {
+      "version": "2.1.78",
+      "date": "2026-12-02",
+      "title": "You pick: hand a follow-up question to your AI instead of skipping it",
+      "items": [
+        "Every follow-up question now has a 🤷 You pick chip between the answer choices and Skip (AGT-101, slice 1). Tap it when you don't know the answer: the thread shows You pick, Going into your prompt shows You pick (your AI chooses), and your prompt asks your AI to choose something sensible and tell you what it chose. Tap it in Going into your prompt to answer it yourself instead. The X-ray and the dropped-detail check skip that line, since it is the app's words, not yours, so it never costs an extra fix call. No new questions and no new AI calls.",
+        "Polish: when a question lands on a phone, its answer buttons now scroll to just above the bottom bar instead of sliding in underneath it (390x844: 3 of 4 hidden on the first question, now 0)."
+      ],
+      "checks": [
+        {
+          "say": "On staging with your key, type need to write a thank you to my kids soccer coach, season just ended, tap Build my prompt. On the first question tap 🤷 You pick, answer the rest any way, then tap Write my prompt.",
+          "see": "Each question shows 🤷 You pick next to Skip. Your tap shows as You pick in the chat, Going into your prompt says You pick (your AI chooses), and the finished prompt asks your AI to pick that part and say what it chose. Opening the X-ray shows no red Not in the prompt chip for it."
+        },
+        {
+          "say": "On your phone, start any prompt that asks questions and watch each question arrive.",
+          "see": "All the answer buttons, You pick, and Skip sit fully above the bottom bar every time, no scrolling needed to reach them."
+        }
+      ]
+    },
+    {
+      "version": "2.1.77",
+      "date": "2026-12-02",
+      "title": "See what a key adds: a 20 second sample on the no key quick result",
+      "items": [
+        "With no key, the This was the quick version card now has a ▶ See what a key adds (20 sec) button under Unlock smarter prompts (AGT-63, slice 1). It plays a made up sample one step at a time: a messy note, two questions where one chip lights up as picked, then the sharper prompt Gemini writes, and ends on Get my free key and Replay. It is labelled Sample, not your words, Skip jumps to the end, Reduce Motion shows it all at once, and it is hidden in big and simple mode. Nothing is sent or saved and there is no AI call.",
+        "Polish (AGT-240): when your note holds two jobs (text my sister and also make me a packing list, or email my boss then text my wife), the 📋 Where's the answer going? card no longer shows, so its paste-ready line can never make your AI drop the second job. A note with one job keeps its card."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in a private tab (no key), type help me figure out what to cook this week, im tired of pasta, tap Build my prompt, then tap ▶ See what a key adds (20 sec) and wait about 20 seconds.",
+          "see": "A card labelled Sample, not your words plays the messy note, Gemini asks with All semester lighting up, a second question with Cover Sundays lighting up, The prompt it writes, then Get my free key and Replay. Tapping Get my free key opens the key panel."
+        },
+        {
+          "say": "Tap New prompt, type text my sister about saturday and also make me a packing list for the lake trip, Build my prompt. Then New prompt again with text my sister about saturday, also tell her to bring chairs.",
+          "see": "The first result has no 📋 Where's the answer going? card. The second one shows the card with Text picked."
+        }
+      ]
+    },
+    {
+      "version": "2.1.76",
+      "date": "2026-12-02",
+      "title": "Big and simple mode for everyone: try it with a preview, keep it on for this phone, or send the link to someone",
+      "items": [
+        "Big and simple mode is no longer link only (Test lab 12/1: can this option be available for every user if they choose, and give them a preview). A new 🔍 Big and simple mode link sits under the box next to First time? Start here, and opens a card at the top of More options with a small drawing of what it looks like.",
+        "👀 Preview it turns big mode on right away with a bar on top: Keep it on or Go back. Go back returns to the card with nothing saved. Keep it on remembers one on or off flag on this phone (never any words), so big mode opens on every visit until Exit big mode at the bottom turns it off.",
+        "🔗 Copy link to share copies the #simple link, ready to text to a cousin or a parent. Opening that link shows the same bar (Keep it on or Not now), so they can keep it too. The normal page looks the same as before, and there is no extra AI use."
+      ],
+      "checks": [
+        {
+          "say": "On plain staging (no #simple), tap 🔍 Big and simple mode under the box, look at the card, then tap 👀 Preview it. Tap Go back. Then tap Preview it again and tap Keep it on, then OK.",
+          "see": "The card shows a small drawing (title, red Talk it out, lined box, Build button). Preview it shows big mode with a bar on top: This is big and simple mode. Like it?, Keep it on and Go back. Go back lands on the card again. Keep it on says Saved, and OK leaves big mode with no bar."
+        },
+        {
+          "say": "After Keep it on, close the tab and open plain staging again. Tap Exit big mode at the bottom, then reload.",
+          "see": "It opens straight into big and simple mode with no bar. After Exit big mode the normal page is back, and it stays normal after the reload."
+        },
+        {
+          "say": "On plain staging open More options and tap 🔗 Copy link to share. Paste it into Notes, then open #simple in a new tab.",
+          "see": "It says Copied, and the pasted link ends in /staging/#simple. The #simple tab shows a bar: Big and simple mode is on for this tab, with Keep it on and Not now. Not now hides the bar and big mode stays for that tab."
+        }
+      ]
+    },
+    {
+      "version": "2.1.75",
+      "date": "2026-12-01",
+      "title": "Review fix for big and simple mode: the result card keeps its exact order on the normal page",
+      "items": [
+        "Behind the scenes fix for v2.1.74: big and simple mode now hides the Something went wrong? link and the How was the answer? chips by their own names instead of wrapping them, so on the normal page the result card is put together exactly like before (one full test caught the difference). Nothing looks different in either mode, and there is no extra AI use."
+      ],
+      "checks": [
+        {
+          "say": "On plain staging (no #simple) type: plan a trip to the lake, tap Build my prompt, then tap Copy prompt in the dock.",
+          "see": "Under the prompt you see Copy prompt + my note, then How was the answer? chips, then Something went wrong?, same as before. Then open staging/#simple and build again: none of those show, just the prompt and the big Copy dock."
+        }
+      ]
+    },
+    {
+      "version": "2.1.74",
+      "date": "2026-12-01",
+      "title": "Big and simple mode: open the #simple link and the page shows just a big mic, a big box, a big Build button, and then your prompt with Copy",
+      "items": [
+        "Opening the app with #simple at the end of the link (for example staging/#simple) turns on big and simple mode for that tab. You only see the title, Talk it out, Paste, the words box, Build my prompt, any questions, your prompt and the Copy dock. Text and buttons are much bigger (24px words, 64px tall Build and Copy buttons, 20px prompt), and the extra cards, sliders, ideas and tips are tucked away. A reload in the same tab keeps it, nothing but an on or off flag is stored, and Exit big mode at the bottom brings the normal page back. The normal link looks exactly like before, with or without a key, and there is no extra AI use.",
+        "The first load is lighter: the Ideas tab code now only downloads once you turn on Show my Ideas tab in More options, so the main script is about 64 kB smaller (about 22 kB less to download) for everyone who doesn't use it."
+      ],
+      "checks": [
+        {
+          "say": "On your phone open staging/#simple. Tap Talk it out (or type): my grandson says i can ask the computer to help me write a birthday card for my sister, she likes gardening. Then tap Build my prompt.",
+          "see": "Only the title, Talk it out, Paste, a big lined box with its hint, and a big Build my prompt button show before you build. After, you see Your prompt is ready, the prompt in big text, and the big Copy prompt dock, with no extra cards. Exit big mode at the bottom puts everything back."
+        },
+        {
+          "say": "Open plain staging (no #simple) in a new tab. Open More options and turn on Show my Ideas tab.",
+          "see": "The page looks the same as before. The Ideas tab shows up a moment after you turn it on and works like always."
+        }
+      ]
+    },
+    {
+      "version": "2.1.73",
+      "date": "2026-12-01",
+      "title": "Practice a hard talk: two taps, and any AI plays the other person one reply at a time, then coaches you on what to say",
+      "items": [
+        "Not sure where to start? now has Practice a hard talk (right after Phone call script). Tap who the talk is with (your boss, landlord, a family member, a roommate, or a doctor) and what you want from it, type the real details if you like, and build. The prompt asks the AI to play that person, wait for your reply each time, push back like they really might, get tougher if you type harder, and when you type stop (or after about 6 back and forths) tell you 3 things that worked, 3 things to say differently, and one strong opening line. It works with or without a key, #start=practice opens it, and there is no extra AI use.",
+        "The hint inside the answer boxes is no longer cut off on phones. It now says Your answer (or Describe it on the first starter question) and fits whole down to a small 320 phone, even before the app's font loads. Before, it read like Or type your own ans on most phones."
+      ],
+      "checks": [
+        {
+          "say": "Open staging/#start=practice. Tap A roommate, then Set a boundary, type: ugh he keeps eating my food and i hate confrontation, tap Send, then Build my prompt. Copy it and paste it into ChatGPT.",
+          "see": "The preview and the prompt say The talk is with: A roommate. and What I want from it: Set a boundary. ChatGPT answers as your roommate with one short line and waits for you. Typing stop gets a debrief with 3 things that worked, 3 to change, and an opening line."
+        },
+        {
+          "say": "On your phone, tap Not sure where to start? and look at the answer box at the bottom of the card. Then pick any starter and look again.",
+          "see": "The box says Describe it, then Your answer, with nothing cut off at the edge."
+        }
+      ]
+    },
+    {
+      "version": "2.1.72",
+      "date": "2026-12-01",
+      "title": "Install it like a real app: Add to Home Screen gives a mic and spark icon named Speak to Prompt, and Android Chrome can offer Install app",
+      "items": [
+        "Adding Speak to Prompt to your home screen now gives a real icon (a white mic with a gold spark) and the name Speak to Prompt instead of a blurry screenshot. On Android and on a computer, Chrome can offer Install app, and the installed app opens on its own with a working mic. On iPhone and iPad you get the icon and name, and it still opens like before, so the mic and your saved key keep working. The staging copy is called STP Staging and has an S badge, so the two never get mixed up. Nothing is saved or sent, and there is no extra AI use.",
+        "Building from a starter (or the main box) now lands right on Your prompt is ready. Before, the starter card was still closing while the page scrolled, so you ended up a full screen below your prompt, looking at the footer."
+      ],
+      "checks": [
+        {
+          "say": "On your phone, open staging in Safari (iPhone) or Chrome (Android). iPhone: tap Share, then Add to Home Screen. Android: tap the three dots, then Install app (or Add to Home screen).",
+          "see": "The name box says STP Staging and the icon is a blue square with a white mic, a gold spark, and a small S badge. Tapping the new icon opens the app. On Android the mic works in it."
+        },
+        {
+          "say": "Without a key, tap Not sure where to start?, pick Phone call script, tap Skip on the questions, tap That's it, then tap Build my prompt. Then try the same with the floating Build button at the bottom.",
+          "see": "The page stops with Your prompt is ready near the top of the screen, not the footer or Save to Notes. Same with the floating button and on a small phone."
+        }
+      ]
+    },
+    {
+      "version": "2.1.71",
+      "date": "2026-11-30",
+      "title": "Where's the answer going: when your words say it's for a text, email, notes list, or spreadsheet, one tap copies a version that pastes clean there",
+      "items": [
+        "When your words say where the answer is headed (text my roommate, write an email to my boss, a packing list, put it in a spreadsheet), a Where's the answer going? card shows under your prompt with that place already picked. Copy paste-ready version copies your prompt plus one highlighted line asking the AI for an answer with no stray stars or pound signs, shaped for that place. Tap Text, Email, Notes list, or Spreadsheet to switch. Your prompt and Copy prompt stay exactly the same, there is no extra AI use, it works with no key, and asks that don't name a place show no card.",
+        "In the scam check and confusing letter starters, tapping Build with nothing pasted no longer builds an empty check: both Build buttons jump to the paste box and say Paste the message first (or Paste the letter first). Typing the words in the main box still works."
+      ],
+      "checks": [
+        {
+          "say": "Without a key, say or type: ok so i gotta text my neighbor dave that his dog keeps getting out of the fence and like be nice about it cuz hes older. Build it, scroll under the prompt, tap Copy paste-ready version, then tap Email.",
+          "see": "A card that says Where's the answer going? with Text already checked and a highlighted line starting Format your answer so I can paste it straight into a text message. Copy turns to Copied. Tapping Email swaps the line to the email one and the button goes back to Copy paste-ready version. On a phone the four choices sit in two even rows."
+        },
+        {
+          "say": "Open the scam check starter, tap Skip on the questions, tap That's it, then tap Build my prompt without pasting anything.",
+          "see": "Nothing builds. The page jumps to the paste box, it gets a blue outline, and Paste the message first. shows under it. Paste any message and Build works."
+        }
+      ]
+    },
+    {
+      "version": "2.1.70",
+      "date": "2026-11-30",
+      "title": "Walk me through it: for hands-on jobs, one tap gives a prompt that makes your AI hand out one step at a time",
+      "items": [
+        "When your words are a hands-on job (set it up, fix, install, cook, bake, put it together, fill out a form), a Walk me through it card shows under your prompt. Tap Show step by step version to see your same prompt with a few highlighted lines added at the end that tell the AI to give only step 1, say what you should see, then wait until you say done or stuck. Copy step by step version copies it. Your prompt and Copy prompt stay exactly the same, there is no extra AI use, it works with no key, and a new prompt starts the card closed. Writing asks (a poem, fixing your resume or an email) show no card.",
+        "Fold rows (More options, Show me the steps, Unlock smarter prompts) now give a little under your finger when you press them, like every button already does."
+      ],
+      "checks": [
+        {
+          "say": "Without a key, say or type: ok so my grandson got me this new router from the cable company and i need to set it up, im not techy at all. Build it, scroll under the prompt, tap Show step by step version, then Copy step by step version.",
+          "see": "A card that says Walk me through it. The preview ends with highlighted lines starting Don't give me the whole list at once. The button turns to Copied, and pasting it shows your prompt plus those lines. Copy prompt in the bottom bar still copies only the prompt."
+        },
+        {
+          "say": "Tap New prompt, open More options, then press and hold on the More options row for a second before letting go.",
+          "see": "The row shrinks a touch while you hold and springs back when you let go, and nothing on the page jumps."
+        }
+      ]
+    },
+    {
+      "version": "2.1.69",
+      "date": "2026-11-30",
+      "title": "Homework help starter: two taps to a prompt that tutors your kid instead of doing the homework",
+      "items": [
+        "Not sure where to start? has a new Homework help pick for parents. Two taps (the grade: Kindergarten to 2nd, 3rd to 5th, Middle school, or High school, and the subject), then type what your kid is stuck on or tap That's it. Your starting point tells the AI to act as a patient tutor: never give the final answer even if your kid asks, ask one question at a time, give hints in 3 levels, use words a kid that age gets, have them explain it back, and never ask for your child's name or school. Free, no extra AI call, works with no key, and the link #start=homework opens it.",
+        "Numbers you say as words now count in the number check. Say seventy five dollars for twelve people, or a dozen cupcakes, and a prompt that writes $75, 12, and 12 is no longer called made up in the Heads up or the X-ray. A number nobody said, like $80, still gets flagged."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=homework, tap 3rd to 5th, then Math, type long division, she keeps forgetting to bring down the next number, and tap Send. Read Your starting point, then tap Build my prompt.",
+          "see": "Your starting point says Grade: 3rd to 5th, Subject: Math, Also: long division..., and the tutor lines (Never give the final answer, one question at a time, hints in 3 levels). The built prompt asks the AI to tutor, not to solve."
+        },
+        {
+          "say": "With your key saved, say or type: uh so the gift budget is seventy five dollars, it's for twelve people, and we need a dozen cupcakes by friday. Build it, then open the X-ray.",
+          "see": "No Heads up about 75 or 12, and the X-ray marks no numbers as never said."
+        }
+      ]
+    },
+    {
+      "version": "2.1.68",
+      "date": "2026-11-29",
+      "title": "Phone call script starter: two taps to a script for a cancel, dispute, or refund call",
+      "items": [
+        "Not sure where to start? has a new Phone call script pick. Two taps (who you're calling, and what you want: cancel, dispute a charge, get a refund, lower a bill, or fix a problem) and your starting point asks the AI for an opening line, If they say, you say pairs for the pushback you'll likely hear, when to ask for a supervisor, what to have ready, and what to write down before you hang up. Picking Cancel it also asks for a polite no thanks line when they offer a deal to keep you. It tells the AI not to make up fees, deadlines, policies, or legal rights, and not to ask for account numbers or passwords. Free, no extra AI call, works with no key, and the link #start=call opens it.",
+        "When you finish a starter, the floating Build my prompt button at the bottom now uses your answers. Before, it said Start with a thought if the box was empty, or dropped every answer if you had typed something."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=call, tap Subscription or gym, then Cancel it, then That's it. Read Your starting point, then tap Build my prompt.",
+          "see": "Your starting point says Who I'm calling: Subscription or gym, What I want: Cancel it, a line asking for a polite no that confirms the cancellation, and the If they say, you say ask. The built prompt is a phone script request."
+        },
+        {
+          "say": "Open #start=call again, tap A store, then Get a refund, then That's it. Leave the words box empty, scroll a little, and tap the floating Build my prompt at the bottom.",
+          "see": "It builds a prompt from your two answers instead of saying Start with a thought, and the starter card folds away."
+        }
+      ]
+    },
+    {
+      "version": "2.1.67",
+      "date": "2026-11-29",
+      "title": "Not sure what to ask? three taps pick three ideas for your words box",
+      "items": [
+        "A new Not sure what to ask? link next to First time? Start here. It asks three quick tap questions about your week (what ate your time, what's coming up, what you keep putting off) and shows three ready ideas, each with a line on what you'd get. Tap one and it goes in the words box, ready for Build my prompt. It is free, makes no AI call, saves nothing, and works with no key. If you already typed something, it asks Replace your words? first. Back, Start over, the X, and the Escape key all work.",
+        "The Fine-tune sliders under Options and the Show... switches in More options are easier to tap: each one now has a full 44px tap area, and nothing on the page moved."
+      ],
+      "checks": [
+        {
+          "say": "Tap Not sure what to ask?, answer the three questions (try Paperwork, An appointment, Nothing), then tap Get ready for an appointment. Then type a few words of your own, open it again, and tap any idea.",
+          "see": "Question 1 of 3, 2 of 3, 3 of 3, then three idea cards. The first tap fills the box with the appointment idea and a line says It's in the box. After you type your own words, tapping an idea asks Replace your words? with Replace and Keep mine, and nothing changes until you tap Replace."
+        },
+        {
+          "say": "Tap Options, then drag the Detail slider by grabbing just above or below the line. Open More options and tap near the edge of the Show run stats row, not on the box.",
+          "see": "The slider moves and the switch ticks even when your finger is a little off. The page looks the same as before, nothing shifted."
+        }
+      ]
+    },
+    {
+      "version": "2.1.66",
+      "date": "2026-11-29",
+      "title": "Answer was off? one-tap fixes: tell it what went wrong and copy a version 2 of your prompt",
+      "items": [
+        "After you copy your prompt or open your AI, a How was the answer? row shows up under it. If the answer missed, tap what went wrong (Too long, Too generic, Wrong tone, Missed my point, or Made stuff up, up to 2) and you get a Version 2: your same prompt with one extra line per pick, highlighted. Copy version 2 and paste it into the same chat. It is free, makes no AI call, saves nothing, and your prompt in the box never changes. When you come back to this tab after copying or opening your AI, the row glides into view.",
+        "Copy first prompt on the waiting card (shown while a stronger version writes) now only says Copied when the copy really worked. If your phone blocks it, the prompt opens up already selected with a note to press and hold, then tap Copy."
+      ],
+      "checks": [
+        {
+          "say": "Paste the made up note below, tap Build my prompt, then tap Copy prompt. Switch to another app or tab for a second and come back. Tap Too generic, then Made stuff up, then Copy version 2.",
+          "paste": "need an outline for a 3 minute retirement toast for my boss Ray, he loves fishing, keep it funny but clean",
+          "see": "A How was the answer? row slides into view with five chips. After your two taps a Version 2 box shows your prompt with two highlighted lines at the end, the other chips go faded, and the button says Copied with Paste it into the same chat under it."
+        },
+        {
+          "say": "Hard to trigger by hand (it needs a Quality check under 2 with a key). If you ever see Your first prompt is ready to copy, tap Copy first prompt.",
+          "see": "It says Copied only if the copy worked. If it could not copy, the prompt opens, already selected, with a note to press and hold, then tap Copy."
+        }
+      ]
+    },
+    {
+      "version": "2.1.65",
+      "date": "2026-11-28",
+      "title": "Is this a scam? starter: paste a suspicious message, get the red flags and what to do next",
+      "items": [
+        "Not sure where to start? has a new Is this a scam? pick. Two quick taps (who the message says it is from, and whether you clicked or replied), then a box to paste the message, with a reminder not to tap its links and to remove passwords and account numbers first. Your prompt asks the AI for the red flags in plain words, how likely it is a scam (Likely, Maybe, or Probably real), and what to do next, and always says not to click, reply, or call its numbers and to check using a number or website you already trust. If you tap I gave info or money, it asks for the urgent steps first. The link #start=scam opens it straight away.",
+        "Closing a starter by accident no longer throws away the words you pasted. Pick the same starter again and the paste box still has them. They are kept in memory only, so a reload or putting them in the box clears them, and nothing is saved on the device."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=scam, tap Delivery or post office, No, then That's it. Paste the made up text below in the new box, then tap Build my prompt.",
+          "paste": "USPS: your package is on hold due to an unpaid $1.99 fee. Pay now at usps-redelivery-help.com or it will be returned",
+          "see": "The preview and your prompt show It says it's from: Delivery or post office, Did I click or reply: No, your message once under The message:, and the prompt asks for red flags, Likely, Maybe, or Probably real, and what to do next, and says not to click its links, reply, or call its numbers."
+        },
+        {
+          "say": "Open Not sure where to start?, pick Confusing letter, skip both questions, tap That's it, paste the made up letter below, tap the X, then open it again and pick Confusing letter the same way.",
+          "paste": "Your water bill for October is 64 dollars and 20 cents. A late fee of 15 dollars applies after November 30.",
+          "see": "Your pasted lines are still in the box."
+        }
+      ]
+    },
+    {
+      "version": "2.1.64",
+      "date": "2026-11-28",
+      "title": "Confusing letter starter: paste the letter, get plain words, any deadline, money, and next steps",
+      "items": [
+        "Not sure where to start? has a new Confusing letter pick. Two quick taps (who sent it, and whether you want to understand it, reply to it, or dispute it), then a box to paste the letter's words, with a reminder to remove account numbers first. Your prompt asks the AI for what it means in plain words, any deadline, any money involved, what to do next, what to ask, and anything that looks off. Both Build buttons take the pasted letter, and the link #start=letter opens it straight away.",
+        "Small buttons are easier to hit with a thumb: the starter's close button, Reset to middle, the four Fine-tune sliders, the strength chips under the box, and Show the whole prompt now all take a tap at least 44 pixels tall, without changing how the page looks."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=letter, tap Insurance, Dispute it, then That's it. Paste a few lines of a made up letter in the new box, then tap Build my prompt.",
+          "paste": "Dear member, we reviewed your claim for the visit on October 3 and it was not approved because the service was out of network. You may owe 482 dollars. If you disagree, you can ask for a review within 30 days of this notice. Call the number on your card with questions.",
+          "see": "The preview and your prompt show Who sent it: Insurance, What I need: Dispute it, and your letter once under The letter:, and the prompt asks for plain words, any deadline, any money, next steps, what to ask, and anything that looks off."
+        },
+        {
+          "say": "On your phone, open Not sure where to start?, pick Health and fitness, skip both questions, tap That's it, then tap the X, Reset to middle after moving a slider, and each slider.",
+          "see": "Every one reacts on the first tap without having to aim, and the card looks the same as before."
+        }
+      ]
+    },
+    {
+      "version": "2.1.63",
+      "date": "2026-11-28",
+      "title": "Appointment prep starter: walk in ready for a doctor, vet, school, or mechanic visit",
+      "items": [
+        "Not sure where to start? has a new Appointment prep pick. Four quick taps (what the appointment is, when it started, what you tried, what you want to leave with) and your prompt asks the AI for a short timeline, the 3 questions most worth asking, what to bring, and how to say it all in under a minute. The link #start=appointment opens it straight away.",
+        "Using any starter no longer wipes words you already typed in the box. They go under the starting point as In my own words:, the preview shows exactly what goes in, and a long ramble scrolls inside the preview so the buttons stay close."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging link ending in #start=appointment, tap Doctor visit, A few weeks ago, Looking it up online, A plan, then That's it, then Build my prompt.",
+          "see": "Your prompt says Appointment: Doctor visit and asks for a short timeline, the 3 questions most worth asking, what to bring, and how to say it in under a minute."
+        },
+        {
+          "say": "Type a sentence in the box, tap Not sure where to start?, pick Health and fitness, skip both questions, tap That's it, then Put it in the box.",
+          "see": "The box shows the starting point with your sentence under it after In my own words:, exactly like the preview showed."
+        }
+      ]
+    },
+    {
       "version": "2.1.62",
       "date": "2026-11-28",
       "title": "Open in uses the plain link again, so your prompt stays out of the web address",
@@ -553,10 +938,10 @@
         {
           "say": "Without a key (private tab), build anything.",
           "see": "Same as before: the quick prompt to paste, no questions, no Auto."
-      },
-      {
-        "say": "Open the staging site with #vlowgrade at the end of the address, build anything with your key, and skip the questions.",
-        "see": "Your first prompt shows as 1.6 in a card you can copy from, the heading says Making a stronger version..., then the new one swaps in with Stronger version ready (1.6 to ...) and Compare."
+        },
+        {
+          "say": "Open the staging site with #vlowgrade at the end of the address, build anything with your key, and skip the questions.",
+          "see": "Your first prompt shows as 1.6 in a card you can copy from, the heading says Making a stronger version..., then the new one swaps in with Stronger version ready (1.6 to ...) and Compare."
         }
       ]
     },
@@ -877,7 +1262,11 @@
           "see": "The button is still there after 10 seconds (it no longer fades). Tapping it pops confetti and opens What made it good with a bullet for Goal, Who it's for, Details, Limits and What good looks like. Tap again: the list tucks away and the button stays. Tap once more: confetti again.",
           "paste": "I need help planning a game night for my coworkers this Friday. 10 people, most never played board games, keep it under $90 total. I want a short checklist with 3 game picks, snacks, and a rough schedule for the night so I can shop tomorrow and set up in 2 hours."
         },
-        {"say": "Build this note. When the prompt shows, scroll all the way down, then scroll up just enough to change a word in your note, and scroll back down.", "see": "The bottom bar shows Copy prompt next to Rebuild. Tap Rebuild: it builds again.", "paste": "ok so i wanna plan a small birthday dinner for my sister this saturday, like 6 people, nothing fancy"}
+        {
+          "say": "Build this note. When the prompt shows, scroll all the way down, then scroll up just enough to change a word in your note, and scroll back down.",
+          "see": "The bottom bar shows Copy prompt next to Rebuild. Tap Rebuild: it builds again.",
+          "paste": "ok so i wanna plan a small birthday dinner for my sister this saturday, like 6 people, nothing fancy"
+        }
       ]
     },
     {
@@ -1426,7 +1815,10 @@
           "say": "Switch to Quick mode and build the same note.",
           "see": "No Check step (unless run stats is on), and it's as fast as before."
         },
-        {"say": "With Show my dev tools on, open More options, scroll to Flow bench, and tap Run flow bench. Keep the screen open about 5 minutes.", "see": "It works through Note 1 of 5 to Note 5 of 5, then shows a table of old vs new times and checks. Copy for Claude and Copy reveal turn on."},
+        {
+          "say": "With Show my dev tools on, open More options, scroll to Flow bench, and tap Run flow bench. Keep the screen open about 5 minutes.",
+          "see": "It works through Note 1 of 5 to Note 5 of 5, then shows a table of old vs new times and checks. Copy for Claude and Copy reveal turn on."
+        },
         {
           "say": "With Show my dev tools on, open More options and scroll to Flow bench.",
           "see": "Your last run is loaded: the old vs new table shows, Copy reveal is on, and Rerun failed notes is on if anything errored."
@@ -1611,14 +2003,40 @@
         "The words box fits what you type. Empty, it keeps its height so the 💡 ideas fit. Once you type or paste it fits your words (3 lines at least), grows up to about 40% of the screen, then scrolls inside, so Build my prompt stays right under your words and on screen."
       ],
       "checks": [
-        { "say": "Tap Normal, then close the tab and open the staging page again.", "see": "Normal is still picked when it opens (and Quick stays picked if you choose Quick). Nothing you typed comes back." },
-        { "say": "Tap Quick, type a few words, build, then tap ⋯ → New prompt.", "see": "Quick is still picked, and the 4 sliders (open Not sure where to start?) are where you left them. My context picks are cleared, same as before.", "paste": "need to plan a surprise birthday for my sister maya, saturday the 14th, maybe 12 people, her favorite is the lemon bakery downtown, keep it under 300 bucks" },
-        { "say": "Build a prompt. When it finishes, tap ⋯ and look under Open in. Tap Gemini (it opens in a new tab), come back, and tap ⋯ again.", "see": "Before: ChatGPT, Claude, Gemini. After opening Gemini: Gemini is listed first. The big button still says Copy prompt." },
-        { "say": "Reload the page and build again.", "see": "Open in is back to ChatGPT, Claude, Gemini, since this is tab-only memory." },
-        { "say": "Build a prompt and watch the card as it finishes (try it once with a key and once without).", "see": "The prompt card slides up about a quarter of a second, then Copy prompt in the dock pulses once. It pulses again only when you build or rebuild another prompt, never when you flip rounds or tap Undo." },
-        { "say": "Turn on Reduce Motion in iPhone Settings → Accessibility → Motion, reload, and build.", "see": "The card fades in with no sliding, and Copy prompt gets one quick glow instead of the pulse." },
-        { "say": "Open the page with the box empty, then type one word, then paste the test note below four or five times in a row, so it becomes a long ramble.", "see": "Empty: the box is tall enough for the 💡 ideas. One word: it shrinks to about 3 lines. The long ramble: it grows to about 40% of the screen, then scrolls inside, and Build my prompt stays right under it and on screen.", "paste": "ok so the thing is the garage sale is saturday and i still have to price all the stuff from the attic, plus my brother said he might bring his old speakers, and the neighbors on both sides want to join so we need tables, maybe six, and somebody has to handle the cash box, also it might rain so i need a plan b, maybe the carport, idk" },
-        { "say": "Clear the box (select all, delete).", "see": "It goes back to its tall empty height and the 💡 ideas come back." }
+        {
+          "say": "Tap Normal, then close the tab and open the staging page again.",
+          "see": "Normal is still picked when it opens (and Quick stays picked if you choose Quick). Nothing you typed comes back."
+        },
+        {
+          "say": "Tap Quick, type a few words, build, then tap ⋯ → New prompt.",
+          "see": "Quick is still picked, and the 4 sliders (open Not sure where to start?) are where you left them. My context picks are cleared, same as before.",
+          "paste": "need to plan a surprise birthday for my sister maya, saturday the 14th, maybe 12 people, her favorite is the lemon bakery downtown, keep it under 300 bucks"
+        },
+        {
+          "say": "Build a prompt. When it finishes, tap ⋯ and look under Open in. Tap Gemini (it opens in a new tab), come back, and tap ⋯ again.",
+          "see": "Before: ChatGPT, Claude, Gemini. After opening Gemini: Gemini is listed first. The big button still says Copy prompt."
+        },
+        {
+          "say": "Reload the page and build again.",
+          "see": "Open in is back to ChatGPT, Claude, Gemini, since this is tab-only memory."
+        },
+        {
+          "say": "Build a prompt and watch the card as it finishes (try it once with a key and once without).",
+          "see": "The prompt card slides up about a quarter of a second, then Copy prompt in the dock pulses once. It pulses again only when you build or rebuild another prompt, never when you flip rounds or tap Undo."
+        },
+        {
+          "say": "Turn on Reduce Motion in iPhone Settings → Accessibility → Motion, reload, and build.",
+          "see": "The card fades in with no sliding, and Copy prompt gets one quick glow instead of the pulse."
+        },
+        {
+          "say": "Open the page with the box empty, then type one word, then paste the test note below four or five times in a row, so it becomes a long ramble.",
+          "see": "Empty: the box is tall enough for the 💡 ideas. One word: it shrinks to about 3 lines. The long ramble: it grows to about 40% of the screen, then scrolls inside, and Build my prompt stays right under it and on screen.",
+          "paste": "ok so the thing is the garage sale is saturday and i still have to price all the stuff from the attic, plus my brother said he might bring his old speakers, and the neighbors on both sides want to join so we need tables, maybe six, and somebody has to handle the cash box, also it might rain so i need a plan b, maybe the carport, idk"
+        },
+        {
+          "say": "Clear the box (select all, delete).",
+          "see": "It goes back to its tall empty height and the 💡 ideas come back."
+        }
       ]
     },
     {
@@ -1632,12 +2050,31 @@
         "Everything in the table comes from the Quality check each round already got, so opening it is instant and uses no extra Gemini calls. Nothing is saved."
       ],
       "checks": [
-        { "say": "With run stats on and your key in, tap Copy test note, paste it, and build. When the Quality check is under 4.5, tap Rework, add a line at the bottom, and build round 2.", "see": "Round 2 builds. The card shows Round 1 / Round 2 with scores, and a ⚖️ Compare rounds button under the switcher.", "paste": "uh so the thing for saturday, need to sort it out, maybe ask around, idk" },
-        { "say": "Tap ⚖️ Compare rounds.", "see": "A table with Round 1 and Round 2 side by side fits across the screen: Quality check on top, ✓ or ✗ for each part, 🏆 on the stronger round where they differ, Best overall with a reason, and a Where they differ list. The round on screen says Showing, the other has a Use button." },
-        { "say": "Tap Use under the other round.", "see": "The card flips to that round (prompt, score, box), the switcher follows, and the table stays open with Showing on the new round." },
-        { "say": "If a round is still under 4.5, view it and tap Rework, add a line, and build round 3. (Try it from round 1 to see it build from there.)", "see": "The box banner says Round 3 and Back to round 1 (or 2, whichever you were on). Round 3 builds and the switcher shows all three." },
-        { "say": "With 3 rounds, flip to any round and open Compare rounds.", "see": "No Rework button on any round, and the card says 3 rounds is the max. All 3 columns fit on screen with no sideways scrolling." },
-        { "say": "Tap New prompt.", "see": "The switcher and the comparison go away, and the next prompt starts clean." }
+        {
+          "say": "With run stats on and your key in, tap Copy test note, paste it, and build. When the Quality check is under 4.5, tap Rework, add a line at the bottom, and build round 2.",
+          "see": "Round 2 builds. The card shows Round 1 / Round 2 with scores, and a ⚖️ Compare rounds button under the switcher.",
+          "paste": "uh so the thing for saturday, need to sort it out, maybe ask around, idk"
+        },
+        {
+          "say": "Tap ⚖️ Compare rounds.",
+          "see": "A table with Round 1 and Round 2 side by side fits across the screen: Quality check on top, ✓ or ✗ for each part, 🏆 on the stronger round where they differ, Best overall with a reason, and a Where they differ list. The round on screen says Showing, the other has a Use button."
+        },
+        {
+          "say": "Tap Use under the other round.",
+          "see": "The card flips to that round (prompt, score, box), the switcher follows, and the table stays open with Showing on the new round."
+        },
+        {
+          "say": "If a round is still under 4.5, view it and tap Rework, add a line, and build round 3. (Try it from round 1 to see it build from there.)",
+          "see": "The box banner says Round 3 and Back to round 1 (or 2, whichever you were on). Round 3 builds and the switcher shows all three."
+        },
+        {
+          "say": "With 3 rounds, flip to any round and open Compare rounds.",
+          "see": "No Rework button on any round, and the card says 3 rounds is the max. All 3 columns fit on screen with no sideways scrolling."
+        },
+        {
+          "say": "Tap New prompt.",
+          "see": "The switcher and the comparison go away, and the next prompt starts clean."
+        }
       ]
     },
     {
@@ -1651,12 +2088,32 @@
         "Back to round 1 while you're still editing keeps your edits, so Rework picks up where you left off."
       ],
       "checks": [
-        { "say": "Turn on Show my dev tools and Use my core (with something in it), tap Copy test note, paste it, and build with your key.", "see": "The finished prompt reads like it knows you (your style or the AI's role is worked in), and there is no MY CORE block at the end. Copy prompt copies just the prompt.", "paste": "help me plan my week, gym monday wednesday friday, quiz thursday for the security class, and i keep forgetting to call my aunt" },
-        { "say": "Same core on, but take your key out (or use a fresh staging tab without one) and build any note.", "see": "The quick version shows your core inside the prompt, before MY RAW THOUGHTS, and the prompt ends with your thoughts. Nothing tacked on after." },
-        { "say": "With run stats on and your key in, tap Copy test note, paste it, and build. When the Quality check is under 4.5, tap Rework from this prompt, add a line at the bottom, and tap Build my prompt.", "see": "Round 2 builds. The card shows a Round 1 / Round 2 switcher with Round 2 picked and each round's score next to its name.", "paste": "uh so the thing for saturday, need to sort it out, maybe ask around, idk" },
-        { "say": "On that card, tap Round 1, then Round 2, then Round 1 again.", "see": "Each tap swaps the whole card: the prompt, the Quality check, the made-by line and the words in the box. Nothing is lost going either way, and Round 1 has no Rework button." },
-        { "say": "Tap New prompt (or change the box and build fresh).", "see": "The switcher goes away and the new prompt starts clean, with no leftover rounds." },
-        { "say": "Build the Saturday note again, tap Rework, type an extra line, then tap ← Back to round 1. Tap Rework from this prompt again.", "see": "Back to round 1 brings the first prompt back. Rework puts your edited text back in the box, extra line included, instead of starting over." }
+        {
+          "say": "Turn on Show my dev tools and Use my core (with something in it), tap Copy test note, paste it, and build with your key.",
+          "see": "The finished prompt reads like it knows you (your style or the AI's role is worked in), and there is no MY CORE block at the end. Copy prompt copies just the prompt.",
+          "paste": "help me plan my week, gym monday wednesday friday, quiz thursday for the security class, and i keep forgetting to call my aunt"
+        },
+        {
+          "say": "Same core on, but take your key out (or use a fresh staging tab without one) and build any note.",
+          "see": "The quick version shows your core inside the prompt, before MY RAW THOUGHTS, and the prompt ends with your thoughts. Nothing tacked on after."
+        },
+        {
+          "say": "With run stats on and your key in, tap Copy test note, paste it, and build. When the Quality check is under 4.5, tap Rework from this prompt, add a line at the bottom, and tap Build my prompt.",
+          "see": "Round 2 builds. The card shows a Round 1 / Round 2 switcher with Round 2 picked and each round's score next to its name.",
+          "paste": "uh so the thing for saturday, need to sort it out, maybe ask around, idk"
+        },
+        {
+          "say": "On that card, tap Round 1, then Round 2, then Round 1 again.",
+          "see": "Each tap swaps the whole card: the prompt, the Quality check, the made-by line and the words in the box. Nothing is lost going either way, and Round 1 has no Rework button."
+        },
+        {
+          "say": "Tap New prompt (or change the box and build fresh).",
+          "see": "The switcher goes away and the new prompt starts clean, with no leftover rounds."
+        },
+        {
+          "say": "Build the Saturday note again, tap Rework, type an extra line, then tap ← Back to round 1. Tap Rework from this prompt again.",
+          "see": "Back to round 1 brings the first prompt back. Rework puts your edited text back in the box, extra line included, instead of starting over."
+        }
       ]
     },
     {
@@ -1669,12 +2126,32 @@
         "Test lab: a check that asks you to paste a note now gives you one, with a Copy test note button. Picked so the step actually happens (the questions one is written to get questions)."
       ],
       "checks": [
-        { "say": "Open staging with an empty box and look under it, then scroll down past the box.", "see": "Build my prompt sits right under the box and the pill is out of the way. Past the box, the pill slides in with Build my prompt. Scroll back up and it slides away again." },
-        { "say": "Tap Copy test note, paste it in the box, close the keyboard, scroll down past the box, and tap Build my prompt in the pill.", "see": "It builds. While it works both Build buttons say Working... and can't be tapped twice.", "paste": "plan my week: gym monday wednesday friday, study for the quiz thursday, call my aunt sometime, and the car needs an oil change" },
-        { "say": "On the finished prompt, add one word to the box, close the keyboard, and scroll down.", "see": "The pill shows Copy prompt (outlined) and Rebuild (filled). Copy prompt copies the prompt you already had.", "paste": "ok so me and a few friends want to do a trip somewhere warm sometime soon, nobody can agree on where, some want beach some want a city, we don't want to spend crazy money but idk the budget yet, can you help us figure out a plan" },
-        { "say": "Still there, tap ⋯ in the pill.", "see": "Open in ChatGPT, Claude, Gemini and New prompt are all there." },
-        { "say": "Tap Rebuild.", "see": "It builds again with your new words, and the pill goes back to just Copy prompt." },
-        { "say": "Open the 🧪 Test lab and go to any check with a test note.", "see": "The note shows under You should see, with 📋 Copy test note. Tapping it says Copied, and the note pastes into the box." }
+        {
+          "say": "Open staging with an empty box and look under it, then scroll down past the box.",
+          "see": "Build my prompt sits right under the box and the pill is out of the way. Past the box, the pill slides in with Build my prompt. Scroll back up and it slides away again."
+        },
+        {
+          "say": "Tap Copy test note, paste it in the box, close the keyboard, scroll down past the box, and tap Build my prompt in the pill.",
+          "see": "It builds. While it works both Build buttons say Working... and can't be tapped twice.",
+          "paste": "plan my week: gym monday wednesday friday, study for the quiz thursday, call my aunt sometime, and the car needs an oil change"
+        },
+        {
+          "say": "On the finished prompt, add one word to the box, close the keyboard, and scroll down.",
+          "see": "The pill shows Copy prompt (outlined) and Rebuild (filled). Copy prompt copies the prompt you already had.",
+          "paste": "ok so me and a few friends want to do a trip somewhere warm sometime soon, nobody can agree on where, some want beach some want a city, we don't want to spend crazy money but idk the budget yet, can you help us figure out a plan"
+        },
+        {
+          "say": "Still there, tap ⋯ in the pill.",
+          "see": "Open in ChatGPT, Claude, Gemini and New prompt are all there."
+        },
+        {
+          "say": "Tap Rebuild.",
+          "see": "It builds again with your new words, and the pill goes back to just Copy prompt."
+        },
+        {
+          "say": "Open the 🧪 Test lab and go to any check with a test note.",
+          "see": "The note shows under You should see, with 📋 Copy test note. Tapping it says Copied, and the note pastes into the box."
+        }
       ]
     },
     {
@@ -1685,9 +2162,18 @@
         "Undo after New prompt now brings everything back, not just your words: the finished prompt with its notes, X-ray, and Quality check, or the questions with the answers you'd already given. Mid-build there's nothing finished yet, so only your words come back. Still memory only, never saved."
       ],
       "checks": [
-        { "say": "Build a prompt, tap ⋯ then New prompt, then tap Undo.", "see": "Your words and the whole prompt card come back, scrolled into view, and the dock says Copy prompt. Copy prompt copies that same prompt." },
-        { "say": "With your key, start a prompt, answer one question, tap ⋯ then New prompt, then Undo.", "see": "The questions come back with your answer, and the dock says Write my prompt (1 of 3)." },
-        { "say": "After an Undo, change a word in the box, close the keyboard, and scroll down.", "see": "The dock shows Copy prompt (the prompt you got back) and Rebuild side by side." }
+        {
+          "say": "Build a prompt, tap ⋯ then New prompt, then tap Undo.",
+          "see": "Your words and the whole prompt card come back, scrolled into view, and the dock says Copy prompt. Copy prompt copies that same prompt."
+        },
+        {
+          "say": "With your key, start a prompt, answer one question, tap ⋯ then New prompt, then Undo.",
+          "see": "The questions come back with your answer, and the dock says Write my prompt (1 of 3)."
+        },
+        {
+          "say": "After an Undo, change a word in the box, close the keyboard, and scroll down.",
+          "see": "The dock shows Copy prompt (the prompt you got back) and Rebuild side by side."
+        }
       ]
     },
     {
@@ -1701,14 +2187,39 @@
         "Fix from build 1: after building a second time, changing Quick or Normal, Use my core, or My context now switches the dock back to Build my prompt like it should."
       ],
       "checks": [
-        { "say": "Build a prompt and look under it.", "see": "Copy prompt + my note sits right under the prompt box. Something went wrong? and Remember for next time? come after it. Copy prompt is still in the dock." },
-        { "say": "Tap ⋯ in the dock, then New prompt.", "see": "The box empties and a dark Prompt cleared · Undo pill shows just above the dock, with a thin line shrinking for about 6 seconds." },
-        { "say": "Tap Undo.", "see": "Your words are back in the box and the dock says Build my prompt." },
-        { "say": "Tap New prompt again and start typing something new.", "see": "The Undo pill goes away as soon as you type." },
-        { "say": "Tap New prompt and wait.", "see": "The Undo pill goes away by itself after about 6 seconds." },
-        { "say": "With the 💡 Ideas tab on, tap New prompt.", "see": "💡 Ideas slides up above the Undo pill, so nothing overlaps." },
-        { "say": "On an iPad with a keyboard (or a computer), tap Copy test note, paste it in the box, and press ⌘ + Enter (Ctrl + Enter on Windows).", "see": "It builds, same as tapping Build my prompt. Plain Enter still makes a new line.", "paste": "plan my week: gym monday wednesday friday, study for the quiz thursday, call my aunt sometime, and the car needs an oil change" },
-        { "say": "With your key, build a prompt, change only Quick or Normal, then scroll down to the dock.", "see": "The dock shows Copy prompt and Rebuild, so you can rebuild with the new mode or still copy the one you have." }
+        {
+          "say": "Build a prompt and look under it.",
+          "see": "Copy prompt + my note sits right under the prompt box. Something went wrong? and Remember for next time? come after it. Copy prompt is still in the dock."
+        },
+        {
+          "say": "Tap ⋯ in the dock, then New prompt.",
+          "see": "The box empties and a dark Prompt cleared · Undo pill shows just above the dock, with a thin line shrinking for about 6 seconds."
+        },
+        {
+          "say": "Tap Undo.",
+          "see": "Your words are back in the box and the dock says Build my prompt."
+        },
+        {
+          "say": "Tap New prompt again and start typing something new.",
+          "see": "The Undo pill goes away as soon as you type."
+        },
+        {
+          "say": "Tap New prompt and wait.",
+          "see": "The Undo pill goes away by itself after about 6 seconds."
+        },
+        {
+          "say": "With the 💡 Ideas tab on, tap New prompt.",
+          "see": "💡 Ideas slides up above the Undo pill, so nothing overlaps."
+        },
+        {
+          "say": "On an iPad with a keyboard (or a computer), tap Copy test note, paste it in the box, and press ⌘ + Enter (Ctrl + Enter on Windows).",
+          "see": "It builds, same as tapping Build my prompt. Plain Enter still makes a new line.",
+          "paste": "plan my week: gym monday wednesday friday, study for the quiz thursday, call my aunt sometime, and the car needs an oil change"
+        },
+        {
+          "say": "With your key, build a prompt, change only Quick or Normal, then scroll down to the dock.",
+          "see": "The dock shows Copy prompt and Rebuild, so you can rebuild with the new mode or still copy the one you have."
+        }
       ]
     },
     {
@@ -1723,16 +2234,47 @@
         "Motion kit: one set of speeds (150ms taps, 250ms reveals, about 400ms scrolls) and one easing curve, starting with the dock. With Reduce Motion on, the dock just appears and goes instead of sliding."
       ],
       "checks": [
-        { "say": "Open staging on your iPhone with an empty box, then scroll down past the box.", "see": "At the top, Build my prompt sits right under the box and the pill is out of the way. Once you scroll past the box, the pill slides in with Build my prompt and nothing else. The footer stops above it, never behind it." },
-        { "say": "Tap into the box so the keyboard opens, then tap outside it.", "see": "The pill slides away while the keyboard is up, and fades back in quickly once it closes." },
-        { "say": "With your key and Normal picked, tap Copy test note, paste it in the box (keyboard closed), and tap Build my prompt.", "see": "It builds like before. When questions show, the pill says Write my prompt (0 of 3) (or however many), and the number goes up as you answer.", "paste": "ok so me and a few friends want to do a trip somewhere warm sometime soon, nobody can agree on where, some want beach some want a city, we don't want to spend crazy money but idk the budget yet, can you help us figure out a plan" },
-        { "say": "On the questions, tap ⋯ in the pill.", "see": "A small menu opens above it: Quick version (faster, lighter) and New prompt. Tapping outside closes it. Quick version writes the prompt the fast way." },
-        { "say": "Answer the questions and tap Write my prompt in the pill.", "see": "When the prompt is ready the pill says Copy prompt. Tapping it copies (it turns green for a moment) and the copied line shows on the card." },
-        { "say": "On the result, tap ⋯ and then Claude.", "see": "The menu shows Open in: ChatGPT, Claude, Gemini, then New prompt. Claude copies the prompt and opens Claude, and the menu closes." },
-        { "say": "Back on the result, type one more word into the thoughts box at the top and close the keyboard.", "see": "Build my prompt shows under the box and the pill keeps Copy prompt. Scroll down and the pill shows Copy prompt and Rebuild side by side." },
-        { "say": "Tap 🩻 X-ray on the result, then Done.", "see": "The pill is gone while X-ray is open and comes back after Done." },
-        { "say": "Turn on Show my Ideas tab (and dev tools for the Test lab) and look at the bottom right.", "see": "💡 Ideas sits on the right just above the pill, with 🧪 Test lab stacked above it. Nothing overlaps the pill." },
-        { "say": "On an iPad or computer, open staging.", "see": "The pill is centered, not stretched edge to edge, and works the same way." }
+        {
+          "say": "Open staging on your iPhone with an empty box, then scroll down past the box.",
+          "see": "At the top, Build my prompt sits right under the box and the pill is out of the way. Once you scroll past the box, the pill slides in with Build my prompt and nothing else. The footer stops above it, never behind it."
+        },
+        {
+          "say": "Tap into the box so the keyboard opens, then tap outside it.",
+          "see": "The pill slides away while the keyboard is up, and fades back in quickly once it closes."
+        },
+        {
+          "say": "With your key and Normal picked, tap Copy test note, paste it in the box (keyboard closed), and tap Build my prompt.",
+          "see": "It builds like before. When questions show, the pill says Write my prompt (0 of 3) (or however many), and the number goes up as you answer.",
+          "paste": "ok so me and a few friends want to do a trip somewhere warm sometime soon, nobody can agree on where, some want beach some want a city, we don't want to spend crazy money but idk the budget yet, can you help us figure out a plan"
+        },
+        {
+          "say": "On the questions, tap ⋯ in the pill.",
+          "see": "A small menu opens above it: Quick version (faster, lighter) and New prompt. Tapping outside closes it. Quick version writes the prompt the fast way."
+        },
+        {
+          "say": "Answer the questions and tap Write my prompt in the pill.",
+          "see": "When the prompt is ready the pill says Copy prompt. Tapping it copies (it turns green for a moment) and the copied line shows on the card."
+        },
+        {
+          "say": "On the result, tap ⋯ and then Claude.",
+          "see": "The menu shows Open in: ChatGPT, Claude, Gemini, then New prompt. Claude copies the prompt and opens Claude, and the menu closes."
+        },
+        {
+          "say": "Back on the result, type one more word into the thoughts box at the top and close the keyboard.",
+          "see": "Build my prompt shows under the box and the pill keeps Copy prompt. Scroll down and the pill shows Copy prompt and Rebuild side by side."
+        },
+        {
+          "say": "Tap 🩻 X-ray on the result, then Done.",
+          "see": "The pill is gone while X-ray is open and comes back after Done."
+        },
+        {
+          "say": "Turn on Show my Ideas tab (and dev tools for the Test lab) and look at the bottom right.",
+          "see": "💡 Ideas sits on the right just above the pill, with 🧪 Test lab stacked above it. Nothing overlaps the pill."
+        },
+        {
+          "say": "On an iPad or computer, open staging.",
+          "see": "The pill is centered, not stretched edge to edge, and works the same way."
+        }
       ]
     },
     {
@@ -1746,13 +2288,34 @@
         "Test lab rail: ▶ Continue at the top always walks the checks you haven't marked yet, even when something's broken (Re-check still walks the broken ones). After ✗ Broken there's a Continue to the next check button, and tapping any check carries on along the rail from there."
       ],
       "checks": [
-        { "say": "Dev tools on: My context > + New, then + Add another 3 times, and scroll up and down through the pieces.", "see": "The + Add another and Done bar floats at the bottom of the screen the whole time, and the 💡 Ideas and 🧪 Test lab buttons tuck away so nothing covers it. Tapping Done closes the editor and the two buttons come back." },
-        { "say": "In My context, tap into one of the big text boxes so the keyboard opens.", "see": "The + Add another and Done bar sits right on top of the keyboard, not behind it." },
-        { "say": "With your key, type a short note, and with the keyboard still open tap Build my prompt.", "see": "The keyboard closes and the page snaps to the cooking ring under Build while it says Reading your thoughts, then to the ring on the prompt card while it writes." },
-        { "say": "Tap the thoughts box and type help me plan a yard sale (keyboard up).", "see": "A slim bar sits on top of the keyboard: 👻 with the strength meter and a + tip chip. Tapping the tip adds a new line and the keyboard stays up." },
-        { "say": "Keep the keyboard up, type a few more words, then stop for about 6 seconds.", "see": "✍️ Stuck? sentence shows in the bar on top of the keyboard (not under the box). 🎲 swaps it, tapping it adds the line, and the keyboard stays up." },
-        { "say": "Close the keyboard (tap outside the box).", "see": "The bar is gone, and Prompt strength and the nudge are back under the box." },
-        { "say": "In this Test lab, tap any check you haven't done, mark it ✗ Broken, type test, then tap Continue to the next check. Go back to it and tap ✓ Works when you're done.", "see": "Continue opens the next check you haven't marked. Back at the list, ▶ Continue · N not checked sits at the top and picks up where you left off." }
+        {
+          "say": "Dev tools on: My context > + New, then + Add another 3 times, and scroll up and down through the pieces.",
+          "see": "The + Add another and Done bar floats at the bottom of the screen the whole time, and the 💡 Ideas and 🧪 Test lab buttons tuck away so nothing covers it. Tapping Done closes the editor and the two buttons come back."
+        },
+        {
+          "say": "In My context, tap into one of the big text boxes so the keyboard opens.",
+          "see": "The + Add another and Done bar sits right on top of the keyboard, not behind it."
+        },
+        {
+          "say": "With your key, type a short note, and with the keyboard still open tap Build my prompt.",
+          "see": "The keyboard closes and the page snaps to the cooking ring under Build while it says Reading your thoughts, then to the ring on the prompt card while it writes."
+        },
+        {
+          "say": "Tap the thoughts box and type help me plan a yard sale (keyboard up).",
+          "see": "A slim bar sits on top of the keyboard: 👻 with the strength meter and a + tip chip. Tapping the tip adds a new line and the keyboard stays up."
+        },
+        {
+          "say": "Keep the keyboard up, type a few more words, then stop for about 6 seconds.",
+          "see": "✍️ Stuck? sentence shows in the bar on top of the keyboard (not under the box). 🎲 swaps it, tapping it adds the line, and the keyboard stays up."
+        },
+        {
+          "say": "Close the keyboard (tap outside the box).",
+          "see": "The bar is gone, and Prompt strength and the nudge are back under the box."
+        },
+        {
+          "say": "In this Test lab, tap any check you haven't done, mark it ✗ Broken, type test, then tap Continue to the next check. Go back to it and tap ✓ Works when you're done.",
+          "see": "Continue opens the next check you haven't marked. Back at the list, ▶ Continue · N not checked sits at the top and picks up where you left off."
+        }
       ]
     },
     {
@@ -1768,16 +2331,46 @@
         "Test lab: 📋 Copy report for Claude. Mark a check ✗ Broken, type what happened, tap it, and every broken check (Do, Expected, What happened) is on your clipboard, ready to paste into the chat. The Ideas jar is still there as the other option."
       ],
       "checks": [
-        { "say": "Open staging in a new Private tab in Safari (a fresh visit).", "see": "First the waveform under the title plays and settles into lines. Then one roomy white halo panel wraps the title, waveform and description, and in light mode the rest of the page dims like a spotlight. Nothing on the page moves. After about 2 seconds the page scrolls down so Talk it out and the box sit at the top, both with the white halo, the spotlight moves to that card, and ✍️ Start here shows in the box. About 4 seconds later it fades and the idea strip comes in." },
-        { "say": "In that Private tab, reload without touching anything.", "see": "The waveform, the title halo and the scroll to the box play again, because you haven't done anything yet." },
-        { "say": "Still in the Private tab: tap into the box, type a word, then reload.", "see": "Start here is gone for good and the ideas show right away. Your word is not kept." },
-        { "say": "Type help me plan a yard sale, then stop and wait about 6 seconds.", "see": "✍️ Stuck? Finish this: shows one sentence. 🎲 swaps it. Tapping it starts a new line with that sentence and the cursor after it." },
-        { "say": "Wait for the nudge to come back, then type a few more words and wait 6 seconds again.", "see": "There's no ✕. Typing tucks it away, and a new nudge shows after the next quiet stretch." },
-        { "say": "With your key and Quick mode, build, and as soon as the pot shows, switch to another app for about 5 seconds, then come back.", "see": "The pot says 👋 Welcome back, still simmering, and when the prompt shows, the card says Picked back up." },
-        { "say": "With your key, build any prompt and watch the ring.", "see": "A big ring wraps the timer with a pot inside. Chips (Your thoughts, plus any answers or context) fly in and splash, the spoon stirs, the chef line changes every few seconds, then the cloche lifts on a plated prompt with sparkles and the ring turns green." },
-        { "say": "Open the staging link with #cookdemo on the end (kmagno94.github.io/speak-to-prompt/staging/#cookdemo).", "see": "A preview cook plays with no Gemini call: chips fly in, around 6 seconds the lid goes on and rattles, around 10 seconds the pot shakes, foams over and slides to a new burner (💥 Boiled over!), then 🍽️ Order up! with the cloche lifting." },
-        { "say": "With your key, tap Build my prompt and watch the Build row while it says Reading your thoughts...", "see": "The label wraps onto 2 lines inside the button. Quick and Normal stay full size with room around them, and nothing jumps." },
-        { "say": "In this Test lab, open any check, tap ✗ Broken, type test note, tap 📋 Copy report for Claude, and paste it into Notes. Then tap ✓ Works on that check.", "see": "It says Copied. The paste starts with Test lab report, staging v2.1.6, and lists that check with Do, Expected, and What happened: test note." }
+        {
+          "say": "Open staging in a new Private tab in Safari (a fresh visit).",
+          "see": "First the waveform under the title plays and settles into lines. Then one roomy white halo panel wraps the title, waveform and description, and in light mode the rest of the page dims like a spotlight. Nothing on the page moves. After about 2 seconds the page scrolls down so Talk it out and the box sit at the top, both with the white halo, the spotlight moves to that card, and ✍️ Start here shows in the box. About 4 seconds later it fades and the idea strip comes in."
+        },
+        {
+          "say": "In that Private tab, reload without touching anything.",
+          "see": "The waveform, the title halo and the scroll to the box play again, because you haven't done anything yet."
+        },
+        {
+          "say": "Still in the Private tab: tap into the box, type a word, then reload.",
+          "see": "Start here is gone for good and the ideas show right away. Your word is not kept."
+        },
+        {
+          "say": "Type help me plan a yard sale, then stop and wait about 6 seconds.",
+          "see": "✍️ Stuck? Finish this: shows one sentence. 🎲 swaps it. Tapping it starts a new line with that sentence and the cursor after it."
+        },
+        {
+          "say": "Wait for the nudge to come back, then type a few more words and wait 6 seconds again.",
+          "see": "There's no ✕. Typing tucks it away, and a new nudge shows after the next quiet stretch."
+        },
+        {
+          "say": "With your key and Quick mode, build, and as soon as the pot shows, switch to another app for about 5 seconds, then come back.",
+          "see": "The pot says 👋 Welcome back, still simmering, and when the prompt shows, the card says Picked back up."
+        },
+        {
+          "say": "With your key, build any prompt and watch the ring.",
+          "see": "A big ring wraps the timer with a pot inside. Chips (Your thoughts, plus any answers or context) fly in and splash, the spoon stirs, the chef line changes every few seconds, then the cloche lifts on a plated prompt with sparkles and the ring turns green."
+        },
+        {
+          "say": "Open the staging link with #cookdemo on the end (kmagno94.github.io/speak-to-prompt/staging/#cookdemo).",
+          "see": "A preview cook plays with no Gemini call: chips fly in, around 6 seconds the lid goes on and rattles, around 10 seconds the pot shakes, foams over and slides to a new burner (💥 Boiled over!), then 🍽️ Order up! with the cloche lifting."
+        },
+        {
+          "say": "With your key, tap Build my prompt and watch the Build row while it says Reading your thoughts...",
+          "see": "The label wraps onto 2 lines inside the button. Quick and Normal stay full size with room around them, and nothing jumps."
+        },
+        {
+          "say": "In this Test lab, open any check, tap ✗ Broken, type test note, tap 📋 Copy report for Claude, and paste it into Notes. Then tap ✓ Works on that check.",
+          "see": "It says Copied. The paste starts with Test lab report, staging v2.1.6, and lists that check with Do, Expected, and What happened: test note."
+        }
       ]
     },
     {
@@ -1792,13 +2385,34 @@
         "Save to Notes after round 2 keeps your original words with the new prompt. Back to round 1 puts everything back. The old one-question rework in the card is gone."
       ],
       "checks": [
-        { "say": "Dev tools on, no key: pick one short My context piece.", "see": "The chip next to My context says about N tokens and a small %, like · 3%." },
-        { "say": "With your key, pick My context pieces that add up past 100% (or paste a long piece), then build.", "see": "Before: the chip is orange and says squeezes to fit when you build. The button says Squeezing your context to fit, then the chip says squeezed (before) → (after) tokens with a % near or under 100." },
-        { "say": "After that squeeze, open My context > Edit and look at the long piece.", "see": "Your saved words are exactly as you wrote them. Reload the page and pick them again: the chip is back to the full size." },
-        { "say": "With run stats on, build a prompt that lands under the 4.5 bar, then tap 🔁 Rework from this prompt.", "see": "The card steps aside. The box holds one line starting What was weak, a blank line, then your prompt. A Round 2 banner sits above the box with Back to round 1." },
-        { "say": "Add a line to the box (like a budget), then tap Build my prompt.", "see": "No new questions. The timer says Round 2 and total, both rounds. The ready line says Round 2 ready in Ns (Ms total, both rounds). The banner on the card shows Quality check before → after." },
-        { "say": "Tap Save to Notes, then look at the note.", "see": "Your original words (summary and transcript) with the new prompt under Prompt Built. No What was weak line anywhere." },
-        { "say": "Tap ← Back to round 1 on the card.", "see": "The first prompt, its grade, and your original words in the box are back, and 🔁 Rework from this prompt shows again." }
+        {
+          "say": "Dev tools on, no key: pick one short My context piece.",
+          "see": "The chip next to My context says about N tokens and a small %, like · 3%."
+        },
+        {
+          "say": "With your key, pick My context pieces that add up past 100% (or paste a long piece), then build.",
+          "see": "Before: the chip is orange and says squeezes to fit when you build. The button says Squeezing your context to fit, then the chip says squeezed (before) → (after) tokens with a % near or under 100."
+        },
+        {
+          "say": "After that squeeze, open My context > Edit and look at the long piece.",
+          "see": "Your saved words are exactly as you wrote them. Reload the page and pick them again: the chip is back to the full size."
+        },
+        {
+          "say": "With run stats on, build a prompt that lands under the 4.5 bar, then tap 🔁 Rework from this prompt.",
+          "see": "The card steps aside. The box holds one line starting What was weak, a blank line, then your prompt. A Round 2 banner sits above the box with Back to round 1."
+        },
+        {
+          "say": "Add a line to the box (like a budget), then tap Build my prompt.",
+          "see": "No new questions. The timer says Round 2 and total, both rounds. The ready line says Round 2 ready in Ns (Ms total, both rounds). The banner on the card shows Quality check before → after."
+        },
+        {
+          "say": "Tap Save to Notes, then look at the note.",
+          "see": "Your original words (summary and transcript) with the new prompt under Prompt Built. No What was weak line anywhere."
+        },
+        {
+          "say": "Tap ← Back to round 1 on the card.",
+          "see": "The first prompt, its grade, and your original words in the box are back, and 🔁 Rework from this prompt shows again."
+        }
       ]
     },
     {

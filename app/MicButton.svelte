@@ -51,7 +51,8 @@
   const appleTouch = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
   /* Chrome and Edge on a computer or Android send speech to Google; anything on an iPhone/iPad (all WebKit) and Mac Safari use Apple's. */
   const google = !appleTouch && /Chrome\/|Edg\//.test(ua);
-  const homeScreen = typeof window !== 'undefined' && ((window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+  /* iPhone and iPad only: the Android app you install from Chrome has a working mic (AGT-7). */
+  const homeScreen = typeof window !== 'undefined' && appleTouch && ((window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
 
   let on = $state(false);        // the button is on (listening, or about to restart)
   let note = $state('');         // a problem to show under the button
@@ -290,6 +291,7 @@
     const off = () => { if (on) stop(); };
     const hide = () => { if (document.hidden) { if (on) mark(runN, 'page hidden'); off(); } };
     form && form.addEventListener('submit', off, true);
+    document.addEventListener('stp:held', off);   /* Build paused by the secret check (AGT-158) */
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('pagehide', off);
     document.addEventListener('input', typed, true);
@@ -297,6 +299,7 @@
       off();
       document.removeEventListener('input', typed, true);
       form && form.removeEventListener('submit', off, true);
+      document.removeEventListener('stp:held', off);
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('pagehide', off);
     };
