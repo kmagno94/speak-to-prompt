@@ -3510,6 +3510,8 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   // Version pill, top right: Latest now; Update ready when a newer build is live; tapping reloads (asks twice if a prompt is on screen)
   await p.waitForFunction(() => document.getElementById('versionPill').dataset.state === 'latest');
   expect(/Latest/.test(await p.textContent('#versionPill')), 'pill should say Latest when the version matches');
+  const sv = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  expect((await p.textContent('#versionPill')).includes('Latest v' + sv), 'pill should show the release number (2C): ' + await p.textContent('#versionPill'));
   const box = await p.evaluate(() => { const r = document.getElementById('versionPill').getBoundingClientRect(); return [r.right, r.top, innerWidth]; });
   expect(box[2] - box[0] < 40 && box[1] < 80, 'pill should sit at the top right: ' + box.join());
   await p.route(/version\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"version":"newer123"}' }));

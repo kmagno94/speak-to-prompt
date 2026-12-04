@@ -4297,13 +4297,16 @@ export function startApp() {
      couldn't check. Tapping always reloads, which is the only refresh a Home Screen
      web app has. If a prompt is on screen, the first tap asks to tap again. */
   var MY_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
+  /* 2C (v2.1.87): the release number rides in the Latest pill ("✓ Latest v2.1.87"), so a
+     tester can say which version they're on without opening anything. */
+  var MY_SEMVER = typeof __SEMVER__ !== "undefined" && __SEMVER__ ? "v" + __SEMVER__ : "";
   var pill = document.getElementById("versionPill"), pillText = document.getElementById("versionText");
   var pillState = "checking", confirmTimer = 0;
   function setPill(state) {
     pillState = state;
     pill.dataset.state = state;
-    pillText.textContent = { checking: "Checking...", latest: "\u2713 Latest", update: "Update ready", refresh: "Refresh", confirm: "Tap again to reload (clears this prompt)" }[state];
-    pill.title = state === "latest" ? "You're on the newest version (" + MY_VERSION + "). Tap to refresh." : state === "update" ? "A newer version is live. Tap to reload." : "Tap to refresh";
+    pillText.textContent = { checking: "Checking...", latest: "\u2713 Latest" + (MY_SEMVER ? " " + MY_SEMVER : ""), update: "Update ready", refresh: "Refresh", confirm: "Tap again to reload (clears this prompt)" }[state];
+    pill.title = state === "latest" ? "You're on the newest version (" + (MY_SEMVER ? MY_SEMVER + ", " : "") + MY_VERSION + "). Tap to refresh." : state === "update" ? "A newer version is live. Tap to reload." : "Tap to refresh";
   }
   function checkVersion() {
     if (MY_VERSION === "dev") { setPill("refresh"); return; }

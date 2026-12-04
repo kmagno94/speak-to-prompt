@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.87",
+      "date": "2026-12-04",
+      "title": "The Latest pill shows the version number",
+      "items": [
+        "The pill at the top right now reads Latest with the version number, like Latest v2.1.87, so you can tell which version you are on at a glance.",
+        "Holding a mouse over the pill also shows the version and the build it came from. Update ready and Refresh look the same as before."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.87 in green, on one line, next to Nothing is saved."
+        },
+        {
+          "say": "Tap the pill.",
+          "see": "The page reloads and the pill comes back as Latest v2.1.87."
+        }
+      ]
+    },
+    {
       "version": "2.1.86",
       "date": "2026-12-04",
       "title": "Privacy card and save notes say browser, not phone",
