@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.84",
+      "date": "2026-12-04",
+      "title": "Your privacy: one plain paragraph, one tap from the first screen",
+      "items": [
+        "Tap Nothing is saved at the top of the page (or 🛡️ Your privacy under the box or at the very bottom) and a short card says, in plain words, where your words go: no accounts, nothing saved by default, no key means it all happens on your phone, with your own key your words go straight to Google, the mic uses your phone's own dictation, Tailored to you stays on this phone, reports go on the public bug list. It says usage may be counted anonymously, never your words.",
+        "A link ending in #privacy opens the card straight away, so it can be shared."
+      ],
+      "checks": [
+        {
+          "say": "Open staging fresh. Before typing anything, tap Nothing is saved at the top.",
+          "see": "A card titled Your words, your phone opens with one short paragraph. It reads in about 20 seconds. Got it, the ✕, tapping outside, or Escape closes it."
+        },
+        {
+          "say": "Scroll to the bottom of the page and tap 🛡️ Your privacy. Then open the staging link with #privacy on the end.",
+          "see": "The same card both times. With #privacy it opens by itself and the #privacy part disappears from the address bar."
+        }
+      ]
+    },
+    {
       "version": "2.1.83",
       "date": "2026-12-04",
       "title": "Security pass: tighter relay, run log keeps labels only, page safety rules",

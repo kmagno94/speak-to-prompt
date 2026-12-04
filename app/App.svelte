@@ -23,6 +23,7 @@
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
   import Tutorial from './Tutorial.svelte';
+  import PrivacyCard from './PrivacyCard.svelte';
   import Guide from './Guide.svelte';
   import { core } from './lib/core.svelte.js';
   import { memory } from './lib/memory.svelte.js';
@@ -60,6 +61,7 @@
   import { watchDraft } from './lib/draft.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   let tutorial;
+  let privacy;
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
@@ -108,10 +110,11 @@
   <InAppCard />
   <header>
     <div class="toprow">
+      <!-- The save chip is also the first-screen door to Your privacy (AGT-246). -->
       {#if memory.active}
-        <span class="chip tailored" id="saveChip">🧠 Tailored to you · this phone only</span>
+        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>🧠 Tailored to you · this phone only <span class="chipgo" aria-hidden="true">›</span></button>
       {:else}
-        <span class="chip" id="saveChip">Nothing is saved</span>
+        <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
       <!-- Home Screen web apps have no browser bar, so this is the refresh button too. -->
       <button type="button" class="verpill" id="versionPill" data-state="checking" aria-live="polite"><span class="ic" aria-hidden="true">↻</span><span id="versionText">Checking...</span></button>
@@ -192,6 +195,7 @@
       <AskDoor />
       <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button>
       <button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button>
+      <button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
@@ -425,6 +429,7 @@
   </details>
 
   <Tutorial bind:this={tutorial} />
+  <PrivacyCard bind:this={privacy} />
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if labWanted}<Lazy load={testLabPart} />{/if}
@@ -434,5 +439,5 @@
 
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
-  <footer id="footer"><span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this phone only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this phone only.</span>{/if}{#if lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this phone only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this phone only. See, export, or forget it in Your core.</span>{/if}</footer>
+  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this phone only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this phone only.</span>{/if}{#if lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this phone only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this phone only. See, export, or forget it in Your core.</span>{/if}</footer>
 </div>

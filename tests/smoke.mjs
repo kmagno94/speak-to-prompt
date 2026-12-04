@@ -42,7 +42,7 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:'
+  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:'
 ];
 const QUICK = process.env.QUICK === '1';
 /* SHARD=2/3: run only every third check, starting with the second, so CI can split the full
@@ -254,6 +254,35 @@ await check('security pass: the CSP is in the built page, blocks inline scripts,
   expect(/Ready in/.test(await p.textContent('#madeBy')) && (await p.inputValue('#output')).trim().length > 0, 'keyed build should finish');
   const hits = await p.evaluate(() => window.__csp);
   expect(!hits.length, 'no CSP violations during a keyed build: ' + hits.join('; '));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* Your privacy (AGT-246): one honest paragraph, reachable from the first screen and the footer, and by #privacy. */
+await check('privacy card: the link shows on the first screen without scrolling, the paragraph is true (Gemini from the phone, no Worker, no promise of no tracking), #privacy opens it', async () => {
+  const p = await page({ calm: true });
+  const box = await p.$eval('#saveChip', (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  expect(box.bottom <= 844 && /Nothing is saved/.test(await p.textContent('#saveChip')), 'the Nothing is saved chip (the privacy door) is above the fold at 390x844: ' + JSON.stringify(box));
+  await p.click('#saveChip');
+  await p.waitForSelector('#privacyCard[open]');
+  await p.click('#privacyClose');
+  expect(await p.isVisible('#privacyLink'), 'the 🛡️ Your privacy link sits under the box too');
+  await p.click('#privacyLink');
+  await p.waitForSelector('#privacyCard[open]');
+  const t = await p.textContent('#privacyText');
+  for (const part of ['no accounts', 'saves nothing by default', 'straight from your phone to Google', 'Tailored to you', 'stays on this phone', 'We may count anonymous usage', 'We never see or save your words', 'public bug list'])
+    expect(t.includes(part), 'privacy paragraph says: ' + part);
+  expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
+  expect(t.split(/\s+/).length < 140, 'one short paragraph');
+  await p.click('#privacyDone');
+  expect(!(await p.$('#privacyCard[open]')), 'Got it closes it');
+  await p.click('#privacyFooter');
+  await p.waitForSelector('#privacyCard[open]');
+  await p.keyboard.press('Escape');
+  expect(!(await p.$('#privacyCard[open]')), 'Escape closes it');
+  await p.goto(p.url().split('#')[0] + '#privacy');
+  await p.reload();
+  await p.waitForSelector('#privacyCard[open]');
+  expect(!p.url().includes('#privacy'), 'the #privacy link is cleared from the address bar');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
