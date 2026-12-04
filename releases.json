@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.88",
+      "date": "2026-12-04",
+      "title": "Report relay ready for jumblepal.com",
+      "items": [
+        "Behind the scenes only: the report relay will accept reports and run stats from jumblepal.com and www.jumblepal.com once the site moves there. Nothing in the app looks or works differently.",
+        "This only reaches the live relay when staging is promoted, and the domain itself is not switched on yet."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.88 in green."
+        },
+        {
+          "say": "With Show run stats on, do one run on staging.",
+          "see": "A new comment for app version 2.1.88's build lands on run log issue #2 within a minute."
+        }
+      ]
+    },
+    {
       "version": "2.1.87",
       "date": "2026-12-04",
       "title": "The Latest pill shows the version number",

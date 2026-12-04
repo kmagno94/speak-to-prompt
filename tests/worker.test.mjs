@@ -27,6 +27,10 @@ test('origins: the list, exact matches, and *. subdomains', () => {
   assert.equal(originAllowed('http://kmagno94.github.io'), false);
   assert.equal(originAllowed('https://kmagno94.github.io.evil.example'), false);
   assert.equal(originAllowed(''), false);
+  assert.equal(originAllowed('https://jumblepal.com'), true);
+  assert.equal(originAllowed('https://www.jumblepal.com'), true);
+  assert.equal(originAllowed('https://staging.jumblepal.com'), false);
+  assert.equal(originAllowed('http://jumblepal.com'), false);
   const later = ['https://jumblepal.com', 'https://*.jumblepal.com'];
   assert.equal(originAllowed('https://jumblepal.com', later), true);
   assert.equal(originAllowed('https://staging.jumblepal.com', later), true);

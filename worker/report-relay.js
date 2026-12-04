@@ -37,9 +37,10 @@ const REPO = 'kmagno94/speak-to-prompt';
    subdomain of a site (the bare site itself needs its own line). */
 export const ALLOWED_ORIGINS = [
   'https://kmagno94.github.io',
-  // Later, when the domain goes live (Agent Inbox "Clean URLs: jumblepal.com"):
-  // 'https://jumblepal.com',
-  // 'https://*.jumblepal.com',
+  // Phase 3 (v2.1.88): the new domain, added ahead of switch-over day so reports and the
+  // run log keep working the moment the site moves. Exact names only, no wildcard.
+  'https://jumblepal.com',
+  'https://www.jumblepal.com',
 ];
 
 const MAX_REQUEST = 8000;      // bytes, the whole JSON body
