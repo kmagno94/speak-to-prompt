@@ -3628,7 +3628,8 @@ await check('report relay (Cloudflare Worker): only the app, only reports, no pi
     const evilPre = await relay.fetch(new Request('https://relay.example/', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }), env);
     expect(evilPre.status === 403, 'preflight from other sites should fail');
     expect((await post(good, 'https://evil.example')).status === 403, 'posts from other sites should be refused');
-    expect((await post(good, APP, '2.2.2.2', {})).status === 500, 'missing key should fail clearly');
+    const noKey = await post(good, APP, '2.2.2.2', {});   /* security pass 12/04: a generic answer, no setup hints */
+    expect(noKey.status === 503 && !/github|key|token|secret/i.test(JSON.stringify(await noKey.json())), 'missing key should fail with a generic answer');
     expect((await post({ title: 'hello', body: 'spam' }, APP, '3.3.3.3')).status === 400, 'non-report text should be refused');
     expect(sent.length === 0, 'nothing should reach GitHub for refused requests');
     const ok = await post(good, APP, '4.4.4.4');
