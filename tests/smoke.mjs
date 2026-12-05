@@ -212,6 +212,15 @@ async function page(opts = {}) {
      of day. Tests get it without "busy" unless they pass their own. */
   const tuning = opts.tuning || (() => { const t = JSON.parse(readFileSync(path.join(ROOT, 'tuning.json'), 'utf8')); delete t.busy; return t; })();
   await p.route(/\/tuning\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tuning) }));
+  /* Usage counts (AGT-252): the test build is a live-channel build, so it counts. Every page
+     answers them here and keeps the bodies in p.counts; a check can route its own on top. */
+  p.counts = [];
+  await p.route('https://relay.test/report/count', r => {
+    const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    p.counts.push(r.request().postData());
+    return r.fulfill({ status: 202, headers: h, body: '{"ok":true}' });
+  });
   await p.goto(BASE + (opts.hash || ''));
   return p;
 }
@@ -270,7 +279,7 @@ await check('privacy card: the link shows on the first screen without scrolling,
   await p.click('#privacyLink');
   await p.waitForSelector('#privacyCard[open]');
   const t = await p.textContent('#privacyText');
-  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We may count anonymous usage', 'We never see or save your words', 'public bug list'])
+  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We never see or save your words', 'public bug list'])
     expect(t.includes(part), 'privacy paragraph says: ' + part);
   expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
   expect(t.split(/\s+/).length < 140, 'one short paragraph');
@@ -3238,6 +3247,23 @@ await check('tip jar: one quiet footer line with a plain Ko-fi link (new tab, no
   await p.click('#privacyDone');
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
   expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && !(await s.$('#tipLine')), 'Big and simple mode keeps the screen bare: no tip line');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('usage counts: one built and one copied per prompt, only e and b, no words; a held prompt and a second copy add nothing (v2.1.99)', async () => {
+  const p = await page();
+  await p.evaluate(() => localStorage.removeItem('stp-first'));
+  await p.fill('#thoughts', 'help me plan a cheap date night saturday secretword'); await p.click('#build');
+  await p.waitForSelector('#result:not([hidden])');
+  for (let i = 0; i < 30 && p.counts.length < 1; i++) await p.waitForTimeout(100);
+  await p.click('#copy'); await p.click('#copy');
+  for (let i = 0; i < 30 && p.counts.length < 2; i++) await p.waitForTimeout(100);
+  await p.waitForTimeout(300);
+  const bodies = p.counts.map(b => JSON.parse(b));
+  expect(bodies.length === 2 && bodies[0].e === 'built' && bodies[1].e === 'copied', 'exactly one built and one copied: ' + JSON.stringify(bodies));
+  expect(bodies.every(b => Object.keys(b).sort().join() === 'b,e' && b.b === 'w1'), 'only e and b, first week: ' + JSON.stringify(bodies));
+  expect(!p.counts.some(b => /secretword|date night/.test(b)), 'never any words');
+  expect(/^\d{4}-\d\d-\d\d$/.test(await p.evaluate(() => localStorage.getItem('stp-first'))), 'the first-use day stays on the phone as a date only');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

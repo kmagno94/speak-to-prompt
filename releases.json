@@ -2,6 +2,27 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.99",
+      "date": "2026-12-05",
+      "title": "Anonymous usage counts, privacy card says so",
+      "items": [
+        "The live site now counts how many prompts get built and copied, so JumblePal can show real usage numbers. Each count is just \"built\" or \"copied\" plus a rough \"how long since your first prompt\" (first week, weeks 2 to 4, or later). Never your words, never who you are.",
+        "The \"how long\" part is worked out on your phone from one saved date, which never leaves it. Staging never counts.",
+        "The privacy card now says \"We count anonymous usage\" instead of \"may count\".",
+        "Behind the scenes, the report Worker gets a /count route that keeps only those two labels. It starts working at the next promote."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🛡️ Your privacy on staging.",
+          "see": "It says \"We count anonymous usage, like how many prompts get built.\""
+        },
+        {
+          "say": "Build a prompt on staging and copy it.",
+          "see": "Nothing looks different. Staging never counts; live starts counting after the promote."
+        }
+      ]
+    },
+    {
       "version": "2.1.98",
       "date": "2026-12-05",
       "title": "Tip jar link, ready but switched off",
