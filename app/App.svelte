@@ -275,13 +275,14 @@
       </div>
     </div>
     <p id="status" class="status openstatus" role="status"></p>
-    <TipBanner />
     <!-- Answer was off? (AGT-62): shows after a copy or Open in. -->
     <FixChips />
     <!-- The prompt finished before the offer was answered: it waits here, under the result (#50). -->
     <ContextNudge place="done" />
     <ReportIssue />
     <div class="sx"><MemorySuggest /></div>
+    <!-- Tip jar (AGT-18): last of the result extras, so Something went wrong? stays right under the copy row. -->
+    <TipBanner />
     {#if DEV}
     <div class="devrow sxh" id="devRow" hidden={!core.dev}>
       <p class="devhead">🛠️ Dev tools <span>only you see these</span></p>
