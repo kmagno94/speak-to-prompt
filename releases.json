@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.97",
+      "date": "2026-12-05",
+      "title": "Notes shortcuts switch hidden from visitors",
+      "items": [
+        "Use my Notes shortcuts no longer shows in More options for visitors. They get the normal Share option, with no shortcut to download.",
+        "Your own Save Voice Note and File voice note flow still works. Open the page once with #mine at the end of the address, and the switch shows on that browser from then on.",
+        "A phone that already had the switch on keeps it without #mine."
+      ],
+      "checks": [
+        {
+          "say": "On your iPhone, open jumblepal.com/staging/ in a private tab and open More options.",
+          "see": "No Use my Notes shortcuts switch."
+        },
+        {
+          "say": "Open jumblepal.com/staging/#mine, then More options.",
+          "see": "The switch is back, and the address no longer shows #mine. It stays after a reload."
+        }
+      ]
+    },
+    {
       "version": "2.1.96",
       "date": "2026-12-05",
       "title": "Tailored to you for everyone",

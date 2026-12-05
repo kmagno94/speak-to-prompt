@@ -3032,6 +3032,7 @@ await check('Copy prompt + my note: prompt first, then the note under a line tha
 await check('my Notes shortcuts switch: off keeps the share sheet; on runs Save Voice Note and shows File voice note', async () => {
   const p = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
     intake: { title: 'Pre-Sleep Focus Setup', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [], note: { headline: 'H', tags: [], summary: 'S', key_ideas: [], action_items: [], unknowns: [], clean_transcript: 'every night' } } });
+  await p.evaluate(() => { location.hash = '#mine'; }); await p.waitForFunction(() => !document.getElementById('myShortcutsRow').hidden); 
   await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
   await withKey(p); await p.fill('#thoughts', 'every night'); await p.click('#build'); await done(p);
   expect(!(await p.isVisible('#saveShare')) && !(await p.isVisible('#fileLink')), 'switch off: no Share instead, no File voice note');
@@ -3116,11 +3117,19 @@ await check('dev tools on: a "which stack" question offers the Speak to Prompt s
   expect(!plain.some(c => /Speak to Prompt stack/.test(c)) && !p.calls[0].text.includes('Speak to Prompt stack'), 'dev off: no stack choice');
 });
 
-await check('my Notes shortcuts: kept on reload; never offered on computers', async () => {
+await check('my Notes shortcuts: hidden from visitors, #mine shows it, kept on reload; never offered on computers (v2.1.97)', async () => {
   const p = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
-  await p.click('#moreOpts summary'); await p.check('#myShortcuts');
+  await p.click('#moreOpts summary');
+  expect(!(await p.isVisible('#myShortcutsRow')), 'a visitor on iPhone should not see the Notes shortcuts switch');
+  await p.evaluate(() => { location.hash = '#mine'; });
+  await p.waitForFunction(() => !document.getElementById('myShortcutsRow').hidden);
+  expect(await p.evaluate(() => location.hash === '' && localStorage.getItem('stp-mine') === '1'), '#mine should be remembered and leave the address');
+  await p.check('#myShortcuts');
   await p.reload();
   expect(await p.isVisible('#fileLink'), 'File voice note should still show after reload');
+  const old = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  await old.evaluate(() => localStorage.setItem('stp-myshortcuts', '1')); await old.reload();
+  expect(await old.isVisible('#fileLink') && !(await old.evaluate(() => document.getElementById('myShortcutsRow').hidden)), 'a phone that already had the switch on keeps it without #mine');
   const c = await page();
   await c.click('#moreOpts summary');
   expect(!(await c.isVisible('#myShortcutsRow')) && !(await c.isVisible('#saveShare')) && !(await c.isVisible('#fileLink')), 'computers should not see the switch or shortcut buttons');

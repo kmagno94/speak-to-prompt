@@ -4141,8 +4141,18 @@ export function startApp() {
   var appleKeep = /iPhone|iPad|iPod/.test(uaKeep) || (/Macintosh/.test(uaKeep) && navigator.maxTouchPoints > 1);
   /* "Use my Notes shortcuts" (More options, iPhone and iPad only, off by default).
      Kevin's phone has Save Voice Note and File Voice Note; other people don't, so
-     without the switch Save to Notes keeps the share sheet and no File button shows. */
+     without the switch Save to Notes keeps the share sheet and no File button shows.
+     v2.1.97: visitors never see the switch, only the system Share. It shows after opening
+     the page once with #mine (remembered on this browser), or if it was already on. */
   var MINE_KEY = "stp-myshortcuts";
+  var MINE_OK_KEY = "stp-mine";
+  function mineAllowed() { try { return appleKeep && (localStorage.getItem(MINE_OK_KEY) === "1" || localStorage.getItem(MINE_KEY) === "1"); } catch (e) { return false; } }
+  function takeMineHash() {
+    if (location.hash !== "#mine") return false;
+    try { localStorage.setItem(MINE_OK_KEY, "1"); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search);
+    return true;
+  }
   var mineBox = document.getElementById("myShortcuts");
   var fileLink = document.getElementById("fileLink");
   function mineOn() { try { return appleKeep && localStorage.getItem(MINE_KEY) === "1"; } catch (e) { return false; } }
@@ -4152,7 +4162,9 @@ export function startApp() {
     fileLink.hidden = !on;
     shareBtn.hidden = !on;
   }
-  document.getElementById("myShortcutsRow").hidden = !appleKeep;
+  takeMineHash();
+  document.getElementById("myShortcutsRow").hidden = !mineAllowed();
+  window.addEventListener("hashchange", function () { if (takeMineHash()) document.getElementById("myShortcutsRow").hidden = !mineAllowed(); });
   mineBox.addEventListener("change", function () {
     try { if (mineBox.checked) localStorage.setItem(MINE_KEY, "1"); else localStorage.removeItem(MINE_KEY); } catch (e) {}
     applyMine();
