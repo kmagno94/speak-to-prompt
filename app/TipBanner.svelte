@@ -1,5 +1,5 @@
 <script>
-  /* Tip jar callout (AGT-18, decided 12/05): a cream box with an orange button, the same
+  /* Tip jar callout (AGT-18, decided 12/05): a centered cream box with an orange button, the same
      colors as the ✓ Latest pill (cream stays cream in dark mode). One component, three
      places: right under every finished prompt (place="result", inside #result), its own
      box above the footer (place="foot", always there), and the end of the privacy card
@@ -14,15 +14,16 @@
 
 {#if TIP_URL && !ui.simple}
   <aside class="tipbanner {place}" {id} aria-label="Tip jar">
-    <p class="line">Prompt engineering is free here. Coffee is not.</p>
+    <p class="line"><span>Prompt engineering is free here.</span> <span>Coffee is not.</span></p>
     <a class="tipbtn" href={TIP_URL} target="_blank" rel="noopener">☕ Buy me a coffee</a>
     <p class="small">Tips keep JumblePal free.</p>
   </aside>
 {/if}
 
 <style>
-  .tipbanner { margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: var(--spark-soft); border: 1px solid color-mix(in srgb, var(--spark) 45%, transparent); display: grid; justify-items: start; gap: 10px; min-width: 0; }
+  .tipbanner { margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: var(--spark-soft); border: 1px solid color-mix(in srgb, var(--spark) 45%, transparent); display: grid; justify-items: center; text-align: center; gap: 10px; min-width: 0; }
   .tipbanner.foot { margin: 8px 0 4px; }
+  .line span { display: block; }   /* the punchline gets its own line (Kevin 12/05) */
   .line { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 700; color: var(--spark-ink); overflow-wrap: anywhere; }
   .tipbtn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: 999px; background: var(--spark); color: var(--spark-ink); font-weight: 700; font-size: 16px; text-decoration: none; }
   .tipbtn:hover { filter: brightness(1.05); }

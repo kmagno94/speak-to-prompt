@@ -7,13 +7,14 @@
       "title": "Tip jar in its own cream box, footer cleaned up",
       "items": [
         "The tip jar is now its own cream box with an orange ☕ Buy me a coffee button, the same colors as the ✓ Latest pill. It reads well in Dark Mode too.",
+        "Inside the box everything is centered, and \"Coffee is not.\" sits on its own line under \"Prompt engineering is free here.\"",
         "The same box shows in three places: right under every finished prompt, at the bottom of the page above the footer, and at the end of the privacy card.",
         "The old \"Made by one coffee roaster. ☕ Keep the pal caffeinated\" line is gone from the footer, and the footer's other notes no longer run together (\"else.Your\" now has its space)."
       ],
       "checks": [
         {
           "say": "Open jumblepal.com/staging/ and scroll to the bottom.",
-          "see": "A cream box above Your privacy: \"Prompt engineering is free here. Coffee is not.\", an orange ☕ Buy me a coffee button, and \"Tips keep JumblePal free.\" Nothing about coffee inside the footer text."
+          "see": "A centered cream box above Your privacy: \"Prompt engineering is free here.\" with \"Coffee is not.\" on its own line, an orange ☕ Buy me a coffee button, and \"Tips keep JumblePal free.\" Nothing about coffee inside the footer text."
         },
         {
           "say": "Build a prompt and scroll just past the buttons under it.",

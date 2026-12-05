@@ -3247,6 +3247,10 @@ await check('tip jar callout: its own cream box above the footer and at the end 
   const ftxt = await p.textContent('#footer');
   expect(!/caffeinated|roaster|Buy me a coffee/.test(ftxt), 'nothing about tips squashed into the footer sentence');
   expect(/nowhere else\. Your memory/.test(ftxt) && !/[a-z]\.[A-Z]/.test(ftxt), 'footer notes keep the space between sentences: ' + ftxt.slice(-160));
+  const lines = await foot.$$eval('.line span', l => l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().top)]));
+  expect(lines.length === 2 && lines[1][0] === 'Coffee is not.' && lines[1][1] > lines[0][1], 'Coffee is not. sits on its own line: ' + JSON.stringify(lines));
+  const mid = await foot.evaluate(el => { const b = el.getBoundingClientRect(), a = el.querySelector('a').getBoundingClientRect(); return Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2); });
+  expect(mid <= 2 && (await foot.evaluate(el => getComputedStyle(el).textAlign)) === 'center', 'the callout is centered: off by ' + mid + 'px');
   expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no widget or third-party script');
   await p.click('#privacyFooter'); await p.waitForSelector('#privacyCard[open]');
   expect(await p.isVisible('#tipBannerPrivacy'), 'the privacy card ends with the same callout');
