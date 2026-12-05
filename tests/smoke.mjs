@@ -3216,34 +3216,25 @@ await check('front page report: its own link and choices, page facts only, sent 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('relay backup: no answer from api.jumblepal.com goes to the old address; a real reply never does (v2.1.91)', async () => {
+await check('one relay address: no answer goes to the share sheet, never a second address (v2.1.95)', async () => {
   const p = await page();
   const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
   const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
-  expect(/connect-src [^;]*https:\/\/relay\.test[^;]*https:\/\/relay-backup\.test/.test(csp), 'CSP should allow both relay addresses: ' + csp);
-  let mainMode = 'down'; const mainHits = [], backupHits = [];
+  const connect = (csp.match(/connect-src ([^;]*)/) || [])[1] || '';
+  expect(/https:\/\/relay\.test/.test(connect) && !/backup|workers\.dev/.test(connect), 'CSP should allow only the one relay address: ' + connect);
+  const hits = [], others = [];
   await p.route('https://relay.test/report', async r => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
-    mainHits.push(1);
-    return mainMode === 'down' ? r.abort('failed') : r.fulfill({ status: 500, headers: h, body: JSON.stringify({ ok: false }) });
+    hits.push(1);
+    return r.abort('failed');
   });
-  await p.route('https://relay-backup.test/report', async r => {
-    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
-    backupHits.push(JSON.parse(r.request().postData()));
-    return r.fulfill({ status: 201, headers: h, body: JSON.stringify({ ok: true, number: 9 }) });
-  });
+  p.on('request', r => { if (/relay-backup|workers\.dev/.test(r.url())) others.push(r.url()); });
   await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
   await p.click('#frontReportBtn');
   await p.click('#frontReportBox .chips button >> text=A button did nothing');
   await p.click('#frontReportSend');
-  await p.waitForFunction(() => /report #9/.test(document.getElementById('frontReportStatus').textContent));
-  expect(mainHits.length === 1 && backupHits.length === 1 && backupHits[0].title === 'Report: front page, A button did nothing', 'no answer should retry once on the backup: main ' + mainHits.length + ', backup ' + backupHits.length);
-  // The main address answers with an error: no second try, so a report is never filed twice
-  mainMode = 'error';
-  await p.click('#frontReportBox .chips button >> text=A button did nothing');
-  await p.click('#frontReportSend');
   await p.waitForFunction(() => /share sheet instead/.test(document.getElementById('frontReportStatus').textContent));
-  expect(mainHits.length === 2 && backupHits.length === 1, 'a real reply should never go to the backup: backup ' + backupHits.length);
+  expect(hits.length === 1 && !others.length, 'no answer should try the relay once, then the share sheet: relay ' + hits.length + ', others ' + others.join(', '));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

@@ -146,7 +146,7 @@ export default defineConfig({
   root: path.join(here, 'app'),
   envDir: here,
   base: process.env.BASE_PATH || '/',
-  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(viteEnv.VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '', viteEnv.VITE_REPORT_RELAY_BACKUP || process.env.VITE_REPORT_RELAY_BACKUP || '')],
+  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(viteEnv.VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '')],
   define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __DEV_OK__: JSON.stringify(DEV_OK), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
   build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16' }
 });

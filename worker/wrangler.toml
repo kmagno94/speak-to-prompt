@@ -1,17 +1,19 @@
 # Lets GitHub Actions deploy worker/report-relay.js to the existing "stp-report"
-# Worker (stp-report.kmagno94.workers.dev) after the tests pass, so nobody has to
+# Worker (at api.jumblepal.com) after the tests pass, so nobody has to
 # paste it into Cloudflare by hand. The GITHUB_TOKEN secret stays in Cloudflare:
 # deploys never touch secrets, and keep_vars leaves dashboard variables alone.
 name = "stp-report"
 main = "report-relay.js"
 compatibility_date = "2026-10-01"
-workers_dev = true
+workers_dev = false   # the old stp-report.kmagno94.workers.dev address is off (v2.1.95)
+preview_urls = false
 keep_vars = true
 
 # api.jumblepal.com is the Worker's main address (v2.1.91). It was first added in the
 # dashboard; declaring it here keeps it on every deploy. The deploy token must be able
 # to edit the jumblepal.com zone (Workers Routes / DNS), or the deploy fails.
-# workers.dev stays on as the backup until handoff step 5 turns it off.
+# It's the only address since v2.1.95: workers.dev and preview URLs are off, and every
+# deploy keeps them off (turning them on in the dashboard is undone by the next deploy).
 routes = [
   { pattern = "api.jumblepal.com", custom_domain = true },
 ]

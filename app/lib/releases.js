@@ -26,7 +26,7 @@ export function compareVersions(a, b) {
 export const aheadOf = (releases = [], live = '') =>
   releases.filter((r) => compareVersions(r.version, live) > 0).sort((a, b) => compareVersions(b.version, a.version));
 
-/* N/5 status. preview shows the capped look without any real builds (B&B's Preview 5/5). */
+/* N/20 status (N/RELEASE_LIMIT). preview shows the capped look without any real builds (B&B's Preview 5/5). */
 export function releaseStatus(releases, live, limit = RELEASE_LIMIT, { preview = false } = {}) {
   const ahead = aheadOf(releases, live).length;
   const count = preview ? limit : ahead;
