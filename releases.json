@@ -8,6 +8,7 @@
       "items": [
         "The Fix session prompt from the Ideas tab now lists jumblepal.com for live and jumblepal.com/staging/ for staging, and its Test lab link is jumblepal.com/staging/#testlab.",
         "The README, the lessons draft link, and the key lock tip in the README use jumblepal.com too. The tip in the app already shows the address you opened it from.",
+        "Behind the scenes, the report Worker's deploy now keeps api.jumblepal.com on its own and uses a newer deploy tool. It takes effect at the next promote.",
         "Nothing else looks different."
       ],
       "checks": [

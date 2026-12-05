@@ -217,6 +217,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
+          # Pinned: the action's built-in wrangler was 3.90. Wrangler 4 keeps the
+          # api.jumblepal.com custom domain from wrangler.toml on every deploy.
+          wranglerVersion: "4.171.0"
           command: deploy
 
   deploy:
