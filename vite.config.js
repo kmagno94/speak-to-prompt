@@ -72,9 +72,9 @@ function homeScreenApp() {
    itself, Google's Gemini API (straight from the phone with the person's own key), and the
    report relay (from .env). Fonts come from Google Fonts. Styles allow inline because Svelte
    sets style attributes. GitHub Pages can't send headers, so frame-ancestors can't be set here. */
-function csp(relay) {
-  let relayOrigin = '';
-  try { relayOrigin = relay ? new URL(relay).origin : ''; } catch (e) { relayOrigin = ''; }
+function csp(...relays) {
+  const origin = (r) => { try { return r ? new URL(r).origin : ''; } catch (e) { return ''; } };
+  const relayOrigin = [...new Set(relays.map(origin).filter(Boolean))].join(' ');
   const rules = [
     "default-src 'self'",
     "script-src 'self'",
@@ -140,11 +140,13 @@ function rootJson() {
 // so the deploy workflow passes that in BASE_PATH; locally it stays "/".
 // Staging passes "./" (v2.1.89): every file is found next to the page, so the build works at
 // any address and needs no rebuild when the site moves to jumblepal.com (Phase 3).
+const viteEnv = loadEnv('production', here, 'VITE_');   // .env, with real environment variables on top
+
 export default defineConfig({
   root: path.join(here, 'app'),
   envDir: here,
   base: process.env.BASE_PATH || '/',
-  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(loadEnv('production', here, 'VITE_').VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '')],
+  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(viteEnv.VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '', viteEnv.VITE_REPORT_RELAY_BACKUP || process.env.VITE_REPORT_RELAY_BACKUP || '')],
   define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __DEV_OK__: JSON.stringify(DEV_OK), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
   build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16' }
 });

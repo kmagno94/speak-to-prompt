@@ -43,7 +43,7 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:'
+  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:'
 ];
 const QUICK = process.env.QUICK === '1';
 /* SHARD=2/3: run only every third check, starting with the second, so CI can split the full
@@ -3213,6 +3213,37 @@ await check('front page report: its own link and choices, page facts only, sent 
   await p.click('#frontReportSend');
   await p.waitForFunction(() => /report #3/.test(document.getElementById('frontReportStatus').textContent));
   expect(relayed.length === 1 && relayed[0].title === 'Report: front page, A button did nothing' && relayed[0].body === text, 'relay should get the front report');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('relay backup: no answer from api.jumblepal.com goes to the old address; a real reply never does (v2.1.91)', async () => {
+  const p = await page();
+  const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
+  const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  expect(/connect-src [^;]*https:\/\/relay\.test[^;]*https:\/\/relay-backup\.test/.test(csp), 'CSP should allow both relay addresses: ' + csp);
+  let mainMode = 'down'; const mainHits = [], backupHits = [];
+  await p.route('https://relay.test/report', async r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    mainHits.push(1);
+    return mainMode === 'down' ? r.abort('failed') : r.fulfill({ status: 500, headers: h, body: JSON.stringify({ ok: false }) });
+  });
+  await p.route('https://relay-backup.test/report', async r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    backupHits.push(JSON.parse(r.request().postData()));
+    return r.fulfill({ status: 201, headers: h, body: JSON.stringify({ ok: true, number: 9 }) });
+  });
+  await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
+  await p.click('#frontReportBtn');
+  await p.click('#frontReportBox .chips button >> text=A button did nothing');
+  await p.click('#frontReportSend');
+  await p.waitForFunction(() => /report #9/.test(document.getElementById('frontReportStatus').textContent));
+  expect(mainHits.length === 1 && backupHits.length === 1 && backupHits[0].title === 'Report: front page, A button did nothing', 'no answer should retry once on the backup: main ' + mainHits.length + ', backup ' + backupHits.length);
+  // The main address answers with an error: no second try, so a report is never filed twice
+  mainMode = 'error';
+  await p.click('#frontReportBox .chips button >> text=A button did nothing');
+  await p.click('#frontReportSend');
+  await p.waitForFunction(() => /share sheet instead/.test(document.getElementById('frontReportStatus').textContent));
+  expect(mainHits.length === 2 && backupHits.length === 1, 'a real reply should never go to the backup: backup ' + backupHits.length);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

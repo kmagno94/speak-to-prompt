@@ -13,7 +13,7 @@ import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
 import { context, blockTokens } from './context.svelte.js';   /* My context: main app, opt-in save, see context.svelte.js */
-import { report, RELAY } from './report.svelte.js';
+import { report, RELAY, relayPost } from './report.svelte.js';
 import { xray } from './xray.svelte.js';
 import { starter } from './starter.svelte.js';
 import { SLIDERS } from './starters.js';
@@ -4257,7 +4257,7 @@ export function startApp() {
       /* The run log pass (AGT-251): typed once under Show run stats, kept on this browser only.
          The relay refuses runs without it. Never in the page's code. */
       var pass = ""; try { pass = localStorage.getItem("stp-run-pass") || ""; } catch (e) {}
-      fetch(RELAY.replace(/\/+$/, "") + "/run", { method: "POST", headers: { "Content-Type": "application/json" },
+      relayPost("/run", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ run: run, pass: pass }), keepalive: true }).catch(function () {});
     } catch (e) {}
   }

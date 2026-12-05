@@ -31,6 +31,20 @@ const REPO_ISSUES = 'https://github.com/kmagno94/speak-to-prompt/issues/new';
 /* The report relay (worker/report-relay.js on Cloudflare). Set in .env at the repo
    root; empty means reports go out through the share sheet instead. */
 export const RELAY = import.meta.env.VITE_REPORT_RELAY || '';
+/* The old address (v2.1.91): api.jumblepal.com is the relay now, and the workers.dev
+   address stays on as a backup until the custom domain switch is done. Only tried when
+   the main address can't be reached at all (no answer), never after a real reply, so a
+   report is never filed twice on purpose. */
+export const RELAY_BACKUP = import.meta.env.VITE_REPORT_RELAY_BACKUP || '';
+
+/* POST to the relay at path ('' for a report, '/run' for the run log), backup on no answer. */
+export function relayPost(path, init) {
+  const at = (base) => base.replace(/\/+$/, '') + path;
+  return fetch(at(RELAY), init).catch((e) => {
+    if (!RELAY_BACKUP || RELAY_BACKUP === RELAY) throw e;
+    return fetch(at(RELAY_BACKUP), init);
+  });
+}
 
 class Report {
   run = $state(0);          // bumps on every new result, so the form starts fresh
@@ -56,7 +70,7 @@ class Report {
 
   /* One tap, no account: the relay files the GitHub issue. Resolves to the issue number. */
   relay(picked, note, place = 'result') {
-    return fetch(RELAY, {
+    return relayPost('', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: this.title(picked, place), body: this.text(picked, note, place) })

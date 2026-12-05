@@ -2,6 +2,31 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.91",
+      "date": "2026-12-05",
+      "title": "Reports and the run log go to api.jumblepal.com",
+      "items": [
+        "Send report and the run log now go to the app's own address, api.jumblepal.com, instead of the Cloudflare test address.",
+        "If api.jumblepal.com doesn't answer at all, the app tries the old address once, so reports still get through while the move is in progress.",
+        "When the bug list answers with an error, the app doesn't try again, so the same report is never filed twice.",
+        "Nothing looks different. Live keeps sending to the old address until the next promote."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.91."
+        },
+        {
+          "say": "Tap Something went wrong? on the first screen, pick A button did nothing, and tap Send report.",
+          "see": "It says Sent! It's report #... and a new report issue appears on GitHub."
+        },
+        {
+          "say": "Turn on Show run stats (run log pass already saved), build one prompt, then copy it.",
+          "see": "Within a minute a new entry shows up in the Run log issue (#2) with app 2.1.91."
+        }
+      ]
+    },
+    {
       "version": "2.1.90",
       "date": "2026-12-04",
       "title": "Speak to Prompt is now JumblePal",
