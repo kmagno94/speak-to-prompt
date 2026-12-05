@@ -2,6 +2,31 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.96",
+      "date": "2026-12-05",
+      "title": "Tailored to you for everyone",
+      "items": [
+        "Tailored to you is now for everyone, not just dev tools. Open More options and tick Tailor prompts to me. It's off until you turn it on.",
+        "With a Gemini key, Gemini skips questions your saved facts already answer, and only the facts that matter for a request go into that prompt. After a prompt, Remember for next time? offers facts to keep, and nothing is saved without a tap.",
+        "Your facts stay on this browser only. Export, Import and Forget everything are in the same place.",
+        "The privacy card mentions Tailored to you again, on live too."
+      ],
+      "checks": [
+        {
+          "say": "Open More options on staging, with Show my dev tools off.",
+          "see": "A Tailored to you section shows the Tailor prompts to me switch, an Add box, Export, and Import."
+        },
+        {
+          "say": "Tick Tailor prompts to me, add \"I use an iPhone 16\", then build a prompt about your phone with your key.",
+          "see": "The top chip says Tailored to you · this browser only, and the prompt mentions your iPhone 16 without asking which phone."
+        },
+        {
+          "say": "Tap Forget everything, then untick the switch.",
+          "see": "The top chip goes back to Nothing is saved."
+        }
+      ]
+    },
+    {
       "version": "2.1.95",
       "date": "2026-12-05",
       "title": "Reports use only api.jumblepal.com",

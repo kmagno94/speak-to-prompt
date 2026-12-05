@@ -33,6 +33,7 @@
   import { core } from './lib/core.svelte.js';
   import { memory } from './lib/memory.svelte.js';
   import MemorySuggest from './MemorySuggest.svelte';
+  import MemoryPanel from './MemoryPanel.svelte';
   import Lazy from './Lazy.svelte';
   import { lab } from './lib/testlab.svelte.js';
   import Notice from './Notice.svelte';
@@ -412,6 +413,7 @@
       </div>
       {/if}
       {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
+      <MemoryPanel />
       <div class="stats" id="myShortcutsRow" hidden>
         <label class="check"><input type="checkbox" id="myShortcuts"> Use my Notes shortcuts</label>
         <p class="hint">Save to Notes runs <b>Save Voice Note</b>, and a <b>File voice note</b> button shows up top to send a saved note to Claude. Turn on only if both shortcuts are in this browser.</p>
@@ -458,5 +460,5 @@
 
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
-  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in Your core.</span>{/if}</footer>
+  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in More options.</span>{/if}</footer>
 </div>

@@ -1,5 +1,5 @@
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
-import { memory, answerFact } from './memory.svelte.js';   /* memory: dev-only, see memory.svelte.js */
+import { memory, answerFact } from './memory.svelte.js';   /* Tailored to you, see memory.svelte.js */
 import { analyze, spokenNumbers } from './xray.js';
 import { numberTokens, normalizeSpokenTimes, numberIssuesFor, numberFlags, flagText, numberDock } from './numcheck.js';
 import { PREFILL_ON, prefillLink } from './openlink.js';
@@ -4351,7 +4351,7 @@ export function startApp() {
         ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
       ];
       if (core.dev) fr.push(["Core", core.active ? "on" : "off"]);
-      if (core.dev) fr.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved" : "off"]);
+      fr.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved" : "off"]);
       return fr;
     }
     var s = session || {}, qs = s.questions || [], ans = s.answers || [];
@@ -4376,7 +4376,7 @@ export function startApp() {
       ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
     ];
     if (core.dev) rows.push(["Core", core.active ? "on" : "off"]);
-    if (core.dev) rows.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved, " + ((session && session.memFacts) || []).length + " used" : "off"]);   /* counts only, never the facts */
+    rows.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved, " + ((session && session.memFacts) || []).length + " used" : "off"]);   /* counts only, never the facts */
     return rows;
   };
   testLog.init();

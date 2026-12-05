@@ -10,9 +10,9 @@
    - After a run, "Remember for next time?" offers your answers and up to 2
      lasting facts Gemini spotted. Nothing is saved without a tap.
 
-   DEVELOPMENT ONLY for now: only with "Show my dev tools" on, like your core. */
+   For everyone since v2.1.96: off by default, turned on in More options. It's used
+   only with a Gemini key (the questions step picks the facts). */
 import { HANDOFF } from './chat.svelte.js';
-import { core } from './core.svelte.js';
 
 const KEY = 'stp-memory';
 export const MAX_FACTS = 30;
@@ -27,8 +27,8 @@ class Memory {
   facts = $state([]);          // [{ t, at }]
   suggestions = $state([]);    // "Remember for next time?" after a run (not saved until tapped)
 
-  /* Is memory used right now (dev tools on and the switch on). */
-  active = $derived(core.dev && this.on);
+  /* Is memory used right now (the switch is on). */
+  active = $derived(this.on);
 
   constructor() {
     const v = read();

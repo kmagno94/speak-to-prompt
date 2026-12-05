@@ -35,7 +35,7 @@ test('the live build carries no dev tools code', () => {
   const found = DEV_MARKERS.filter((m) => live.text.includes(m));
   assert.deepEqual(found, [], 'dev tools code in the live build: ' + found.join(', '));
   assert.ok(!live.names.some((n) => /^(TestLab|CoreEditor|MicLog)-/.test(n)), 'no Test lab, Your core, or Mic log files in live: ' + live.names.join(', '));
-  assert.ok(!live.text.includes('If you turn on Tailored to you'), 'the live privacy card leaves out Tailored to you, a staging-only feature (v2.1.95)');
+  assert.ok(live.text.includes('If you turn on Tailored to you') && live.text.includes('Tailor prompts to me'), 'Tailored to you is for everyone: its switch and privacy line are in the live build (v2.1.96)');
   assert.ok(!live.text.includes('workers.dev'), 'the live build never names the old workers.dev report address (v2.1.95)');
 });
 

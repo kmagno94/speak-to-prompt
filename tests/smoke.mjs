@@ -3579,21 +3579,20 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('memory (Tailored to you): opt-in, only picked facts go in, nothing saved without a tap, export and import, says so up front', async () => {
+await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt-in, only picked facts go in, nothing saved without a tap, export and import, says so up front', async () => {
   const intake = { title: 'Shortcut Help', need: 'N', category: 'Shortcuts', complexity: 'standard',
     questions: [{ question: 'Which Mac do you use?', choices: ['MacBook Air', 'iMac'] }],
     use_memory: [1, 9], remember: ['I study at WGU for cybersecurity'] };
   const p = await page({ intake, write: 'Act as a Shortcuts expert. On my iPhone 16 with iOS 27, build a shortcut that silences my phone at work.' });
-  await devOn(p);
+  const openMore = () => p.evaluate(() => { document.getElementById('moreOpts').open = true; });
   expect(/Nothing is saved/.test(await p.textContent('#saveChip')), 'memory off: the front still says nothing is saved');
-  // Turn it on and save two facts in Your core
-  await p.click('#starterBtn'); await p.click('#coreBtn'); await p.waitForSelector('#memoryPanel');
+  // Turn it on and save two facts in More options (no dev tools)
+  await openMore(); await p.waitForSelector('#memoryPanel');
   await p.check('#memoryOn');
   await p.fill('#memoryAdd', 'I work at a coffee shop'); await p.click('#memoryAddBtn');
   await p.fill('#memoryAdd', 'I use an iPhone 16 on iOS 27'); await p.click('#memoryAddBtn');
   expect((await p.$$eval('#memoryFacts li', l => l.length)) === 2, 'two facts saved');
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Your core must not push the page sideways');
-  await p.click('#coreDone');
   expect(/Tailored to you · this browser only/.test(await p.textContent('#saveChip')) && /saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
   // Build: intake sees the numbered facts (newest first); the writer gets only the picked one (1 = iPhone)
   await withKey(p); await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
@@ -3618,10 +3617,7 @@ await check('memory (Tailored to you): opt-in, only picked facts go in, nothing 
   // Export and import
   await p.evaluate(() => { window.__md = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__md = { name: d.files[0].name, text: await d.files[0].text() }; }; });
   await menuTap(p, '#reset');
-  if (!(await p.$('#starter'))) await p.evaluate(() => document.getElementById('starterBtn').click());
-  await p.waitForSelector('#coreBtn');
-  if (!(await p.$('#memoryPanel'))) await p.evaluate(() => document.getElementById('coreBtn').click());
-  await p.waitForSelector('#memoryPanel');
+  await openMore(); await p.waitForSelector('#memoryPanel');
   await p.click('#memoryExport'); await p.waitForFunction(() => window.__md);
   const md = await p.evaluate(() => window.__md);
   expect(md.name === 'memory.md' && /^# JumblePal memory/.test(md.text) && /- I work at a coffee shop/.test(md.text), 'export should be a memory.md file: ' + md.text);
@@ -3629,7 +3625,7 @@ await check('memory (Tailored to you): opt-in, only picked facts go in, nothing 
   await p.waitForFunction(() => /Added 1 fact/.test((document.getElementById('memoryStatus') || {}).textContent || ''));
   // Forget everything, then off: back to "Nothing is saved" and no memory in the intake
   await p.click('#memoryForget'); await p.click('#memoryForgetYes');
-  await p.uncheck('#memoryOn'); await p.click('#coreDone');
+  await p.uncheck('#memoryOn');
   expect(/Nothing is saved/.test(await p.textContent('#saveChip')) && (await p.evaluate(() => localStorage.getItem('stp-memory'))) === null, 'forgetting and switching off should leave nothing stored');
   p.calls.length = 0;
   await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
