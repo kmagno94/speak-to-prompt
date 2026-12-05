@@ -126,7 +126,7 @@
     </div>
     <!-- .intro groups the title, waveform and description, so Start here can halo them as one. -->
     <div class="intro">
-    <h1>Speak to Prompt</h1>
+    <h1>JumblePal</h1>
     <svg class="wave sxh" viewBox="0 0 340 30" aria-hidden="true" focusable="false">
       <g class="v">
         <rect style="--i:0" x="0" y="11" width="4" height="8" rx="2"/><rect style="--i:1" x="8" y="6" width="4" height="18" rx="2"/>
@@ -323,7 +323,7 @@
       <p id="keyStatus" role="status"></p>
       <details class="lock">
         <summary>Optional: lock your key to this site</summary>
-        <p>If your key ever leaked, it would only work here. In <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Credentials</a>, open your key. Under <b>Application restrictions</b> choose <b>Websites</b> and add <code>https://kmagno94.github.io/*</code>. Under <b>API restrictions</b> choose <b>Generative Language API</b>. Save.</p>
+        <p>If your key ever leaked, it would only work here. In <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Credentials</a>, open your key. Under <b>Application restrictions</b> choose <b>Websites</b> and add <code>{location.origin}/*</code>. Under <b>API restrictions</b> choose <b>Generative Language API</b>. Save.</p>
       </details>
       <p>Your key goes only to Google, never to this site. Remembering saves the key only, never your words. On Google's free tier, Google may use what you send to improve its products.</p>
     </div>

@@ -27,6 +27,10 @@ test('origins: the list, exact matches, and *. subdomains', () => {
   assert.equal(originAllowed('http://kmagno94.github.io'), false);
   assert.equal(originAllowed('https://kmagno94.github.io.evil.example'), false);
   assert.equal(originAllowed(''), false);
+  assert.equal(originAllowed('https://jumblepal.com'), true);
+  assert.equal(originAllowed('https://www.jumblepal.com'), true);
+  assert.equal(originAllowed('https://staging.jumblepal.com'), false);
+  assert.equal(originAllowed('http://jumblepal.com'), false);
   const later = ['https://jumblepal.com', 'https://*.jumblepal.com'];
   assert.equal(originAllowed('https://jumblepal.com', later), true);
   assert.equal(originAllowed('https://staging.jumblepal.com', later), true);
@@ -97,4 +101,11 @@ test('dev-only run log: refused without the pass, refused with a wrong one, refu
   assert.equal(samePass('abc', 'abc'), true); assert.equal(samePass('abc', 'abd'), false); assert.equal(samePass('', ''), false);
   /* reports stay open to everyone, no pass needed */
   assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);
+});
+
+test('reports: both the old and the new app name are accepted (JumblePal rename, v2.1.90)', async () => {
+  const jp = { title: 'Report: Too long', body: 'JumblePal report\n\nWhere: front page' };
+  assert.equal((await worker.fetch(req('/', { body: jp, origin: 'https://jumblepal.com' }), env)).status, 201);
+  assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);
+  assert.equal((await worker.fetch(req('/', { body: { title: 'Report: x', body: 'Someone else report' } }), env)).status, 400);
 });

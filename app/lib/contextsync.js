@@ -18,7 +18,9 @@
    can't split a piece; Bring in takes it back off. Old notes with the code still come in.
 */
 export const TAG = 'STPCTX1:';
-export const HEAD = 'Speak to Prompt · My context';
+export const HEAD = 'JumblePal · My context';
+/* Notes copied before the JumblePal rename (v2.1.90) still start with the old name. */
+const HEADS = [HEAD, 'Speak to Prompt · My context'];
 export const END = '~ end of My context ~';
 const SPECIAL = /^\\*(##|~ end of My context ~)/;   /* text lines that get a backslash in front so they can't split a piece */
 const MAX_PIECES = 50, MAX_TITLE = 60, MAX_TEXT = 6000;
@@ -38,8 +40,8 @@ const clean = (list) => list
 export function pack(list, date = new Date()) {
   const pieces = clean(list);
   const day = (date.getMonth() + 1) + '/' + date.getDate();
-  const head = 'Speak to Prompt · My context · ' + pieces.length + ' piece' + (pieces.length === 1 ? '' : 's') + ' · ' + day;
-  const how = 'On another device: copy this whole note, open Speak to Prompt, My context, and tap Bring in. Edit a piece here and Bring in picks up the change.';
+  const head = HEAD + ' · ' + pieces.length + ' piece' + (pieces.length === 1 ? '' : 's') + ' · ' + day;
+  const how = 'On another device: copy this whole note, open JumblePal, My context, and tap Bring in. Edit a piece here and Bring in picks up the change.';
   const esc = (t) => t.split('\n').map((l) => (SPECIAL.test(l) ? '\\' + l : l)).join('\n');
   const body = pieces.map((c) => '## ' + (c.title || 'Untitled').replace(/\n/g, ' ') + '\n' + esc(c.text.trim())).join('\n\n');
   return head + '\n' + how + '\n\n' + body + '\n\n' + END;
@@ -48,7 +50,7 @@ export function pack(list, date = new Date()) {
 /* Reads the readable note: from the header line to the end line, one piece per ## title. */
 function readNote(text) {
   const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n');
-  const h = lines.findIndex((l) => l.trim().startsWith(HEAD));
+  const h = lines.findIndex((l) => HEADS.some((x) => l.trim().startsWith(x)));
   if (h < 0) return null;
   const out = [];
   let cur = null;

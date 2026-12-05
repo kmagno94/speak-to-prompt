@@ -146,14 +146,16 @@ jobs:
 
       - name: Build live
         working-directory: live
-        run: env -u GITHUB_SHA BASE_PATH=/${{ github.event.repository.name }}/ npm run build
+        run: env -u GITHUB_SHA BASE_PATH=./ npm run build
+      # Both lanes build with a relative base (./): staging since v2.1.89, live since 12/04, so the same files work at
+      # the github.io paths today and jumblepal.com (and /staging/) after the switch-over.
       # LIVE_SEMVER tells the staging Test lab which releases.json builds aren't live yet.
       - name: Build staging
         working-directory: stg
         run: |
           LIVE_SEMVER=$(node -p "require('../live/package.json').version")
           echo "Test lab plan: builds newer than live v$LIVE_SEMVER"
-          env -u GITHUB_SHA APP_CHANNEL=staging LIVE_SEMVER="$LIVE_SEMVER" BASE_PATH=/${{ github.event.repository.name }}/staging/ npm run build
+          env -u GITHUB_SHA APP_CHANNEL=staging LIVE_SEMVER="$LIVE_SEMVER" BASE_PATH=./ npm run build
       - name: Put both lanes in one site
         run: |
           mkdir -p site/staging

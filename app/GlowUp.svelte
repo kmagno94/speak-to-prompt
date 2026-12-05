@@ -7,7 +7,7 @@
   import { xray } from './lib/xray.svelte.js';
   import { analyze } from './lib/xray.js';
 
-  const APP_URL = 'kmagno94.github.io/speak-to-prompt';
+  const APP_URL = (location.host + location.pathname).replace(/\/$/, '');   /* jumblepal.com after the switch-over */
   const SHORT_WORDS = 45;
 
   let dialog;
@@ -54,7 +54,7 @@
   function drag() { stopSweep(); }
 
   /* ---------- The image card, drawn on a canvas (1080 x 1350, fits a text or a story) ---------- */
-  const C = { bg: '#e9edf2', card: '#ffffff', ink: '#18212c', muted: '#566170', line: '#d3dae3', rule: '#c9d6e6', accent: '#1d5c8c', soft: '#dbe8f3' };
+  const C = { bg: '#f6f3ee', card: '#ffffff', ink: '#18212c', muted: '#5a5f68', line: '#e4ddd2', rule: '#e2d8ca', accent: '#1f4e8c', soft: '#e2eaf5' };   // JumblePal colors (v2.1.92), light
   const DISPLAY = '"Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif';
   const BODY = '"Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif';
 
@@ -141,7 +141,7 @@
 
     // Footer
     ctx.fillStyle = C.line; ctx.fillRect(P, H - P - 64, W - P * 2, 2);
-    ctx.fillStyle = C.ink; ctx.font = '700 30px ' + DISPLAY; ctx.fillText('Speak to Prompt', P, H - P - 40);
+    ctx.fillStyle = C.ink; ctx.font = '700 30px ' + DISPLAY; ctx.fillText('JumblePal', P, H - P - 40);
     ctx.fillStyle = C.muted; ctx.font = '26px ' + BODY; ctx.textAlign = 'right'; ctx.fillText(APP_URL, W - P, H - P - 36); ctx.textAlign = 'left';
     return canvas;
   }

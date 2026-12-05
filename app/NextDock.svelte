@@ -283,6 +283,9 @@
   .bar button.main { flex: 1 1 auto; min-width: 0; padding: 8px 18px; font-size: var(--fs-md); font-family: var(--display); font-weight: 700; line-height: 1.2;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: auto; }
   .bar button.main:disabled { opacity: 0.7; }
+  /* JumblePal colors (v2.1.92): the dock's one next step is the orange spark, dark text on it.
+     The lighter Copy prompt beside Rebuild (.alt) stays city blue. */
+  .bar button.main:not(.alt) { background: var(--spark); border-color: var(--spark); color: var(--spark-ink); }
   /* Every question answered (#1, idea mvu5bffsox6n): Write my prompt wears the Start here white
      halo, so the next tap is obvious. The ring itself never animates; it pops in once (transform
      only), and with Reduce Motion it just appears. */

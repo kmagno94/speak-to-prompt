@@ -37,9 +37,10 @@ const REPO = 'kmagno94/speak-to-prompt';
    subdomain of a site (the bare site itself needs its own line). */
 export const ALLOWED_ORIGINS = [
   'https://kmagno94.github.io',
-  // Later, when the domain goes live (Agent Inbox "Clean URLs: jumblepal.com"):
-  // 'https://jumblepal.com',
-  // 'https://*.jumblepal.com',
+  // Phase 3 (v2.1.88): the new domain, added ahead of switch-over day so reports and the
+  // run log keep working the moment the site moves. Exact names only, no wildcard.
+  'https://jumblepal.com',
+  'https://www.jumblepal.com',
 ];
 
 const MAX_REQUEST = 8000;      // bytes, the whole JSON body
@@ -196,7 +197,7 @@ export default {
     }
     const title = clean(data.title, MAX_TITLE);
     const body = clean(data.body, MAX_BODY);
-    if (!title.startsWith('Report:') || !body.startsWith('Speak to Prompt report')) return reply(400, BAD, allowed);
+    if (!title.startsWith('Report:') || !(body.startsWith('Speak to Prompt report') || body.startsWith('JumblePal report'))) return reply(400, BAD, allowed);
 
     if (tooMany(ip, Date.now())) return reply(429, BUSY, allowed);
 

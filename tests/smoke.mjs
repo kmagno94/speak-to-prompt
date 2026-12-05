@@ -34,6 +34,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    suite: in the background on every staging push, and as the gate for a promote and for main.
    Match is on the start of each check's name. */
 const CORE = [
+  'JumblePal rename',
   'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
@@ -42,7 +43,7 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:'
+  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:'
 ];
 const QUICK = process.env.QUICK === '1';
 /* SHARD=2/3: run only every third check, starting with the second, so CI can split the full
@@ -588,7 +589,7 @@ await check('safari mic: dev tools show a Mic log of recognizer events per run w
   expect(!/pancake/i.test(t), 'the log must never hold the words');
   await p.click('#micLogCopy');
   const c = await p.evaluate(() => navigator.clipboard.readText());
-  expect(/^Speak to Prompt mic log/.test(c) && !/pancake/i.test(c), 'Copy gives the log, never the words');
+  expect(/^JumblePal mic log/.test(c) && !/pancake/i.test(c), 'Copy gives the log, never the words');
   expect(await p.evaluate(() => !Object.keys(localStorage).concat(Object.keys(sessionStorage)).some((k) => /mic/i.test(k))), 'the log is memory only');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -2514,8 +2515,16 @@ await check('empty paste (AGT-237): a finished scam or letter starter with nothi
   expect((await box.inputValue('#thoughts')).includes('understanding a confusing letter') && !typed.errors.length && !box.errors.length, 'Put it in the box still works with nothing pasted');
 });
 
+await check('JumblePal rename (v2.1.90): the heading and tab say JumblePal, and the key lock tip names this site, whatever its address', async () => {
+  const p = await page(); await p.waitForSelector('#thoughts');
+  const r = await p.evaluate(() => ({ h1: document.querySelector('h1')?.textContent.trim(), tab: document.title, lock: [...document.querySelectorAll('details.lock code')].map((c) => c.textContent).join(' ') }));
+  expect(r.h1 === 'JumblePal' && /JumblePal/.test(r.tab), 'name: ' + JSON.stringify(r));
+  expect(r.lock === new URL(BASE).origin + '/*' && !/github\.io/.test(r.lock), 'key lock tip: ' + r.lock);
+  expect(!p.errors.length, 'no page errors: ' + p.errors.join('; '));
+});
+
 await check('home screen app (AGT-7): Android and computers get a manifest Chrome can read, with this channel\'s name and icons; iPhones get the icon and name only; the Android app never says to open Safari', async () => {
-  const stg = process.env.APP_CHANNEL === 'staging', name = stg ? 'STP Staging' : 'Speak to Prompt', pre = stg ? 'staging' : 'live';
+  const stg = process.env.APP_CHANNEL === 'staging', name = stg ? 'JP Staging' : 'JumblePal', pre = stg ? 'staging' : 'live';
   const android = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
   const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
   const head = (p) => p.evaluate(() => ({ manifest: document.querySelector('link[rel=manifest]')?.href || '', apple: document.querySelector('link[rel=apple-touch-icon]')?.href || '', fav: document.querySelector('link[rel=icon]')?.href || '', title: document.querySelector('meta[name=apple-mobile-web-app-title]')?.content, colors: document.querySelectorAll('meta[name=theme-color]').length }));
@@ -2925,7 +2934,7 @@ await check('starter: Improve this app writes a starting point with the app back
   await p.fill('#starterOwn', 'let me save favorite ideas'); await p.press('#starterOwn', 'Enter');
   await p.waitForSelector('#starterUse'); await p.click('#starterUse');
   const box = await p.inputValue('#thoughts');
-  expect(/improving my Speak to Prompt web app/.test(box) && /Svelte 5 \+ Vite/.test(box) && /tests\/smoke\.mjs/.test(box)
+  expect(/improving my JumblePal web app/.test(box) && /Svelte 5 \+ Vite/.test(box) && /tests\/smoke\.mjs/.test(box)
     && /Change: Add a feature\./.test(box) && /Part of the app: Idea strip\./.test(box) && /Also: let me save favorite ideas\./.test(box)
     && /What I want back:/.test(box.split('\n').pop()), 'app starting text wrong: ' + box);
 });
@@ -3207,6 +3216,59 @@ await check('front page report: its own link and choices, page facts only, sent 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('relay backup: no answer from api.jumblepal.com goes to the old address; a real reply never does (v2.1.91)', async () => {
+  const p = await page();
+  const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
+  const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  expect(/connect-src [^;]*https:\/\/relay\.test[^;]*https:\/\/relay-backup\.test/.test(csp), 'CSP should allow both relay addresses: ' + csp);
+  let mainMode = 'down'; const mainHits = [], backupHits = [];
+  await p.route('https://relay.test/report', async r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    mainHits.push(1);
+    return mainMode === 'down' ? r.abort('failed') : r.fulfill({ status: 500, headers: h, body: JSON.stringify({ ok: false }) });
+  });
+  await p.route('https://relay-backup.test/report', async r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    backupHits.push(JSON.parse(r.request().postData()));
+    return r.fulfill({ status: 201, headers: h, body: JSON.stringify({ ok: true, number: 9 }) });
+  });
+  await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
+  await p.click('#frontReportBtn');
+  await p.click('#frontReportBox .chips button >> text=A button did nothing');
+  await p.click('#frontReportSend');
+  await p.waitForFunction(() => /report #9/.test(document.getElementById('frontReportStatus').textContent));
+  expect(mainHits.length === 1 && backupHits.length === 1 && backupHits[0].title === 'Report: front page, A button did nothing', 'no answer should retry once on the backup: main ' + mainHits.length + ', backup ' + backupHits.length);
+  // The main address answers with an error: no second try, so a report is never filed twice
+  mainMode = 'error';
+  await p.click('#frontReportBox .chips button >> text=A button did nothing');
+  await p.click('#frontReportSend');
+  await p.waitForFunction(() => /share sheet instead/.test(document.getElementById('frontReportStatus').textContent));
+  expect(mainHits.length === 2 && backupHits.length === 1, 'a real reply should never go to the backup: backup ' + backupHits.length);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('JumblePal colors: warm ground, city blue name, orange main buttons, cream pill; night blue and cream links in dark (v2.1.92)', async () => {
+  const p = await page();
+  const look = () => p.evaluate(() => {
+    const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'missing'; };
+    const v = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase();
+    return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
+      dock: cs('#dockBuild', 'backgroundColor'), link: cs('#firstTime', 'color'), spark: v('--spark'), soft: v('--spark-soft'), sparkText: v('--spark-text'), warn: v('--warn-soft') };
+  });
+  const light = await look();
+  expect(light.bg === 'rgb(246, 243, 238)' && light.h1 === 'rgb(31, 78, 140)' && light.link === 'rgb(31, 78, 140)', 'light ground and name wrong: ' + JSON.stringify(light));
+  expect(light.build === 'rgb(227, 146, 75)' && light.buildInk === 'rgb(30, 19, 8)' && light.dock === 'rgb(227, 146, 75)', 'main buttons should be orange with dark text: ' + JSON.stringify(light));
+  expect(light.soft === '#faeddf' && light.sparkText === '#9a4a14' && light.warn === '#fff3c4', 'pill and warning tokens wrong: ' + JSON.stringify(light));
+  const pill = await p.$('.verpill[data-state="latest"]');
+  if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(250, 237, 223)', 'Latest pill should be cream');
+  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  const dark = await look();
+  expect(dark.bg === 'rgb(15, 23, 36)' && dark.h1 === 'rgb(250, 237, 223)' && dark.build === 'rgb(240, 163, 94)' && dark.warn === '#3a3210' && dark.link === 'rgb(250, 237, 223)', 'dark colors wrong: ' + JSON.stringify(dark));
+  const head = await p.evaluate(() => [...document.querySelectorAll('meta[name=theme-color]')].map(m => m.content).join(' '));
+  expect(head === '#f6f3ee #0f1724', 'theme-color should follow the new grounds: ' + head);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('shortcut banner: Paste for Improve this app wraps the transcript (dev tools only)', async () => {
   const p = await page();
   await p.goto(BASE + '#paste'); await p.waitForSelector('#pasteWrap.banner');
@@ -3217,7 +3279,7 @@ await check('shortcut banner: Paste for Improve this app wraps the transcript (d
   await p.click('#pasteImprove');
   await p.waitForFunction(() => document.getElementById('thoughts').value.length > 0);
   const box = await p.inputValue('#thoughts');
-  expect(/^I need help with improving my Speak to Prompt web app\./.test(box) && /Svelte 5 \+ Vite/.test(box) && /My idea, in my own words:\nadd a dark mode toggle to the idea strip/.test(box) && /What I want back:/.test(box.split('\n').pop()), 'wrapped text wrong: ' + box);
+  expect(/^I need help with improving my JumblePal web app\./.test(box) && /Svelte 5 \+ Vite/.test(box) && /My idea, in my own words:\nadd a dark mode toggle to the idea strip/.test(box) && /What I want back:/.test(box.split('\n').pop()), 'wrapped text wrong: ' + box);
   expect(!(await p.$('#pasteWrap.banner')) && await p.isVisible('#bannerPaste'), 'banner should shrink back to the small Paste button after pasting');
   // Safari freezes its iOS version at 18, so the report says 18 or later
   const q = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1' });
@@ -3571,7 +3633,7 @@ await check('memory (Tailored to you): opt-in, only picked facts go in, nothing 
   await p.waitForSelector('#memoryPanel');
   await p.click('#memoryExport'); await p.waitForFunction(() => window.__md);
   const md = await p.evaluate(() => window.__md);
-  expect(md.name === 'memory.md' && /^# Speak to Prompt memory/.test(md.text) && /- I work at a coffee shop/.test(md.text), 'export should be a memory.md file: ' + md.text);
+  expect(md.name === 'memory.md' && /^# JumblePal memory/.test(md.text) && /- I work at a coffee shop/.test(md.text), 'export should be a memory.md file: ' + md.text);
   await p.setInputFiles('#memoryImport', { name: 'memory.md', mimeType: 'text/markdown', buffer: Buffer.from('# Speak to Prompt memory\n\n- I use an iPhone 16 on iOS 27\n- My Mac is a MacBook Air M4\n') });
   await p.waitForFunction(() => /Added 1 fact/.test((document.getElementById('memoryStatus') || {}).textContent || ''));
   // Forget everything, then off: back to "Nothing is saved" and no memory in the intake
@@ -4884,7 +4946,7 @@ await check('my context sync (v2.1.28): Send to Notes packs every piece into one
   await p.click('#contextSend');
   await p.waitForSelector('#contextSyncMsg');
   const note = await p.evaluate(() => navigator.clipboard.readText());
-  expect(/^Speak to Prompt · My context · 2 pieces/.test(note) && /## Corner bakery orders/.test(note) && /## Weekend soccer team/.test(note) && /\n~ end of My context ~$/.test(note) && !/STPCTX1/.test(note), 'the note is plain words ending with the end line, no code:\n' + note);
+  expect(/^JumblePal · My context · 2 pieces/.test(note) && /## Corner bakery orders/.test(note) && /## Weekend soccer team/.test(note) && /\n~ end of My context ~$/.test(note) && !/STPCTX1/.test(note), 'the note is plain words ending with the end line, no code:\n' + note);
   expect(/Copied/.test(await p.textContent('#contextSyncMsg')), 'no share sheet: it copies and says so');
   expect(!/\u2014/.test(note), 'no em dashes in the note');
   // Another device: an empty My context, the note on the clipboard
@@ -5404,7 +5466,7 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
   await c.click('#ideaCopyShare');
   await c.waitForSelector('#ideaShareMsg:has-text("Copied 2 ideas")');
   const note = await c.evaluate(() => navigator.clipboard.readText());
-  expect(/^Speak to Prompt · Shared ideas · from Maria · 2 ideas · /.test(note) && /how long it is/.test(note) && /first time on my iPad/.test(note) && /\n~ end of shared ideas ~$/.test(note), 'the message has her name, both ideas, and the end line:\n' + note);
+  expect(/^JumblePal · Shared ideas · from Maria · 2 ideas · /.test(note) && /how long it is/.test(note) && /first time on my iPad/.test(note) && /\n~ end of shared ideas ~$/.test(note), 'the message has her name, both ideas, and the end line:\n' + note);
   expect(!/SECRET-THOUGHTS|landlord/.test(note) && !/—/.test(note), 'never the prompt box, no em dashes');
   expect(await c.evaluate(() => localStorage.getItem('stp-ideas-name')) === 'Maria', 'her name is remembered on her phone');
   expect(!sent.length, 'Copy my ideas sends nothing: ' + sent.join(', '));
@@ -5962,7 +6024,7 @@ await check('ideas tab Copy my ideas (v2.1.49): always answers a tap, says why w
   await k.click('#ideaCopyShare');
   await k.waitForSelector('#ideaShareMsg:has-text("Copied 1 idea")');
   const mine = await k.evaluate(() => navigator.clipboard.readText());
-  expect(/^Speak to Prompt · Shared ideas · from Kev · 1 idea · /.test(mine) && /looked dead/.test(mine) && !/shorter version/.test(mine) && /~ end of shared ideas ~$/.test(mine), 'only your own idea, with your name and the end line:\n' + mine);
+  expect(/^JumblePal · Shared ideas · from Kev · 1 idea · /.test(mine) && /looked dead/.test(mine) && !/shorter version/.test(mine) && /~ end of shared ideas ~$/.test(mine), 'only your own idea, with your name and the end line:\n' + mine);
   // A browser that won't copy: the message shows selected in a box to copy by hand
   await k.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('NotAllowedError')); document.execCommand = () => false; });
   await k.click('#ideaCopyShare');
@@ -6028,7 +6090,7 @@ await check('ideas tab Copy my ideas (v2.1.50): dropping an idea or typing your 
   await k.click('#ideaCopyShare');
   await k.waitForSelector('#ideaShareMsg:has-text("Copied 1 idea")');
   const mine = await k.evaluate(() => navigator.clipboard.readText());
-  expect(/^Speak to Prompt · Shared ideas · from Kev · 1 idea · /.test(mine) && /my own test idea/.test(mine) && !/Sample:/.test(mine) && /~ end of shared ideas ~$/.test(mine), 'only your own idea, with your name and the end line:\n' + mine);
+  expect(/^JumblePal · Shared ideas · from Kev · 1 idea · /.test(mine) && /my own test idea/.test(mine) && !/Sample:/.test(mine) && /~ end of shared ideas ~$/.test(mine), 'only your own idea, with your name and the end line:\n' + mine);
   // A clipboard write that never answers (seen on iPhone Safari): after 1.5 seconds the box to copy by hand shows
   await k.evaluate(() => { navigator.clipboard.writeText = () => new Promise(() => {}); document.execCommand = () => false; });
   await k.click('#ideaCopyShare');

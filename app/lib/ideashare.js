@@ -15,7 +15,9 @@
      ~ end of shared ideas ~
    A typed line that starts with ##, ↳ or the end line gets a \ in front so it can't split an
    idea; Paste takes it back off. Anything after the end line is ignored. */
-export const HEAD = 'Speak to Prompt · Shared ideas';
+export const HEAD = 'JumblePal · Shared ideas';
+/* Notes shared before the JumblePal rename (v2.1.90) still start with the old name. */
+const HEADS = [HEAD, 'Speak to Prompt · Shared ideas'];
 export const END = '~ end of shared ideas ~';
 const TRAIL = '↳ trail: ';
 const SPECIAL = /^\\*(##|↳|~ end of shared ideas ~)/;
@@ -46,7 +48,7 @@ export function packIdeas(list, { from = '', kinds, soons, areaLabel = (k) => k,
    or null when the text isn't a shared ideas note. */
 export function unpackIdeas(text, { kinds, soons }) {
   const lines = String(text || '').replace(/\r\n?/g, '\n').replace(/ /g, ' ').split('\n');
-  const h = lines.findIndex((l) => l.trim().startsWith(HEAD));
+  const h = lines.findIndex((l) => HEADS.some((x) => l.trim().startsWith(x)));
   if (h < 0) return null;
   const fm = lines[h].match(/· from (.+?) · \d+ ideas? ·/);
   const from = fm ? cleanName(fm[1]) : '';

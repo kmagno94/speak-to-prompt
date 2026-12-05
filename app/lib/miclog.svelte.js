@@ -20,7 +20,7 @@ export function micMark(n, what) {
 }
 
 export function micLogText() {
-  return ['Speak to Prompt mic log',
+  return ['JumblePal mic log',
     'Device: ' + (iosVer ? 'iOS ' + iosVer.replace(/_/g, '.') : appleTouch ? 'Apple touch' : 'computer') + (homeScreen ? ', Home Screen app' : ', browser tab') + ', ' + (google ? "Google's" : "Apple's") + ' speech',
     'UA: ' + ua, '', ...micLog.lines].join('\n');
 }

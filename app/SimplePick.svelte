@@ -29,7 +29,7 @@
 <div class="stats" id="simplePick">
   <p class="srchead">🔍 Big and simple mode</p>
   <div class="simprev" aria-hidden="true">
-    <span class="t">Speak to Prompt</span>
+    <span class="t">JumblePal</span>
     <span class="mic">🎙️ Talk it out</span>
     <span class="box"><i></i><i></i><i></i></span>
     <span class="go">Build my prompt</span>

@@ -36,13 +36,13 @@ function versionJson() {
 /* Home screen icon and name (AGT-7): the head tags and manifest.webmanifest for this channel, so
    staging and live install as two different apps. Icons: scripts/make-icons.mjs.
    The manifest's own link is added by app/lib/install.js, which skips iPhones and iPads. */
-const APP_NAME = CHANNEL === 'staging' ? 'STP Staging' : 'Speak to Prompt';
+const APP_NAME = CHANNEL === 'staging' ? 'JP Staging' : 'JumblePal';
 function homeScreenApp() {
   let base = '/';
   const icon = (size) => `icons/${CHANNEL}-${size}.png`;
   const manifest = {
     name: APP_NAME, short_name: APP_NAME, start_url: './', scope: './', display: 'standalone',
-    theme_color: '#e9edf2', background_color: '#e9edf2',
+    theme_color: '#f6f3ee', background_color: '#f6f3ee',
     icons: [
       { src: icon('192'), sizes: '192x192', type: 'image/png' },
       { src: icon('512'), sizes: '512x512', type: 'image/png' },
@@ -59,8 +59,8 @@ function homeScreenApp() {
         tag('link', { rel: 'apple-touch-icon', href: base + icon('apple-180') }),
         tag('meta', { name: 'apple-mobile-web-app-title', content: APP_NAME }),
         /* the page's own background (app.css --bg), light and dark */
-        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#e9edf2' }),
-        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#11161d' })
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f6f3ee' }),
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0f1724' })
       ];
     },
     writeBundle(opts) { writeFileSync(path.join(opts.dir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n'); }
@@ -72,9 +72,9 @@ function homeScreenApp() {
    itself, Google's Gemini API (straight from the phone with the person's own key), and the
    report relay (from .env). Fonts come from Google Fonts. Styles allow inline because Svelte
    sets style attributes. GitHub Pages can't send headers, so frame-ancestors can't be set here. */
-function csp(relay) {
-  let relayOrigin = '';
-  try { relayOrigin = relay ? new URL(relay).origin : ''; } catch (e) { relayOrigin = ''; }
+function csp(...relays) {
+  const origin = (r) => { try { return r ? new URL(r).origin : ''; } catch (e) { return ''; } };
+  const relayOrigin = [...new Set(relays.map(origin).filter(Boolean))].join(' ');
   const rules = [
     "default-src 'self'",
     "script-src 'self'",
@@ -138,11 +138,15 @@ function rootJson() {
 
 // The app's source lives in app/. GitHub Pages serves it at /speak-to-prompt/,
 // so the deploy workflow passes that in BASE_PATH; locally it stays "/".
+// Staging passes "./" (v2.1.89): every file is found next to the page, so the build works at
+// any address and needs no rebuild when the site moves to jumblepal.com (Phase 3).
+const viteEnv = loadEnv('production', here, 'VITE_');   // .env, with real environment variables on top
+
 export default defineConfig({
   root: path.join(here, 'app'),
   envDir: here,
   base: process.env.BASE_PATH || '/',
-  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(loadEnv('production', here, 'VITE_').VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '')],
+  plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), csp(viteEnv.VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '', viteEnv.VITE_REPORT_RELAY_BACKUP || process.env.VITE_REPORT_RELAY_BACKUP || '')],
   define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __DEV_OK__: JSON.stringify(DEV_OK), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
   build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16' }
 });

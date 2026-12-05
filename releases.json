@@ -2,6 +2,138 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.92",
+      "date": "2026-12-05",
+      "title": "JumblePal colors: city blue and Ko-fi orange",
+      "items": [
+        "City blue (#1F4E8C) leads: the JumblePal name, links, selected answers and focus rings.",
+        "The one main next step (Build my prompt, Write my prompt, Copy prompt in the bottom bar) is Ko-fi orange with dark text.",
+        "The Latest pill is cream with deep orange text, and the page sits on a warm ground instead of cool grey.",
+        "Dark mode moves to a night blue ground, with a cream name, cream text links (like Not sure what to ask? and First time? Start here) and a brighter orange main button.",
+        "Heads up notes move to yellow so they no longer look like the orange button.",
+        "New home screen icon: city blue with an orange spark (staging keeps its S badge)."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in light mode and look at the top of the first screen.",
+          "see": "Warm off-white page, JumblePal in blue, and a cream Latest v2.1.92 pill with orange text."
+        },
+        {
+          "say": "Type a thought and look at the bottom bar.",
+          "see": "Build my prompt is orange with dark text. Talk it out and Paste have blue outlines."
+        },
+        {
+          "say": "Answer the questions until Write my prompt shows in the card and the bottom bar.",
+          "see": "Both are orange. Yes and No answers still pick in blue."
+        },
+        {
+          "say": "Switch the phone to dark mode and reload.",
+          "see": "Night blue page, JumblePal in cream, the main button a brighter orange, text easy to read everywhere."
+        },
+        {
+          "say": "Add staging to your home screen again (remove the old one first).",
+          "see": "The icon is city blue with an orange spark and the S badge."
+        }
+      ]
+    },
+    {
+      "version": "2.1.91",
+      "date": "2026-12-05",
+      "title": "Reports and the run log go to api.jumblepal.com",
+      "items": [
+        "Send report and the run log now go to the app's own address, api.jumblepal.com, instead of the Cloudflare test address.",
+        "If api.jumblepal.com doesn't answer at all, the app tries the old address once, so reports still get through while the move is in progress.",
+        "When the bug list answers with an error, the app doesn't try again, so the same report is never filed twice.",
+        "Nothing looks different. Live keeps sending to the old address until the next promote."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.91."
+        },
+        {
+          "say": "Tap Something went wrong? on the first screen, pick A button did nothing, and tap Send report.",
+          "see": "It says Sent! It's report #... and a new report issue appears on GitHub."
+        },
+        {
+          "say": "Turn on Show run stats (run log pass already saved), build one prompt, then copy it.",
+          "see": "Within a minute a new entry shows up in the Run log issue (#2) with app 2.1.91."
+        }
+      ]
+    },
+    {
+      "version": "2.1.90",
+      "date": "2026-12-04",
+      "title": "Speak to Prompt is now JumblePal",
+      "items": [
+        "The app is called JumblePal now: the heading, the browser tab, the home screen name, the Glow up card, and the notes you copy out (My context, Shared ideas, memory, mic log).",
+        "Notes copied before the rename, with the old name at the top, still bring back in fine.",
+        "The tip for locking your Gemini key to this site now shows this site's own address, so it stays right after the move to jumblepal.com.",
+        "Your Voice Memos shortcut keeps its name, Speak to Prompt, so nothing on your phone needs changing.",
+        "Behind the scenes, live now finds its files next to the page too, ready for the new address."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.",
+          "see": "The heading says JumblePal, the pill says Latest v2.1.90, and the browser tab says JumblePal."
+        },
+        {
+          "say": "Tap your Gemini key area, then Optional: lock your key to this site.",
+          "see": "It says to add https://kmagno94.github.io/* for now. After the move it will show https://jumblepal.com/*."
+        },
+        {
+          "say": "Open My context and copy it out.",
+          "see": "The note starts JumblePal \u00b7 My context. Bring in still takes an older note that starts Speak to Prompt."
+        },
+        {
+          "say": "Send a test report from Something went wrong?",
+          "see": "It sends as before and a new report issue appears."
+        }
+      ]
+    },
+    {
+      "version": "2.1.89",
+      "date": "2026-12-04",
+      "title": "Staging works at any web address",
+      "items": [
+        "Behind the scenes only: staging now finds its files next to the page instead of at a fixed path, so the same build will work on jumblepal.com after the switch-over with no rebuild.",
+        "Nothing looks different. Live keeps its fixed path until the next promote."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.89 in green and the page looks the same as before, icons and fonts included."
+        },
+        {
+          "say": "Open the Test lab link at the end of the build note.",
+          "see": "The Test lab opens and lists the v2.1.88 and v2.1.89 checks."
+        },
+        {
+          "say": "Do one normal run on staging.",
+          "see": "It works as before, and a new comment lands on run log issue #2."
+        }
+      ]
+    },
+    {
+      "version": "2.1.88",
+      "date": "2026-12-04",
+      "title": "Report relay ready for jumblepal.com",
+      "items": [
+        "Behind the scenes only: the report relay will accept reports and run stats from jumblepal.com and www.jumblepal.com once the site moves there. Nothing in the app looks or works differently.",
+        "This only reaches the live relay when staging is promoted, and the domain itself is not switched on yet."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.88 in green."
+        },
+        {
+          "say": "With Show run stats on, do one run on staging.",
+          "see": "A new comment for app version 2.1.88's build lands on run log issue #2 within a minute."
+        }
+      ]
+    },
+    {
       "version": "2.1.87",
       "date": "2026-12-04",
       "title": "The Latest pill shows the version number",
