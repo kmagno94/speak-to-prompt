@@ -218,6 +218,8 @@ button.copybig.copied { background: var(--ok); border-color: var(--ok); color: v
 .paste { font-size: 15px; color: var(--muted); }
 .paste a { color: var(--brand); font-weight: 700; margin-right: 12px; }
 footer { font-size: 13px; color: var(--muted); }
+/* Tip jar link (AGT-18): a full 44px tap target inside the small footer text. */
+.tiplink { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 700; }
 #testLog .runs { font-family: var(--mono); font-size: 12px; line-height: 1.5; margin: 0; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; }
 .stats { display: flex; flex-direction: column; gap: 4px; }
 .gradersrc { gap: 8px; padding: 10px 12px; border: 1.5px dashed var(--line); border-radius: 14px; }

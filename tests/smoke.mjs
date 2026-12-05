@@ -3225,6 +3225,22 @@ await check('front page report: its own link and choices, page facts only, sent 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('tip jar: one quiet footer line with a plain Ko-fi link (new tab, noopener, 44px), on the privacy card too, never in Big and simple mode (v2.1.98)', async () => {
+  const p = await page();
+  const a = await p.$('#tipLink');
+  expect(a, 'the footer should have the tip link when VITE_TIP_URL is set');
+  expect((await a.getAttribute('href')) === 'https://tip.test/jumblepal' && (await a.getAttribute('target')) === '_blank' && /noopener/.test(await a.getAttribute('rel')), 'plain link, new tab, noopener');
+  expect(/Made by one coffee roaster\. ☕ Keep the pal caffeinated/.test(await p.textContent('#tipLine')), 'footer wording: ' + await p.textContent('#tipLine'));
+  expect((await a.boundingBox()).height >= 44, 'the tip link is a 44px tap target');
+  expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no widget or third-party script');
+  await p.click('#privacyFooter'); await p.waitForSelector('#privacyCard[open]');
+  expect(await p.isVisible('#privacyTip'), 'the privacy card ends with the same line');
+  await p.click('#privacyDone');
+  const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
+  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && !(await s.$('#tipLine')), 'Big and simple mode keeps the screen bare: no tip line');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('one relay address: no answer goes to the share sheet, never a second address (v2.1.95)', async () => {
   const p = await page();
   const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };

@@ -2,6 +2,21 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.98",
+      "date": "2026-12-05",
+      "title": "Tip jar link, ready but switched off",
+      "items": [
+        "A quiet tip line is ready: \"Made by one coffee roaster. ☕ Keep the pal caffeinated\", at the bottom of the page and at the end of the privacy card. It's a plain link to Ko-fi with no widget and nothing tracking you, and it never shows in Big and simple mode.",
+        "It's switched off for now, so nothing looks different yet. It turns on with a one-line change once the Stripe public phone and address are cleaned up."
+      ],
+      "checks": [
+        {
+          "say": "Open jumblepal.com/staging/ and scroll to the very bottom.",
+          "see": "No tip line yet (switched off on purpose)."
+        }
+      ]
+    },
+    {
       "version": "2.1.97",
       "date": "2026-12-05",
       "title": "Notes shortcuts switch hidden from visitors",

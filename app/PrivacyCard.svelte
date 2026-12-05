@@ -10,6 +10,7 @@
        back on live (v2.1.95 had hidden it while it was staging only).
      Nothing is saved or sent by opening it. */
   import { onMount } from 'svelte';
+  import { TIP_URL, TIP_LEAD, TIP_TEXT } from './lib/tip.js';
 
   let dialog;
   export function open() { if (dialog && !dialog.open) dialog.showModal(); }
@@ -31,6 +32,7 @@
       <button type="button" class="x" id="privacyClose" onclick={close} aria-label="Close">✕</button>
     </div>
     <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is put together right in your browser. If you add your own free Gemini key, your words go straight from your browser to Google to build your prompt, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. If you turn on Tailored to you, what it remembers stays in this browser, and you can forget it anytime. If you send a report, it goes on our public bug list, so leave out private details. We may count anonymous usage, like how many prompts get built. We never see or save your words.</p>
+    {#if TIP_URL}<p class="tip" id="privacyTip">{TIP_LEAD} <a class="tiplink" href={TIP_URL} target="_blank" rel="noopener">{TIP_TEXT}</a></p>{/if}
     <button type="button" class="primary" id="privacyDone" onclick={close}>Got it</button>
   </div>
 </dialog>
@@ -45,6 +47,7 @@
   .x { min-height: var(--tap); min-width: var(--tap); padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); font-size: 16px; flex: none; }
   .x:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   #privacyDone { min-height: var(--tap); }
+  .tip { font-size: 15px; color: var(--muted); }
   :global(html.simple) p { font-size: 20px; }
   @media (prefers-reduced-motion: no-preference) {
     .privacy[open] { animation: rise 0.22s ease-out; }
