@@ -1,6 +1,32 @@
 {
-  "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
+  "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
+    {
+      "version": "2.1.95",
+      "date": "2026-12-05",
+      "title": "Reports use only api.jumblepal.com",
+      "items": [
+        "Send report now goes only to api.jumblepal.com. The old workers.dev backup is gone, since live reports already arrive through the new address. If it can't be reached, the report goes through your share sheet like before.",
+        "Behind the scenes, the report Worker's old workers.dev address and its preview links turn off at the next promote, and the page's security rules no longer allow them.",
+        "The privacy card on the live site no longer mentions Tailored to you, which only exists on staging. Staging still explains it.",
+        "The README now says the release limit is 20 builds, matching the app.",
+        "Nothing else looks different."
+      ],
+      "checks": [
+        {
+          "say": "Open jumblepal.com/staging/ and look at the pill at the top right.",
+          "see": "It says Latest v2.1.95."
+        },
+        {
+          "say": "Tap Something went wrong? on the front page, pick a chip, and tap Send report.",
+          "see": "It says Sent, with a report number. The new issue on GitHub ends with via api.jumblepal.com."
+        },
+        {
+          "say": "Tap 🛡️ Your privacy on staging and read the card.",
+          "see": "It still has the Tailored to you sentence (staging only). On live, after the promote, that sentence is gone."
+        }
+      ]
+    },
     {
       "version": "2.1.94",
       "date": "2026-12-05",

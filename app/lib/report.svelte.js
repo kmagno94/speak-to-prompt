@@ -31,19 +31,10 @@ const REPO_ISSUES = 'https://github.com/kmagno94/speak-to-prompt/issues/new';
 /* The report relay (worker/report-relay.js on Cloudflare). Set in .env at the repo
    root; empty means reports go out through the share sheet instead. */
 export const RELAY = import.meta.env.VITE_REPORT_RELAY || '';
-/* The old address (v2.1.91): api.jumblepal.com is the relay now, and the workers.dev
-   address stays on as a backup until the custom domain switch is done. Only tried when
-   the main address can't be reached at all (no answer), never after a real reply, so a
-   report is never filed twice on purpose. */
-export const RELAY_BACKUP = import.meta.env.VITE_REPORT_RELAY_BACKUP || '';
-
-/* POST to the relay at path ('' for a report, '/run' for the run log), backup on no answer. */
+/* POST to the relay at path ('' for a report, '/run' for the run log). One address only
+   (v2.1.95): the old workers.dev backup is gone, so no answer falls back to the share sheet. */
 export function relayPost(path, init) {
-  const at = (base) => base.replace(/\/+$/, '') + path;
-  return fetch(at(RELAY), init).catch((e) => {
-    if (!RELAY_BACKUP || RELAY_BACKUP === RELAY) throw e;
-    return fetch(at(RELAY_BACKUP), init);
-  });
+  return fetch(RELAY.replace(/\/+$/, '') + path, init);
 }
 
 class Report {

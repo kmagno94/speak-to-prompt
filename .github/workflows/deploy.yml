@@ -7,7 +7,7 @@
 # wipes staging. A failing test in either lane stops the deploy.
 #
 # Releases: work goes to staging. Each staging build adds an entry to releases.json and bumps
-# package.json to match; the release check stops the deploy if staging gets more than 5 builds
+# package.json to match; the release check stops the deploy if staging gets more than 20 builds
 # ahead of live. Promote = a pull request from staging into main, merged;
 # the main deploy then tags main with the version by itself (like v2.0.1, the tag job). Roll back = Actions > Test and deploy >
 # Run workflow, type a tag in "live_tag" (like v2.0.0). That pins live to the tag (a
@@ -127,7 +127,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium || npx playwright install chromium
           env -u GITHUB_SHA npm test
-      # Release loop: releases.json matches package.json and staging is at most 5 builds
+      # Release loop: releases.json matches package.json and staging is at most 20 builds
       # ahead of live (main's package.json). Skipped on a manual run, so a roll back is never blocked.
       - name: Staging lane, release check
         if: github.event_name != 'workflow_dispatch'

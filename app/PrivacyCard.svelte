@@ -6,6 +6,8 @@
        run log (labels only, security pass v2.1.83).
      - Usage counting (Agent Inbox "Privacy-first usage stats") isn't built yet, so it says
        "may count", never "no tracking". Update this card before that ships.
+     - Tailored to you (memory) is staging only, so its line shows only where dev tools can
+       exist (__DEV_OK__); the live build leaves it out (v2.1.95).
      Nothing is saved or sent by opening it. */
   import { onMount } from 'svelte';
 
@@ -28,7 +30,7 @@
       <h2 id="privacyTitle">Your words, your browser</h2>
       <button type="button" class="x" id="privacyClose" onclick={close} aria-label="Close">✕</button>
     </div>
-    <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is put together right in your browser. If you add your own free Gemini key, your words go straight from your browser to Google to build your prompt, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. If you turn on Tailored to you, what it remembers stays in this browser, and you can forget it anytime. If you send a report, it goes on our public bug list, so leave out private details. We may count anonymous usage, like how many prompts get built. We never see or save your words.</p>
+    <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is put together right in your browser. If you add your own free Gemini key, your words go straight from your browser to Google to build your prompt, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft.{#if __DEV_OK__} If you turn on Tailored to you, what it remembers stays in this browser, and you can forget it anytime.{/if} If you send a report, it goes on our public bug list, so leave out private details. We may count anonymous usage, like how many prompts get built. We never see or save your words.</p>
     <button type="button" class="primary" id="privacyDone" onclick={close}>Got it</button>
   </div>
 </dialog>
