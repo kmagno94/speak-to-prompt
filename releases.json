@@ -2,6 +2,37 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.92",
+      "date": "2026-12-05",
+      "title": "JumblePal colors: city blue and Ko-fi orange",
+      "items": [
+        "City blue (#1F4E8C) leads: the JumblePal name, links, selected answers and focus rings.",
+        "The one main next step (Build my prompt, Write my prompt, Copy prompt in the bottom bar) is Ko-fi orange with dark text.",
+        "The Latest pill is cream with deep orange text, and the page sits on a warm ground instead of cool grey.",
+        "Dark mode moves to a night blue ground, with a cream name and links and a brighter orange main button.",
+        "Heads up notes move to yellow so they no longer look like the orange button.",
+        "Home screen icons are not changed in this build."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in light mode and look at the top of the first screen.",
+          "see": "Warm off-white page, JumblePal in blue, and a cream Latest v2.1.92 pill with orange text."
+        },
+        {
+          "say": "Type a thought and look at the bottom bar.",
+          "see": "Build my prompt is orange with dark text. Talk it out and Paste have blue outlines."
+        },
+        {
+          "say": "Answer the questions until Write my prompt shows in the card and the bottom bar.",
+          "see": "Both are orange. Yes and No answers still pick in blue."
+        },
+        {
+          "say": "Switch the phone to dark mode and reload.",
+          "see": "Night blue page, JumblePal in cream, the main button a brighter orange, text easy to read everywhere."
+        }
+      ]
+    },
+    {
       "version": "2.1.91",
       "date": "2026-12-05",
       "title": "Reports and the run log go to api.jumblepal.com",

@@ -54,7 +54,7 @@
   function drag() { stopSweep(); }
 
   /* ---------- The image card, drawn on a canvas (1080 x 1350, fits a text or a story) ---------- */
-  const C = { bg: '#e9edf2', card: '#ffffff', ink: '#18212c', muted: '#566170', line: '#d3dae3', rule: '#c9d6e6', accent: '#1d5c8c', soft: '#dbe8f3' };
+  const C = { bg: '#f6f3ee', card: '#ffffff', ink: '#18212c', muted: '#5a5f68', line: '#e4ddd2', rule: '#e2d8ca', accent: '#1f4e8c', soft: '#e2eaf5' };   // JumblePal colors (v2.1.92), light
   const DISPLAY = '"Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif';
   const BODY = '"Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif';
 

@@ -42,7 +42,7 @@ function homeScreenApp() {
   const icon = (size) => `icons/${CHANNEL}-${size}.png`;
   const manifest = {
     name: APP_NAME, short_name: APP_NAME, start_url: './', scope: './', display: 'standalone',
-    theme_color: '#e9edf2', background_color: '#e9edf2',
+    theme_color: '#f6f3ee', background_color: '#f6f3ee',
     icons: [
       { src: icon('192'), sizes: '192x192', type: 'image/png' },
       { src: icon('512'), sizes: '512x512', type: 'image/png' },
@@ -59,8 +59,8 @@ function homeScreenApp() {
         tag('link', { rel: 'apple-touch-icon', href: base + icon('apple-180') }),
         tag('meta', { name: 'apple-mobile-web-app-title', content: APP_NAME }),
         /* the page's own background (app.css --bg), light and dark */
-        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#e9edf2' }),
-        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#11161d' })
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f6f3ee' }),
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0f1724' })
       ];
     },
     writeBundle(opts) { writeFileSync(path.join(opts.dir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n'); }

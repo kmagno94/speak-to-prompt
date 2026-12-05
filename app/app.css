@@ -17,17 +17,22 @@
      64px pill), so the page, the floating buttons and the Guide can sit above it. */
   --dock-lift: calc(80px + env(safe-area-inset-bottom, 0px));
   --tap: 44px;
-  --warn: #8a5410; --warn-soft: #fbecd3;
-  --bg: #e9edf2;
-  --bubble: #e9edf2;   /* question bubbles; a shade lighter than the card in dark mode */
+  /* JumblePal colors (v2.1.92): city blue leads, Ko-fi orange is the one spark per screen
+     (the main next-step button and the Latest pill), cream is the in-between, warm ground. */
+  --warn: #6b4e00; --warn-soft: #fff3c4;
+  --bg: #f6f3ee;
+  --bubble: #f6f3ee;   /* question bubbles; a shade lighter than the card in dark mode */
   --surface: #ffffff;
   --ink: #18212c;
-  --muted: #566170;
-  --line: #d3dae3;
-  --rule: #c9d6e6;
-  --accent: #1d5c8c;
+  --muted: #5a5f68;
+  --line: #e4ddd2;
+  --rule: #e2d8ca;
+  --accent: #1f4e8c;
   --accent-ink: #ffffff;
-  --accent-soft: #dbe8f3;
+  --accent-soft: #e2eaf5;
+  --brand: #1f4e8c;          /* the JumblePal name and text links: city blue here, cream in dark */
+  --spark: #e3924b; --spark-ink: #1e1308;           /* Ko-fi orange, dark text on it */
+  --spark-soft: #faeddf; --spark-text: #9a4a14;     /* cream, and deep orange text on cream */
   --halo-fill: #ffffff; --halo-edge: rgba(24,33,44,0.14); --halo-drop: rgba(24,33,44,0.2); --halo-glow: rgba(255,255,255,0.9); --halo-scrim: rgba(24,33,44,0.32);
   --danger: #a3332b;
   --ok: #2f6b3f;
@@ -38,17 +43,17 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #11161d; --surface: #19212b; --bubble: #2e3b4b; --ink: #e6ebf1; --muted: #9aa6b5;
-    --line: #2c3744; --rule: #26384b; --accent: #6fb0e3; --accent-ink: #0d1620;
-    --accent-soft: #1d3247; --danger: #f08a80; --ok: #8fd19e; --record: #f06a6e; color-scheme: dark; --halo-fill: rgba(255,255,255,0.07); --halo-edge: transparent; --halo-drop: rgba(0,0,0,0.45); --halo-glow: rgba(255,255,255,0.16); --halo-scrim: transparent;
-    --warn: #f0bd5c; --warn-soft: #3a2c14;
+    --bg: #0f1724; --surface: #172236; --bubble: #24324a; --ink: #eef2f7; --muted: #a9b4c4;
+    --line: #2a3a55; --rule: #22324b; --accent: #7fb0ec; --accent-ink: #0d1620;
+    --accent-soft: #1f3557; --brand: #faeddf; --spark: #f0a35e; --spark-ink: #1e1308; --spark-soft: #faeddf; --spark-text: #9a4a14; --danger: #f08a80; --ok: #8fd19e; --record: #f06a6e; color-scheme: dark; --halo-fill: rgba(255,255,255,0.07); --halo-edge: transparent; --halo-drop: rgba(0,0,0,0.45); --halo-glow: rgba(255,255,255,0.16); --halo-scrim: transparent;
+    --warn: #f3d77a; --warn-soft: #3a3210;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #11161d; --surface: #19212b; --bubble: #2e3b4b; --ink: #e6ebf1; --muted: #9aa6b5;
-  --line: #2c3744; --rule: #26384b; --accent: #6fb0e3; --accent-ink: #0d1620;
-  --accent-soft: #1d3247; --danger: #f08a80; --ok: #8fd19e; --record: #f06a6e; color-scheme: dark; --halo-fill: rgba(255,255,255,0.07); --halo-edge: transparent; --halo-drop: rgba(0,0,0,0.45); --halo-glow: rgba(255,255,255,0.16); --halo-scrim: transparent;
-  --warn: #f0bd5c; --warn-soft: #3a2c14;
+  --bg: #0f1724; --surface: #172236; --bubble: #24324a; --ink: #eef2f7; --muted: #a9b4c4;
+  --line: #2a3a55; --rule: #22324b; --accent: #7fb0ec; --accent-ink: #0d1620;
+  --accent-soft: #1f3557; --brand: #faeddf; --spark: #f0a35e; --spark-ink: #1e1308; --spark-soft: #faeddf; --spark-text: #9a4a14; --danger: #f08a80; --ok: #8fd19e; --record: #f06a6e; color-scheme: dark; --halo-fill: rgba(255,255,255,0.07); --halo-edge: transparent; --halo-drop: rgba(0,0,0,0.45); --halo-glow: rgba(255,255,255,0.16); --halo-scrim: transparent;
+  --warn: #f3d77a; --warn-soft: #3a3210;
 }
 @media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --dur-reveal: 0ms; --dur-scroll: 0ms; } }
 * { box-sizing: border-box; }
@@ -70,7 +75,7 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .sh-scrim { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: var(--halo-scrim); opacity: 0; transition: opacity 0.4s ease; }
 .sh-scrim.on { opacity: 1; }
 .sh-lift { position: relative; z-index: 41; }
-h1 { font-family: var(--display); font-size: clamp(36px, 10vw, 52px); line-height: 0.98; margin: 0; letter-spacing: -0.025em; text-wrap: balance; }
+h1 { color: var(--brand); font-family: var(--display); font-size: clamp(36px, 10vw, 52px); line-height: 0.98; margin: 0; letter-spacing: -0.025em; text-wrap: balance; }
 /* The one signature: a voice waveform that settles into lines of text. */
 .wave { display: block; width: min(100%, 340px); height: 30px; margin: 2px 0 4px; position: relative; z-index: 1; }   /* stays crisp over the Start here halo */
 .wave .v rect { fill: var(--record); transform-box: fill-box; transform-origin: center; }
@@ -179,13 +184,15 @@ textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px sol
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 button { font: inherit; cursor: pointer; border-radius: var(--r-sm); padding: var(--sp-3) 18px; min-height: var(--tap); border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: transform var(--dur-fast) var(--ease); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 25%, transparent); }
+/* The main next step (Build my prompt, Write my prompt in the questions card) wears the orange spark (v2.1.92). */
+button.primary#build, button.primary#qaGoCard { background: var(--spark); color: var(--spark-ink); border-color: var(--spark); }
 /* Tap feedback: everything you can press gives a little under your finger. */
 button:active:not(:disabled), .btnlink:active, .filelink:active, .openrow a:active, .mode:active { transform: scale(0.97); }
 .btnlink, .filelink, .openrow a, .mode { transition: transform var(--dur-fast) var(--ease); }
 /* Fold rows too (More options, Show me the steps, See exactly what's sent). A touch less give, they're wide. */
 summary { transition: transform var(--dur-fast) var(--ease); }
 summary:active { transform: scale(0.98); }
-button.link { border: none; background: none; padding: 6px 2px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+button.link { border: none; background: none; padding: 6px 2px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 .error { color: var(--danger); font-size: 14px; margin: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-4) 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 0 var(--line), 0 10px 24px -18px rgba(20, 40, 70, 0.35); }
 .card h2 { font-family: var(--display); font-size: var(--fs-xl); letter-spacing: -0.01em; margin: 0; }
@@ -257,7 +264,7 @@ details.benchfold .benchbody { display: flex; flex-direction: column; gap: 10px;
 .verpill { margin-left: auto; margin-block: -4px; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
   border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); }
 .verpill .ic { font-size: 15px; line-height: 1; }
-.verpill[data-state="latest"] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.verpill[data-state="latest"] { color: var(--spark-text); background: var(--spark-soft); border-color: color-mix(in srgb, var(--spark) 45%, transparent); }   /* cream with deep orange (v2.1.92) */
 .verpill[data-state="latest"] .ic { display: none; }
 .verpill[data-state="update"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .verpill[data-state="confirm"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
@@ -277,7 +284,7 @@ details.memo p { margin: 0; font-size: 13px; color: var(--muted); }
 .pastewrap { display: flex; flex-wrap: wrap; gap: 8px; }
 .pastewrap.banner { flex-direction: column; flex-wrap: nowrap; }
 .pastewrap p { margin: 0; font-size: 14px; color: var(--ink); }
-button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--accent); }
+button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-color: var(--accent); }
 .pastewrap:not(.banner) button.pastebtn { min-height: 44px; padding: 9px 14px; border-radius: 999px; font-size: 15px; }
 .pastewrap.banner button.pastebtn { width: 100%; }
 .pastewrap.banner { padding: 14px; border: 2px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
