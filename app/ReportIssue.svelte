@@ -113,6 +113,6 @@
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .what summary { cursor: pointer; font-size: 14px; color: var(--accent); padding: 10px 0; line-height: 24px; }
   .what pre { margin: 8px 0 0; padding: 10px 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.45; border-radius: 10px; background: color-mix(in srgb, var(--line) 35%, transparent); }
-  .ghlink { font-size: 14px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; padding: 8px 2px; }
+  .ghlink { font-size: 14px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; padding: 8px 2px; }
   .ghlink[aria-disabled="true"] { opacity: 0.5; }
 </style>

@@ -9,9 +9,9 @@
         "City blue (#1F4E8C) leads: the JumblePal name, links, selected answers and focus rings.",
         "The one main next step (Build my prompt, Write my prompt, Copy prompt in the bottom bar) is Ko-fi orange with dark text.",
         "The Latest pill is cream with deep orange text, and the page sits on a warm ground instead of cool grey.",
-        "Dark mode moves to a night blue ground, with a cream name and links and a brighter orange main button.",
+        "Dark mode moves to a night blue ground, with a cream name, cream text links (like Not sure what to ask? and First time? Start here) and a brighter orange main button.",
         "Heads up notes move to yellow so they no longer look like the orange button.",
-        "Home screen icons are not changed in this build."
+        "New home screen icon: city blue with an orange spark (staging keeps its S badge)."
       ],
       "checks": [
         {
@@ -29,6 +29,10 @@
         {
           "say": "Switch the phone to dark mode and reload.",
           "see": "Night blue page, JumblePal in cream, the main button a brighter orange, text easy to read everywhere."
+        },
+        {
+          "say": "Add staging to your home screen again (remove the old one first).",
+          "see": "The icon is city blue with an orange spark and the S badge."
         }
       ]
     },

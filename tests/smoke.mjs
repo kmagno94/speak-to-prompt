@@ -3247,23 +3247,23 @@ await check('relay backup: no answer from api.jumblepal.com goes to the old addr
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('JumblePal colors: warm ground, city blue name, orange main buttons, cream pill; night blue in dark (v2.1.92)', async () => {
+await check('JumblePal colors: warm ground, city blue name, orange main buttons, cream pill; night blue and cream links in dark (v2.1.92)', async () => {
   const p = await page();
   const look = () => p.evaluate(() => {
     const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'missing'; };
     const v = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase();
     return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
-      dock: cs('#dockBuild', 'backgroundColor'), spark: v('--spark'), soft: v('--spark-soft'), sparkText: v('--spark-text'), warn: v('--warn-soft') };
+      dock: cs('#dockBuild', 'backgroundColor'), link: cs('#firstTime', 'color'), spark: v('--spark'), soft: v('--spark-soft'), sparkText: v('--spark-text'), warn: v('--warn-soft') };
   });
   const light = await look();
-  expect(light.bg === 'rgb(246, 243, 238)' && light.h1 === 'rgb(31, 78, 140)', 'light ground and name wrong: ' + JSON.stringify(light));
+  expect(light.bg === 'rgb(246, 243, 238)' && light.h1 === 'rgb(31, 78, 140)' && light.link === 'rgb(31, 78, 140)', 'light ground and name wrong: ' + JSON.stringify(light));
   expect(light.build === 'rgb(227, 146, 75)' && light.buildInk === 'rgb(30, 19, 8)' && light.dock === 'rgb(227, 146, 75)', 'main buttons should be orange with dark text: ' + JSON.stringify(light));
   expect(light.soft === '#faeddf' && light.sparkText === '#9a4a14' && light.warn === '#fff3c4', 'pill and warning tokens wrong: ' + JSON.stringify(light));
   const pill = await p.$('.verpill[data-state="latest"]');
   if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(250, 237, 223)', 'Latest pill should be cream');
   await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   const dark = await look();
-  expect(dark.bg === 'rgb(15, 23, 36)' && dark.h1 === 'rgb(250, 237, 223)' && dark.build === 'rgb(240, 163, 94)' && dark.warn === '#3a3210', 'dark colors wrong: ' + JSON.stringify(dark));
+  expect(dark.bg === 'rgb(15, 23, 36)' && dark.h1 === 'rgb(250, 237, 223)' && dark.build === 'rgb(240, 163, 94)' && dark.warn === '#3a3210' && dark.link === 'rgb(250, 237, 223)', 'dark colors wrong: ' + JSON.stringify(dark));
   const head = await p.evaluate(() => [...document.querySelectorAll('meta[name=theme-color]')].map(m => m.content).join(' '));
   expect(head === '#f6f3ee #0f1724', 'theme-color should follow the new grounds: ' + head);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));

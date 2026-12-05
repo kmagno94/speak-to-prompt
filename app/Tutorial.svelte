@@ -186,7 +186,7 @@
   .chips i, .ais i { padding: 5px 12px; border-radius: 999px; border: 1.5px solid var(--line); }
   .chips i.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .ais i { color: var(--accent); font-weight: 700; }
-  .inline { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
+  .inline { min-height: 0; padding: 0; border: 0; background: none; color: var(--brand); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
   .inline { position: relative; }
   .inline::after { content: ''; position: absolute; inset: -12px -4px; }   /* a 44px tap area, same look */
 

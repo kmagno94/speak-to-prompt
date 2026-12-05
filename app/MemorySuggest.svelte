@@ -38,5 +38,5 @@
   .add, .done { min-height: 0; padding: 7px 12px; border-radius: 999px; font-size: 14px; text-align: left; }
   .add { background: var(--surface); border: 1.5px solid var(--line); color: var(--ink); }
   .done { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-  .later { justify-self: start; min-height: 0; padding: 4px 2px; border: 0; background: none; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+  .later { justify-self: start; min-height: 0; padding: 4px 2px; border: 0; background: none; color: var(--brand); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
 </style>

@@ -273,7 +273,7 @@ Voice Memos transcripts are made on the phone and need iOS 18 or later on an iPh
   | `app/lib/prompts.js` | What gets sent to Gemini, and the no-key quick version |
   | `app/lib/numcheck.js` | The number check: made-up or missing numbers, weekdays that don't match their dates or a made-up "today is" weekday, and the grade dock (shared by the page and the grader bench) |
   | `app/lib/ideas.js` | The idea strip's ideas |
-  | `app/app.css` | Styles and color tokens (light and dark). JumblePal colors (v2.1.92): city blue `--accent` leads, Ko-fi orange `--spark` on the main next-step button only (dark text), cream `--spark-soft` for the Latest pill, `--brand` for the name and links (cream in dark), warm ground in light, night blue in dark |
+  | `app/app.css` | Styles and color tokens (light and dark). JumblePal colors (v2.1.92): city blue `--accent` leads, Ko-fi orange `--spark` on the main next-step button only (dark text), cream `--spark-soft` for the Latest pill, `--brand` for the name and every underlined text link (cream in dark), warm ground in light, night blue in dark. Icon: city blue with the orange spark (scripts/icon.svg) |
   | `ideas-done.json` | Idea ids closed by fix commits (no idea text); the Ideas tab marks them fixed, copied into the build |
   | `releases.json`, `app/lib/releases.js`, `scripts/check-release.mjs` | Every staging build with its checks, the N/5 release limit, and the deploy's release check |
   | `usage.json` | Daily Gemini usage from AI Studio screenshots, copied into the build |

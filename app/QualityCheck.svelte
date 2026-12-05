@@ -82,7 +82,7 @@
   .lab, .tip, .score b { color: var(--ink); }
   /* Rework builds right away (#2); Edit first is the lighter way to change it before it builds. */
   .rwrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-  .rwedit { min-height: var(--tap); padding: var(--sp-2) var(--sp-3); border: 0; background: transparent; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .rwedit { min-height: var(--tap); padding: var(--sp-2) var(--sp-3); border: 0; background: transparent; color: var(--brand); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
   .askbtn { justify-self: start; min-height: var(--tap); font-weight: 800; border-radius: var(--r-pill); padding: var(--sp-2) var(--sp-4); background: var(--accent); color: var(--accent-ink); border: 0; }
   .askhint { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
   .rwbtn { justify-self: start; min-height: var(--tap); font-weight: 700; border-radius: var(--r-pill); padding: var(--sp-2) var(--sp-4); }
