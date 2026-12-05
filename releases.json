@@ -4,19 +4,28 @@
     {
       "version": "2.1.103",
       "date": "2026-12-05",
-      "title": "Tip jar: one box, a nudge every 10th prompt",
+      "title": "Tip jar: one box, a gentle nudge on the 10th and 30th prompt",
       "items": [
-        "The tip box under the finished prompt now only shows on every 10th prompt you build (10th, 20th, 30th...). The box above the footer is always there, so you no longer see two boxes at once.",
-        "Counts prompts on this phone as a number only, never your words."
+        "The tip box under the finished prompt now shows only on your 10th prompt, and once more on the 30th if you have not tapped Buy me a coffee. Then never again. The box above the footer is always there, so there are no longer two boxes on every prompt.",
+        "Tapping Buy me a coffee in any box means no more nudges, ever. The bottom box stays if you want to tip again.",
+        "Saves a prompt count and whether you tapped, numbers only, never your words."
       ],
       "checks": [
         {
           "say": "Open staging with #tipnudge at the end of the address, then build a prompt",
-          "see": "The cream tip box shows under the prompt (this is your 10th), plus the one above the footer"
+          "see": "The cream tip box shows under the prompt (your 10th), plus the one above the footer"
         },
         {
           "say": "Build one more prompt",
           "see": "No box under the prompt, only the one above the footer"
+        },
+        {
+          "say": "Open staging with #tipnudge30, build a prompt",
+          "see": "The box shows under the prompt again (your 30th)"
+        },
+        {
+          "say": "Open staging with #tipnudge, build a prompt, tap Buy me a coffee, then open #tipnudge30 and build",
+          "see": "No box under the prompt this time, since you tapped. The bottom box is still there"
         },
         {
           "say": "Big and simple mode",

@@ -1,8 +1,8 @@
 <script>
   /* Tip jar callout (AGT-18, decided 12/05): a centered cream box with an orange button, the same
      colors as the ✓ Latest pill (cream stays cream in dark mode). One component, three
-     places: under the finished prompt on every 10th prompt only (place="result", inside
-     #result, see tipnudge.svelte.js), its own box above the footer (place="foot", always
+     places: under the finished prompt on the 10th prompt, and the 30th if Buy me a coffee was
+     never tapped (place="result", inside #result, see tipnudge.svelte.js), its own box above the footer (place="foot", always
      there), and the end of the privacy card (place="privacy"). Not a popup, nothing to
      dismiss. A plain
      link to Ko-fi in a new tab: no widget, script, or tracker. Hidden in Big and simple
@@ -17,7 +17,7 @@
 {#if TIP_URL && !ui.simple && (place !== 'result' || tipNudge.show)}
   <aside class="tipbanner {place}" {id} aria-label="Tip jar">
     <p class="line"><span>Prompt engineering is free here.</span> <span>Coffee is not.</span></p>
-    <a class="tipbtn" href={TIP_URL} target="_blank" rel="noopener">☕ Buy me a coffee</a>
+    <a class="tipbtn" href={TIP_URL} target="_blank" rel="noopener" onclick={() => tipNudge.tapped()}>☕ Buy me a coffee</a>
     <p class="small">Tips keep JumblePal free.</p>
   </aside>
 {/if}

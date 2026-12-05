@@ -3282,21 +3282,23 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('tip jar banner: under the finished prompt only on every 10th prompt, the footer box always there, plain Ko-fi link, fits a phone, dark mode, not in Big and simple mode (v2.1.103)', async () => {
+await check('tip jar banner: a gentle nudge under the prompt on the 10th, again on the 30th, never after a tap on Buy me a coffee; the footer box always there, plain Ko-fi link, phone, dark mode, not in Big and simple mode (v2.1.103)', async () => {
   const p = await page();
-  const key = () => p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-prompts$/.test(k)); return k ? localStorage.getItem(k.replace(/^stg:/, '')) : null; });
+  const tip = () => p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-tip$/.test(k)); return k ? JSON.parse(localStorage.getItem(k.replace(/^stg:/, ''))) : null; });
+  const setTip = (v) => p.evaluate((v) => localStorage.setItem('stp-tip', JSON.stringify(v)), v);
   const build = async (t) => { await p.fill('#thoughts', t); await p.click('#build'); await p.waitForSelector('#result:not([hidden])'); await p.waitForTimeout(150); };
-  expect(!(await p.isVisible('#tipBanner')), 'no banner before there is a prompt');
+  const under = () => p.isVisible('#tipBanner');
+  expect(!(await under()), 'no banner before there is a prompt');
   await build('plan a cheap date night saturday');
-  expect(!(await p.isVisible('#tipBanner')) && await p.isVisible('#tipBannerFoot'), 'the 1st prompt: only the footer box, no second box under the prompt');
-  expect(await key() === '1', 'counts prompts as a number only: ' + await key());
+  expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'the 1st prompt: only the footer box, no second box under the prompt');
+  expect(JSON.stringify(await tip()) === '{"c":1}', 'counts prompts as a number only: ' + JSON.stringify(await tip()));
   const saved = await p.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k.replace(/^stg:/, ''))).join('|'));
   expect(!/date night|saturday/i.test(saved), 'no words are saved');
-  await p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-prompts$/.test(k)); localStorage.setItem(k.replace(/^stg:/, ''), '8'); });
+  await setTip({ c: 8 });
   await build('write a thank you note to my neighbor');
-  expect(!(await p.isVisible('#tipBanner')), 'the 9th prompt: still no box under it');
+  expect(!(await under()), 'the 9th prompt: still no box under it');
   await build('pack for a weekend camping trip');
-  expect(await p.isVisible('#tipBanner'), 'the 10th prompt: the box shows under it');
+  expect(await under(), 'the 10th prompt: the box shows under it');
   const text = await p.textContent('#tipBanner');
   expect(/Prompt engineering is free here\. Coffee is not\./.test(text) && /☕ Buy me a coffee/.test(text) && /Tips keep JumblePal free\./.test(text), 'banner wording: ' + text);
   const btn = await p.$('#tipBanner a');
@@ -3309,10 +3311,29 @@ await check('tip jar banner: under the finished prompt only on every 10th prompt
   const c = await p.$eval('#tipBanner', el => { const b = el.querySelector('a'), l = el.querySelector('.line'); return [getComputedStyle(el).backgroundColor, getComputedStyle(l).color, getComputedStyle(b).backgroundColor, getComputedStyle(b).color]; });
   expect(c[0] === 'rgb(250, 237, 223)' && c[1] !== c[0] && c[2] !== c[3], 'cream box with readable text and an orange button in dark mode: ' + c.join(' | '));
   await build('make a grocery list for tacos');
-  expect(!(await p.isVisible('#tipBanner')) && await p.isVisible('#tipBannerFoot'), 'the 11th prompt: back to just the footer box');
-  await p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-prompts$/.test(k)); localStorage.setItem(k.replace(/^stg:/, ''), '19'); });
+  expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'the 11th prompt: back to just the footer box');
+  await setTip({ c: 29 });
   await build('draft a toast for my sister');
-  expect(await p.isVisible('#tipBanner'), 'the 20th prompt: it comes back, never gone for good');
+  expect(await under(), 'the 30th prompt, never tapped: one more nudge');
+  await setTip({ c: 49 });
+  await build('plan a birthday brunch');
+  expect(!(await under()), 'after the 30th: no more nudges (the 50th shows none)');
+  /* A tap on Buy me a coffee (here the footer box) means they likely tipped: never nudged again. */
+  const tap = (sel) => p.evaluate((sel) => { const a = document.querySelector(sel + ' a'); a.addEventListener('click', e => e.preventDefault(), { once: true }); a.click(); }, sel);
+  await setTip({ c: 9 });
+  await tap('#tipBannerFoot');
+  expect((await tip()).done === 1, 'the tap is saved: ' + JSON.stringify(await tip()));
+  await build('write a cover letter for a barista job');
+  expect(!(await under()), 'tapped already: no nudge on the 10th');
+  await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('stp-tip')); v.c = 29; localStorage.setItem('stp-tip', JSON.stringify(v)); });
+  await build('make a study plan for finals');
+  expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'tapped already: no nudge on the 30th, the footer box is still there to tip again');
+  /* A tap on the nudge itself does the same, and the box steps away. */
+  await setTip({ c: 9 });
+  await build('ideas for a rainy day with kids');
+  expect(await under(), 'the 10th again after a fresh start');
+  await tap('#tipBanner');
+  expect(!(await under()) && (await tip()).done === 1, 'tapping the nudge saves it and the nudge steps away');
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
   expect(!(await s.$('#tipBanner')), 'Big and simple mode stays bare');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
