@@ -2,6 +2,55 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 5 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.94",
+      "date": "2026-12-05",
+      "title": "Links point to jumblepal.com",
+      "items": [
+        "The Fix session prompt from the Ideas tab now lists jumblepal.com for live and jumblepal.com/staging/ for staging, and its Test lab link is jumblepal.com/staging/#testlab.",
+        "The README, the lessons draft link, and the key lock tip in the README use jumblepal.com too. The tip in the app already shows the address you opened it from.",
+        "Behind the scenes, the report Worker's deploy now keeps api.jumblepal.com on its own and uses a newer deploy tool. It takes effect at the next promote.",
+        "Nothing else looks different."
+      ],
+      "checks": [
+        {
+          "say": "Open jumblepal.com/staging/ and look at the pill at the top right.",
+          "see": "It says Latest v2.1.94."
+        },
+        {
+          "say": "Open the Ideas tab, tap Copy fix session, and paste it somewhere you can read it.",
+          "see": "The Live and Staging lines say https://jumblepal.com/ and https://jumblepal.com/staging/."
+        },
+        {
+          "say": "Tap your Gemini key area, then Optional: lock your key to this site.",
+          "see": "It says to add https://jumblepal.com/*."
+        }
+      ]
+    },
+    {
+      "version": "2.1.93",
+      "date": "2026-12-05",
+      "title": "Reports say JumblePal and show which address took them",
+      "items": [
+        "Reports now start with JumblePal report instead of Speak to Prompt report. The bug list takes both.",
+        "After the next promote, each report issue ends with via api.jumblepal.com (or via the old workers.dev address if the backup took it), so nobody has to turn Cloudflare Logs on to check.",
+        "Nothing else looks different."
+      ],
+      "checks": [
+        {
+          "say": "Open staging and look at the pill at the top right.",
+          "see": "It says Latest v2.1.93."
+        },
+        {
+          "say": "Tap Something went wrong? on the first screen, tap See exactly what's sent.",
+          "see": "The first line says JumblePal report."
+        },
+        {
+          "say": "Pick A button did nothing and tap Send report.",
+          "see": "It says Sent! It's report #... and the new issue on GitHub starts with JumblePal report. (The via line shows up only after the next promote, when the Worker deploys.)"
+        }
+      ]
+    },
+    {
       "version": "2.1.92",
       "date": "2026-12-05",
       "title": "JumblePal colors: city blue and Ko-fi orange",
@@ -83,7 +132,7 @@
         },
         {
           "say": "Open My context and copy it out.",
-          "see": "The note starts JumblePal \u00b7 My context. Bring in still takes an older note that starts Speak to Prompt."
+          "see": "The note starts JumblePal · My context. Bring in still takes an older note that starts Speak to Prompt."
         },
         {
           "say": "Send a test report from Something went wrong?",

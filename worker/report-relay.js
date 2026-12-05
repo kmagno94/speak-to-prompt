@@ -201,7 +201,10 @@ export default {
 
     if (tooMany(ip, Date.now())) return reply(429, BUSY, allowed);
 
-    const gh = await github(env, '/issues', { title, body: body + '\n\n_Sent from the app\'s Something went wrong? button._', labels: ['report'] });
+    /* Which address took it (api.jumblepal.com or the old workers.dev backup), so every
+       report shows whether the custom domain answered, with Cloudflare Logs left off. */
+    const via = clean(new URL(request.url).hostname, 80);
+    const gh = await github(env, '/issues', { title, body: body + '\n\n_Sent from the app\'s Something went wrong? button, via ' + via + '._', labels: ['report'] });
     if (!gh.ok) return reply(502, DOWN, allowed);
     const issue = await gh.json();
     return reply(201, { ok: true, number: issue.number }, allowed);

@@ -3685,7 +3685,7 @@ await check('report relay (Cloudflare Worker): only the app, only reports, no pi
   const APP = 'https://kmagno94.github.io', env = { GITHUB_TOKEN: 'tok', RUN_TOKEN: 'pass1' };
   const post = (body, origin = APP, ip = '1.1.1.1', e = env) => relay.fetch(new Request('https://relay.example/', { method: 'POST',
     headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify(body) }), e);
-  const good = { title: 'Report: Too long', body: 'Speak to Prompt report\n\nWhat went wrong: Too long\nNote: ask @kmagno94 <b>now</b>' };
+  const good = { title: 'Report: Too long', body: 'JumblePal report\n\nWhat went wrong: Too long\nNote: ask @kmagno94 <b>now</b>' };
   try {
     const pre = await relay.fetch(new Request('https://relay.example/', { method: 'OPTIONS', headers: { Origin: APP } }), env);
     expect(pre.status === 204 && pre.headers.get('Access-Control-Allow-Origin') === APP, 'preflight from the app should pass');
@@ -5439,6 +5439,7 @@ await check('ideas tab: never saves the prompt box, sends nothing, and the fix s
   expect(/Queued for my jar/.test(clip), 'fix session should carry the backlog rule');
   expect(/"Pre-flight passed, promote"/.test(clip) && /Loop check/.test(clip) && /Roll back to/.test(clip), 'fix session should carry the promote steps and the loop check');
   expect(/staging\/#testlab/.test(clip), 'fix session should hand over the Test lab link');
+  expect(/Live: https:\/\/jumblepal\.com\/ \| Staging: https:\/\/jumblepal\.com\/staging\//.test(clip) && !/github\.io/.test(clip), 'fix session should link jumblepal.com, not github.io (v2.1.94)');
   expect(/QUICK=1 npm test/.test(clip) && /Full tests \(staging, background\)/.test(clip) && /Promote check/.test(clip), 'fix session should carry the two test speeds');
   expect(!/SECRET-THOUGHTS/.test(clip), 'fix session must not include the prompt box text');
   expect(/saved on this browser only/i.test(await p.textContent('#footer')), 'footer should say ideas are saved in this browser');

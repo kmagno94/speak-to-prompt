@@ -7,3 +7,11 @@ main = "report-relay.js"
 compatibility_date = "2026-10-01"
 workers_dev = true
 keep_vars = true
+
+# api.jumblepal.com is the Worker's main address (v2.1.91). It was first added in the
+# dashboard; declaring it here keeps it on every deploy. The deploy token must be able
+# to edit the jumblepal.com zone (Workers Routes / DNS), or the deploy fails.
+# workers.dev stays on as the backup until handoff step 5 turns it off.
+routes = [
+  { pattern = "api.jumblepal.com", custom_domain = true },
+]

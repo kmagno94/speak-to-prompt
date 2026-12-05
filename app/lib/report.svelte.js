@@ -55,7 +55,7 @@ class Report {
   /* place: 'result' (under the prompt) or 'front' (the first screen). */
   text(picked, note, place = 'result') {
     const front = place === 'front';
-    const lines = ['Speak to Prompt report', '', 'Where: ' + (front ? 'front page' : 'after building a prompt'), 'What went wrong: ' + (picked.length ? picked.join('; ') : 'not picked')];
+    const lines = ['JumblePal report', '', 'Where: ' + (front ? 'front page' : 'after building a prompt'), 'What went wrong: ' + (picked.length ? picked.join('; ') : 'not picked')];
     if (note.trim()) lines.push('Note: ' + note.trim());
     lines.push('', front ? 'How the page was set up (none of your words):' : 'How the run went (none of your words, answers, or prompt):');
     (this.collect ? this.collect(place) : []).forEach(([k, v]) => { if (v !== '' && v != null) lines.push('- ' + k + ': ' + v); });
