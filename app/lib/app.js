@@ -1,5 +1,6 @@
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
+import { tipNudge } from './tipnudge.svelte.js';   /* tip box under every 10th prompt (AGT-18) */
 import { memory, answerFact } from './memory.svelte.js';   /* Tailored to you, see memory.svelte.js */
 import { analyze, spokenNumbers } from './xray.js';
 import { numberTokens, normalizeSpokenTimes, numberIssuesFor, numberFlags, flagText, numberDock } from './numcheck.js';
@@ -457,7 +458,7 @@ export function startApp() {
   function showResult(text, madeBy, title) {
     notify("result");
     var forWhat = session || text;
-    if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; count("built"); }
+    if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; count("built"); tipNudge.built(); }
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */

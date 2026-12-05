@@ -3282,25 +3282,37 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('tip jar banner: right under every finished prompt, plain Ko-fi link in a new tab, fits a phone, dark mode, not in Big and simple mode (v2.1.101, cream box v2.1.102)', async () => {
+await check('tip jar banner: under the finished prompt only on every 10th prompt, the footer box always there, plain Ko-fi link, fits a phone, dark mode, not in Big and simple mode (v2.1.103)', async () => {
   const p = await page();
+  const key = () => p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-prompts$/.test(k)); return k ? localStorage.getItem(k.replace(/^stg:/, '')) : null; });
+  const build = async (t) => { await p.fill('#thoughts', t); await p.click('#build'); await p.waitForSelector('#result:not([hidden])'); await p.waitForTimeout(150); };
   expect(!(await p.isVisible('#tipBanner')), 'no banner before there is a prompt');
-  await p.fill('#thoughts', 'plan a cheap date night saturday'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
-  expect(await p.isVisible('#tipBanner'), 'the banner shows with the finished prompt');
+  await build('plan a cheap date night saturday');
+  expect(!(await p.isVisible('#tipBanner')) && await p.isVisible('#tipBannerFoot'), 'the 1st prompt: only the footer box, no second box under the prompt');
+  expect(await key() === '1', 'counts prompts as a number only: ' + await key());
+  const saved = await p.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k.replace(/^stg:/, ''))).join('|'));
+  expect(!/date night|saturday/i.test(saved), 'no words are saved');
+  await p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-prompts$/.test(k)); localStorage.setItem(k.replace(/^stg:/, ''), '8'); });
+  await build('write a thank you note to my neighbor');
+  expect(!(await p.isVisible('#tipBanner')), 'the 9th prompt: still no box under it');
+  await build('pack for a weekend camping trip');
+  expect(await p.isVisible('#tipBanner'), 'the 10th prompt: the box shows under it');
   const text = await p.textContent('#tipBanner');
-  expect(/Prompt engineering is free here\. Coffee is not\./.test(text) && /☕ Buy me a coffee/.test(text) && /Tips keep JumblePal free\./.test(text) && !/unjumble/.test(text), 'banner wording: ' + text);
+  expect(/Prompt engineering is free here\. Coffee is not\./.test(text) && /☕ Buy me a coffee/.test(text) && /Tips keep JumblePal free\./.test(text), 'banner wording: ' + text);
   const btn = await p.$('#tipBanner a');
   expect((await btn.getAttribute('href')) === 'https://tip.test/jumblepal' && (await btn.getAttribute('target')) === '_blank' && /noopener/.test(await btn.getAttribute('rel')), 'plain link, new tab, noopener');
   expect((await btn.boundingBox()).height >= 44, '44px tap target');
   expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no Ko-fi widget or script');
   expect(!(await p.$('dialog[open]')), 'not a popup');
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 390px phone without sideways scroll');
-  expect(await p.evaluate(() => !Object.keys(localStorage).some(k => /tip/.test(k))), 'nothing saved for the banner');
-  await p.fill('#thoughts', 'write a thank you note to my neighbor'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
-  expect(await p.isVisible('#tipBanner'), 'it is there for every finished prompt, never gone for good');
   await p.emulateMedia({ colorScheme: 'dark' });
   const c = await p.$eval('#tipBanner', el => { const b = el.querySelector('a'), l = el.querySelector('.line'); return [getComputedStyle(el).backgroundColor, getComputedStyle(l).color, getComputedStyle(b).backgroundColor, getComputedStyle(b).color]; });
   expect(c[0] === 'rgb(250, 237, 223)' && c[1] !== c[0] && c[2] !== c[3], 'cream box with readable text and an orange button in dark mode: ' + c.join(' | '));
+  await build('make a grocery list for tacos');
+  expect(!(await p.isVisible('#tipBanner')) && await p.isVisible('#tipBannerFoot'), 'the 11th prompt: back to just the footer box');
+  await p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-prompts$/.test(k)); localStorage.setItem(k.replace(/^stg:/, ''), '19'); });
+  await build('draft a toast for my sister');
+  expect(await p.isVisible('#tipBanner'), 'the 20th prompt: it comes back, never gone for good');
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
   expect(!(await s.$('#tipBanner')), 'Big and simple mode stays bare');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
