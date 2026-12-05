@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIVE = path.join(ROOT, 'lessons.json');
 const DRAFT = process.env.DRAFT || path.join(ROOT, 'lessons.draft.json');
-const BASE = process.env.BASE || 'https://kmagno94.github.io/speak-to-prompt/';
+const BASE = process.env.BASE || 'https://jumblepal.com/';
 const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const save = (f, j) => writeFileSync(f, JSON.stringify(j, null, 2) + '\n');
 

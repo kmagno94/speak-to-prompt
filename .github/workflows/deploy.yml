@@ -1,6 +1,7 @@
 # Builds Speak to Prompt, runs the smoke tests, and publishes BOTH versions to GitHub Pages:
-#   live    https://kmagno94.github.io/speak-to-prompt/          (from main)
-#   staging https://kmagno94.github.io/speak-to-prompt/staging/  (from the staging branch)
+#   live    https://jumblepal.com/          (from main)
+#   staging https://jumblepal.com/staging/  (from the staging branch)
+#   The old kmagno94.github.io/speak-to-prompt/ paths redirect to these.
 # Pages hosts one site per repo and every deploy replaces all of it, so every run builds
 # both lanes together. That way a staging push never wipes live, and a live push never
 # wipes staging. A failing test in either lane stops the deploy.

@@ -2,8 +2,10 @@
 
 Turn messy thoughts, typed or spoken, into one ready-to-paste prompt for any AI. Stateless: nothing is saved. Built for AI beginners.
 
-**Live:** https://kmagno94.github.io/speak-to-prompt/
-**Staging (test copy):** https://kmagno94.github.io/speak-to-prompt/staging/
+**Live:** https://jumblepal.com/
+**Staging (test copy):** https://jumblepal.com/staging/
+
+The old kmagno94.github.io/speak-to-prompt/ links redirect here.
 
 ## Why it exists
 
@@ -145,7 +147,7 @@ Each open idea can be edited (**Edit**, then Save or Cancel), marked fixed (it r
 
 ### 🧪 Test lab (staging only)
 
-On the staging build only, a 🧪 button at the bottom left (with **Show my Ideas tab** on) opens the Test lab. The link `kmagno94.github.io/speak-to-prompt/staging/#testlab` opens it straight away. It lists every check from `releases.json` for the builds that aren't live yet, oldest first, then four **Before you promote** checks (iPhone, iPad, Reduce Motion, Dark Mode).
+On the staging build only, a 🧪 button at the bottom left (with **Show my Ideas tab** on) opens the Test lab. The link `jumblepal.com/staging/#testlab` opens it straight away. It lists every check from `releases.json` for the builds that aren't live yet, oldest first, then four **Before you promote** checks (iPhone, iPad, Reduce Motion, Dark Mode).
 
 - **Start / Continue** walks the checks one at a time: what to do, what you should see, then **✓ Works** or **✗ Broken** with a note. Steps you passed don't come back.
 - **Re-check** walks only the broken ones once there are any, after a fix.
@@ -248,7 +250,7 @@ Voice Memos transcripts are made on the phone and need iOS 18 or later on an iPh
 - **Screen stays awake while it works:** building asks Safari for a screen wake lock and lets it go when the prompt is ready, fails, or you leave. Phones without it see a tip to keep the tab open.
 - **Label fix:** when a prompt is under the bar and something missing is a part the app can add on its own (how long, what a great result looks like, your limits, how-to steps, a start-now ending), one small Flash-Lite call adds just those lines, the grader looks again, and the new version is kept only if it scores higher. Up to two tries, so a prompt that improves but is still under the bar gets a second pass. If it still can't reach 4.5, you get the best version with a note saying what's still weak, in plain words.
 - **usage.json** holds daily Gemini request and token counts read from AI Studio screenshots (no prompts, no words, no key). Run stats shows it next to the runs counted on your device.
-- **Lock your key to this site** (optional): in Google Cloud Credentials, restrict it to the website `https://kmagno94.github.io/*` and to the Generative Language API, so a leaked key is useless anywhere else.
+- **Lock your key to this site** (optional): in Google Cloud Credentials, restrict it to the website `https://jumblepal.com/*` (the tip in the app shows the address you opened it from) and to the Generative Language API, so a leaked key is useless anywhere else.
 
 ## How it's built
 
