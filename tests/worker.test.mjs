@@ -73,6 +73,18 @@ test('per-IP limit: 5 reports an hour, then 429', async () => {
   assert.deepEqual(codes, [201, 201, 201, 201, 201, 429]);
 });
 
+test('reports say which address took them, and both report names pass (v2.1.93)', async () => {
+  posted = [];
+  const jp = { title: 'Report: Too long', body: 'JumblePal report\n\nWhere: front page' };
+  const mk = (host) => new Request('https://' + host + '/', { method: 'POST', headers: { Origin: APP, 'Content-Type': 'application/json', 'CF-Connecting-IP': '10.9.' + (++ipN) + '.1' }, body: JSON.stringify(jp) });
+  assert.equal((await worker.fetch(mk('api.jumblepal.com'), env)).status, 201);
+  assert.match(posted[0].body.body, /^JumblePal report/);
+  assert.match(posted[0].body.body, /button, via api\.jumblepal\.com\._$/);
+  assert.equal((await worker.fetch(mk('stp-report.kmagno94.workers.dev'), env)).status, 201);
+  assert.match(posted[1].body.body, /via stp-report\.kmagno94\.workers\.dev\._$/);
+  assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);   /* the old name still files */
+});
+
 test('run log: metadata only, never words', async () => {
   posted = [];
   const r = await worker.fetch(req('/run', { body: { pass: PASS, run: { ...run, secret_note: 'my landlord Bob', nested: { a: 1 } } } }), env);
