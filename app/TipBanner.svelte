@@ -1,25 +1,31 @@
 <script>
-  /* Tip jar banner (AGT-18, decided 12/05): low-key, right under a finished prompt, every
-     time one is on screen (it lives inside #result). Not a popup, nothing to dismiss,
-     nothing saved or counted. A plain link to Ko-fi in a new tab: no widget, script, or
-     tracker. Hidden in Big and simple mode, and when VITE_TIP_URL is empty. */
+  /* Tip jar callout (AGT-18, decided 12/05): a cream box with an orange button, the same
+     colors as the ✓ Latest pill (cream stays cream in dark mode). One component, three
+     places: right under every finished prompt (place="result", inside #result), its own
+     box above the footer (place="foot", always there), and the end of the privacy card
+     (place="privacy"). Not a popup, nothing to dismiss, nothing saved or counted. A plain
+     link to Ko-fi in a new tab: no widget, script, or tracker. Hidden in Big and simple
+     mode, and when VITE_TIP_URL is empty. */
   import { TIP_URL } from './lib/tip.js';
   import { ui } from './lib/ui.svelte.js';
+  let { place = 'result' } = $props();
+  const id = { result: 'tipBanner', foot: 'tipBannerFoot', privacy: 'tipBannerPrivacy' }[place] || 'tipBanner';
 </script>
 
 {#if TIP_URL && !ui.simple}
-  <div class="tipbanner" id="tipBanner">
+  <aside class="tipbanner {place}" {id} aria-label="Tip jar">
     <p class="line">Prompt engineering is free here. Coffee is not.</p>
-    <a class="tipbtn" id="tipBtn" href={TIP_URL} target="_blank" rel="noopener">☕ Buy me a coffee</a>
+    <a class="tipbtn" href={TIP_URL} target="_blank" rel="noopener">☕ Buy me a coffee</a>
     <p class="small">Tips keep JumblePal free.</p>
-  </div>
+  </aside>
 {/if}
 
 <style>
-  .tipbanner { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); display: grid; justify-items: start; gap: 8px; min-width: 0; }
-  .line { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
-  .tipbtn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 15px; text-decoration: none; }
-  .tipbtn:hover { border-color: var(--accent); }
-  .tipbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .small { margin: 0; font-size: 13px; color: var(--muted); }
+  .tipbanner { margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: var(--spark-soft); border: 1px solid color-mix(in srgb, var(--spark) 45%, transparent); display: grid; justify-items: start; gap: 10px; min-width: 0; }
+  .tipbanner.foot { margin: 8px 0 4px; }
+  .line { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 700; color: var(--spark-ink); overflow-wrap: anywhere; }
+  .tipbtn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: 999px; background: var(--spark); color: var(--spark-ink); font-weight: 700; font-size: 16px; text-decoration: none; }
+  .tipbtn:hover { filter: brightness(1.05); }
+  .tipbtn:focus-visible { outline: 3px solid var(--spark-text); outline-offset: 2px; }
+  .small { margin: 0; font-size: 13px; color: var(--spark-text); }
 </style>

@@ -3234,19 +3234,25 @@ await check('front page report: its own link and choices, page facts only, sent 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('tip jar: one quiet footer line with a plain Ko-fi link (new tab, noopener, 44px), on the privacy card too, never in Big and simple mode (v2.1.98)', async () => {
+await check('tip jar callout: its own cream box above the footer and at the end of the privacy card, agreed wording, footer notes keep their spaces (v2.1.102)', async () => {
   const p = await page();
-  const a = await p.$('#tipLink');
-  expect(a, 'the footer should have the tip link when VITE_TIP_URL is set');
+  await p.evaluate(() => localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: [] }))); await p.reload();
+  const foot = await p.$('#tipBannerFoot');
+  expect(foot && await foot.isVisible(), 'the callout has its own box at the bottom, always there');
+  const t = await foot.textContent();
+  expect(/Prompt engineering is free here\. Coffee is not\./.test(t) && /☕ Buy me a coffee/.test(t) && /Tips keep JumblePal free\./.test(t) && !/caffeinated|roaster/.test(t), 'agreed wording only: ' + t);
+  const a = await foot.$('a');
   expect((await a.getAttribute('href')) === 'https://tip.test/jumblepal' && (await a.getAttribute('target')) === '_blank' && /noopener/.test(await a.getAttribute('rel')), 'plain link, new tab, noopener');
-  expect(/Made by one coffee roaster\. ☕ Keep the pal caffeinated/.test(await p.textContent('#tipLine')), 'footer wording: ' + await p.textContent('#tipLine'));
-  expect((await a.boundingBox()).height >= 44, 'the tip link is a 44px tap target');
+  expect((await a.boundingBox()).height >= 44, '44px tap target');
+  const ftxt = await p.textContent('#footer');
+  expect(!/caffeinated|roaster|Buy me a coffee/.test(ftxt), 'nothing about tips squashed into the footer sentence');
+  expect(/nowhere else\. Your memory/.test(ftxt) && !/[a-z]\.[A-Z]/.test(ftxt), 'footer notes keep the space between sentences: ' + ftxt.slice(-160));
   expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no widget or third-party script');
   await p.click('#privacyFooter'); await p.waitForSelector('#privacyCard[open]');
-  expect(await p.isVisible('#privacyTip'), 'the privacy card ends with the same line');
+  expect(await p.isVisible('#tipBannerPrivacy'), 'the privacy card ends with the same callout');
   await p.click('#privacyDone');
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
-  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && !(await s.$('#tipLine')), 'Big and simple mode keeps the screen bare: no tip line');
+  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && !(await s.$('#tipBannerFoot')), 'Big and simple mode keeps the screen bare');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3272,14 +3278,14 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('tip jar banner: right under every finished prompt, plain Ko-fi link in a new tab, fits a phone, dark mode, not in Big and simple mode (v2.1.100)', async () => {
+await check('tip jar banner: right under every finished prompt, plain Ko-fi link in a new tab, fits a phone, dark mode, not in Big and simple mode (v2.1.101, cream box v2.1.102)', async () => {
   const p = await page();
   expect(!(await p.isVisible('#tipBanner')), 'no banner before there is a prompt');
   await p.fill('#thoughts', 'plan a cheap date night saturday'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
   expect(await p.isVisible('#tipBanner'), 'the banner shows with the finished prompt');
   const text = await p.textContent('#tipBanner');
   expect(/Prompt engineering is free here\. Coffee is not\./.test(text) && /☕ Buy me a coffee/.test(text) && /Tips keep JumblePal free\./.test(text) && !/unjumble/.test(text), 'banner wording: ' + text);
-  const btn = await p.$('#tipBtn');
+  const btn = await p.$('#tipBanner a');
   expect((await btn.getAttribute('href')) === 'https://tip.test/jumblepal' && (await btn.getAttribute('target')) === '_blank' && /noopener/.test(await btn.getAttribute('rel')), 'plain link, new tab, noopener');
   expect((await btn.boundingBox()).height >= 44, '44px tap target');
   expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no Ko-fi widget or script');
@@ -3289,8 +3295,8 @@ await check('tip jar banner: right under every finished prompt, plain Ko-fi link
   await p.fill('#thoughts', 'write a thank you note to my neighbor'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
   expect(await p.isVisible('#tipBanner'), 'it is there for every finished prompt, never gone for good');
   await p.emulateMedia({ colorScheme: 'dark' });
-  const c = await p.$eval('#tipBtn', el => { const s = getComputedStyle(el); return [s.color, s.backgroundColor]; });
-  expect(c[0] !== c[1], 'readable in dark mode: ' + c.join(' on '));
+  const c = await p.$eval('#tipBanner', el => { const b = el.querySelector('a'), l = el.querySelector('.line'); return [getComputedStyle(el).backgroundColor, getComputedStyle(l).color, getComputedStyle(b).backgroundColor, getComputedStyle(b).color]; });
+  expect(c[0] === 'rgb(250, 237, 223)' && c[1] !== c[0] && c[2] !== c[3], 'cream box with readable text and an orange button in dark mode: ' + c.join(' | '));
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
   expect(!(await s.$('#tipBanner')), 'Big and simple mode stays bare');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));

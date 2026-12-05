@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.102",
+      "date": "2026-12-05",
+      "title": "Tip jar in its own cream box, footer cleaned up",
+      "items": [
+        "The tip jar is now its own cream box with an orange ☕ Buy me a coffee button, the same colors as the ✓ Latest pill. It reads well in Dark Mode too.",
+        "The same box shows in three places: right under every finished prompt, at the bottom of the page above the footer, and at the end of the privacy card.",
+        "The old \"Made by one coffee roaster. ☕ Keep the pal caffeinated\" line is gone from the footer, and the footer's other notes no longer run together (\"else.Your\" now has its space)."
+      ],
+      "checks": [
+        {
+          "say": "Open jumblepal.com/staging/ and scroll to the bottom.",
+          "see": "A cream box above Your privacy: \"Prompt engineering is free here. Coffee is not.\", an orange ☕ Buy me a coffee button, and \"Tips keep JumblePal free.\" Nothing about coffee inside the footer text."
+        },
+        {
+          "say": "Build a prompt.",
+          "see": "The same cream box right under the finished prompt."
+        },
+        {
+          "say": "Tap 🛡️ Your privacy.",
+          "see": "The card ends with the same cream box."
+        },
+        {
+          "say": "Turn on Dark Mode and look at the bottom box again.",
+          "see": "Still cream with dark text and an orange button."
+        }
+      ]
+    },
+    {
       "version": "2.1.101",
       "date": "2026-12-05",
       "title": "Tip jar banner under every finished prompt",
@@ -31,13 +59,13 @@
       "date": "2026-12-05",
       "title": "Tip jar on, plus a soft thank-you line for regulars",
       "items": [
-        "The tip link is on: \"Made by one coffee roaster. ☕ Keep the pal caffeinated\" at the bottom of the page and at the end of the privacy card. It opens ko-fi.com/jumblepal in a new tab.",
+        "The tip link is on and opens ko-fi.com/jumblepal in a new tab (its look changed in v2.1.101 and v2.1.102).",
         "The soft \"Did that unjumble things?\" line this build added is replaced by the banner in v2.1.101."
       ],
       "checks": [
         {
-          "say": "Scroll to the very bottom of jumblepal.com/staging/.",
-          "see": "\"Made by one coffee roaster. ☕ Keep the pal caffeinated\". Tapping it opens Ko-fi in a new tab with Apple Pay."
+          "say": "Open jumblepal.com/staging/ and scroll to the very bottom.",
+          "see": "The tip jar box (it moved into its own cream box in v2.1.102)."
         }
       ]
     },
