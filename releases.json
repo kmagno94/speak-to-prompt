@@ -2,6 +2,42 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.104",
+      "date": "2026-12-05",
+      "title": "Share JumblePal: a QR to scan, or a link to copy",
+      "items": [
+        "New 📤 Share JumblePal link under the box, in the footer, and in the ⋯ menu. It opens a card with a big QR code a friend can scan with their phone camera, so there's no link to send.",
+        "The card also has Copy link and Share... (your phone's share sheet). The link is always jumblepal.com, never your prompt.",
+        "The QR is drawn ahead of time, so nothing new downloads, no QR website is called, and nothing is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap 📤 Share JumblePal under the box",
+          "see": "A card with a big QR code and jumblepal.com under it"
+        },
+        {
+          "say": "Scan the QR with another phone's camera",
+          "see": "jumblepal.com opens (the live site)"
+        },
+        {
+          "say": "Tap 🔗 Copy link, paste it somewhere",
+          "see": "https://jumblepal.com/"
+        },
+        {
+          "say": "Tap 📤 Share...",
+          "see": "Your phone's share sheet opens with the JumblePal link"
+        },
+        {
+          "say": "Build a prompt, tap ⋯, then 📤 Share JumblePal",
+          "see": "The same card"
+        },
+        {
+          "say": "Dark Mode, open the card",
+          "see": "The QR is still black on white"
+        }
+      ]
+    },
+    {
       "version": "2.1.103",
       "date": "2026-12-05",
       "title": "Tip jar: one box, a gentle nudge on the 10th and 30th prompt",

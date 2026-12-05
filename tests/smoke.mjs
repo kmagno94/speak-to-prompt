@@ -3339,6 +3339,51 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th, again 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('Share JumblePal: a card with a QR to scan, Copy link and Share, from under the box, the footer, the ⋯ menu and #share; the live link, nothing saved, no QR service (v2.1.104)', async () => {
+  const p = await page();
+  const keys = () => p.evaluate(() => Object.keys(localStorage).sort().join(','));
+  const outside = [];
+  p.on('request', r => { if (!/^http:\/\/localhost/.test(r.url()) && !/relay\.test/.test(r.url())) outside.push(r.url()); });
+  expect(!(await p.isVisible('#shareCard')), 'the card is closed at first, not a popup');
+  expect(await p.isVisible('#shareLinkBtn') && (await p.textContent('#shareLinkBtn')).trim() === '📤 Share JumblePal', 'a quiet 📤 Share JumblePal link under the box');
+  await p.click('#shareLinkBtn');
+  await p.waitForSelector('#shareCard[open]');
+  expect(/Let a friend scan this with their phone camera\. No link to send\./.test(await p.textContent('#shareCard')), 'card wording');
+  expect((await p.textContent('#shareLink')).trim() === 'jumblepal.com', 'the address is printed under the QR so people can trust it');
+  const qr = await p.$eval('#shareQr', el => ({ d: el.querySelector('path').getAttribute('d').length, w: el.getBoundingClientRect().width, fill: getComputedStyle(el.parentElement).backgroundColor }));
+  expect(qr.d > 200 && qr.w >= 200, 'a big QR code drawn right in the page: ' + JSON.stringify(qr));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 390px phone');
+  expect((await (await p.$('#shareCopy')).boundingBox()).height >= 44, '44px Copy link');
+  await p.click('#shareCopy');
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === 'https://jumblepal.com/', 'Copy link copies the live address');
+  expect(/Link copied/.test(await p.textContent('#shareStatus')), 'says it copied');
+  await p.click('#shareClose');
+  expect(!(await p.isVisible('#shareCard')), '✕ closes it');
+  await p.click('#shareFooter');
+  expect(await p.isVisible('#shareCard'), 'the footer opens it too');
+  await p.keyboard.press('Escape');
+  await p.fill('#thoughts', 'plan a cheap date night saturday'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
+  await menuTap(p, '#dockShare');
+  await p.waitForSelector('#shareCard[open]');
+  expect(true, 'the ⋯ menu opens it after a prompt');
+  await p.keyboard.press('Escape');
+  expect(!(await keys()).split(',').some(k => /share/i.test(k)), 'nothing saved for sharing: ' + await keys());
+  expect(!outside.length, 'no QR service or other outside call: ' + outside.join(', '));
+  /* The phone's share sheet, where there is one: the app link and a short line, never the prompt. */
+  const m = await page();
+  await m.context().addInitScript(() => { window.__sent = null; navigator.share = (d) => { window.__sent = d; return Promise.resolve(); }; });
+  await m.evaluate(() => { location.hash = '#share'; }); await m.reload();
+  await m.waitForSelector('#shareCard[open]');
+  expect(await m.evaluate(() => location.hash) === '', 'a #share link opens the card and clears itself from the address');
+  await m.click('#shareSend');
+  await m.waitForFunction(() => window.__sent);
+  const sent = await m.evaluate(() => window.__sent);
+  expect(sent.url === 'https://jumblepal.com/' && sent.title === 'JumblePal' && /Clean AI prompts out/.test(sent.text), 'Share... sends the app link: ' + JSON.stringify(sent));
+  await m.emulateMedia({ colorScheme: 'dark' });
+  expect(await m.$eval('#shareQr', el => getComputedStyle(el.parentElement).backgroundColor) === 'rgb(255, 255, 255)', 'the QR stays black on white in dark mode so cameras read it');
+  expect(!p.errors.length && !m.errors.length, 'page errors: ' + p.errors.concat(m.errors).join('; '));
+});
+
 await check('one relay address: no answer goes to the share sheet, never a second address (v2.1.95)', async () => {
   const p = await page();
   const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };

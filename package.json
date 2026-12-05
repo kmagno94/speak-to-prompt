@@ -1,18 +1,20 @@
 {
   "name": "speak-to-prompt",
   "private": true,
-  "version": "2.1.103",
+  "version": "2.1.104",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node --test tests/releases.test.mjs tests/secrets.test.mjs tests/pasted.test.mjs tests/worker.test.mjs tests/count.test.mjs tests/livebuild.test.mjs && DEV_TOOLS=1 VITE_REPORT_RELAY=https://relay.test/report VITE_TIP_URL=https://tip.test/jumblepal vite build && node tests/smoke.mjs",
+    "test": "node --test tests/releases.test.mjs tests/secrets.test.mjs tests/pasted.test.mjs tests/worker.test.mjs tests/count.test.mjs tests/livebuild.test.mjs tests/shareqr.test.mjs && DEV_TOOLS=1 VITE_REPORT_RELAY=https://relay.test/report VITE_TIP_URL=https://tip.test/jumblepal vite build && node tests/smoke.mjs",
     "check:release": "node scripts/check-release.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "jsqr": "^1.4.0",
     "playwright": "^1.64.1",
+    "qrcode": "^1.5.4",
     "svelte": "^5.57.2",
     "vite": "^8.3.4"
   }
