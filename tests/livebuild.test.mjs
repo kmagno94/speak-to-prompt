@@ -36,7 +36,7 @@ test('the live build carries no dev tools code', () => {
   assert.deepEqual(found, [], 'dev tools code in the live build: ' + found.join(', '));
   assert.ok(!live.names.some((n) => /^(TestLab|CoreEditor|MicLog)-/.test(n)), 'no Test lab, Your core, or Mic log files in live: ' + live.names.join(', '));
   assert.ok(live.text.includes('If you turn on Tailored to you') && live.text.includes('Tailor prompts to me'), 'Tailored to you is for everyone: its switch and privacy line are in the live build (v2.1.96)');
-  assert.ok(!/ko-fi\.com|tip\.test/.test(live.text), 'no tip link in the live build until VITE_TIP_URL is set in .env (v2.1.98)');
+  assert.ok(live.text.includes('https://ko-fi.com/jumblepal') && !live.text.includes('tip.test'), 'the live build carries the Ko-fi tip link from .env (v2.1.100)');
   assert.ok(!live.text.includes('workers.dev'), 'the live build never names the old workers.dev report address (v2.1.95)');
 });
 

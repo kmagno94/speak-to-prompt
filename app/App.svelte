@@ -35,6 +35,7 @@
   import MemorySuggest from './MemorySuggest.svelte';
   import MemoryPanel from './MemoryPanel.svelte';
   import { TIP_URL, TIP_LEAD, TIP_TEXT } from './lib/tip.js';
+  import TipNudge from './TipNudge.svelte';
   import Lazy from './Lazy.svelte';
   import { lab } from './lib/testlab.svelte.js';
   import Notice from './Notice.svelte';
@@ -275,6 +276,7 @@
       </div>
     </div>
     <p id="status" class="status openstatus" role="status"></p>
+    <TipNudge />
     <!-- Answer was off? (AGT-62): shows after a copy or Open in. -->
     <FixChips />
     <!-- The prompt finished before the offer was answered: it waits here, under the result (#50). -->
