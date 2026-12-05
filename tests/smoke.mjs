@@ -3250,7 +3250,7 @@ await check('tip jar: one quiet footer line with a plain Ko-fi link (new tab, no
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('usage counts: one built and one copied per prompt, only e and b, no words; a held prompt and a second copy add nothing (v2.1.99)', async () => {
+await check('usage counts: one built and one copied per prompt on live (none on staging), only e and b, no words; a held prompt and a second copy add nothing (v2.1.99)', async () => {
   const p = await page();
   await p.evaluate(() => localStorage.removeItem('stp-first'));
   await p.fill('#thoughts', 'help me plan a cheap date night saturday secretword'); await p.click('#build');
@@ -3260,6 +3260,11 @@ await check('usage counts: one built and one copied per prompt, only e and b, no
   for (let i = 0; i < 30 && p.counts.length < 2; i++) await p.waitForTimeout(100);
   await p.waitForTimeout(300);
   const bodies = p.counts.map(b => JSON.parse(b));
+  if (process.env.APP_CHANNEL === 'staging') {   /* CI's staging-lane runs: staging never counts */
+    expect(!bodies.length, 'a staging build must never count: ' + JSON.stringify(bodies));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    return;
+  }
   expect(bodies.length === 2 && bodies[0].e === 'built' && bodies[1].e === 'copied', 'exactly one built and one copied: ' + JSON.stringify(bodies));
   expect(bodies.every(b => Object.keys(b).sort().join() === 'b,e' && b.b === 'w1'), 'only e and b, first week: ' + JSON.stringify(bodies));
   expect(!p.counts.some(b => /secretword|date night/.test(b)), 'never any words');
