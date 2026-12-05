@@ -2,22 +2,42 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.101",
+      "date": "2026-12-05",
+      "title": "Tip jar banner under every finished prompt",
+      "items": [
+        "Every finished prompt now has a small, low-key box right under it: \"Prompt engineering is free here. Coffee is not.\", a ☕ Buy me a coffee button, and \"Tips keep JumblePal free.\"",
+        "The button is a plain link that opens ko-fi.com/jumblepal in a new tab, with no Ko-fi widget and nothing tracking you. It's not a popup, there's nothing to close, and nothing is saved.",
+        "It replaces the \"Did that unjumble things?\" line from v2.1.100 (no more counting copied prompts). The footer and privacy card link stay as they are.",
+        "It fits phone screens, reads well in dark mode, and stays out of Big and simple mode."
+      ],
+      "checks": [
+        {
+          "say": "On your phone, open jumblepal.com/staging/, build a prompt.",
+          "see": "Right under the finished prompt: \"Prompt engineering is free here. Coffee is not.\", ☕ Buy me a coffee, and \"Tips keep JumblePal free.\""
+        },
+        {
+          "say": "Tap ☕ Buy me a coffee.",
+          "see": "Ko-fi opens in a new tab on the JumblePal page, and JumblePal stays open in its own tab."
+        },
+        {
+          "say": "Switch your phone to Dark Mode and look again.",
+          "see": "The box and button are easy to read."
+        }
+      ]
+    },
+    {
       "version": "2.1.100",
       "date": "2026-12-05",
       "title": "Tip jar on, plus a soft thank-you line for regulars",
       "items": [
         "The tip link is on: \"Made by one coffee roaster. ☕ Keep the pal caffeinated\" at the bottom of the page and at the end of the privacy card. It opens ko-fi.com/jumblepal in a new tab.",
-        "Regulars see one soft line under their prompt after their 10th copied prompt: \"Did that unjumble things? Keep the pal caffeinated ☕\". It's never a popup. If they ignore it, it shows once more at 30, then never. ✕ or tapping the link hides it for good.",
-        "It counts copied prompts on this browser only, as a number. Never your words."
+        "The soft \"Did that unjumble things?\" line this build added is replaced by the banner in v2.1.101."
       ],
       "checks": [
         {
           "say": "Scroll to the very bottom of jumblepal.com/staging/.",
           "see": "\"Made by one coffee roaster. ☕ Keep the pal caffeinated\". Tapping it opens Ko-fi in a new tab with Apple Pay."
-        },
-        {
-          "say": "Open jumblepal.com/staging/#tipnudge, then build a prompt and tap Copy prompt.",
-          "see": "The line \"Did that unjumble things? Keep the pal caffeinated ☕\" shows under the prompt. ✕ hides it, and it doesn't come back."
         }
       ]
     },

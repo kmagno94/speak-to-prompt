@@ -3272,38 +3272,27 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('tip line after a win: shows on the 10th copied prompt, once more on the 30th, never after ✕ or a tap, one count per prompt (v2.1.100)', async () => {
+await check('tip jar banner: right under every finished prompt, plain Ko-fi link in a new tab, fits a phone, dark mode, not in Big and simple mode (v2.1.100)', async () => {
   const p = await page();
-  const copyOne = async (words) => { await p.fill('#thoughts', words); await p.click('#build'); await p.waitForSelector('#result:not([hidden])'); await p.click('#copy'); await p.click('#copy'); await p.waitForTimeout(150); };
-  await p.evaluate(() => localStorage.setItem('stp-tip', JSON.stringify({ c: 8, s: 0 })));
-  await copyOne('plan a picnic for saturday');
-  expect(!(await p.$('#tipNudge')), '9th copied prompt: no tip line yet');
-  expect((await p.evaluate(() => JSON.parse(localStorage.getItem('stp-tip')).c)) === 9, 'two taps on Copy count as one prompt');
-  await copyOne('write a thank you note to my neighbor');
-  expect(await p.isVisible('#tipNudge') && /Did that unjumble things\? Keep the pal caffeinated ☕/.test(await p.textContent('#tipNudge')), '10th copied prompt: the soft line shows: ' + (await p.$('#tipNudge') ? await p.textContent('#tipNudge') : 'none'));
-  expect((await p.getAttribute('#tipNudge a', 'href')) === 'https://tip.test/jumblepal' && (await p.getAttribute('#tipNudge a', 'target')) === '_blank', 'plain link, new tab');
-  await copyOne('help me pick a gift for my dad');
-  expect(!(await p.$('#tipNudge')), 'the next prompt does not show it again');
-  // Ignored at 10: once more at 30, then never
-  await p.evaluate(() => localStorage.setItem('stp-tip', JSON.stringify({ c: 29, s: 1 })));
-  await copyOne('ideas for a rainy sunday');
-  expect(await p.isVisible('#tipNudge'), '30th copied prompt: one more time');
-  await p.click('#tipNudgeClose');
-  expect(!(await p.$('#tipNudge')) && (await p.evaluate(() => JSON.parse(localStorage.getItem('stp-tip')).done)) === true, '✕ hides it for good');
-  await p.evaluate(() => localStorage.setItem('stp-tip', JSON.stringify({ c: 99, s: 1, done: true })));
-  await copyOne('a packing list for camping');
-  expect(!(await p.$('#tipNudge')), 'after ✕, never again');
-  const saved = await p.evaluate(() => localStorage.getItem('stp-tip'));
-  expect(!/camping|picnic|gift/.test(saved), 'numbers only, never words: ' + saved);
-  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
-});
-
-await check('tip line preview: #tipnudge on staging makes the next copied prompt the 10th (v2.1.100)', async () => {
-  if (process.env.APP_CHANNEL !== 'staging') return;   /* staging-only preview */
-  const p = await page({ hash: '#tipnudge' });
-  expect(await p.evaluate(() => location.hash === ''), '#tipnudge leaves the address');
-  await p.fill('#thoughts', 'plan a picnic for saturday'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])'); await p.click('#copy');
-  await p.waitForSelector('#tipNudge');
+  expect(!(await p.isVisible('#tipBanner')), 'no banner before there is a prompt');
+  await p.fill('#thoughts', 'plan a cheap date night saturday'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
+  expect(await p.isVisible('#tipBanner'), 'the banner shows with the finished prompt');
+  const text = await p.textContent('#tipBanner');
+  expect(/Prompt engineering is free here\. Coffee is not\./.test(text) && /☕ Buy me a coffee/.test(text) && /Tips keep JumblePal free\./.test(text) && !/unjumble/.test(text), 'banner wording: ' + text);
+  const btn = await p.$('#tipBtn');
+  expect((await btn.getAttribute('href')) === 'https://tip.test/jumblepal' && (await btn.getAttribute('target')) === '_blank' && /noopener/.test(await btn.getAttribute('rel')), 'plain link, new tab, noopener');
+  expect((await btn.boundingBox()).height >= 44, '44px tap target');
+  expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no Ko-fi widget or script');
+  expect(!(await p.$('dialog[open]')), 'not a popup');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 390px phone without sideways scroll');
+  expect(await p.evaluate(() => !Object.keys(localStorage).some(k => /tip/.test(k))), 'nothing saved for the banner');
+  await p.fill('#thoughts', 'write a thank you note to my neighbor'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
+  expect(await p.isVisible('#tipBanner'), 'it is there for every finished prompt, never gone for good');
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const c = await p.$eval('#tipBtn', el => { const s = getComputedStyle(el); return [s.color, s.backgroundColor]; });
+  expect(c[0] !== c[1], 'readable in dark mode: ' + c.join(' on '));
+  const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
+  expect(!(await s.$('#tipBanner')), 'Big and simple mode stays bare');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
