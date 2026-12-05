@@ -5458,7 +5458,8 @@ await check('safari mic keep talking glow (v2.1.28 Test lab report): tapping Kee
 await check('ideas tab: never saves the prompt box, sends nothing, and the fix session lists open ideas with the staging rules', async () => {
   const p = await page();
   await devOn(p);   /* Fix session is owner only: dev tools on (v2.1.48) */
-  const sent = []; p.on('request', r => { if (!/localhost|generativelanguage|fonts\./.test(r.url())) sent.push(r.url()); });
+  /* The build's own anonymous usage count (AGT-252, labels only, checked in its own test) isn't the Ideas tab. */
+  const sent = []; p.on('request', r => { if (!/localhost|generativelanguage|fonts\.|relay\.test\/report\/count$/.test(r.url())) sent.push(r.url()); });
   await p.fill('#thoughts', 'SECRET-THOUGHTS plan my sister surprise party');
   await p.click('#build'); await done(p);
   await ideasOn(p); await p.click('#ideaTab');
