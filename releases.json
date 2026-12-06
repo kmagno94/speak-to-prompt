@@ -2,6 +2,43 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.107",
+      "date": "2026-12-05",
+      "title": "Tip nudge: a tap asks, only a yes ends it; previews work in any tab",
+      "items": [
+        "Tapping ☕ Buy me a coffee no longer ends the nudges by itself, since you may not tip. The box stays and asks \"Did you leave a tip?\" with ☕ Yes, I tipped or Not yet.",
+        "Yes, I tipped: a thank-you, and no more nudges. The bottom box keeps its button if you want to tip again.",
+        "Not yet, or no answer: nothing is saved and the 30th prompt still nudges.",
+        "Staging: #tipnudge, #tipnudge30 and #tipreset now also work when pasted into a tab that already has staging open."
+      ],
+      "checks": [
+        {
+          "say": "Open staging with #tipreset, then paste #tipnudge into the same tab and build a prompt",
+          "see": "The cream box shows under the prompt (your 10th)"
+        },
+        {
+          "say": "Open a private tab, go to staging with #tipnudge, build a prompt",
+          "see": "The box shows under the prompt"
+        },
+        {
+          "say": "Tap ☕ Buy me a coffee, come back",
+          "see": "The box is still there and asks Did you leave a tip?"
+        },
+        {
+          "say": "Tap Not yet, then paste #tipnudge30 and build",
+          "see": "The box shows again (your 30th)"
+        },
+        {
+          "say": "Tap ☕ Buy me a coffee, then ☕ Yes, I tipped",
+          "see": "Thank you! ☕ You keep JumblePal free."
+        },
+        {
+          "say": "Paste #tipnudge30 and build",
+          "see": "No box under the prompt; the bottom box is still there with its button"
+        }
+      ]
+    },
+    {
       "version": "2.1.106",
       "date": "2026-12-05",
       "title": "The banner says jumbled, the Share card says the name line",

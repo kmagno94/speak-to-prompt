@@ -4,7 +4,8 @@
      places: under the finished prompt on the 10th prompt, and the 30th if Buy me a coffee was
      never tapped (place="result", inside #result, see tipnudge.svelte.js), its own box above the footer (place="foot", always
      there), and the end of the privacy card (place="privacy"). Not a popup, nothing to
-     dismiss. A plain
+     dismiss. A tap on Buy me a coffee asks "Did you leave a tip?" (v2.1.107): only a yes ends the
+     nudges; see tipnudge.svelte.js. A plain
      link to Ko-fi in a new tab: no widget, script, or tracker. Hidden in Big and simple
      mode, and when VITE_TIP_URL is empty. */
   import { TIP_URL } from './lib/tip.js';
@@ -16,9 +17,23 @@
 
 {#if TIP_URL && !ui.simple && (place !== 'result' || tipNudge.show)}
   <aside class="tipbanner {place}" {id} aria-label="Tip jar">
-    <p class="line"><span>Prompt engineering is free here.</span> <span>Coffee is not.</span></p>
+    {#if tipNudge.thanked}
+      <p class="line thanks"><span>Thank you! ☕</span> <span>You keep JumblePal free.</span></p>
+    {:else}
+      <p class="line"><span>Prompt engineering is free here.</span> <span>Coffee is not.</span></p>
+    {/if}
     <a class="tipbtn" href={TIP_URL} target="_blank" rel="noopener" onclick={() => tipNudge.tapped()}>☕ Buy me a coffee</a>
-    <p class="small">Tips keep JumblePal free.</p>
+    {#if tipNudge.asking}
+      <div class="ask" role="group" aria-label="Did you leave a tip?">
+        <p class="small q">Did you leave a tip?</p>
+        <div class="askrow">
+          <button type="button" class="askbtn yes" onclick={() => tipNudge.yes()}>☕ Yes, I tipped</button>
+          <button type="button" class="askbtn" onclick={() => tipNudge.notYet()}>Not yet</button>
+        </div>
+      </div>
+    {:else if !tipNudge.thanked}
+      <p class="small">Tips keep JumblePal free.</p>
+    {/if}
   </aside>
 {/if}
 
@@ -30,5 +45,9 @@
   .tipbtn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: 999px; background: var(--spark); color: var(--spark-ink); font-weight: 700; font-size: 16px; text-decoration: none; }
   .tipbtn:hover { filter: brightness(1.05); }
   .tipbtn:focus-visible { outline: 3px solid var(--spark-text); outline-offset: 2px; }
+  .ask { display: grid; justify-items: center; gap: 8px; }
+  .askrow { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .askbtn { min-height: var(--tap); padding: 0 16px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--spark) 60%, transparent); background: transparent; color: var(--spark-ink); font-weight: 700; font-size: 15px; }
+  .askbtn.yes { background: color-mix(in srgb, var(--spark) 25%, transparent); }
   .small { margin: 0; font-size: 13px; color: var(--spark-text); }
 </style>

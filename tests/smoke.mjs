@@ -3282,7 +3282,7 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('tip jar banner: a gentle nudge under the prompt on the 10th, again on the 30th, never after a tap on Buy me a coffee; the footer box always there, plain Ko-fi link, phone, dark mode, not in Big and simple mode (v2.1.103)', async () => {
+await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30th; a tap asks Did you leave a tip?, only a yes ends it (v2.1.107); the footer box always there, plain Ko-fi link, phone, dark mode, not in Big and simple mode (v2.1.103)', async () => {
   const p = await page();
   const tip = () => p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-tip$/.test(k)); return k ? JSON.parse(localStorage.getItem(k.replace(/^stg:/, ''))) : null; });
   const setTip = (v) => p.evaluate((v) => localStorage.setItem('stp-tip', JSON.stringify(v)), v);
@@ -3318,22 +3318,35 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th, again 
   await setTip({ c: 49 });
   await build('plan a birthday brunch');
   expect(!(await under()), 'after the 30th: no more nudges (the 50th shows none)');
-  /* A tap on Buy me a coffee (here the footer box) means they likely tipped: never nudged again. */
+  /* v2.1.107 (Kevin's Test lab report): a tap alone ends nothing, since they may not tip. The box stays and asks. */
   const tap = (sel) => p.evaluate((sel) => { const a = document.querySelector(sel + ' a'); a.addEventListener('click', e => e.preventDefault(), { once: true }); a.click(); }, sel);
-  await setTip({ c: 9 });
-  await tap('#tipBannerFoot');
-  expect((await tip()).done === 1, 'the tap is saved: ' + JSON.stringify(await tip()));
-  await build('write a cover letter for a barista job');
-  expect(!(await under()), 'tapped already: no nudge on the 10th');
-  await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('stp-tip')); v.c = 29; localStorage.setItem('stp-tip', JSON.stringify(v)); });
-  await build('make a study plan for finals');
-  expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'tapped already: no nudge on the 30th, the footer box is still there to tip again');
-  /* A tap on the nudge itself does the same, and the box steps away. */
   await setTip({ c: 9 });
   await build('ideas for a rainy day with kids');
   expect(await under(), 'the 10th again after a fresh start');
   await tap('#tipBanner');
-  expect(!(await under()) && (await tip()).done === 1, 'tapping the nudge saves it and the nudge steps away');
+  expect(await under() && /Did you leave a tip\?/.test(await p.textContent('#tipBanner')) && /Did you leave a tip\?/.test(await p.textContent('#tipBannerFoot')), 'tapping keeps the box and asks Did you leave a tip?');
+  expect(!(await tip()).done, 'a tap alone saves nothing: ' + JSON.stringify(await tip()));
+  await p.click('#tipBanner .askbtn >> text=Not yet');
+  expect(await under() && !/Did you leave a tip/.test(await p.textContent('#tipBanner')) && /Tips keep JumblePal free\./.test(await p.textContent('#tipBanner')), 'Not yet: the question goes away, the box stays');
+  await p.reload();
+  await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('stp-tip')); v.c = 29; localStorage.setItem('stp-tip', JSON.stringify(v)); });
+  await build('make a study plan for finals');
+  expect(await under(), 'tapped then Not yet: the 30th still nudges');
+  /* Tapped and never answered, then a reload: still not lost. */
+  await setTip({ c: 9 });
+  await tap('#tipBannerFoot');
+  await p.reload();
+  await build('write a cover letter for a barista job');
+  expect(await under(), 'tapped with no answer, then a reload: the 10th still nudges');
+  /* Only a yes ends the nudges. The bottom box stays for a second tip. */
+  await tap('#tipBanner');
+  await p.click('#tipBanner .askbtn >> text=Yes, I tipped');
+  expect((await tip()).done === 1, 'Yes, I tipped is saved: ' + JSON.stringify(await tip()));
+  expect(/Thank you! ☕/.test(await p.textContent('#tipBannerFoot')) && await p.isVisible('#tipBannerFoot a'), 'a thank-you, and the bottom box keeps its button');
+  await p.reload();
+  await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('stp-tip')); v.c = 29; localStorage.setItem('stp-tip', JSON.stringify(v)); });
+  await build('plan a picnic for six');
+  expect(!(await under()) && await p.isVisible('#tipBannerFoot') && /Coffee is not\./.test(await p.textContent('#tipBannerFoot')), 'said yes: no nudge on the 30th, the bottom box is back to normal');
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
   expect(!(await s.$('#tipBanner')), 'Big and simple mode stays bare');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -3399,6 +3412,27 @@ await check('banner line: the name shows up as one word, jumbled is fine; the he
   const t = (await p.textContent('.lede')).replace(/\s+/g, ' ').trim();
   expect(t === "Every great answer starts with a good first step. Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.", 'banner: ' + t);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('tip jar previews on staging: #tipnudge works on a fresh (private) tab and when pasted into a tab that is already open (v2.1.107)', async () => {
+  if (process.env.APP_CHANNEL !== 'staging') return;   /* staging-only previews */
+  const build = async (p, t) => { await p.fill('#thoughts', t); await p.click('#build'); await p.waitForSelector('#result:not([hidden])'); await p.waitForTimeout(150); };
+  const f = await page({ fresh: true, hash: '#tipnudge' });
+  expect(await f.evaluate(() => location.hash) === '', 'the preview clears itself from the address');
+  await build(f, 'plan a cheap date night saturday');
+  expect(await f.isVisible('#tipBanner'), 'a fresh tab with nothing saved: the next prompt is the 10th');
+  const o = await page();
+  await build(o, 'write a thank you note to my neighbor');
+  expect(!(await o.isVisible('#tipBanner')), 'an open tab, 1st prompt: no nudge');
+  await o.evaluate(() => { location.hash = '#tipnudge'; });
+  await o.waitForFunction(() => location.hash === '');
+  await build(o, 'pack for a weekend camping trip');
+  expect(await o.isVisible('#tipBanner'), '#tipnudge pasted into the open tab (no reload): the next prompt is the 10th');
+  await o.evaluate(() => { location.hash = '#tipnudge30'; });
+  await o.waitForFunction(() => location.hash === '');
+  await build(o, 'make a grocery list for tacos');
+  expect(await o.isVisible('#tipBanner'), '#tipnudge30 in the open tab: the next prompt is the 30th');
+  expect(!f.errors.length && !o.errors.length, 'page errors: ' + f.errors.concat(o.errors).join('; '));
 });
 
 await check('one relay address: no answer goes to the share sheet, never a second address (v2.1.95)', async () => {
