@@ -2,6 +2,24 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.108",
+      "date": "2026-12-05",
+      "title": "Big and simple mode keeps the bottom tip box",
+      "items": [
+        "Big and simple mode now shows the cream tip box at the bottom, above the footer, in a slightly bigger size. No nudge under the prompt there."
+      ],
+      "checks": [
+        {
+          "say": "Open Big and simple mode, build a prompt, scroll to the bottom",
+          "see": "The cream tip box above the footer, nothing under the prompt"
+        },
+        {
+          "say": "Open Big and simple mode with #tipnudge, build a prompt",
+          "see": "Still no box under the prompt, only the one at the bottom"
+        }
+      ]
+    },
+    {
       "version": "2.1.107",
       "date": "2026-12-05",
       "title": "Tip nudge: a tap asks, only a yes ends it; previews work in any tab",

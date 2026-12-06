@@ -3256,7 +3256,7 @@ await check('tip jar callout: its own cream box above the footer and at the end 
   expect(await p.isVisible('#tipBannerPrivacy'), 'the privacy card ends with the same callout');
   await p.click('#privacyDone');
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
-  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && !(await s.$('#tipBannerFoot')), 'Big and simple mode keeps the screen bare');
+  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && await s.isVisible('#tipBannerFoot') && !(await s.$('#tipBannerPrivacy')), 'Big and simple mode keeps only the bottom box (v2.1.108)');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3282,7 +3282,7 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30th; a tap asks Did you leave a tip?, only a yes ends it (v2.1.107); the footer box always there, plain Ko-fi link, phone, dark mode, not in Big and simple mode (v2.1.103)', async () => {
+await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30th; a tap asks Did you leave a tip?, only a yes ends it (v2.1.107); the footer box always there, plain Ko-fi link, phone, dark mode; Big and simple mode keeps only the bottom box (v2.1.108)', async () => {
   const p = await page();
   const tip = () => p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-tip$/.test(k)); return k ? JSON.parse(localStorage.getItem(k.replace(/^stg:/, ''))) : null; });
   const setTip = (v) => p.evaluate((v) => localStorage.setItem('stp-tip', JSON.stringify(v)), v);
@@ -3347,8 +3347,15 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30t
   await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('stp-tip')); v.c = 29; localStorage.setItem('stp-tip', JSON.stringify(v)); });
   await build('plan a picnic for six');
   expect(!(await under()) && await p.isVisible('#tipBannerFoot') && /Coffee is not\./.test(await p.textContent('#tipBannerFoot')), 'said yes: no nudge on the 30th, the bottom box is back to normal');
+  /* Big and simple mode (v2.1.108, Kevin's Test lab report): only the box above the footer, tucked at the bottom. */
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
-  expect(!(await s.$('#tipBanner')), 'Big and simple mode stays bare');
+  await s.evaluate(() => { localStorage.setItem('stp-tip', JSON.stringify({ c: 9 })); });
+  await s.fill('#thoughts', 'plan a cheap date night saturday'); await s.click('#build'); await s.waitForSelector('#result:not([hidden])'); await s.waitForTimeout(150);
+  expect(!(await s.$('#tipBanner')), 'Big and simple mode: no nudge under the prompt, even on the 10th');
+  expect(await s.isVisible('#tipBannerFoot') && /Coffee is not\./.test(await s.textContent('#tipBannerFoot')), 'Big and simple mode: the box above the footer is there');
+  const sb = await s.$eval('#tipBannerFoot', el => { const r = el.getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect(), res = document.getElementById('result').getBoundingClientRect(); return { below: r.top >= res.bottom, aboveFooter: r.bottom <= f.top + 1, btn: el.querySelector('a').getBoundingClientRect().height }; });
+  expect(sb.below && sb.aboveFooter && sb.btn >= 44, 'tucked at the bottom, under the prompt and right above the footer: ' + JSON.stringify(sb));
+  expect(!s.errors.length, 'simple page errors: ' + s.errors.join('; '));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
