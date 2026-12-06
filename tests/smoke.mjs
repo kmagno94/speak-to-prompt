@@ -3175,7 +3175,7 @@ await check('something went wrong: quick report with run facts only, never your 
   await p.fill('#reportNote', 'expected a packing list');
   const text = await p.$eval('#reportPreview', el => el.textContent);
   expect(/What went wrong: Missed my point; Too long/.test(text) && /Note: expected a packing list/.test(text), 'picks or note missing: ' + text);
-  expect(/- App version: \S+/.test(text) && /- Mode: Full/.test(text) && /- Words in: 4/.test(text) && /- Questions: 2 asked, 2 answered \(1 tapped, 1 typed\), 0 skipped/.test(text) && /- Write step: \S+/.test(text) && /- Sliders: Detail 3/.test(text), 'run facts missing: ' + text);
+  expect(/- App version: v\d+\.\d+\.\d+$/m.test(text) && /- Mode: Full/.test(text) && /- Words in: 4/.test(text) && /- Questions: 2 asked, 2 answered \(1 tapped, 1 typed\), 0 skipped/.test(text) && /- Write step: \S+/.test(text) && /- Sliders: Detail 3/.test(text), 'run facts missing: ' + text);
   expect(!/secretword|Tokyo|five lazy|THE PROMPT/.test(text), 'report must never include thoughts, answers, or the prompt: ' + text);
   expect(/public bug list/.test(await p.textContent('#reportBox .hint')), 'should say reports go to the public bug list');
   // One tap: the relay files it, no account, no share sheet
@@ -3237,7 +3237,7 @@ await check('front page report: its own link and choices, page facts only, sent 
   await p.click('#frontReportBtn');
   await p.click('#frontReportBox .chips button >> text=A button did nothing');
   const text = await p.$eval('#frontReportPreview', el => el.textContent);
-  expect(/Where: front page/.test(text) && /- Prompt built in this tab: not yet/.test(text) && /- Mode picked: (quick|normal)/.test(text) && /- Device: /.test(text), 'front facts missing: ' + text);
+  expect(/Where: front page/.test(text) && /- Prompt built in this tab: not yet/.test(text) && /- Mode picked: (quick|normal)/.test(text) && /- Device: /.test(text) && /- App version: v\d+\.\d+\.\d+$/m.test(text), 'front facts missing: ' + text);
   expect(!/Words in|secretword/.test(text), 'front report should hold page facts only: ' + text);
   await p.click('#frontReportSend');
   await p.waitForFunction(() => /report #3/.test(document.getElementById('frontReportStatus').textContent));

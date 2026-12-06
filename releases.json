@@ -2,6 +2,24 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.115",
+      "date": "2026-12-06",
+      "title": "Reports show the version number",
+      "items": [
+        "Something went wrong? reports (under a prompt and on the front page) said App version: 7968101, a code ID. They now say the release number, like App version: v2.1.115, which reads better in a public report and matches the Test lab and the Latest pill."
+      ],
+      "checks": [
+        {
+          "say": "On staging, build a prompt, tap Something went wrong? and read the report preview.",
+          "see": "App version: v2.1.115, not a string of letters and numbers."
+        },
+        {
+          "say": "On the front page, open its Something went wrong? link and read the preview.",
+          "see": "App version: v2.1.115 there too."
+        }
+      ]
+    },
+    {
       "version": "2.1.114",
       "date": "2026-12-06",
       "title": "Fix the flaky Something went wrong test",
