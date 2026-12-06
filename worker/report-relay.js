@@ -29,7 +29,19 @@
    Each run becomes one comment on the locked Run log issue (#2), which is public.
    Metadata only: time, mode, lengths, timings, models, grade, and error kinds.
    Unknown fields, nested data, and any text that isn't a short label are dropped,
-   so a person's words can never land there. */
+   so a person's words can never land there.
+
+   POST /count (AGT-252): anonymous usage counts from every live page, { e, b } only
+   (built or copied, and a return bucket worked out on the phone). Written to Workers
+   Analytics Engine (the COUNTS binding in wrangler.toml). No words, no IP, no ID.
+
+   POST /idea (v2.1.109): 💡 Ideas jar sends from people testing the app (Send to Kevin).
+   Kept private: they go into the IdeaBox Durable Object (its own SQLite storage, the IDEAS
+   binding in wrangler.toml), never GitHub, so nothing lands in the public repo. Only known
+   fields, short labels, and the idea text (1,000 characters) are kept; no IP, no device.
+   POST /ideas: the owner's mailbox. Needs the run log pass (RUN_TOKEN). { op: 'list' } returns
+   what's waiting; { op: 'take', ids } deletes those once Kevin's phone has them. Anything left
+   waiting is deleted after 90 days. */
 
 const REPO = 'kmagno94/speak-to-prompt';
 
@@ -48,6 +60,10 @@ const MAX_TITLE = 120;
 const MAX_BODY = 4000;
 const PER_HOUR = 5;            // reports per person (by IP), best effort
 const RUNS_PER_HOUR = 60;      // run stats per person (by IP), best effort
+const COUNTS_PER_HOUR = 300;   // usage counts per person (by IP), best effort
+const IDEAS_PER_HOUR = 10;     // idea sends per person (by IP), best effort
+const INBOX_PER_HOUR = 30;     // mailbox opens per person (by IP), so a pass can't be guessed
+const MAX_IDEA_REQUEST = 32000;   // bytes, one send of up to 20 ideas
 const RUN_LOG_ISSUE = 2;       // the locked "Run log (automatic)" issue
 const hits = new Map();         // key -> [timestamps], lives only in this Worker's memory
 
@@ -136,6 +152,102 @@ export function runComment(run, now = new Date()) {
   return '**Run ' + now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC**\n\n| field | value |\n|---|---|\n' + rows.join('\n');
 }
 
+/* Usage counts (AGT-252): exactly { e, b } with known labels, nothing else. Returns the
+   two labels, or null. No words, no ID, no time: the data point is just these. */
+export const COUNT_EVENTS = ['built', 'copied'];
+export const COUNT_BUCKETS = ['w1', 'w2-4', 'm2+'];
+export function countBody(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const keys = Object.keys(data);
+  if (keys.length !== 2 || !keys.includes('e') || !keys.includes('b')) return null;
+  if (!COUNT_EVENTS.includes(data.e) || !COUNT_BUCKETS.includes(data.b)) return null;
+  return { e: data.e, b: data.b };
+}
+
+/* Idea sends (v2.1.109). The app sends { from, ideas: [...] }; only these fields survive,
+   each checked, and anything else is dropped. Returns { from, ideas } or null. */
+export const IDEA_KINDS = ['bug', 'idea', 'faster'];
+export const IDEA_SOONS = ['now', 'soon', 'someday'];
+export const MAX_IDEAS = 20;
+const IDEA_ID = /^[a-z0-9]{6,20}$/;
+const ideaLabel = (v, max) => {
+  const s = String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.length <= max ? s : '';
+};
+export function ideaBatch(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.ideas)) return null;
+  if (!data.ideas.length || data.ideas.length > MAX_IDEAS) return null;
+  const from = ideaLabel(String(data.from == null ? '' : data.from).replace(/·/g, ' '), 30);
+  const ideas = [];
+  for (const i of data.ideas) {
+    if (!i || typeof i !== 'object' || Array.isArray(i)) return null;
+    if (!IDEA_ID.test(String(i.id || ''))) return null;
+    const text = String(i.text || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '').trim();
+    if (!text || text.length > 1000) return null;
+    if (ideas.some((x) => x.id === i.id)) continue;
+    ideas.push({
+      id: i.id,
+      kind: IDEA_KINDS.includes(i.kind) ? i.kind : 'idea',
+      soon: IDEA_SOONS.includes(i.soon) ? i.soon : 'soon',
+      where: ideaLabel(i.where, 40) || 'Other',
+      topicLabel: ideaLabel(i.topicLabel, 60),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(i.date || '')) ? i.date : '',
+      version: /^\d+\.\d+\.\d+$/.test(String(i.version || '')) ? i.version : '',
+      text,
+      trail: Array.isArray(i.trail) ? i.trail.slice(0, 5).map((t) => ideaLabel(t, 40)).filter(Boolean) : []
+    });
+  }
+  return { from, ideas };
+}
+
+/* The mailbox itself, on top of a SQLite handle shaped like Durable Object storage
+   (sql.exec(query, ...binds) returning rows with toArray()). Kept apart from the class so
+   the tests can run it on Node's own SQLite. */
+export const INBOX_MAX = 500;            // ideas waiting at once; past it, sends are refused
+export const INBOX_KEEP_MS = 90 * 86400000;
+export function inbox(sql) {
+  sql.exec('CREATE TABLE IF NOT EXISTS ideas (id TEXT PRIMARY KEY, got INTEGER NOT NULL, json TEXT NOT NULL)');
+  return {
+    put(from, list, now = Date.now()) {
+      sql.exec('DELETE FROM ideas WHERE got < ?', now - INBOX_KEEP_MS);
+      const waiting = sql.exec('SELECT COUNT(*) AS n FROM ideas').toArray()[0].n;
+      if (waiting + list.length > INBOX_MAX) return { full: true };
+      let added = 0, same = 0;
+      for (const i of list) {
+        if (sql.exec('SELECT id FROM ideas WHERE id = ?', i.id).toArray().length) { same++; continue; }
+        sql.exec('INSERT INTO ideas (id, got, json) VALUES (?, ?, ?)', i.id, now, JSON.stringify({ ...i, from, got: new Date(now).toISOString().slice(0, 10) }));
+        added++;
+      }
+      return { added, same };
+    },
+    list(now = Date.now()) {
+      sql.exec('DELETE FROM ideas WHERE got < ?', now - INBOX_KEEP_MS);
+      return sql.exec('SELECT json FROM ideas ORDER BY got, id LIMIT 200').toArray().map((r) => JSON.parse(r.json));
+    },
+    take(ids) {
+      let n = 0;
+      for (const id of ids) if (IDEA_ID.test(String(id || ''))) { sql.exec('DELETE FROM ideas WHERE id = ?', id); n++; }
+      return { taken: n };
+    }
+  };
+}
+
+/* The Durable Object (the IDEAS binding). One instance, "inbox", holds every waiting idea.
+   It only answers this Worker: Durable Objects have no web address of their own. */
+export class IdeaBox {
+  constructor(ctx) { this.box = inbox(ctx.storage.sql); }
+  async fetch(request) {
+    const { op, from, ideas, ids } = await request.json();
+    const out = op === 'put' ? this.box.put(from, ideas) : op === 'list' ? { ideas: this.box.list() } : op === 'take' ? this.box.take(ids || []) : null;
+    return new Response(JSON.stringify(out), { status: out ? 200 : 400, headers: { 'Content-Type': 'application/json' } });
+  }
+}
+async function toInbox(env, payload) {
+  const stub = env.IDEAS.get(env.IDEAS.idFromName('inbox'));
+  const r = await stub.fetch('https://inbox/', { method: 'POST', body: JSON.stringify(payload) });
+  return r.ok ? r.json() : null;
+}
+
 /* Same length, every character checked, so a wrong pass takes the same time however close it is. */
 export function samePass(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -160,11 +272,11 @@ async function github(env, path, payload) {
 }
 
 /* Reads the body with a hard size cap, whatever Content-Length claims. */
-async function readCapped(request) {
+async function readCapped(request, cap = MAX_REQUEST) {
   const said = Number(request.headers.get('Content-Length') || 0);
-  if (said > MAX_REQUEST) return null;
+  if (said > cap) return null;
   const text = await request.text();
-  if (text.length > MAX_REQUEST) return null;
+  if (text.length > cap) return null;
   try { return JSON.parse(text); } catch (e) { return undefined; }
 }
 
@@ -179,6 +291,48 @@ export default {
     if (request.method !== 'POST') return reply(405, NOPE, allowed);
     if (!allowed) return reply(403, NOPE, '');
     if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return reply(415, BAD, allowed);
+    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+
+    /* POST /count: anonymous usage counts from everyone (AGT-252). Needs no GitHub key
+       and no run log pass. One Workers Analytics Engine data point with the two labels
+       only; the IP is used for the hourly limit in memory and never stored. */
+    if (path === '/count') {
+      const c = countBody(await readCapped(request));
+      if (!c) return reply(400, BAD, allowed);
+      if (tooMany('count:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), Date.now(), COUNTS_PER_HOUR)) return reply(429, BUSY, allowed);
+      try { if (env.COUNTS) env.COUNTS.writeDataPoint({ blobs: [c.e, c.b], indexes: [c.e] }); } catch (e) {}
+      return reply(202, { ok: true }, allowed);
+    }
+
+    /* POST /idea: Send to Kevin from the 💡 Ideas jar (v2.1.109). Private: into the IdeaBox
+       mailbox, never GitHub. No pass needed; the hourly limit is by IP, kept in memory only. */
+    if (path === '/idea') {
+      const data = await readCapped(request, MAX_IDEA_REQUEST);
+      if (data === null) return reply(413, BAD, allowed);
+      const batch = ideaBatch(data);
+      if (!batch) return reply(400, BAD, allowed);
+      if (!env.IDEAS) return reply(503, DOWN, allowed);
+      if (tooMany('idea:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), Date.now(), IDEAS_PER_HOUR)) return reply(429, BUSY, allowed);
+      let r = null;
+      try { r = await toInbox(env, { op: 'put', ...batch }); } catch (e) {}
+      if (!r || r.full) return reply(503, DOWN, allowed);
+      return reply(201, { ok: true, added: r.added, same: r.same }, allowed);
+    }
+
+    /* POST /ideas: the owner's mailbox (v2.1.109). The run log pass opens it. */
+    if (path === '/ideas') {
+      if (tooMany('inbox:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), Date.now(), INBOX_PER_HOUR)) return reply(429, BUSY, allowed);
+      const data = await readCapped(request);
+      if (!data || typeof data !== 'object') return reply(400, BAD, allowed);
+      if (!samePass(data.pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);
+      if (!env.IDEAS) return reply(503, DOWN, allowed);
+      if (data.op !== 'list' && !(data.op === 'take' && Array.isArray(data.ids) && data.ids.length <= 200)) return reply(400, BAD, allowed);
+      let r = null;
+      try { r = await toInbox(env, data.op === 'list' ? { op: 'list' } : { op: 'take', ids: data.ids }); } catch (e) {}
+      if (!r) return reply(503, DOWN, allowed);
+      return reply(200, { ok: true, ...r }, allowed);
+    }
+
     if (!env.GITHUB_TOKEN) return reply(503, DOWN, allowed);
 
     const data = await readCapped(request);
@@ -186,7 +340,7 @@ export default {
     if (data === undefined || !data || typeof data !== 'object') return reply(400, BAD, allowed);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
 
-    if (new URL(request.url).pathname.replace(/\/+$/, '') === '/run') {
+    if (path === '/run') {
       if (!samePass(data.pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);   /* dev-only: the run log pass (AGT-251) */
       const body = runComment(data.run);
       if (!body || body.length > 4000) return reply(400, BAD, allowed);

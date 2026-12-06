@@ -1,5 +1,5 @@
 <script>
-  /* Memory section inside Your core: the "Tailor prompts to me" switch, your saved
+  /* Tailored to you, in More options for everyone (v2.1.96; it was inside Your core): the "Tailor prompts to me" switch, your saved
      facts (tap ✕ to forget one), add your own, Export and Import memory.md
      (the share sheet can save it to iCloud Drive), and Forget everything. */
   import { memory, MAX_FACTS } from './lib/memory.svelte.js';
@@ -38,9 +38,9 @@
 </script>
 
 <section class="mem" id="memoryPanel">
-  <h3><span>MEMORY</span> What it knows about you</h3>
+  <h3><span>TAILORED TO YOU</span> What it knows about you</h3>
   <label class="check"><input type="checkbox" id="memoryOn" checked={memory.on} onchange={(e) => memory.setOn(e.target.checked)}> Tailor prompts to me</label>
-  <p class="hint">Short facts like your devices, school, or job, so Gemini stops asking what you've already told it. Only the facts that matter for a request go into that prompt. Saved on this browser only, never on a server.</p>
+  <p class="hint">Short facts like your devices, school, or job, so Gemini stops asking what you've already told it. Only the facts that matter for a request go into that prompt. Works with a Gemini key. Saved on this browser only, never on a server.</p>
 
   {#if memory.facts.length}
     <ul class="facts" id="memoryFacts">

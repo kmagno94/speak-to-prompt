@@ -3,8 +3,9 @@
    Kevin taps Paste shared ideas in his jar: they come in as open ideas marked "from <name>",
    so Copy fix session hands them to Claude like his own, and ideas-done.json closes them by id
    (on both phones, since the ids travel with the note).
-   No server: the site sends nothing. The note only goes where the person who copied it puts it,
-   and it holds only what was typed into the Ideas panel, never the prompt box.
+   The note only goes where the person who copied it puts it, and it holds only what was typed
+   into the Ideas panel, never the prompt box. Since v2.1.109 Send to Kevin is the first choice
+   (a private mailbox on the relay, see ideas.svelte.js); this note is the backup when it can't send.
 
    Format (plain text, readable in Messages):
      Speak to Prompt · Shared ideas · from Maria · 2 ideas · 11/18

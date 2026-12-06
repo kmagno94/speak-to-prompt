@@ -212,6 +212,15 @@ async function page(opts = {}) {
      of day. Tests get it without "busy" unless they pass their own. */
   const tuning = opts.tuning || (() => { const t = JSON.parse(readFileSync(path.join(ROOT, 'tuning.json'), 'utf8')); delete t.busy; return t; })();
   await p.route(/\/tuning\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tuning) }));
+  /* Usage counts (AGT-252): the test build is a live-channel build, so it counts. Every page
+     answers them here and keeps the bodies in p.counts; a check can route its own on top. */
+  p.counts = [];
+  await p.route('https://relay.test/report/count', r => {
+    const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    p.counts.push(r.request().postData());
+    return r.fulfill({ status: 202, headers: h, body: '{"ok":true}' });
+  });
   await p.goto(BASE + (opts.hash || ''));
   return p;
 }
@@ -270,7 +279,7 @@ await check('privacy card: the link shows on the first screen without scrolling,
   await p.click('#privacyLink');
   await p.waitForSelector('#privacyCard[open]');
   const t = await p.textContent('#privacyText');
-  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We may count anonymous usage', 'We never see or save your words', 'public bug list'])
+  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We never see or save your words', 'public bug list'])
     expect(t.includes(part), 'privacy paragraph says: ' + part);
   expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
   expect(t.split(/\s+/).length < 140, 'one short paragraph');
@@ -3032,6 +3041,7 @@ await check('Copy prompt + my note: prompt first, then the note under a line tha
 await check('my Notes shortcuts switch: off keeps the share sheet; on runs Save Voice Note and shows File voice note', async () => {
   const p = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
     intake: { title: 'Pre-Sleep Focus Setup', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [], note: { headline: 'H', tags: [], summary: 'S', key_ideas: [], action_items: [], unknowns: [], clean_transcript: 'every night' } } });
+  await p.evaluate(() => { location.hash = '#mine'; }); await p.waitForFunction(() => !document.getElementById('myShortcutsRow').hidden); 
   await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
   await withKey(p); await p.fill('#thoughts', 'every night'); await p.click('#build'); await done(p);
   expect(!(await p.isVisible('#saveShare')) && !(await p.isVisible('#fileLink')), 'switch off: no Share instead, no File voice note');
@@ -3116,11 +3126,19 @@ await check('dev tools on: a "which stack" question offers the Speak to Prompt s
   expect(!plain.some(c => /Speak to Prompt stack/.test(c)) && !p.calls[0].text.includes('Speak to Prompt stack'), 'dev off: no stack choice');
 });
 
-await check('my Notes shortcuts: kept on reload; never offered on computers', async () => {
+await check('my Notes shortcuts: hidden from visitors, #mine shows it, kept on reload; never offered on computers (v2.1.97)', async () => {
   const p = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
-  await p.click('#moreOpts summary'); await p.check('#myShortcuts');
+  await p.click('#moreOpts summary');
+  expect(!(await p.isVisible('#myShortcutsRow')), 'a visitor on iPhone should not see the Notes shortcuts switch');
+  await p.evaluate(() => { location.hash = '#mine'; });
+  await p.waitForFunction(() => !document.getElementById('myShortcutsRow').hidden);
+  expect(await p.evaluate(() => location.hash === '' && localStorage.getItem('stp-mine') === '1'), '#mine should be remembered and leave the address');
+  await p.check('#myShortcuts');
   await p.reload();
   expect(await p.isVisible('#fileLink'), 'File voice note should still show after reload');
+  const old = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  await old.evaluate(() => localStorage.setItem('stp-myshortcuts', '1')); await old.reload();
+  expect(await old.isVisible('#fileLink') && !(await old.evaluate(() => document.getElementById('myShortcutsRow').hidden)), 'a phone that already had the switch on keeps it without #mine');
   const c = await page();
   await c.click('#moreOpts summary');
   expect(!(await c.isVisible('#myShortcutsRow')) && !(await c.isVisible('#saveShare')) && !(await c.isVisible('#fileLink')), 'computers should not see the switch or shortcut buttons');
@@ -3214,6 +3232,214 @@ await check('front page report: its own link and choices, page facts only, sent 
   await p.waitForFunction(() => /report #3/.test(document.getElementById('frontReportStatus').textContent));
   expect(relayed.length === 1 && relayed[0].title === 'Report: front page, A button did nothing' && relayed[0].body === text, 'relay should get the front report');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('tip jar callout: its own cream box above the footer and at the end of the privacy card, agreed wording, footer notes keep their spaces (v2.1.102)', async () => {
+  const p = await page();
+  await p.evaluate(() => localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: [] }))); await p.reload();
+  const foot = await p.$('#tipBannerFoot');
+  expect(foot && await foot.isVisible(), 'the callout has its own box at the bottom, always there');
+  const t = await foot.textContent();
+  expect(/Prompt engineering is free here\. Coffee is not\./.test(t) && /☕ Buy me a coffee/.test(t) && /Tips keep JumblePal free\./.test(t) && !/caffeinated|roaster/.test(t), 'agreed wording only: ' + t);
+  const a = await foot.$('a');
+  expect((await a.getAttribute('href')) === 'https://tip.test/jumblepal' && (await a.getAttribute('target')) === '_blank' && /noopener/.test(await a.getAttribute('rel')), 'plain link, new tab, noopener');
+  expect((await a.boundingBox()).height >= 44, '44px tap target');
+  const ftxt = await p.textContent('#footer');
+  expect(!/caffeinated|roaster|Buy me a coffee/.test(ftxt), 'nothing about tips squashed into the footer sentence');
+  expect(/nowhere else\. Your memory/.test(ftxt) && !/[a-z]\.[A-Z]/.test(ftxt), 'footer notes keep the space between sentences: ' + ftxt.slice(-160));
+  const lines = await foot.$$eval('.line span', l => l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().top)]));
+  expect(lines.length === 2 && lines[1][0] === 'Coffee is not.' && lines[1][1] > lines[0][1], 'Coffee is not. sits on its own line: ' + JSON.stringify(lines));
+  const mid = await foot.evaluate(el => { const b = el.getBoundingClientRect(), a = el.querySelector('a').getBoundingClientRect(); return Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2); });
+  expect(mid <= 2 && (await foot.evaluate(el => getComputedStyle(el).textAlign)) === 'center', 'the callout is centered: off by ' + mid + 'px');
+  expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no widget or third-party script');
+  await p.click('#privacyFooter'); await p.waitForSelector('#privacyCard[open]');
+  expect(await p.isVisible('#tipBannerPrivacy'), 'the privacy card ends with the same callout');
+  await p.click('#privacyDone');
+  const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
+  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && await s.isVisible('#tipBannerFoot') && !(await s.$('#tipBannerPrivacy')), 'Big and simple mode keeps only the bottom box (v2.1.108)');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('usage counts: one built and one copied per prompt on live (none on staging), only e and b, no words; a held prompt and a second copy add nothing (v2.1.99)', async () => {
+  const p = await page();
+  await p.evaluate(() => localStorage.removeItem('stp-first'));
+  await p.fill('#thoughts', 'help me plan a cheap date night saturday secretword'); await p.click('#build');
+  await p.waitForSelector('#result:not([hidden])');
+  for (let i = 0; i < 30 && p.counts.length < 1; i++) await p.waitForTimeout(100);
+  await p.click('#copy'); await p.click('#copy');
+  for (let i = 0; i < 30 && p.counts.length < 2; i++) await p.waitForTimeout(100);
+  await p.waitForTimeout(300);
+  const bodies = p.counts.map(b => JSON.parse(b));
+  if (process.env.APP_CHANNEL === 'staging') {   /* CI's staging-lane runs: staging never counts */
+    expect(!bodies.length, 'a staging build must never count: ' + JSON.stringify(bodies));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    return;
+  }
+  expect(bodies.length === 2 && bodies[0].e === 'built' && bodies[1].e === 'copied', 'exactly one built and one copied: ' + JSON.stringify(bodies));
+  expect(bodies.every(b => Object.keys(b).sort().join() === 'b,e' && b.b === 'w1'), 'only e and b, first week: ' + JSON.stringify(bodies));
+  expect(!p.counts.some(b => /secretword|date night/.test(b)), 'never any words');
+  expect(/^\d{4}-\d\d-\d\d$/.test(await p.evaluate(() => localStorage.getItem('stp-first'))), 'the first-use day stays on the phone as a date only');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30th; a tap asks Did you leave a tip?, only a yes ends it (v2.1.107); the footer box always there, plain Ko-fi link, phone, dark mode; Big and simple mode keeps only the bottom box (v2.1.108)', async () => {
+  const p = await page();
+  const tip = () => p.evaluate(() => { const k = Object.keys(localStorage).find(k => /stp-tip$/.test(k)); return k ? JSON.parse(localStorage.getItem(k.replace(/^stg:/, ''))) : null; });
+  const setTip = (v) => p.evaluate((v) => localStorage.setItem('stp-tip', JSON.stringify(v)), v);
+  const build = async (t) => { await p.fill('#thoughts', t); await p.click('#build'); await p.waitForSelector('#result:not([hidden])'); await p.waitForTimeout(150); };
+  const under = () => p.isVisible('#tipBanner');
+  expect(!(await under()), 'no banner before there is a prompt');
+  await build('plan a cheap date night saturday');
+  expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'the 1st prompt: only the footer box, no second box under the prompt');
+  expect(JSON.stringify(await tip()) === '{"c":1}', 'counts prompts as a number only: ' + JSON.stringify(await tip()));
+  const saved = await p.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k.replace(/^stg:/, ''))).join('|'));
+  expect(!/date night|saturday/i.test(saved), 'no words are saved');
+  await setTip({ c: 8 });
+  await build('write a thank you note to my neighbor');
+  expect(!(await under()), 'the 9th prompt: still no box under it');
+  await build('pack for a weekend camping trip');
+  expect(await under(), 'the 10th prompt: the box shows under it');
+  const text = await p.textContent('#tipBanner');
+  expect(/Prompt engineering is free here\. Coffee is not\./.test(text) && /☕ Buy me a coffee/.test(text) && /Tips keep JumblePal free\./.test(text), 'banner wording: ' + text);
+  const btn = await p.$('#tipBanner a');
+  expect((await btn.getAttribute('href')) === 'https://tip.test/jumblepal' && (await btn.getAttribute('target')) === '_blank' && /noopener/.test(await btn.getAttribute('rel')), 'plain link, new tab, noopener');
+  expect((await btn.boundingBox()).height >= 44, '44px tap target');
+  expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no Ko-fi widget or script');
+  expect(!(await p.$('dialog[open]')), 'not a popup');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 390px phone without sideways scroll');
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const c = await p.$eval('#tipBanner', el => { const b = el.querySelector('a'), l = el.querySelector('.line'); return [getComputedStyle(el).backgroundColor, getComputedStyle(l).color, getComputedStyle(b).backgroundColor, getComputedStyle(b).color]; });
+  expect(c[0] === 'rgb(250, 237, 223)' && c[1] !== c[0] && c[2] !== c[3], 'cream box with readable text and an orange button in dark mode: ' + c.join(' | '));
+  await build('make a grocery list for tacos');
+  expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'the 11th prompt: back to just the footer box');
+  await setTip({ c: 29 });
+  await build('draft a toast for my sister');
+  expect(await under(), 'the 30th prompt, never tapped: one more nudge');
+  await setTip({ c: 49 });
+  await build('plan a birthday brunch');
+  expect(!(await under()), 'after the 30th: no more nudges (the 50th shows none)');
+  /* v2.1.107 (Kevin's Test lab report): a tap alone ends nothing, since they may not tip. The box stays and asks. */
+  const tap = (sel) => p.evaluate((sel) => { const a = document.querySelector(sel + ' a'); a.addEventListener('click', e => e.preventDefault(), { once: true }); a.click(); }, sel);
+  await setTip({ c: 9 });
+  await build('ideas for a rainy day with kids');
+  expect(await under(), 'the 10th again after a fresh start');
+  await tap('#tipBanner');
+  expect(await under() && /Did you leave a tip\?/.test(await p.textContent('#tipBanner')) && /Did you leave a tip\?/.test(await p.textContent('#tipBannerFoot')), 'tapping keeps the box and asks Did you leave a tip?');
+  expect(!(await tip()).done, 'a tap alone saves nothing: ' + JSON.stringify(await tip()));
+  await p.click('#tipBanner .askbtn >> text=Not yet');
+  expect(await under() && !/Did you leave a tip/.test(await p.textContent('#tipBanner')) && /Tips keep JumblePal free\./.test(await p.textContent('#tipBanner')), 'Not yet: the question goes away, the box stays');
+  await p.reload();
+  await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('stp-tip')); v.c = 29; localStorage.setItem('stp-tip', JSON.stringify(v)); });
+  await build('make a study plan for finals');
+  expect(await under(), 'tapped then Not yet: the 30th still nudges');
+  /* Tapped and never answered, then a reload: still not lost. */
+  await setTip({ c: 9 });
+  await tap('#tipBannerFoot');
+  await p.reload();
+  await build('write a cover letter for a barista job');
+  expect(await under(), 'tapped with no answer, then a reload: the 10th still nudges');
+  /* Only a yes ends the nudges. The bottom box stays for a second tip. */
+  await tap('#tipBanner');
+  await p.click('#tipBanner .askbtn >> text=Yes, I tipped');
+  expect((await tip()).done === 1, 'Yes, I tipped is saved: ' + JSON.stringify(await tip()));
+  expect(/Thank you! ☕/.test(await p.textContent('#tipBannerFoot')) && await p.isVisible('#tipBannerFoot a'), 'a thank-you, and the bottom box keeps its button');
+  await p.reload();
+  await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('stp-tip')); v.c = 29; localStorage.setItem('stp-tip', JSON.stringify(v)); });
+  await build('plan a picnic for six');
+  expect(!(await under()) && await p.isVisible('#tipBannerFoot') && /Coffee is not\./.test(await p.textContent('#tipBannerFoot')), 'said yes: no nudge on the 30th, the bottom box is back to normal');
+  /* Big and simple mode (v2.1.108, Kevin's Test lab report): only the box above the footer, tucked at the bottom. */
+  const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
+  await s.evaluate(() => { localStorage.setItem('stp-tip', JSON.stringify({ c: 9 })); });
+  await s.fill('#thoughts', 'plan a cheap date night saturday'); await s.click('#build'); await s.waitForSelector('#result:not([hidden])'); await s.waitForTimeout(150);
+  expect(!(await s.$('#tipBanner')), 'Big and simple mode: no nudge under the prompt, even on the 10th');
+  expect(await s.isVisible('#tipBannerFoot') && /Coffee is not\./.test(await s.textContent('#tipBannerFoot')), 'Big and simple mode: the box above the footer is there');
+  const sb = await s.$eval('#tipBannerFoot', el => { const r = el.getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect(), res = document.getElementById('result').getBoundingClientRect(); return { below: r.top >= res.bottom, aboveFooter: r.bottom <= f.top + 1, btn: el.querySelector('a').getBoundingClientRect().height }; });
+  expect(sb.below && sb.aboveFooter && sb.btn >= 44, 'tucked at the bottom, under the prompt and right above the footer: ' + JSON.stringify(sb));
+  expect(!s.errors.length, 'simple page errors: ' + s.errors.join('; '));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('Share JumblePal: together with Your privacy; a card with a QR to scan, Copy link and Share, from under the box, the footer, the ⋯ menu and #share; the live link, nothing saved, no QR service (v2.1.104)', async () => {
+  const p = await page();
+  const keys = () => p.evaluate(() => Object.keys(localStorage).sort().join(','));
+  const outside = [];
+  p.on('request', r => { if (!/^http:\/\/localhost/.test(r.url()) && !/relay\.test/.test(r.url())) outside.push(r.url()); });
+  expect(!(await p.isVisible('#shareCard')), 'the card is closed at first, not a popup');
+  /* Your privacy and Share JumblePal stay together (v2.1.105): side by side where they fit (the footer), one right under
+     the other under the box on a narrow phone, and on their own line above the footer text. */
+  const box = (sel) => p.$eval(sel, el => { const r = el.getBoundingClientRect(); return { top: r.top + scrollY, bottom: r.bottom + scrollY, left: r.left, right: r.right }; });
+  for (const [a, b] of [['#privacyLink', '#shareLinkBtn'], ['#privacyFooter', '#shareFooter']]) {
+    const A = await box(a), B = await box(b);
+    const side = Math.abs(A.top - B.top) < 4 && B.left > A.right, stacked = Math.abs(B.top - A.bottom) < 4 && Math.abs(B.left - A.left) < 2;
+    expect(side || stacked, a + ' and ' + b + ' should be together, side by side or one right under the other: ' + JSON.stringify([A, B]));
+  }
+  expect((await box('#shareFooter')).bottom <= (await box('#footerLead')).top + 2, 'the footer pair sits above the footer text, not inside it');
+  expect(await p.isVisible('#shareLinkBtn') && (await p.textContent('#shareLinkBtn')).trim() === '📤 Share JumblePal', 'a quiet 📤 Share JumblePal link under the box');
+  await p.click('#shareLinkBtn');
+  await p.waitForSelector('#shareCard[open]');
+  expect(/Let a friend scan this with their phone camera\. No link to send\./.test(await p.textContent('#shareCard')), 'card wording');
+  expect((await p.textContent('#shareTag')).trim() === 'Jumbled thoughts in. Clean AI prompts out.' && await p.$$eval('#shareTag span', l => l.length === 2 && l[1].getBoundingClientRect().top > l[0].getBoundingClientRect().top), 'the name line sits under the title, one sentence a line (v2.1.106)');
+  expect((await p.textContent('#shareLink')).trim() === 'jumblepal.com', 'the address is printed under the QR so people can trust it');
+  const qr = await p.$eval('#shareQr', el => ({ d: el.querySelector('path').getAttribute('d').length, w: el.getBoundingClientRect().width, fill: getComputedStyle(el.parentElement).backgroundColor }));
+  expect(qr.d > 200 && qr.w >= 200, 'a big QR code drawn right in the page: ' + JSON.stringify(qr));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 390px phone');
+  expect((await (await p.$('#shareCopy')).boundingBox()).height >= 44, '44px Copy link');
+  await p.click('#shareCopy');
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === 'https://jumblepal.com/', 'Copy link copies the live address');
+  expect(/Link copied/.test(await p.textContent('#shareStatus')), 'says it copied');
+  await p.click('#shareClose');
+  expect(!(await p.isVisible('#shareCard')), '✕ closes it');
+  await p.click('#shareFooter');
+  expect(await p.isVisible('#shareCard'), 'the footer opens it too');
+  await p.keyboard.press('Escape');
+  await p.fill('#thoughts', 'plan a cheap date night saturday'); await p.click('#build'); await p.waitForSelector('#result:not([hidden])');
+  await menuTap(p, '#dockShare');
+  await p.waitForSelector('#shareCard[open]');
+  expect(true, 'the ⋯ menu opens it after a prompt');
+  await p.keyboard.press('Escape');
+  expect(!(await keys()).split(',').some(k => /share/i.test(k)), 'nothing saved for sharing: ' + await keys());
+  expect(!outside.length, 'no QR service or other outside call: ' + outside.join(', '));
+  /* The phone's share sheet, where there is one: the app link and a short line, never the prompt. */
+  const m = await page();
+  await m.context().addInitScript(() => { window.__sent = null; navigator.share = (d) => { window.__sent = d; return Promise.resolve(); }; });
+  await m.evaluate(() => { location.hash = '#share'; }); await m.reload();
+  await m.waitForSelector('#shareCard[open]');
+  expect(await m.evaluate(() => location.hash) === '', 'a #share link opens the card and clears itself from the address');
+  await m.click('#shareSend');
+  await m.waitForFunction(() => window.__sent);
+  const sent = await m.evaluate(() => window.__sent);
+  expect(sent.url === 'https://jumblepal.com/' && sent.title === 'JumblePal' && /Clean AI prompts out/.test(sent.text), 'Share... sends the app link: ' + JSON.stringify(sent));
+  await m.emulateMedia({ colorScheme: 'dark' });
+  expect(await m.$eval('#shareQr', el => getComputedStyle(el.parentElement).backgroundColor) === 'rgb(255, 255, 255)', 'the QR stays black on white in dark mode so cameras read it');
+  expect(!p.errors.length && !m.errors.length, 'page errors: ' + p.errors.concat(m.errors).join('; '));
+});
+
+await check('banner line: the name shows up as one word, jumbled is fine; the headline stays (v2.1.106)', async () => {
+  const p = await page();
+  const t = (await p.textContent('.lede')).replace(/\s+/g, ' ').trim();
+  expect(t === "Every great answer starts with a good first step. Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.", 'banner: ' + t);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('tip jar previews on staging: #tipnudge works on a fresh (private) tab and when pasted into a tab that is already open (v2.1.107)', async () => {
+  if (process.env.APP_CHANNEL !== 'staging') return;   /* staging-only previews */
+  const build = async (p, t) => { await p.fill('#thoughts', t); await p.click('#build'); await p.waitForSelector('#result:not([hidden])'); await p.waitForTimeout(150); };
+  const f = await page({ fresh: true, hash: '#tipnudge' });
+  expect(await f.evaluate(() => location.hash) === '', 'the preview clears itself from the address');
+  await build(f, 'plan a cheap date night saturday');
+  expect(await f.isVisible('#tipBanner'), 'a fresh tab with nothing saved: the next prompt is the 10th');
+  const o = await page();
+  await build(o, 'write a thank you note to my neighbor');
+  expect(!(await o.isVisible('#tipBanner')), 'an open tab, 1st prompt: no nudge');
+  await o.evaluate(() => { location.hash = '#tipnudge'; });
+  await o.waitForFunction(() => location.hash === '');
+  await build(o, 'pack for a weekend camping trip');
+  expect(await o.isVisible('#tipBanner'), '#tipnudge pasted into the open tab (no reload): the next prompt is the 10th');
+  await o.evaluate(() => { location.hash = '#tipnudge30'; });
+  await o.waitForFunction(() => location.hash === '');
+  await build(o, 'make a grocery list for tacos');
+  expect(await o.isVisible('#tipBanner'), '#tipnudge30 in the open tab: the next prompt is the 30th');
+  expect(!f.errors.length && !o.errors.length, 'page errors: ' + f.errors.concat(o.errors).join('; '));
 });
 
 await check('one relay address: no answer goes to the share sheet, never a second address (v2.1.95)', async () => {
@@ -3579,21 +3805,20 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('memory (Tailored to you): opt-in, only picked facts go in, nothing saved without a tap, export and import, says so up front', async () => {
+await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt-in, only picked facts go in, nothing saved without a tap, export and import, says so up front', async () => {
   const intake = { title: 'Shortcut Help', need: 'N', category: 'Shortcuts', complexity: 'standard',
     questions: [{ question: 'Which Mac do you use?', choices: ['MacBook Air', 'iMac'] }],
     use_memory: [1, 9], remember: ['I study at WGU for cybersecurity'] };
   const p = await page({ intake, write: 'Act as a Shortcuts expert. On my iPhone 16 with iOS 27, build a shortcut that silences my phone at work.' });
-  await devOn(p);
+  const openMore = () => p.evaluate(() => { document.getElementById('moreOpts').open = true; });
   expect(/Nothing is saved/.test(await p.textContent('#saveChip')), 'memory off: the front still says nothing is saved');
-  // Turn it on and save two facts in Your core
-  await p.click('#starterBtn'); await p.click('#coreBtn'); await p.waitForSelector('#memoryPanel');
+  // Turn it on and save two facts in More options (no dev tools)
+  await openMore(); await p.waitForSelector('#memoryPanel');
   await p.check('#memoryOn');
   await p.fill('#memoryAdd', 'I work at a coffee shop'); await p.click('#memoryAddBtn');
   await p.fill('#memoryAdd', 'I use an iPhone 16 on iOS 27'); await p.click('#memoryAddBtn');
   expect((await p.$$eval('#memoryFacts li', l => l.length)) === 2, 'two facts saved');
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Your core must not push the page sideways');
-  await p.click('#coreDone');
   expect(/Tailored to you · this browser only/.test(await p.textContent('#saveChip')) && /saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
   // Build: intake sees the numbered facts (newest first); the writer gets only the picked one (1 = iPhone)
   await withKey(p); await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
@@ -3618,10 +3843,7 @@ await check('memory (Tailored to you): opt-in, only picked facts go in, nothing 
   // Export and import
   await p.evaluate(() => { window.__md = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__md = { name: d.files[0].name, text: await d.files[0].text() }; }; });
   await menuTap(p, '#reset');
-  if (!(await p.$('#starter'))) await p.evaluate(() => document.getElementById('starterBtn').click());
-  await p.waitForSelector('#coreBtn');
-  if (!(await p.$('#memoryPanel'))) await p.evaluate(() => document.getElementById('coreBtn').click());
-  await p.waitForSelector('#memoryPanel');
+  await openMore(); await p.waitForSelector('#memoryPanel');
   await p.click('#memoryExport'); await p.waitForFunction(() => window.__md);
   const md = await p.evaluate(() => window.__md);
   expect(md.name === 'memory.md' && /^# JumblePal memory/.test(md.text) && /- I work at a coffee shop/.test(md.text), 'export should be a memory.md file: ' + md.text);
@@ -3629,7 +3851,7 @@ await check('memory (Tailored to you): opt-in, only picked facts go in, nothing 
   await p.waitForFunction(() => /Added 1 fact/.test((document.getElementById('memoryStatus') || {}).textContent || ''));
   // Forget everything, then off: back to "Nothing is saved" and no memory in the intake
   await p.click('#memoryForget'); await p.click('#memoryForgetYes');
-  await p.uncheck('#memoryOn'); await p.click('#coreDone');
+  await p.uncheck('#memoryOn');
   expect(/Nothing is saved/.test(await p.textContent('#saveChip')) && (await p.evaluate(() => localStorage.getItem('stp-memory'))) === null, 'forgetting and switching off should leave nothing stored');
   p.calls.length = 0;
   await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
@@ -5411,7 +5633,8 @@ await check('safari mic keep talking glow (v2.1.28 Test lab report): tapping Kee
 await check('ideas tab: never saves the prompt box, sends nothing, and the fix session lists open ideas with the staging rules', async () => {
   const p = await page();
   await devOn(p);   /* Fix session is owner only: dev tools on (v2.1.48) */
-  const sent = []; p.on('request', r => { if (!/localhost|generativelanguage|fonts\./.test(r.url())) sent.push(r.url()); });
+  /* The build's own anonymous usage count (AGT-252, labels only, checked in its own test) isn't the Ideas tab. */
+  const sent = []; p.on('request', r => { if (!/localhost|generativelanguage|fonts\.|relay\.test\/report\/count$/.test(r.url())) sent.push(r.url()); });
   await p.fill('#thoughts', 'SECRET-THOUGHTS plan my sister surprise party');
   await p.click('#build'); await done(p);
   await ideasOn(p); await p.click('#ideaTab');
@@ -5508,6 +5731,80 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
     await k.click('#ideaPasteGo');
     await k.waitForSelector('#ideaShareMsg:has-text("From Sample cousin: 2 added")');
   } else expect(!(await k.$('#ideaPanel')), 'live ignores #sharedsample');
+  expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
+});
+
+/* v2.1.109: Send to Kevin. Ideas go privately to the relay's ideas mailbox (POST /idea, never GitHub), and Kevin's 📬 Get sent ideas brings them in. */
+await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent ideas and name to the mailbox, a second tap sends only new ones, a failed send falls back to Copy, and Get sent ideas brings the mailbox into Open by name, then empties it', async () => {
+  const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
+  // The cousin's phone
+  const c = await page();
+  const sends = []; let mailboxUp = true;
+  await c.route('https://relay.test/report/idea', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
+    sends.push(JSON.parse(r.request().postData()));
+    return mailboxUp ? r.fulfill({ status: 201, headers: H, body: JSON.stringify({ ok: true, added: sends.at(-1).ideas.length, same: 0 }) }) : r.fulfill({ status: 400, headers: H, body: '{"ok":false,"error":"Bad request"}' });
+  });
+  const other = []; c.on('request', (r) => { if (/relay\.test/.test(r.url()) && !/\/idea$/.test(r.url())) other.push(r.url()); });
+  await c.fill('#thoughts', 'SECRET-THOUGHTS my landlord dispute');
+  await ideasOn(c); await c.click('#ideaTab');
+  expect(await c.isVisible('#ideaSend') && !(await c.$('#ideaGetSent')) && /Send to Kevin/.test(await c.textContent('#ideaShare')), 'visitors get Send to Kevin, not the mailbox');
+  await c.click('#ideaSend');
+  expect(/No ideas of your own yet/.test(await c.textContent('#ideaShareMsg')) && !sends.length, 'nothing to send yet, and a tap says so');
+  await logIdea(c, 'idea', 'result', 'The prompt should say how long it is');
+  await logIdea(c, 'bug', 'copy', 'Copy did nothing the first time on my iPad');
+  await c.fill('#ideaName', 'Maria');
+  expect(/Send to Kevin \(2\)/.test(await c.textContent('#ideaSend')), 'the button counts unsent ideas');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 2 ideas to Kevin")');
+  expect(sends.length === 1 && sends[0].from === 'Maria' && sends[0].ideas.length === 2 && JSON.stringify(Object.keys(sends[0].ideas[0]).sort()) === JSON.stringify(['date', 'id', 'kind', 'soon', 'text', 'topicLabel', 'trail', 'version', 'where']), 'one send: her name and both ideas, known fields only: ' + JSON.stringify(sends[0]));
+  expect(!/SECRET-THOUGHTS|landlord/.test(JSON.stringify(sends)), 'never the prompt box');
+  await c.click('#ideaSend');
+  expect(/already sent/.test(await c.textContent('#ideaShareMsg')) && sends.length === 1, 'a second tap sends nothing new');
+  await logIdea(c, 'faster', 'input', 'Talk it out should start faster');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 1 idea to Kevin")');
+  expect(sends.length === 2 && sends[1].ideas.length === 1 && /start faster/.test(sends[1].ideas[0].text), 'only the new one goes');
+  // The mailbox says no (before the promote, the live relay has no /idea yet): Copy takes over
+  mailboxUp = false;
+  await logIdea(c, 'idea', 'look', 'Bigger buttons please');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Couldn’t send right now")');
+  const note = await c.evaluate(() => navigator.clipboard.readText());
+  expect(/Copied 4 ideas/.test(await c.textContent('#ideaShareMsg')) && /^JumblePal · Shared ideas · from Maria · 4 ideas/.test(note), 'a failed send copies the message instead, so nothing gets stuck');
+  expect(/Send to Kevin \(1\)/.test(await c.textContent('#ideaSend')), 'the unsent idea stays unsent');
+  expect(!other.length, 'Send only ever calls /idea: ' + other.join(', '));
+  // Kevin's phone: the mailbox needs the run log pass
+  const k = await page();
+  await devOn(k);
+  const asks = [];
+  await k.route('https://relay.test/report/ideas', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
+    const b = JSON.parse(r.request().postData()); asks.push(b);
+    if (b.pass !== 'pass-1') return r.fulfill({ status: 403, headers: H, body: '{"ok":false,"error":"Not allowed"}' });
+    if (b.op === 'take') return r.fulfill({ status: 200, headers: H, body: JSON.stringify({ ok: true, taken: b.ids.length }) });
+    const one = (id, from, text, kind = 'idea') => ({ id, from, kind, soon: 'now', where: 'Your prompt', topicLabel: 'Prompt quality', date: '2026-12-06', version: '2.1.109', text, trail: ['Thoughts box'], got: '2026-12-06' });
+    return r.fulfill({ status: 200, headers: H, body: JSON.stringify({ ok: true, ideas: asks.filter((a) => a.op === 'take').length ? [] : [one('mar001abc', 'Maria', 'Prompt should say its length'), one('mar002abc', 'Maria', 'Copy failed on iPad', 'bug'), one('sam001abc', 'Sam', 'Dark mode toggle')] }) });
+  });
+  await ideasOn(k); await k.click('#ideaTab');
+  expect(await k.isVisible('#ideaGetSent') && !(await k.$('#ideaSend')), 'the owner gets the mailbox, not Send');
+  await k.click('#ideaGetSent');
+  expect(/run log pass/i.test(await k.textContent('#ideaShareMsg')) && !asks.length, 'no pass: it says where to add it, and asks nothing');
+  await k.evaluate(() => localStorage.setItem('stp-run-pass', 'wrong'));
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("didn’t take your pass")');
+  await k.evaluate(() => localStorage.setItem('stp-run-pass', 'pass-1'));
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("2 from Maria, 1 from Sam")');
+  const list = await k.textContent('#ideaPanel .list');
+  expect(/Open 3/.test(list) && (list.match(/from Maria/g) || []).length === 2 && /from Sam/.test(list), 'they land in Open by name: ' + list);
+  const take = asks.find((a) => a.op === 'take');
+  expect(take && take.ids.sort().join() === 'mar001abc,mar002abc,sam001abc', 'then the mailbox is told to drop them');
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("mailbox is empty")');
+  await k.click('#ideaFix');
+  const fix = await k.evaluate(() => navigator.clipboard.readText());
+  expect(/from Sam/.test(fix) && /Dark mode toggle/.test(fix), 'sent ideas ride the Fix session');
   expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
 });
 

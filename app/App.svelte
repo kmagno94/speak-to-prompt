@@ -29,10 +29,13 @@
   import PromptXray from './PromptXray.svelte';
   import Tutorial from './Tutorial.svelte';
   import PrivacyCard from './PrivacyCard.svelte';
+  import ShareCard from './ShareCard.svelte';
   import Guide from './Guide.svelte';
   import { core } from './lib/core.svelte.js';
   import { memory } from './lib/memory.svelte.js';
   import MemorySuggest from './MemorySuggest.svelte';
+  import MemoryPanel from './MemoryPanel.svelte';
+  import TipBanner from './TipBanner.svelte';
   import Lazy from './Lazy.svelte';
   import { lab } from './lib/testlab.svelte.js';
   import Notice from './Notice.svelte';
@@ -66,7 +69,7 @@
   import { watchDraft } from './lib/draft.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   let tutorial;
-  let privacy;
+  let privacy, share;
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
@@ -143,7 +146,7 @@
         <rect style="--i:2" x="112" y="22" width="140" height="4" rx="2"/>
       </g>
     </svg>
-    <p class="lede sxh"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, messy is fine, and shape it into the prompt that gets you going in any AI.</span></p>
+    <p class="lede sxh"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.</span></p>
     </div>
   </header>
 
@@ -200,7 +203,8 @@
       <AskDoor />
       <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button>
       <button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button>
-      <button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button>
+      <!-- Your privacy and Share JumblePal stay side by side, here and in the footer (v2.1.105). -->
+      <span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
@@ -279,6 +283,8 @@
     <ContextNudge place="done" />
     <ReportIssue />
     <div class="sx"><MemorySuggest /></div>
+    <!-- Tip jar (AGT-18): last of the result extras, so Something went wrong? stays right under the copy row. -->
+    <TipBanner />
     {#if DEV}
     <div class="devrow sxh" id="devRow" hidden={!core.dev}>
       <p class="devhead">🛠️ Dev tools <span>only you see these</span></p>
@@ -412,6 +418,7 @@
       </div>
       {/if}
       {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
+      <MemoryPanel />
       <div class="stats" id="myShortcutsRow" hidden>
         <label class="check"><input type="checkbox" id="myShortcuts"> Use my Notes shortcuts</label>
         <p class="hint">Save to Notes runs <b>Save Voice Note</b>, and a <b>File voice note</b> button shows up top to send a saved note to Claude. Turn on only if both shortcuts are in this browser.</p>
@@ -449,6 +456,7 @@
 
   <Tutorial bind:this={tutorial} />
   <PrivacyCard bind:this={privacy} />
+  <ShareCard bind:this={share} />
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
@@ -458,5 +466,6 @@
 
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
-  <footer id="footer"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length} <span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length} <span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length} <span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active} <span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in Your core.</span>{/if}</footer>
+  <TipBanner place="foot" />
+  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in More options.</span>{/if}</footer>
 </div>

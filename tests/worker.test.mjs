@@ -121,3 +121,101 @@ test('reports: both the old and the new app name are accepted (JumblePal rename,
   assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);
   assert.equal((await worker.fetch(req('/', { body: { title: 'Report: x', body: 'Someone else report' } }), env)).status, 400);
 });
+
+test('usage counts: e and b only, no GitHub key or pass needed, one data point with just the labels (v2.1.99)', async () => {
+  const { countBody } = await import('../worker/report-relay.js');
+  assert.deepEqual(countBody({ e: 'built', b: 'w1' }), { e: 'built', b: 'w1' });
+  assert.equal(countBody({ e: 'built', b: 'w1', words: 'my landlord Bob' }), null);
+  assert.equal(countBody({ e: 'shared', b: 'w1' }), null);
+  assert.equal(countBody({ e: 'copied', b: 'week3' }), null);
+  assert.equal(countBody({ e: 'built' }), null);
+  assert.equal(countBody(['built', 'w1']), null);
+  const points = [];
+  const cenv = { COUNTS: { writeDataPoint: (d) => points.push(d) } };   /* no GITHUB_TOKEN, no RUN_TOKEN */
+  posted = [];
+  const ok = await worker.fetch(req('/count', { body: { e: 'copied', b: 'm2+' } }), cenv);
+  assert.equal(ok.status, 202);
+  assert.deepEqual(points, [{ blobs: ['copied', 'm2+'], indexes: ['copied'] }]);
+  assert.equal(posted.length, 0, 'counts never touch GitHub');
+  assert.equal((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1', ip: 'x' } }), cenv)).status, 400);
+  assert.equal((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1' }, origin: 'https://evil.example' }), cenv)).status, 403);
+  assert.equal((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1' } }), {})).status, 202, 'no binding yet: still a quiet 202');
+  const codes = [];
+  for (let i = 0; i < 301; i++) codes.push((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1' }, ip: '7.7.7.7' }), cenv)).status);
+  assert.equal(codes.filter((c) => c === 429).length, 1, '300 an hour per IP, then 429');
+});
+
+/* Ideas mailbox (v2.1.109): Send to Kevin keeps ideas private in the IdeaBox Durable Object.
+   Node's own SQLite stands in for Durable Object storage (same sql.exec shape). */
+import { DatabaseSync } from 'node:sqlite';
+import { ideaBatch, inbox, IdeaBox, INBOX_MAX, INBOX_KEEP_MS } from '../worker/report-relay.js';
+function fakeSql() {
+  const db = new DatabaseSync(':memory:');
+  return { exec(q, ...b) { const st = db.prepare(q); const rows = /^\s*select/i.test(q) ? st.all(...b) : (st.run(...b), []); return { toArray: () => rows }; } };
+}
+function fakeIdeasEnv(extra = {}) {
+  const box = new IdeaBox({ storage: { sql: fakeSql() } });
+  const ns = { idFromName: (n) => n, get: () => ({ fetch: (url, init) => box.fetch(new Request(url, init)) }) };
+  return { IDEAS: ns, RUN_TOKEN: PASS, ...extra };
+}
+const idea = (id, text = 'The prompt should say how long it is', more = {}) => ({ id, kind: 'idea', soon: 'now', where: 'Your prompt', topicLabel: 'Prompt quality', date: '2026-12-06', version: '2.1.109', text, trail: ['Thoughts box', 'Building'], ...more });
+
+test('idea sends: known fields only, checked, and junk refused (v2.1.109)', () => {
+  const b = ideaBatch({ from: 'Maria · Lopez', ideas: [idea('abc123xyz', 'line one\nline two', { secret: 'x', kind: 'weird', soon: 'never', where: '<b>hi</b>', trail: ['a', 'b', 'c', 'd', 'e', 'f'] })], extra: 1 });
+  assert.equal(b.from, 'Maria Lopez');
+  assert.deepEqual(Object.keys(b.ideas[0]).sort(), ['date', 'id', 'kind', 'soon', 'text', 'topicLabel', 'trail', 'version', 'where']);
+  assert.equal(b.ideas[0].text, 'line one\nline two');
+  assert.equal(b.ideas[0].kind, 'idea'); assert.equal(b.ideas[0].soon, 'soon');
+  assert.equal(b.ideas[0].where, 'b hi /b');
+  assert.equal(b.ideas[0].trail.length, 5);
+  assert.equal(ideaBatch({ ideas: [] }), null);
+  assert.equal(ideaBatch({ ideas: [idea('BAD ID!')] }), null);
+  assert.equal(ideaBatch({ ideas: [idea('abc123xyz', '')] }), null);
+  assert.equal(ideaBatch({ ideas: [idea('abc123xyz', 'x'.repeat(1001))] }), null);
+  assert.equal(ideaBatch({ ideas: Array.from({ length: 21 }, (_, n) => idea('idea' + String(n).padStart(4, '0'))) }), null);
+  assert.equal(ideaBatch({ ideas: [idea('abc123xyz'), idea('abc123xyz')] }).ideas.length, 1, 'one id once');
+});
+
+test('ideas mailbox: send, list with the pass, take, never GitHub (v2.1.109)', async () => {
+  const ienv = fakeIdeasEnv();   /* no GITHUB_TOKEN: the mailbox doesn't need it */
+  posted = [];
+  const r = await worker.fetch(req('/idea', { body: { from: 'Maria', ideas: [idea('abc123xyz'), idea('def456uvw', 'Copy did nothing on my iPad')] } }), ienv);
+  assert.equal(r.status, 201);
+  assert.deepEqual(await r.json(), { ok: true, added: 2, same: 0 });
+  const again = await (await worker.fetch(req('/idea', { body: { from: 'Maria', ideas: [idea('abc123xyz')] } }), ienv)).json();
+  assert.deepEqual(again, { ok: true, added: 0, same: 1 }, 'sending twice adds nothing');
+  assert.equal(posted.length, 0, 'ideas never touch GitHub');
+  /* the owner's mailbox: the run log pass only */
+  assert.equal((await worker.fetch(req('/ideas', { body: { op: 'list' } }), ienv)).status, 403);
+  assert.equal((await worker.fetch(req('/ideas', { body: { op: 'list', pass: 'run-pass-124' } }), ienv)).status, 403);
+  assert.equal((await worker.fetch(req('/ideas', { body: { op: 'list', pass: PASS } }), fakeIdeasEnv({ RUN_TOKEN: '' }))).status, 403, 'no secret set: closed');
+  const list = await (await worker.fetch(req('/ideas', { body: { op: 'list', pass: PASS } }), ienv)).json();
+  assert.equal(list.ideas.length, 2);
+  assert.equal(list.ideas[0].from, 'Maria');
+  assert.match(list.ideas[0].got, /^\d{4}-\d{2}-\d{2}$/);
+  assert.doesNotMatch(JSON.stringify(list), /10\.0\.0\.|CF-Connecting/, 'no IP kept');
+  assert.equal((await worker.fetch(req('/ideas', { body: { op: 'nuke', pass: PASS } }), ienv)).status, 400);
+  const took = await (await worker.fetch(req('/ideas', { body: { op: 'take', pass: PASS, ids: ['abc123xyz', 'def456uvw'] } }), ienv)).json();
+  assert.equal(took.taken, 2);
+  assert.equal((await (await worker.fetch(req('/ideas', { body: { op: 'list', pass: PASS } }), ienv)).json()).ideas.length, 0, 'taken ideas leave the mailbox');
+  /* guards */
+  assert.equal((await worker.fetch(req('/idea', { body: { from: 'x', ideas: [idea('abc123xyz')] }, origin: 'https://evil.example' }), ienv)).status, 403);
+  assert.equal((await worker.fetch(req('/idea', { body: { ideas: [idea('abc123xyz', 'x'.repeat(1001))] } }), ienv)).status, 400);
+  assert.equal((await worker.fetch(req('/idea', { body: { ideas: [idea('abc123xyz')] } }), {})).status, 503, 'no mailbox yet: the app falls back to copy');
+  const codes = [];
+  for (let i = 0; i < 11; i++) codes.push((await worker.fetch(req('/idea', { body: { ideas: [idea('lim' + String(i).padStart(4, '0'))] }, ip: '6.6.6.6' }), ienv)).status);
+  assert.equal(codes.filter((c) => c === 429).length, 1, '10 sends an hour per IP, then 429');
+  const tries = [];
+  for (let i = 0; i < 31; i++) tries.push((await worker.fetch(req('/ideas', { body: { op: 'list', pass: 'guess' + i }, ip: '5.5.5.5' }), ienv)).status);
+  assert.equal(tries.at(-1), 429, '30 mailbox opens an hour per IP, so a pass cannot be guessed');
+});
+
+test('ideas mailbox: full at the cap, and old ideas go after 90 days (v2.1.109)', () => {
+  const box = inbox(fakeSql());
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  const many = Array.from({ length: INBOX_MAX }, (_, n) => idea('cap' + String(n).padStart(5, '0')));
+  assert.equal(box.put('A', many, now - INBOX_KEEP_MS - 1000).added, INBOX_MAX);
+  assert.equal(box.put('B', [idea('one000x')], now - INBOX_KEEP_MS - 500).full, true, 'full: refused, not dropped');
+  assert.equal(box.put('B', [idea('one000x')], now).added, 1, 'past 90 days the old ones are gone, so it fits');
+  assert.equal(box.list(now).length, 1);
+});

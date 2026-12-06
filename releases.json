@@ -2,6 +2,342 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.109",
+      "date": "2026-12-06",
+      "title": "Send to Kevin: ideas go to a private mailbox",
+      "items": [
+        "People testing the app now get a Send to Kevin button in the Ideas jar. One tap sends their ideas and first name to a private mailbox. Nothing is posted publicly, and the next tap only sends new ideas.",
+        "If the send doesn't go through, the ideas are copied instead with a note saying so, so the old text-it-to-Kevin way still works as a backup.",
+        "On staging, your jar has a new Get sent ideas button. It opens the mailbox with your run log pass, puts every sent idea in Open with who sent it, then empties the mailbox. Anything left there is deleted after 90 days.",
+        "The mailbox lives on the report Worker and turns on at the next promote. Until then, Send falls back to copying.",
+        "The Ideas jar's privacy line now says Send to Kevin goes privately to Kevin."
+      ],
+      "checks": [
+        {
+          "say": "On staging, turn off Show my dev tools in More options, open the Ideas jar, drop in an idea, type a first name, and tap Send to Kevin.",
+          "see": "Until the promote, it says Couldn't send right now, so here's the backup, and the message is copied. After the promote, the same tap says Sent 1 idea to Kevin."
+        },
+        {
+          "say": "Turn Show my dev tools back on, open the Ideas jar, and tap Get sent ideas.",
+          "see": "Without a run log pass, it says where to add it. With your pass, before the promote it says it couldn't reach the mailbox; after the promote it brings in what was sent, or says the mailbox is empty."
+        },
+        {
+          "say": "Read the small privacy line at the bottom of the Ideas jar.",
+          "see": "It says Send to Kevin goes privately to Kevin and is never posted anywhere."
+        }
+      ]
+    },
+    {
+      "version": "2.1.108",
+      "date": "2026-12-05",
+      "title": "Big and simple mode keeps the bottom tip box",
+      "items": [
+        "Big and simple mode now shows the cream tip box at the bottom, above the footer, in a slightly bigger size. No nudge under the prompt there."
+      ],
+      "checks": [
+        {
+          "say": "Open Big and simple mode, build a prompt, scroll to the bottom",
+          "see": "The cream tip box above the footer, nothing under the prompt"
+        },
+        {
+          "say": "Open Big and simple mode with #tipnudge, build a prompt",
+          "see": "Still no box under the prompt, only the one at the bottom"
+        }
+      ]
+    },
+    {
+      "version": "2.1.107",
+      "date": "2026-12-05",
+      "title": "Tip nudge: a tap asks, only a yes ends it; previews work in any tab",
+      "items": [
+        "Tapping ☕ Buy me a coffee no longer ends the nudges by itself, since you may not tip. The box stays and asks \"Did you leave a tip?\" with ☕ Yes, I tipped or Not yet.",
+        "Yes, I tipped: a thank-you, and no more nudges. The bottom box keeps its button if you want to tip again.",
+        "Not yet, or no answer: nothing is saved and the 30th prompt still nudges.",
+        "Staging: #tipnudge, #tipnudge30 and #tipreset now also work when pasted into a tab that already has staging open."
+      ],
+      "checks": [
+        {
+          "say": "Open staging with #tipreset, then paste #tipnudge into the same tab and build a prompt",
+          "see": "The cream box shows under the prompt (your 10th)"
+        },
+        {
+          "say": "Open a private tab, go to staging with #tipnudge, build a prompt",
+          "see": "The box shows under the prompt"
+        },
+        {
+          "say": "Tap ☕ Buy me a coffee, come back",
+          "see": "The box is still there and asks Did you leave a tip?"
+        },
+        {
+          "say": "Tap Not yet, then paste #tipnudge30 and build",
+          "see": "The box shows again (your 30th)"
+        },
+        {
+          "say": "Tap ☕ Buy me a coffee, then ☕ Yes, I tipped",
+          "see": "Thank you! ☕ You keep JumblePal free."
+        },
+        {
+          "say": "Paste #tipnudge30 and build",
+          "see": "No box under the prompt; the bottom box is still there with its button"
+        }
+      ]
+    },
+    {
+      "version": "2.1.106",
+      "date": "2026-12-05",
+      "title": "The banner says jumbled, the Share card says the name line",
+      "items": [
+        "The line under the headline now reads \"Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.\" (was \"messy is fine\"). The headline stays.",
+        "The Share JumblePal card shows \"Jumbled thoughts in. Clean AI prompts out.\" under its title."
+      ],
+      "checks": [
+        {
+          "say": "Open staging, read the line under the headline",
+          "see": "\"...jumbled is fine...\""
+        },
+        {
+          "say": "Tap 📤 Share JumblePal",
+          "see": "\"Jumbled thoughts in. Clean AI prompts out.\" under Share JumblePal"
+        }
+      ]
+    },
+    {
+      "version": "2.1.105",
+      "date": "2026-12-05",
+      "title": "Your privacy and Share JumblePal sit together",
+      "items": [
+        "🛡️ Your privacy and 📤 Share JumblePal are now a pair in both places. In the footer they sit side by side on their own line above the footer text (Share no longer runs into the text). Under the box, Share sits right under Your privacy (side by side on wider screens)."
+      ],
+      "checks": [
+        {
+          "say": "Scroll to the very bottom",
+          "see": "🛡️ Your privacy and 📤 Share JumblePal side by side, with the footer text below them"
+        },
+        {
+          "say": "Look under the box",
+          "see": "📤 Share JumblePal right under 🛡️ Your privacy, nothing in between"
+        }
+      ]
+    },
+    {
+      "version": "2.1.104",
+      "date": "2026-12-05",
+      "title": "Share JumblePal: a QR to scan, or a link to copy",
+      "items": [
+        "New 📤 Share JumblePal link under the box, in the footer, and in the ⋯ menu. It opens a card with a big QR code a friend can scan with their phone camera, so there's no link to send.",
+        "The card also has Copy link and Share... (your phone's share sheet). The link is always jumblepal.com, never your prompt.",
+        "The QR is drawn ahead of time, so nothing new downloads, no QR website is called, and nothing is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap 📤 Share JumblePal under the box",
+          "see": "A card with a big QR code and jumblepal.com under it"
+        },
+        {
+          "say": "Scan the QR with another phone's camera",
+          "see": "jumblepal.com opens (the live site)"
+        },
+        {
+          "say": "Tap 🔗 Copy link, paste it somewhere",
+          "see": "https://jumblepal.com/"
+        },
+        {
+          "say": "Tap 📤 Share...",
+          "see": "Your phone's share sheet opens with the JumblePal link"
+        },
+        {
+          "say": "Build a prompt, tap ⋯, then 📤 Share JumblePal",
+          "see": "The same card"
+        },
+        {
+          "say": "Dark Mode, open the card",
+          "see": "The QR is still black on white"
+        }
+      ]
+    },
+    {
+      "version": "2.1.103",
+      "date": "2026-12-05",
+      "title": "Tip jar: one box, a gentle nudge on the 10th and 30th prompt",
+      "items": [
+        "The tip box under the finished prompt now shows only on your 10th prompt, and once more on the 30th if you have not tapped Buy me a coffee. Then never again. The box above the footer is always there, so there are no longer two boxes on every prompt.",
+        "Tapping Buy me a coffee in any box means no more nudges, ever. The bottom box stays if you want to tip again.",
+        "Saves a prompt count and whether you tapped, numbers only, never your words."
+      ],
+      "checks": [
+        {
+          "say": "Open staging with #tipnudge at the end of the address, then build a prompt",
+          "see": "The cream tip box shows under the prompt (your 10th), plus the one above the footer"
+        },
+        {
+          "say": "Build one more prompt",
+          "see": "No box under the prompt, only the one above the footer"
+        },
+        {
+          "say": "Open staging with #tipnudge30, build a prompt",
+          "see": "The box shows under the prompt again (your 30th)"
+        },
+        {
+          "say": "Open staging with #tipnudge, build a prompt, tap Buy me a coffee, then open #tipnudge30 and build",
+          "see": "No box under the prompt this time, since you tapped. The bottom box is still there"
+        },
+        {
+          "say": "Big and simple mode",
+          "see": "No tip box"
+        }
+      ]
+    },
+    {
+      "version": "2.1.102",
+      "date": "2026-12-05",
+      "title": "Tip jar in its own cream box, footer cleaned up",
+      "items": [
+        "The tip jar is now its own cream box with an orange ☕ Buy me a coffee button, the same colors as the ✓ Latest pill. It reads well in Dark Mode too.",
+        "Inside the box everything is centered, and \"Coffee is not.\" sits on its own line under \"Prompt engineering is free here.\"",
+        "The same box shows in three places: right under every finished prompt, at the bottom of the page above the footer, and at the end of the privacy card.",
+        "The old \"Made by one coffee roaster. ☕ Keep the pal caffeinated\" line is gone from the footer, and the footer's other notes no longer run together (\"else.Your\" now has its space)."
+      ],
+      "checks": [
+        {
+          "say": "Open jumblepal.com/staging/ and scroll to the bottom.",
+          "see": "A centered cream box above Your privacy: \"Prompt engineering is free here.\" with \"Coffee is not.\" on its own line, an orange ☕ Buy me a coffee button, and \"Tips keep JumblePal free.\" Nothing about coffee inside the footer text."
+        },
+        {
+          "say": "Build a prompt and scroll just past the buttons under it.",
+          "see": "The same cream box, after Something went wrong? (which stays right under the copy row)."
+        },
+        {
+          "say": "Tap 🛡️ Your privacy.",
+          "see": "The card ends with the same cream box."
+        },
+        {
+          "say": "Turn on Dark Mode and look at the bottom box again.",
+          "see": "Still cream with dark text and an orange button."
+        }
+      ]
+    },
+    {
+      "version": "2.1.101",
+      "date": "2026-12-05",
+      "title": "Tip jar banner under every finished prompt",
+      "items": [
+        "Every finished prompt now has a small, low-key box right under it: \"Prompt engineering is free here. Coffee is not.\", a ☕ Buy me a coffee button, and \"Tips keep JumblePal free.\"",
+        "The button is a plain link that opens ko-fi.com/jumblepal in a new tab, with no Ko-fi widget and nothing tracking you. It's not a popup, there's nothing to close, and nothing is saved.",
+        "It replaces the \"Did that unjumble things?\" line from v2.1.100 (no more counting copied prompts). The footer and privacy card link stay as they are.",
+        "It fits phone screens, reads well in dark mode, and stays out of Big and simple mode."
+      ],
+      "checks": [
+        {
+          "say": "On your phone, open jumblepal.com/staging/, build a prompt.",
+          "see": "Right under the finished prompt: \"Prompt engineering is free here. Coffee is not.\", ☕ Buy me a coffee, and \"Tips keep JumblePal free.\""
+        },
+        {
+          "say": "Tap ☕ Buy me a coffee.",
+          "see": "Ko-fi opens in a new tab on the JumblePal page, and JumblePal stays open in its own tab."
+        },
+        {
+          "say": "Switch your phone to Dark Mode and look again.",
+          "see": "The box and button are easy to read."
+        }
+      ]
+    },
+    {
+      "version": "2.1.100",
+      "date": "2026-12-05",
+      "title": "Tip jar on, plus a soft thank-you line for regulars",
+      "items": [
+        "The tip link is on and opens ko-fi.com/jumblepal in a new tab (its look changed in v2.1.101 and v2.1.102).",
+        "The soft \"Did that unjumble things?\" line this build added is replaced by the banner in v2.1.101."
+      ],
+      "checks": [
+        {
+          "say": "Open jumblepal.com/staging/ and scroll to the very bottom.",
+          "see": "The tip jar box (it moved into its own cream box in v2.1.102)."
+        }
+      ]
+    },
+    {
+      "version": "2.1.99",
+      "date": "2026-12-05",
+      "title": "Anonymous usage counts, privacy card says so",
+      "items": [
+        "The live site now counts how many prompts get built and copied, so JumblePal can show real usage numbers. Each count is just \"built\" or \"copied\" plus a rough \"how long since your first prompt\" (first week, weeks 2 to 4, or later). Never your words, never who you are.",
+        "The \"how long\" part is worked out on your phone from one saved date, which never leaves it. Staging never counts.",
+        "The privacy card now says \"We count anonymous usage\" instead of \"may count\".",
+        "Behind the scenes, the report Worker gets a /count route that keeps only those two labels. It starts working at the next promote."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🛡️ Your privacy on staging.",
+          "see": "It says \"We count anonymous usage, like how many prompts get built.\""
+        },
+        {
+          "say": "Build a prompt on staging and copy it.",
+          "see": "Nothing looks different. Staging never counts; live starts counting after the promote."
+        }
+      ]
+    },
+    {
+      "version": "2.1.98",
+      "date": "2026-12-05",
+      "title": "Tip jar link, ready but switched off",
+      "items": [
+        "A quiet tip line is ready: \"Made by one coffee roaster. ☕ Keep the pal caffeinated\", at the bottom of the page and at the end of the privacy card. It's a plain link to Ko-fi with no widget and nothing tracking you, and it never shows in Big and simple mode.",
+        "It's switched off for now, so nothing looks different yet. It turns on with a one-line change once the Stripe public phone and address are cleaned up."
+      ],
+      "checks": [
+        {
+          "say": "Open jumblepal.com/staging/ and scroll to the very bottom.",
+          "see": "No tip line yet (switched off on purpose)."
+        }
+      ]
+    },
+    {
+      "version": "2.1.97",
+      "date": "2026-12-05",
+      "title": "Notes shortcuts switch hidden from visitors",
+      "items": [
+        "Use my Notes shortcuts no longer shows in More options for visitors. They get the normal Share option, with no shortcut to download.",
+        "Your own Save Voice Note and File voice note flow still works. Open the page once with #mine at the end of the address, and the switch shows on that browser from then on.",
+        "A phone that already had the switch on keeps it without #mine."
+      ],
+      "checks": [
+        {
+          "say": "On your iPhone, open jumblepal.com/staging/ in a private tab and open More options.",
+          "see": "No Use my Notes shortcuts switch."
+        },
+        {
+          "say": "Open jumblepal.com/staging/#mine, then More options.",
+          "see": "The switch is back, and the address no longer shows #mine. It stays after a reload."
+        }
+      ]
+    },
+    {
+      "version": "2.1.96",
+      "date": "2026-12-05",
+      "title": "Tailored to you for everyone",
+      "items": [
+        "Tailored to you is now for everyone, not just dev tools. Open More options and tick Tailor prompts to me. It's off until you turn it on.",
+        "With a Gemini key, Gemini skips questions your saved facts already answer, and only the facts that matter for a request go into that prompt. After a prompt, Remember for next time? offers facts to keep, and nothing is saved without a tap.",
+        "Your facts stay on this browser only. Export, Import and Forget everything are in the same place.",
+        "The privacy card mentions Tailored to you again, on live too."
+      ],
+      "checks": [
+        {
+          "say": "Open More options on staging, with Show my dev tools off.",
+          "see": "A Tailored to you section shows the Tailor prompts to me switch, an Add box, Export, and Import."
+        },
+        {
+          "say": "Tick Tailor prompts to me, add \"I use an iPhone 16\", then build a prompt about your phone with your key.",
+          "see": "The top chip says Tailored to you · this browser only, and the prompt mentions your iPhone 16 without asking which phone."
+        },
+        {
+          "say": "Tap Forget everything, then untick the switch.",
+          "see": "The top chip goes back to Nothing is saved."
+        }
+      ]
+    },
+    {
       "version": "2.1.95",
       "date": "2026-12-05",
       "title": "Reports use only api.jumblepal.com",
