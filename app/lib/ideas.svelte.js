@@ -1,8 +1,10 @@
 /* 💡 Ideas tab: Kevin's own bug, idea, and "faster way" jar for improving Speak to Prompt.
    Ported from B&B Daily's Ideas tab, cut down for a static site:
    - Owner only. Hidden until "Show my Ideas tab" is on in More options.
-   - Saved on this browser only (localStorage). Nothing goes to a server. Shared ideas
-     (v2.1.48) travel only as a note the person copies and texts themselves.
+   - Saved on this browser only (localStorage). Shared ideas travel two ways: Send to Kevin
+     (v2.1.109) posts the person's own open ideas to the private ideas mailbox on the relay
+     (worker/report-relay.js, POST /idea, never GitHub), or Copy my ideas (v2.1.48) makes a
+     note they text themselves. Kevin's 📬 Get sent ideas brings the mailbox into his jar.
    - Never holds the user's words: the panel saves only what is typed into the panel
      itself. The context trail keeps area names and problem signals (like "Gemini
      failed"), never anything from the prompt box, questions, or result.
@@ -125,6 +127,27 @@ class Ideas {
   setName(v) { this.name = String(v || '').slice(0, 30); try { if (this.name.trim()) localStorage.setItem(NAME_KEY, this.name); else localStorage.removeItem(NAME_KEY); } catch (e) {} }
   shareText(date = new Date()) { return packIdeas(this.mine, { from: this.name, kinds: KINDS, soons: SOON, areaLabel: (a) => areaOf(a)?.label || a, date }); }
   readShared(text) { return unpackIdeas(text, { kinds: KINDS, soons: SOON }); }
+
+  /* Send to Kevin (v2.1.109): your own open ideas not sent yet, up to 20 a send, in the shape
+     the relay's POST /idea takes (only these fields; the relay drops anything else). */
+  unsent = $derived(this.mine.filter((i) => !i.sentAt));
+  sendBody() {
+    return {
+      from: this.name.trim(),
+      ideas: this.unsent.slice(0, 20).map((i) => ({ id: i.id, kind: i.kind, soon: i.soon, where: i.where, topicLabel: i.topicLabel || '', date: i.date, version: i.version || '', text: i.text, trail: (i.context?.trail || []).map((a) => areaOf(a)?.label || a) }))
+    };
+  }
+  markSent(ids) {
+    const at = new Date().toISOString();
+    this.list = this.list.map((i) => (ids.includes(i.id) ? { ...i, sentAt: at } : i));
+    writeList(this.list);
+  }
+  /* 📬 Get sent ideas: the mailbox's list can hold several people, so each name comes in on its own. */
+  bringInMany(list) {
+    const by = new Map();
+    for (const it of list) { const f = String(it.from || '').trim() || 'someone'; if (!by.has(f)) by.set(f, []); by.get(f).push(it); }
+    return [...by].map(([from, group]) => this.bringIn({ from, ideas: group }));
+  }
   bringIn(note) {
     const from = note.from || 'someone else';
     let added = 0, same = 0;

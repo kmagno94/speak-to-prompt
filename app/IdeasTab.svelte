@@ -9,6 +9,7 @@
   import { packIdeas } from './lib/ideashare.js';
   import { IS_STAGING } from './lib/channel.js';
   import { core } from './lib/core.svelte.js';
+  import { RELAY, relayPost } from './lib/report.svelte.js';
 
   /* Owner only (v2.1.48): Fix session and Paste shared ideas show only with Show my dev tools on,
      which is on for Kevin's phone (it turns itself on for a phone with a core). Anyone else
@@ -87,7 +88,8 @@
      word when every open idea was pasted in from someone else (Sample cousin), so a tap did nothing.
      Now it always answers: no ideas of your own says so; a browser that won't copy shows the message
      selected in a box to copy by hand (like Fix session), with an old-style copy tried first. */
-  async function copyShare() {
+  async function copyShare(lead = '') {
+    if (typeof lead !== 'string') lead = '';
     shareOut = '';
     const n = ideas.mine.length;
     if (!n) {
@@ -95,14 +97,71 @@
       return sayShare(ideas.openList.length ? `Nothing to copy yet: your ${ideas.openList.length} open idea${ideas.openList.length === 1 ? ' was' : 's were'} pasted in from ${from || 'someone else'}, and Copy my ideas only sends ideas you drop in the jar here. Drop one in above, then tap Copy my ideas (1).` : 'No ideas of your own yet. Drop one in the jar above first, then Copy my ideas.', true);
     }
     const t = ideas.shareText();
-    const ok = `Copied ${n} idea${n === 1 ? '' : 's'}. Paste it in a text to Kevin.`;
+    const ok = lead + `Copied ${n} idea${n === 1 ? '' : 's'}. Paste it in a message to whoever shared JumblePal with you.`;
     try { await writeClip(t); return sayShare(ok); } catch (e) {}
     shareOut = t;
     await tick();
     shareBox?.focus(); shareBox?.select();
     let old = false; try { old = document.execCommand('copy'); } catch (e) {}
     if (old) { shareOut = ''; return sayShare(ok); }
-    sayShare('Couldn’t copy by itself here. The message is selected below: copy it by hand.', true);
+    sayShare(lead + 'Couldn’t copy by itself here. The message is selected below: copy it by hand.', true);
+  }
+
+  /* Send to Kevin (v2.1.109): one tap posts your own unsent open ideas to the private ideas
+     mailbox on the relay (POST /idea; never GitHub, never public). Sent ideas are marked so the
+     next tap only sends new ones. No answer in 8 seconds, or any no, falls back to Copy my ideas,
+     so an idea never gets stuck. With no relay set (a build without one) the button isn't there. */
+  const CAN_SEND = !!RELAY;
+  let sending = $state(false);
+  async function postJSON(path, body) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => ctl?.abort(), 8000);
+    try {
+      const r = await relayPost(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl?.signal });
+      let data = null; try { data = await r.json(); } catch (e) {}
+      return { status: r.status, ok: r.ok && !!data?.ok, data };
+    } catch (e) { return { status: 0, ok: false, data: null }; }
+    finally { clearTimeout(timer); }
+  }
+  async function sendShare() {
+    if (sending) return;
+    shareOut = '';
+    if (!ideas.mine.length) return copyShare();   /* the same "nothing of your own yet" answers */
+    if (!ideas.unsent.length) return sayShare(`All ${ideas.mine.length === 1 ? 'your idea is' : ideas.mine.length + ' of your ideas are'} already sent. New ones you drop in go next time you tap Send.`);
+    sending = true;
+    const body = ideas.sendBody();
+    const r = await postJSON('/idea', body);
+    sending = false;
+    if (r.ok) {
+      ideas.markSent(body.ideas.map((i) => i.id));
+      const n = body.ideas.length, left = ideas.unsent.length;
+      return sayShare(`📬 Sent ${n} idea${n === 1 ? '' : 's'} to JumblePal. Thanks!` + (left ? ` Tap Send again for the other ${left}.` : ' Only the JumblePal maker sees them.'));
+    }
+    return copyShare('Couldn’t send right now, so here’s the backup. ');
+  }
+
+  /* 📬 Get sent ideas (owner, v2.1.109): opens the mailbox with the run log pass (the same pass
+     as More options > Show run stats > Run log pass), brings every waiting idea into Open, then
+     tells the mailbox to drop them, since they're on this phone now. */
+  let getting = $state(false);
+  async function getSent() {
+    if (getting || !__DEV_OK__) return;   /* staging only: the live build leaves the mailbox code out */
+    let pass = ''; try { pass = localStorage.getItem(__DEV_OK__ ? 'stp-run-pass' : '') || ''; } catch (e) {}
+    if (!pass) return sayShare(__DEV_OK__ ? 'Sent ideas open with your run log pass. Add it once in More options > Show run stats > Run log pass, then tap again.' : '', true);
+    getting = true;
+    const r = await postJSON('/ideas', { pass, op: 'list' });
+    if (!r.ok) {
+      getting = false;
+      return sayShare(r.status === 403 ? 'The mailbox didn’t take your pass. Check Run log pass in More options.' : r.status === 429 ? 'Too many tries. Try again in an hour.' : 'Couldn’t reach the mailbox right now. Try again in a bit.', true);
+    }
+    const list = Array.isArray(r.data.ideas) ? r.data.ideas : [];
+    if (!list.length) { getting = false; return sayShare('📬 No new sent ideas. The mailbox is empty.'); }
+    const res = ideas.bringInMany(list);
+    await postJSON('/ideas', { pass, op: 'take', ids: list.map((i) => i.id) });   /* a miss here is fine: the next get finds them already here */
+    getting = false;
+    const added = res.reduce((a, x) => a + x.added, 0), same = res.reduce((a, x) => a + x.same, 0);
+    const who = res.filter((x) => x.added).map((x) => `${x.added} from ${x.from}`).join(', ');
+    sayShare('📬 ' + (added ? who + '. They’re in Open and ride the next Fix session.' : '') + (same ? (added ? ' ' : '') + `${same} already here.` : ''));
   }
   function takeShared(t) {
     const note = ideas.readShared(t);
@@ -247,12 +306,14 @@
     {/if}
 
     <section class="fix share" id="ideaShare">
-      <p class="lbl">{owner ? '👥 Shared ideas' : '📤 Send your ideas to Kevin'}</p>
-      <p class="sub">{owner ? 'Got ideas from someone testing the app? Copy their whole message, then tap Paste. They land in Open and ride your Fix session.' : 'Type your first name, tap Copy my ideas, and paste it in a text to Kevin. That’s it: he takes it from there.'}</p>
-      <label class="namebox" for="ideaName"><span>Your first name, so Kevin knows who sent it</span>
+      <p class="lbl">{owner ? '👥 Shared ideas' : '📤 Send your ideas to JumblePal'}</p>
+      <p class="sub">{owner ? (CAN_SEND ? 'Ideas people send land in your mailbox: tap Get sent ideas. Got one as a text instead? Copy the whole message, then tap Paste. Either way they land in Open and ride your Fix session.' : 'Got ideas from someone testing the app? Copy their whole message, then tap Paste. They land in Open and ride your Fix session.') : CAN_SEND ? 'Type your first name and tap Send to JumblePal. Only the JumblePal maker sees them. Or copy them and pass them along yourself.' : 'Type your first name, tap Copy my ideas, and paste it in a message to whoever shared JumblePal with you. That’s it: it gets passed along from there.'}</p>
+      <label class="namebox" for="ideaName"><span>Your first name, so we know who sent it</span>
         <input id="ideaName" maxlength="30" autocomplete="given-name" placeholder="Like Maria" value={ideas.name} oninput={(e) => { ideas.setName(e.currentTarget.value); if (shareBad) clearShare(); }}>
       </label>
       <div class="row">
+        {#if CAN_SEND && !owner}<button type="button" class="primary" id="ideaSend" class:quiet={!ideas.unsent.length} aria-busy={sending} onclick={sendShare}>{sending ? 'Sending…' : `📤 Send to JumblePal${ideas.unsent.length ? ` (${ideas.unsent.length})` : ''}`}</button>{/if}
+        {#if __DEV_OK__ && CAN_SEND && owner}<button type="button" id="ideaGetSent" aria-busy={getting} onclick={getSent}>{getting ? 'Checking…' : '📬 Get sent ideas'}</button>{/if}
         <button type="button" id="ideaCopyShare" class:quiet={!ideas.mine.length} onclick={copyShare}>📋 Copy my ideas{ideas.mine.length ? ` (${ideas.mine.length})` : ''}</button>
         {#if owner}<button type="button" id="ideaPasteShare" onclick={pasteShare}>📥 Paste shared ideas</button>{/if}
       </div>
@@ -314,7 +375,7 @@
       {/if}
     </section>
 
-    <p class="privacy">Only what you type here is saved, in this browser. Nothing from your prompt box, questions, or results is ever kept, and the site sends nothing: Copy my ideas only goes where you paste it. Turn off in More options.</p>
+    <p class="privacy">Only what you type here is saved, in this browser. Nothing from your prompt box, questions, or results is ever kept. Send to JumblePal sends only your ideas and first name, privately to the JumblePal maker, never posted anywhere; Copy my ideas only goes where you paste it. Turn off in More options.</p>
   </aside>
 {/if}
 

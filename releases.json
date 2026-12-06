@@ -2,6 +2,159 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.115",
+      "date": "2026-12-06",
+      "title": "Reports show the version number",
+      "items": [
+        "Something went wrong? reports (under a prompt and on the front page) said App version: 7968101, a code ID. They now say the release number, like App version: v2.1.115, which reads better in a public report and matches the Test lab and the Latest pill."
+      ],
+      "checks": [
+        {
+          "say": "On staging, build a prompt, tap Something went wrong? and read the report preview.",
+          "see": "App version: v2.1.115, not a string of letters and numbers."
+        },
+        {
+          "say": "On the front page, open its Something went wrong? link and read the preview.",
+          "see": "App version: v2.1.115 there too."
+        }
+      ]
+    },
+    {
+      "version": "2.1.114",
+      "date": "2026-12-06",
+      "title": "Fix the flaky Something went wrong test",
+      "items": [
+        "Test only, the app is unchanged. The Something went wrong report check failed twice (v2.1.110 and v2.1.113) because the report's When line is to the minute and the test sends it a few seconds later, so a minute ticking over in between made the texts differ. The check now compares each fallback with the report as it is at that moment and still makes sure nothing but When changed."
+      ],
+      "checks": [
+        {
+          "say": "On staging, build a prompt, tap Something went wrong?, pick Too long and tap Send.",
+          "see": "It works the same as before: it says thanks with a report number, or falls back to the share sheet or a copy."
+        }
+      ]
+    },
+    {
+      "version": "2.1.113",
+      "date": "2026-12-06",
+      "title": "One helper instead of two that sound alike",
+      "items": [
+        "Not sure where to start? and Not sure what to ask? sounded like the same thing. Now there is one: Not sure where to start?. Its first tile, Give me some ideas, opens the three quick questions about your week in the same spot and ends with three ideas.",
+        "The Not sure what to ask? link is gone from under Build my prompt, so First time? has that line to itself.",
+        "From the ideas you can tap Pick a topic instead to go back to the topic tiles. Tapping Not sure where to start? again closes whichever card is open."
+      ],
+      "checks": [
+        {
+          "say": "On staging, look under Build my prompt.",
+          "see": "Not sure where to start? and First time? are there, and Not sure what to ask? is not."
+        },
+        {
+          "say": "Tap Not sure where to start?, then Give me some ideas at the top of the tiles.",
+          "see": "The topic card swaps for Question 1 of 3, What ate your time this week?, in the same spot."
+        },
+        {
+          "say": "Answer the three questions and tap an idea.",
+          "see": "Its words land in the box with It's in the box under the button, and Build my prompt builds from them."
+        },
+        {
+          "say": "Open Give me some ideas again and tap Pick a topic instead.",
+          "see": "You're back on the topic tiles."
+        }
+      ]
+    },
+    {
+      "version": "2.1.112",
+      "date": "2026-12-06",
+      "title": "After a copy, the page shows what comes next",
+      "items": [
+        "How was the answer? and Want a record of this? sit below the bottom bar, so quick tappers never saw them. Now, a moment after you copy your prompt (Copy prompt, Copy prompt + my note, or Copy paste-ready version), the page glides down just far enough to show both above the bottom bar.",
+        "It happens once per prompt, so copying again doesn't move the page. If it's already all in view, nothing moves. If you scroll or swipe right after copying, the page stays where you put it."
+      ],
+      "checks": [
+        {
+          "say": "On your phone, build a prompt, stay at the top of the result, and tap Copy prompt in the bottom bar.",
+          "see": "Copied shows, then the page glides down so How was the answer? and Save to Notes both show above the bottom bar."
+        },
+        {
+          "say": "Scroll back up and tap Copy prompt again.",
+          "see": "The page stays where you put it this time."
+        },
+        {
+          "say": "Build a new prompt, tap Copy prompt, and swipe right away.",
+          "see": "Your swipe wins and the page doesn't jump."
+        }
+      ]
+    },
+    {
+      "version": "2.1.111",
+      "date": "2026-12-06",
+      "title": "Ideas go to JumblePal, not Kevin",
+      "items": [
+        "People testing the app now see Send to JumblePal instead of Send to Kevin, since strangers won't know who Kevin is. The Ideas jar, its help line, its privacy line and the sent message all say JumblePal now.",
+        "The name box says Your first name, so we know who sent it.",
+        "If someone copies their ideas instead, it tells them to pass the message to whoever shared JumblePal with them."
+      ],
+      "checks": [
+        {
+          "say": "On staging, turn off Show my dev tools in More options, open the Ideas jar and read the Send box and the privacy line at the bottom.",
+          "see": "Send your ideas to JumblePal, a Send to JumblePal button, Your first name, so we know who sent it, and no Kevin anywhere in the jar."
+        },
+        {
+          "say": "Drop in an idea, type a first name, and tap Send to JumblePal.",
+          "see": "Until the promote it falls back to copying and says to paste it in a message to whoever shared JumblePal with you. After the promote it says Sent 1 idea to JumblePal."
+        }
+      ]
+    },
+    {
+      "version": "2.1.110",
+      "date": "2026-12-06",
+      "title": "Calmer links under Build my prompt",
+      "items": [
+        "The two help links, Not sure what to ask? and First time?, now share one line instead of stacking.",
+        "Big and simple mode, Your privacy and Share JumblePal moved to one quieter, smaller line right under them. Nothing was removed, and every link is still a full-size tap.",
+        "First time? Start here is now just First time?, so both help links fit side by side on a phone."
+      ],
+      "checks": [
+        {
+          "say": "On your iPhone, open staging and scroll to just under Build my prompt and Not sure where to start?.",
+          "see": "One line with Not sure what to ask? and First time? in blue, then a smaller gray line with Big and simple mode, Your privacy and Share JumblePal (Your privacy and Share stay next to each other)."
+        },
+        {
+          "say": "Tap Not sure what to ask?.",
+          "see": "Its question card opens right under the blue line, and the gray line moves below the card."
+        },
+        {
+          "say": "Tap First time?, close it, then tap each gray link.",
+          "see": "First time? opens the walkthrough. Big and simple mode opens its card in More options, Your privacy opens the privacy paragraph, Share JumblePal opens the QR card."
+        }
+      ]
+    },
+    {
+      "version": "2.1.109",
+      "date": "2026-12-06",
+      "title": "Send to Kevin: ideas go to a private mailbox",
+      "items": [
+        "People testing the app now get a Send to Kevin button in the Ideas jar. One tap sends their ideas and first name to a private mailbox. Nothing is posted publicly, and the next tap only sends new ideas.",
+        "If the send doesn't go through, the ideas are copied instead with a note saying so, so the old text-it-to-Kevin way still works as a backup.",
+        "On staging, your jar has a new Get sent ideas button. It opens the mailbox with your run log pass, puts every sent idea in Open with who sent it, then empties the mailbox. Anything left there is deleted after 90 days.",
+        "The mailbox lives on the report Worker and turns on at the next promote. Until then, Send falls back to copying.",
+        "The Ideas jar's privacy line now says Send to Kevin goes privately to Kevin."
+      ],
+      "checks": [
+        {
+          "say": "On staging, turn off Show my dev tools in More options, open the Ideas jar, drop in an idea, type a first name, and tap Send to Kevin.",
+          "see": "Until the promote, it says Couldn't send right now, so here's the backup, and the message is copied. After the promote, the same tap says Sent 1 idea to Kevin."
+        },
+        {
+          "say": "Turn Show my dev tools back on, open the Ideas jar, and tap Get sent ideas.",
+          "see": "Without a run log pass, it says where to add it. With your pass, before the promote it says it couldn't reach the mailbox; after the promote it brings in what was sent, or says the mailbox is empty."
+        },
+        {
+          "say": "Read the small privacy line at the bottom of the Ideas jar.",
+          "see": "It says Send to Kevin goes privately to Kevin and is never posted anywhere."
+        }
+      ]
+    },
+    {
       "version": "2.1.108",
       "date": "2026-12-05",
       "title": "Big and simple mode keeps the bottom tip box",

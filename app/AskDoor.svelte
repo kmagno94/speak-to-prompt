@@ -1,32 +1,38 @@
 <script>
-  /* "Not sure what to ask?" (AGT-83): an inline card under the starters. Three tap questions,
-     one at a time, then three ideas. Tapping one fills the words box. Nothing is saved. */
+  /* Give me some ideas (AGT-83, was its own "Not sure what to ask?" link): three tap questions,
+     one at a time, then three ideas. Tapping one fills the words box. Nothing is saved.
+     One door (v2.1.113): it opens from the Give me some ideas tile inside Not sure where to
+     start?, in the same spot, so there is one helper to find instead of two that sound alike. */
   import { onMount, tick, untrack } from 'svelte';
   import { fade, slide } from 'svelte/transition';
   import { QUESTIONS, pickIdeas } from './lib/askdoor.js';
   import { starter } from './lib/starter.svelte.js';
   import { ms } from './lib/motion.js';
 
-  let open = $state(false);
+  const open = $derived(starter.ideas);
   let step = $state(0);
   let answers = $state([]);
   let asking = $state('');   // the idea waiting on "Replace your words?"
   let filled = $state(false);
   let card = $state();
-  let link = $state();
   const ideas = $derived(step >= QUESTIONS.length ? pickIdeas(answers) : []);
   let put = '';   // the last idea this card put in the box: swapping it for another needs no question
 
   const box = () => document.getElementById('thoughts');
   const smooth = () => (ms(1) ? 'smooth' : 'auto');
 
-  function close() { open = false; asking = ''; link?.focus({ preventScroll: true }); }
+  const door = () => document.getElementById('starterBtn');
+  function close() { starter.ideas = false; asking = ''; door()?.focus({ preventScroll: true }); }
 
-  function toggle() {
-    if (open) { open = false; return; }
-    starter.close();
-    open = true; step = 0; answers = []; asking = ''; filled = false;
-  }
+  /* Opening starts fresh, with focus on the first question. */
+  $effect(() => {
+    if (!starter.ideas) return;
+    untrack(() => { step = 0; answers = []; asking = ''; filled = false; });
+    tick().then(() => {
+      card?.querySelector('[data-head]')?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: 'nearest', behavior: smooth() });
+    });
+  });
 
   /* After a tap the old buttons are gone, so focus and the view move to the new question. The
      second tap of a double tap (detail 2) is ignored, so it can't answer the next one too. */
@@ -57,17 +63,14 @@
     put = idea.text;
     b.value = idea.text;
     b.dispatchEvent(new Event('input', { bubbles: true }));   /* the rest of the page treats it as typed */
-    open = false; asking = ''; filled = true;
+    starter.ideas = false; asking = ''; filled = true;
     await tick();
-    link?.focus({ preventScroll: true });
+    door()?.focus({ preventScroll: true });
     b.scrollIntoView({ block: 'center', behavior: smooth() });
   }
 
-  /* One helper at a time: opening "Not sure where to start?" folds this one away. */
-  $effect(() => { if (starter.open) untrack(() => { open = false; }); });
-
   onMount(() => {
-    const building = (e) => { if (e.target?.id === 'form') { open = false; filled = false; } };
+    const building = (e) => { if (e.target?.id === 'form') { starter.ideas = false; filled = false; } };
     /* the "In the box" line goes once the words change or are cleared */
     const typed = (e) => { if (e.target?.id === 'thoughts' && e.target.value !== put) filled = false; };
     document.addEventListener('submit', building, true);
@@ -76,10 +79,9 @@
   });
 </script>
 
-<!-- Escape closes the card while focus is on the link or anywhere in it. -->
+<!-- Escape closes the card while focus is anywhere in it. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="askwrap" onkeydown={(e) => { if (e.key === 'Escape' && open) close(); }}>
-  <button type="button" class="getlink" id="askDoorBtn" bind:this={link} aria-expanded={open} onclick={toggle}>Not sure what to ask?</button>
   <p class="filled" id="askFilled" role="status">{filled ? 'It\'s in the box. Change anything, then tap Build my prompt.' : ''}</p>
 
   {#if open}
@@ -118,13 +120,15 @@
       {/key}
       {#if step > 0}
         <button type="button" class="getlink back" id="askBack" onclick={() => show(step < QUESTIONS.length ? step - 1 : 0)}>{step < QUESTIONS.length ? '‹ Back' : 'Start over'}</button>
+      {:else}
+        <button type="button" class="getlink back" id="askTopics" onclick={() => starter.begin()}>‹ Pick a topic instead</button>
       {/if}
     </div>
   {/if}
 </div>
 
 <style>
-  /* The link sits in the helpers row next to First time? Start here; the card takes its own row under both. */
+  /* The card sits right under Not sure where to start?, where the topic card was. */
   .askwrap { display: contents; }
   .filled { order: 2; flex-basis: 100%; margin: 0; font-size: 14px; color: var(--muted); }
   .filled:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }

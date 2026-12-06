@@ -48,12 +48,42 @@
     }, byHand);
   }
 
+  /* Bring the after-copy help into view (Kevin, v2.1.112): How was the answer? and Want a record
+     of this? sit below the fold, under the sticky dock, so a quick tapper never sees them. Once per
+     prompt run, a short beat after a copy (so Copied shows first), the page glides just far enough
+     that the Copied line through Save to Notes sit above the dock. If it's all already in view,
+     nothing moves. A scroll, swipe or key of your own in that beat wins, and the page stays put. */
+  let revealedFor = 0, revealTimer = 0, cancelReveal = null;
+  function reveal() {
+    const keep = document.getElementById('keepBox');
+    const top = (document.getElementById('status')?.textContent ? document.getElementById('status') : row) || row;
+    if (!keep || !top || keep.closest('[hidden]')) return;
+    const dock = document.getElementById('nextDock');
+    const floor = (dock && !dock.classList.contains('away') ? dock.getBoundingClientRect().top : innerHeight) - 12;
+    const t = top.getBoundingClientRect().top, b = keep.getBoundingClientRect().bottom;
+    if (t >= 0 && b <= floor) return;
+    const by = Math.min(b - floor, t - 12);   // never push the top of the help off the screen
+    if (Math.abs(by) < 4) return;
+    scrollBy({ top: by, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  function revealSoon() {
+    if (revealedFor === xray.run) return;
+    revealedFor = xray.run;
+    clearTimeout(revealTimer); cancelReveal?.();
+    const stop = () => { clearTimeout(revealTimer); cancelReveal?.(); };
+    const opts = { passive: true, capture: true };
+    addEventListener('wheel', stop, opts); addEventListener('touchmove', stop, opts); addEventListener('keydown', stop, opts);
+    cancelReveal = () => { removeEventListener('wheel', stop, opts); removeEventListener('touchmove', stop, opts); removeEventListener('keydown', stop, opts); cancelReveal = null; };
+    revealTimer = setTimeout(async () => { cancelReveal?.(); await tick(); if (document.visibilityState === 'visible') reveal(); }, ms(700) || 300);
+  }
+
   onMount(() => {
     const tapped = (e) => {
-      const hit = e.target.closest?.('#copy, #copyNote, .openrow a');
+      const hit = e.target.closest?.('#copy, #copyNote, #goesCopy, .openrow a');
       if (!hit || !xray.prompt) return;
       askedFor = xray.run;
       away = true;
+      if (!hit.matches('.openrow a')) revealSoon();
     };
     const back = () => {
       if (document.visibilityState !== 'visible' || !away || !row) return;
@@ -62,7 +92,7 @@
     };
     document.addEventListener('click', tapped);
     document.addEventListener('visibilitychange', back);
-    return () => { clearTimeout(timer); document.removeEventListener('click', tapped); document.removeEventListener('visibilitychange', back); };
+    return () => { clearTimeout(timer); clearTimeout(revealTimer); cancelReveal?.(); document.removeEventListener('click', tapped); document.removeEventListener('visibilitychange', back); };
   });
 </script>
 

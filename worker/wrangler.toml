@@ -23,3 +23,14 @@ routes = [
 [[analytics_engine_datasets]]
 binding = "COUNTS"
 dataset = "jumblepal_counts"
+
+# Ideas mailbox (v2.1.109): POST /idea keeps 💡 Ideas jar sends private in the IdeaBox
+# Durable Object (SQLite storage, created by the migration below on the first deploy),
+# never GitHub. Durable Objects with SQLite work on the free plan; no dashboard step.
+[[durable_objects.bindings]]
+name = "IDEAS"
+class_name = "IdeaBox"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["IdeaBox"]

@@ -196,15 +196,15 @@
       <button type="submit" class="primary" id="build">Build my prompt</button>
       <div class="sx"><CoreToggle /></div>
       <div class="sx"><WriterPicker /></div>
-      <div class="starterwrap sxh"><StartHelper /></div>
+      <div class="starterwrap sxh"><StartHelper /><AskDoor /></div>
     </div>
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
-      <AskDoor />
-      <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button>
-      <button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button>
-      <!-- Your privacy and Share JumblePal stay side by side, here and in the footer (v2.1.105). -->
-      <span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span>
+      <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time?</button>
+      <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): First time? gets the first line (Not sure what to ask? now lives inside Not sure where to start?, v2.1.113),
+           and Big and simple mode, Your privacy and Share JumblePal drop to one quiet, smaller line
+           under them. Nothing is hidden. Your privacy and Share JumblePal stay a pair (v2.1.105). -->
+      <span class="quietlinks"><button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button><span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span></span>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
@@ -294,7 +294,7 @@
       </div>
     </div>
     {/if}
-    <div class="keep sxh">
+    <div class="keep sxh" id="keepBox">
       <p class="keephead">Want a record of this?</p>
       <div class="row">
         <button type="button" id="saveNote">Save to Notes</button>
@@ -366,7 +366,7 @@
       {/if}
       <div class="stats">
         <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
-        <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to Kevin (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
+        <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to JumblePal (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
       </div>
       {#if DEV}
       <div class="stats gradersrc" id="graderSrc" hidden={!core.dev}>

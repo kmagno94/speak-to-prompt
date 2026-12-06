@@ -38,7 +38,7 @@
   function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); send(); } }
 
   function toggle() {
-    if (starter.open) { starter.close(); return; }
+    if (starter.open || starter.ideas) { starter.close(); starter.ideas = false; return; }
     starter.begin();
   }
 
@@ -133,7 +133,7 @@
   });
 </script>
 
-<button type="button" class="startbtn" id="starterBtn" aria-expanded={starter.open} onclick={toggle}>
+<button type="button" class="startbtn" id="starterBtn" aria-expanded={starter.open || starter.ideas} onclick={toggle}>
   <span aria-hidden="true">💡</span> Not sure where to start?
 </button>
 
@@ -163,6 +163,7 @@
         <div class="msg ai typing" aria-label="Writing the next question"><span></span><span></span><span></span></div>
       {:else if !starter.cat}
         <div class="cats" role="group" aria-label="What do you want help with?" in:fly={{ y: 6, duration: ms(180) }}>
+          <button type="button" class="general" id="starterIdeas" onclick={() => starter.openIdeas()}><span aria-hidden="true">💭</span>Give me some ideas</button>
           {#each CATEGORIES.filter((c) => !c.dev || core.dev) as c (c.id)}
             <button type="button" class:general={c.id === 'general'} class:dev={c.dev} onclick={() => starter.pick(c)}><span aria-hidden="true">{c.emoji}</span>{c.label}</button>
           {/each}

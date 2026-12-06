@@ -3,8 +3,9 @@
    Kevin taps Paste shared ideas in his jar: they come in as open ideas marked "from <name>",
    so Copy fix session hands them to Claude like his own, and ideas-done.json closes them by id
    (on both phones, since the ids travel with the note).
-   No server: the site sends nothing. The note only goes where the person who copied it puts it,
-   and it holds only what was typed into the Ideas panel, never the prompt box.
+   The note only goes where the person who copied it puts it, and it holds only what was typed
+   into the Ideas panel, never the prompt box. Since v2.1.109 Send to Kevin is the first choice
+   (a private mailbox on the relay, see ideas.svelte.js); this note is the backup when it can't send.
 
    Format (plain text, readable in Messages):
      Speak to Prompt · Shared ideas · from Maria · 2 ideas · 11/18
@@ -31,7 +32,7 @@ export function packIdeas(list, { from = '', kinds, soons, areaLabel = (k) => k,
   const name = cleanName(from);
   const day = (date.getMonth() + 1) + '/' + date.getDate();
   const head = HEAD + (name ? ' · from ' + name : '') + ' · ' + items.length + ' idea' + (items.length === 1 ? '' : 's') + ' · ' + day;
-  const how = 'Send this whole message to Kevin. He copies it and taps 📥 Paste shared ideas in his 💡 Ideas jar.';
+  const how = 'For JumblePal: send this whole message along. It gets copied in with 📥 Paste shared ideas in the 💡 Ideas jar.';
   const esc = (t) => t.split('\n').map((l) => (SPECIAL.test(l) ? '\\' + l : l)).join('\n');
   const body = items.map((i) => {
     const k = kinds.find((x) => x.key === i.kind) || kinds[0];

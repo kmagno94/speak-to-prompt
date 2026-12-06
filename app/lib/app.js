@@ -4365,7 +4365,7 @@ export function startApp() {
   report.collect = function (place) {
     if (place === "front") {
       var fr = [
-        ["App version", typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev"],
+        ["App version", MY_SEMVER || MY_VERSION],   /* v2.1.115: the release number (v2.1.108), not the code ID, since reports are public */
         ["When", new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) + " (" + (Intl.DateTimeFormat().resolvedOptions().timeZone || "local") + ")"],
         ["Device", deviceLine()],
         ["Gemini key", (gemini.key || gkey.value.trim()) ? "yes" : "no"],
@@ -4380,7 +4380,7 @@ export function startApp() {
     var s = session || {}, qs = s.questions || [], ans = s.answers || [];
     var tapped = ans.filter(function (a) { return a.tapped; }).length;
     var w = s.write, rows = [
-      ["App version", typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev"],
+      ["App version", MY_SEMVER || MY_VERSION],   /* v2.1.115: the release number (v2.1.108), not the code ID, since reports are public */
       ["When", new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) + " (" + (Intl.DateTimeFormat().resolvedOptions().timeZone || "local") + ")"],
       ["Device", deviceLine()],
       ["Mode", s.mode || (s.quick ? "Quick version (no key)" : "")],

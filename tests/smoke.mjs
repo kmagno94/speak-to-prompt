@@ -3175,7 +3175,7 @@ await check('something went wrong: quick report with run facts only, never your 
   await p.fill('#reportNote', 'expected a packing list');
   const text = await p.$eval('#reportPreview', el => el.textContent);
   expect(/What went wrong: Missed my point; Too long/.test(text) && /Note: expected a packing list/.test(text), 'picks or note missing: ' + text);
-  expect(/- App version: \S+/.test(text) && /- Mode: Full/.test(text) && /- Words in: 4/.test(text) && /- Questions: 2 asked, 2 answered \(1 tapped, 1 typed\), 0 skipped/.test(text) && /- Write step: \S+/.test(text) && /- Sliders: Detail 3/.test(text), 'run facts missing: ' + text);
+  expect(/- App version: v\d+\.\d+\.\d+$/m.test(text) && /- Mode: Full/.test(text) && /- Words in: 4/.test(text) && /- Questions: 2 asked, 2 answered \(1 tapped, 1 typed\), 0 skipped/.test(text) && /- Write step: \S+/.test(text) && /- Sliders: Detail 3/.test(text), 'run facts missing: ' + text);
   expect(!/secretword|Tokyo|five lazy|THE PROMPT/.test(text), 'report must never include thoughts, answers, or the prompt: ' + text);
   expect(/public bug list/.test(await p.textContent('#reportBox .hint')), 'should say reports go to the public bug list');
   // One tap: the relay files it, no account, no share sheet
@@ -3186,17 +3186,28 @@ await check('something went wrong: quick report with run facts only, never your 
   // Sent: the box empties so the next critique starts fresh (report #7)
   expect(await p.$$eval('#reportBox .chips button[aria-pressed="true"]', l => l.length) === 0 && (await p.inputValue('#reportNote')) === '' && await p.isDisabled('#reportSend'), 'after sending, picks and note should clear');
   expect(/report #7/.test(await p.textContent('#reportStatus')) && /Send another/.test(await p.textContent('#reportSend')), 'after sending, the thanks stays and the button says Send another');
-  const refill = async () => { await p.click('#reportBox .chips button >> text=Missed my point'); await p.click('#reportBox .chips button >> text=Too long'); await p.fill('#reportNote', 'expected a packing list'); };
+  /* The report's When line is to the minute, so a send that lands after the clock ticks over has a new
+     When (flaky twice, v2.1.110 and v2.1.113). Each fallback is checked against the preview as it is right
+     then, and that preview must match the first one in everything but When. */
+  const noWhen = (t) => t.replace(/^- When: .*$/m, '- When:');
+  const refill = async () => {
+    await p.click('#reportBox .chips button >> text=Missed my point'); await p.click('#reportBox .chips button >> text=Too long'); await p.fill('#reportNote', 'expected a packing list');
+    const now = await p.$eval('#reportPreview', el => el.textContent);
+    expect(noWhen(now) === noWhen(text), 'a refilled report should match the first one apart from When: ' + now);
+    return now;
+  };
   // Relay down: falls back to the share sheet
-  relayUp = false; await refill();
+  relayUp = false; let shown = await refill();
   await p.click('#reportSend');
   await p.waitForFunction(() => /share sheet instead/.test(document.getElementById('reportStatus').textContent));
-  expect(await p.evaluate(() => window.__shared && window.__shared.text) === text, 'fallback share sheet should get exactly the preview');
+  const shared = await p.evaluate(() => window.__shared && window.__shared.text);
+  expect(noWhen(shared || '') === noWhen(shown), 'fallback share sheet should get exactly the preview: ' + shared);
   // Relay down on a computer without a share sheet: copy instead
-  await p.evaluate(() => { navigator.share = undefined; }); await refill();
+  await p.evaluate(() => { navigator.share = undefined; }); shown = await refill();
   await p.click('#reportSend');
   await p.waitForFunction(() => /copied instead/.test(document.getElementById('reportStatus').textContent));
-  expect((await p.evaluate(() => navigator.clipboard.readText())) === text, 'copy fallback should copy the report');
+  const copiedText = await p.evaluate(() => navigator.clipboard.readText());
+  expect(noWhen(copiedText) === noWhen(shown), 'copy fallback should copy the report: ' + copiedText);
   // Dev tools: the core line shows; the manual GitHub link isn't needed with the relay
   await p.click('#moreOpts summary'); await p.check('#devTools');
   const devText = await p.$eval('#reportPreview', el => el.textContent);
@@ -3226,7 +3237,7 @@ await check('front page report: its own link and choices, page facts only, sent 
   await p.click('#frontReportBtn');
   await p.click('#frontReportBox .chips button >> text=A button did nothing');
   const text = await p.$eval('#frontReportPreview', el => el.textContent);
-  expect(/Where: front page/.test(text) && /- Prompt built in this tab: not yet/.test(text) && /- Mode picked: (quick|normal)/.test(text) && /- Device: /.test(text), 'front facts missing: ' + text);
+  expect(/Where: front page/.test(text) && /- Prompt built in this tab: not yet/.test(text) && /- Mode picked: (quick|normal)/.test(text) && /- Device: /.test(text) && /- App version: v\d+\.\d+\.\d+$/m.test(text), 'front facts missing: ' + text);
   expect(!/Words in|secretword/.test(text), 'front report should hold page facts only: ' + text);
   await p.click('#frontReportSend');
   await p.waitForFunction(() => /report #3/.test(document.getElementById('frontReportStatus').textContent));
@@ -5676,7 +5687,7 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
   expect(/No ideas of your own yet/.test(await c.textContent('#ideaShareMsg')), 'nothing to copy before any ideas, and a tap says so');
   await logIdea(c, 'idea', 'result', 'The prompt should say how long it is');
   await logIdea(c, 'bug', 'copy', 'Copy did nothing the first time on my iPad');
-  expect(!(await c.$('#ideaFixBox')) && !(await c.$('#ideaFix')) && !(await c.$('#ideaPasteShare')) && /Send your ideas to Kevin/.test(await c.textContent('#ideaShare')), 'with dev tools off there is no Fix session and no Paste, just Send your ideas to Kevin');
+  expect(!(await c.$('#ideaFixBox')) && !(await c.$('#ideaFix')) && !(await c.$('#ideaPasteShare')) && /Send your ideas to JumblePal/.test(await c.textContent('#ideaShare')) && !/Kevin/.test(await c.textContent('#ideaPanel')), 'with dev tools off there is no Fix session and no Paste, just Send your ideas to JumblePal, and no Kevin anywhere in the jar');
   await c.fill('#ideaName', 'Maria');
   await c.click('#ideaCopyShare');
   await c.waitForSelector('#ideaShareMsg:has-text("Copied 2 ideas")');
@@ -5731,6 +5742,80 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
     await k.click('#ideaPasteGo');
     await k.waitForSelector('#ideaShareMsg:has-text("From Sample cousin: 2 added")');
   } else expect(!(await k.$('#ideaPanel')), 'live ignores #sharedsample');
+  expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
+});
+
+/* v2.1.109: Send to Kevin. Ideas go privately to the relay's ideas mailbox (POST /idea, never GitHub), and Kevin's 📬 Get sent ideas brings them in. */
+await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent ideas and name to the mailbox, a second tap sends only new ones, a failed send falls back to Copy, and Get sent ideas brings the mailbox into Open by name, then empties it', async () => {
+  const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
+  // The cousin's phone
+  const c = await page();
+  const sends = []; let mailboxUp = true;
+  await c.route('https://relay.test/report/idea', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
+    sends.push(JSON.parse(r.request().postData()));
+    return mailboxUp ? r.fulfill({ status: 201, headers: H, body: JSON.stringify({ ok: true, added: sends.at(-1).ideas.length, same: 0 }) }) : r.fulfill({ status: 400, headers: H, body: '{"ok":false,"error":"Bad request"}' });
+  });
+  const other = []; c.on('request', (r) => { if (/relay\.test/.test(r.url()) && !/\/idea$/.test(r.url())) other.push(r.url()); });
+  await c.fill('#thoughts', 'SECRET-THOUGHTS my landlord dispute');
+  await ideasOn(c); await c.click('#ideaTab');
+  expect(await c.isVisible('#ideaSend') && !(await c.$('#ideaGetSent')) && /Send to JumblePal/.test(await c.textContent('#ideaShare')), 'visitors get Send to JumblePal, not the mailbox');
+  await c.click('#ideaSend');
+  expect(/No ideas of your own yet/.test(await c.textContent('#ideaShareMsg')) && !sends.length, 'nothing to send yet, and a tap says so');
+  await logIdea(c, 'idea', 'result', 'The prompt should say how long it is');
+  await logIdea(c, 'bug', 'copy', 'Copy did nothing the first time on my iPad');
+  await c.fill('#ideaName', 'Maria');
+  expect(/Send to JumblePal \(2\)/.test(await c.textContent('#ideaSend')), 'the button counts unsent ideas');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 2 ideas to JumblePal")');
+  expect(sends.length === 1 && sends[0].from === 'Maria' && sends[0].ideas.length === 2 && JSON.stringify(Object.keys(sends[0].ideas[0]).sort()) === JSON.stringify(['date', 'id', 'kind', 'soon', 'text', 'topicLabel', 'trail', 'version', 'where']), 'one send: her name and both ideas, known fields only: ' + JSON.stringify(sends[0]));
+  expect(!/SECRET-THOUGHTS|landlord/.test(JSON.stringify(sends)), 'never the prompt box');
+  await c.click('#ideaSend');
+  expect(/already sent/.test(await c.textContent('#ideaShareMsg')) && sends.length === 1, 'a second tap sends nothing new');
+  await logIdea(c, 'faster', 'input', 'Talk it out should start faster');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 1 idea to JumblePal")');
+  expect(sends.length === 2 && sends[1].ideas.length === 1 && /start faster/.test(sends[1].ideas[0].text), 'only the new one goes');
+  // The mailbox says no (before the promote, the live relay has no /idea yet): Copy takes over
+  mailboxUp = false;
+  await logIdea(c, 'idea', 'look', 'Bigger buttons please');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Couldn’t send right now")');
+  const note = await c.evaluate(() => navigator.clipboard.readText());
+  expect(/Copied 4 ideas/.test(await c.textContent('#ideaShareMsg')) && /^JumblePal · Shared ideas · from Maria · 4 ideas/.test(note), 'a failed send copies the message instead, so nothing gets stuck');
+  expect(/Send to JumblePal \(1\)/.test(await c.textContent('#ideaSend')), 'the unsent idea stays unsent');
+  expect(!other.length, 'Send only ever calls /idea: ' + other.join(', '));
+  // Kevin's phone: the mailbox needs the run log pass
+  const k = await page();
+  await devOn(k);
+  const asks = [];
+  await k.route('https://relay.test/report/ideas', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
+    const b = JSON.parse(r.request().postData()); asks.push(b);
+    if (b.pass !== 'pass-1') return r.fulfill({ status: 403, headers: H, body: '{"ok":false,"error":"Not allowed"}' });
+    if (b.op === 'take') return r.fulfill({ status: 200, headers: H, body: JSON.stringify({ ok: true, taken: b.ids.length }) });
+    const one = (id, from, text, kind = 'idea') => ({ id, from, kind, soon: 'now', where: 'Your prompt', topicLabel: 'Prompt quality', date: '2026-12-06', version: '2.1.109', text, trail: ['Thoughts box'], got: '2026-12-06' });
+    return r.fulfill({ status: 200, headers: H, body: JSON.stringify({ ok: true, ideas: asks.filter((a) => a.op === 'take').length ? [] : [one('mar001abc', 'Maria', 'Prompt should say its length'), one('mar002abc', 'Maria', 'Copy failed on iPad', 'bug'), one('sam001abc', 'Sam', 'Dark mode toggle')] }) });
+  });
+  await ideasOn(k); await k.click('#ideaTab');
+  expect(await k.isVisible('#ideaGetSent') && !(await k.$('#ideaSend')), 'the owner gets the mailbox, not Send');
+  await k.click('#ideaGetSent');
+  expect(/run log pass/i.test(await k.textContent('#ideaShareMsg')) && !asks.length, 'no pass: it says where to add it, and asks nothing');
+  await k.evaluate(() => localStorage.setItem('stp-run-pass', 'wrong'));
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("didn’t take your pass")');
+  await k.evaluate(() => localStorage.setItem('stp-run-pass', 'pass-1'));
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("2 from Maria, 1 from Sam")');
+  const list = await k.textContent('#ideaPanel .list');
+  expect(/Open 3/.test(list) && (list.match(/from Maria/g) || []).length === 2 && /from Sam/.test(list), 'they land in Open by name: ' + list);
+  const take = asks.find((a) => a.op === 'take');
+  expect(take && take.ids.sort().join() === 'mar001abc,mar002abc,sam001abc', 'then the mailbox is told to drop them');
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("mailbox is empty")');
+  await k.click('#ideaFix');
+  const fix = await k.evaluate(() => navigator.clipboard.readText());
+  expect(/from Sam/.test(fix) && /Dark mode toggle/.test(fix), 'sent ideas ride the Fix session');
   expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
 });
 
@@ -8088,6 +8173,36 @@ await check('answer was off (AGT-62): Open in with no key also shows it, and com
   expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
 });
 
+await check('after a copy (v2.1.112): the page glides once so How was the answer? and Save to Notes show above the dock, a swipe of your own wins, and a second copy stays put', async () => {
+  const inView = (p) => p.evaluate(() => {
+    const dock = document.getElementById('nextDock').getBoundingClientRect().top;
+    const row = document.getElementById('fixRow')?.getBoundingClientRect(), keep = document.getElementById('keepBox').getBoundingClientRect();
+    return !!row && row.top >= 0 && keep.bottom <= dock;
+  });
+  const prompt = 'Write a 3 minute retirement toast for my boss Ray. He loves fishing. Funny but clean.';
+  for (const opts of [{}, { reduced: true }]) {
+    const p = await page({ intake: noQ, write: prompt, ...opts });
+    await withKey(p); await p.fill('#thoughts', 'need a 3 minute retirement toast for my boss Ray, he loves fishing, funny but clean'); await p.click('#build'); await done(p);
+    await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
+    expect(!(await inView(p)), 'setup: the help starts below the fold');
+    await p.click('#copy');
+    await p.waitForFunction(() => { const d = document.getElementById('nextDock').getBoundingClientRect().top, r = document.getElementById('fixRow')?.getBoundingClientRect(), k = document.getElementById('keepBox').getBoundingClientRect(); return r && r.top >= 0 && k.bottom <= d; }, null, { timeout: 4000 });
+    await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
+    await p.click('#copy'); const ys = []; for (let i = 0; i < 7; i++) { await p.waitForTimeout(200); ys.push(await p.evaluate(() => Math.round(scrollY))); }
+    expect(ys.every((y) => y < 20), 'a second copy on the same prompt leaves the page where it is: ' + ys.join() + ' ' + JSON.stringify(opts));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+  const q = await page({ intake: noQ, write: prompt });
+  await withKey(q); await q.fill('#thoughts', 'toast for my boss Ray, he loves fishing'); await q.click('#build'); await done(q);
+  await q.evaluate(() => window.scrollTo(0, 0)); await q.waitForTimeout(300);
+  await q.click('#copy'); await q.mouse.move(200, 300); await q.mouse.wheel(0, 30); await q.waitForTimeout(250);
+  const mine = await q.evaluate(() => Math.round(scrollY));
+  await q.waitForTimeout(1400);
+  expect(Math.abs(await q.evaluate(() => Math.round(scrollY)) - mine) < 5, 'a scroll of your own right after copying keeps the page where you put it');
+  expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+});
+
 await check('hold card copy: Copy first prompt only says Copied when it worked, else opens and selects the prompt', async () => {
   const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
   const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };
@@ -8105,9 +8220,10 @@ await check('hold card copy: Copy first prompt only says Copied when it worked, 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-/* "Not sure what to ask?" (AGT-83) */
+/* Give me some ideas (AGT-83; its own Not sure what to ask? link until v2.1.113, now a tile inside Not sure where to start?) */
+const openIdeas = async (p) => { await p.click('#starterBtn'); await p.click('#starterIdeas'); await p.waitForSelector('#askDoor'); };
 const askThrough = async (p, picks) => {
-  await p.click('#askDoorBtn');
+  await openIdeas(p);
   for (let i = 0; i < picks.length; i++) {
     await p.waitForFunction((n) => document.getElementById('askStep')?.textContent === `Question ${n} of 3`, i + 1);
     await p.click(`#askDoor .chips button:text-is("${picks[i]}")`);
@@ -8136,7 +8252,7 @@ await check('ask door: with no key, three taps show three ideas, one tap fills t
 
 await check('ask door: all Nothing shows the everyday defaults, Back and Start over work, and the starter folds it away', async () => {
   const p = await page({ calm: true, reduced: true });
-  await p.click('#askDoorBtn'); await p.waitForSelector('#askDoor .chips button'); await p.dblclick('#askDoor .chips button:first-child'); await p.waitForTimeout(200);
+  await openIdeas(p); await p.waitForSelector('#askDoor .chips button'); await p.dblclick('#askDoor .chips button:first-child'); await p.waitForTimeout(200);
   expect(await p.textContent('#askStep') === 'Question 2 of 3', 'a double tap answers once: ' + await p.textContent('#askStep'));
   await p.click('#askClose'); await p.waitForSelector('#askDoor', { state: 'detached' });
   await askThrough(p, ['Something else', 'Nothing', 'Nothing']);
@@ -8149,10 +8265,14 @@ await check('ask door: all Nothing shows the everyday defaults, Back and Start o
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
   expect((await p.$$eval('#askDoor button', (l) => l.map((b) => b.getBoundingClientRect().height))).every((h) => h >= 43.9), 'every button is 44px tall');
   await p.click('#starterBtn'); await p.waitForSelector('#askDoor', { state: 'detached' });
-  await p.click('#askDoorBtn'); await p.waitForSelector('#starter', { state: 'detached' });
+  expect(!(await p.$('#starter')), 'Not sure where to start? closes the ideas card, it does not open the topics on top');
+  await openIdeas(p); await p.waitForSelector('#starter', { state: 'detached' });
   expect(await p.textContent('#askStep') === 'Question 1 of 3', 'opens fresh');
+  await p.click('#askTopics'); await p.waitForSelector('#askDoor', { state: 'detached' }); await p.waitForSelector('#starter .cats');
+  await p.click('#starterIdeas'); await p.waitForSelector('#askDoor .chips button');
   await p.focus('#askDoor .chips button'); await p.keyboard.press('Escape'); await p.waitForSelector('#askDoor', { state: 'detached' });
-  expect(await p.evaluate(() => document.activeElement?.id) === 'askDoorBtn', 'Escape closes it and focus goes back to the link');
+  expect(await p.evaluate(() => document.activeElement?.id) === 'starterBtn', 'Escape closes it and focus goes back to Not sure where to start?');
+  expect(!(await p.$('text=Not sure what to ask?')), 'one door: the old link is gone');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
