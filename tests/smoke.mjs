@@ -3339,12 +3339,21 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th, again 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('Share JumblePal: a card with a QR to scan, Copy link and Share, from under the box, the footer, the ⋯ menu and #share; the live link, nothing saved, no QR service (v2.1.104)', async () => {
+await check('Share JumblePal: together with Your privacy; a card with a QR to scan, Copy link and Share, from under the box, the footer, the ⋯ menu and #share; the live link, nothing saved, no QR service (v2.1.104)', async () => {
   const p = await page();
   const keys = () => p.evaluate(() => Object.keys(localStorage).sort().join(','));
   const outside = [];
   p.on('request', r => { if (!/^http:\/\/localhost/.test(r.url()) && !/relay\.test/.test(r.url())) outside.push(r.url()); });
   expect(!(await p.isVisible('#shareCard')), 'the card is closed at first, not a popup');
+  /* Your privacy and Share JumblePal stay together (v2.1.105): side by side where they fit (the footer), one right under
+     the other under the box on a narrow phone, and on their own line above the footer text. */
+  const box = (sel) => p.$eval(sel, el => { const r = el.getBoundingClientRect(); return { top: r.top + scrollY, bottom: r.bottom + scrollY, left: r.left, right: r.right }; });
+  for (const [a, b] of [['#privacyLink', '#shareLinkBtn'], ['#privacyFooter', '#shareFooter']]) {
+    const A = await box(a), B = await box(b);
+    const side = Math.abs(A.top - B.top) < 4 && B.left > A.right, stacked = Math.abs(B.top - A.bottom) < 4 && Math.abs(B.left - A.left) < 2;
+    expect(side || stacked, a + ' and ' + b + ' should be together, side by side or one right under the other: ' + JSON.stringify([A, B]));
+  }
+  expect((await box('#shareFooter')).bottom <= (await box('#footerLead')).top + 2, 'the footer pair sits above the footer text, not inside it');
   expect(await p.isVisible('#shareLinkBtn') && (await p.textContent('#shareLinkBtn')).trim() === '📤 Share JumblePal', 'a quiet 📤 Share JumblePal link under the box');
   await p.click('#shareLinkBtn');
   await p.waitForSelector('#shareCard[open]');

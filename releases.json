@@ -2,6 +2,24 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.105",
+      "date": "2026-12-05",
+      "title": "Your privacy and Share JumblePal sit together",
+      "items": [
+        "🛡️ Your privacy and 📤 Share JumblePal are now a pair in both places. In the footer they sit side by side on their own line above the footer text (Share no longer runs into the text). Under the box, Share sits right under Your privacy (side by side on wider screens)."
+      ],
+      "checks": [
+        {
+          "say": "Scroll to the very bottom",
+          "see": "🛡️ Your privacy and 📤 Share JumblePal side by side, with the footer text below them"
+        },
+        {
+          "say": "Look under the box",
+          "see": "📤 Share JumblePal right under 🛡️ Your privacy, nothing in between"
+        }
+      ]
+    },
+    {
       "version": "2.1.104",
       "date": "2026-12-05",
       "title": "Share JumblePal: a QR to scan, or a link to copy",
