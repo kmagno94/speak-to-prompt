@@ -29,6 +29,7 @@ class StarterSession {
   page = $state(0);          // taps on "More options" for the current question
   tune = $state(savedTune());   // fine-tune sliders, 1 to 5, remembered on this device
   pasted = $state('');       // a starter with its own paste box (the letter): held in memory only
+  ideas = $state(false);     // Give me some ideas (the old Not sure what to ask? card, merged in v2.1.113) is open
 
   questions = $derived(this.cat ? [...this.cat.questions, EXTRA] : []);
   done = $derived(this.cat !== null && this.current >= this.questions.length);
@@ -96,7 +97,7 @@ class StarterSession {
   begin() {
     clearTimeout(this.#timer);
     this.#hold();
-    this.open = true; this.cat = null; this.answers = []; this.messages = [];
+    this.open = true; this.ideas = false; this.cat = null; this.answers = []; this.messages = [];
     this.current = -1; this.typing = false; this.pasted = '';
     const t = savedTune();
     SLIDERS.forEach((s) => { this.tune[s.key] = t[s.key]; });
@@ -123,6 +124,9 @@ class StarterSession {
   resetTune() { SLIDERS.forEach((s) => { this.tune[s.key] = 3; }); }
 
   close() { clearTimeout(this.#timer); this.#hold(); this.open = false; }
+
+  /* One door (v2.1.113): Give me some ideas sits in the category grid and swaps this card for the ideas card in the same spot. */
+  openIdeas() { this.close(); this.ideas = true; }
 
   pick(cat) {
     if (this.typing || this.cat) return;

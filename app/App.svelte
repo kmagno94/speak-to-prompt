@@ -196,13 +196,12 @@
       <button type="submit" class="primary" id="build">Build my prompt</button>
       <div class="sx"><CoreToggle /></div>
       <div class="sx"><WriterPicker /></div>
-      <div class="starterwrap sxh"><StartHelper /></div>
+      <div class="starterwrap sxh"><StartHelper /><AskDoor /></div>
     </div>
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
-      <AskDoor />
       <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time?</button>
-      <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): the two help links share one line,
+      <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): First time? gets the first line (Not sure what to ask? now lives inside Not sure where to start?, v2.1.113),
            and Big and simple mode, Your privacy and Share JumblePal drop to one quiet, smaller line
            under them. Nothing is hidden. Your privacy and Share JumblePal stay a pair (v2.1.105). -->
       <span class="quietlinks"><button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button><span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span></span>

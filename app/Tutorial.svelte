@@ -125,7 +125,7 @@
       <summary>Extras you can skip for now</summary>
       <ul>
         <li><b>💡 Ideas</b> in the box: swipe for something to try.</li>
-        <li><b>Not sure where to start?</b> Pick a goal and answer a few taps.</li>
+        <li><b>Not sure where to start?</b> Pick a goal and answer a few taps, or tap Give me some ideas.</li>
         <li><b>X-ray</b> on your prompt: see which parts came from your words.</li>
         <li><b>Something went wrong?</b> Tap it and it tells us what broke. Never your words.</li>
       </ul>

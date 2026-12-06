@@ -8209,9 +8209,10 @@ await check('hold card copy: Copy first prompt only says Copied when it worked, 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-/* "Not sure what to ask?" (AGT-83) */
+/* Give me some ideas (AGT-83; its own Not sure what to ask? link until v2.1.113, now a tile inside Not sure where to start?) */
+const openIdeas = async (p) => { await p.click('#starterBtn'); await p.click('#starterIdeas'); await p.waitForSelector('#askDoor'); };
 const askThrough = async (p, picks) => {
-  await p.click('#askDoorBtn');
+  await openIdeas(p);
   for (let i = 0; i < picks.length; i++) {
     await p.waitForFunction((n) => document.getElementById('askStep')?.textContent === `Question ${n} of 3`, i + 1);
     await p.click(`#askDoor .chips button:text-is("${picks[i]}")`);
@@ -8240,7 +8241,7 @@ await check('ask door: with no key, three taps show three ideas, one tap fills t
 
 await check('ask door: all Nothing shows the everyday defaults, Back and Start over work, and the starter folds it away', async () => {
   const p = await page({ calm: true, reduced: true });
-  await p.click('#askDoorBtn'); await p.waitForSelector('#askDoor .chips button'); await p.dblclick('#askDoor .chips button:first-child'); await p.waitForTimeout(200);
+  await openIdeas(p); await p.waitForSelector('#askDoor .chips button'); await p.dblclick('#askDoor .chips button:first-child'); await p.waitForTimeout(200);
   expect(await p.textContent('#askStep') === 'Question 2 of 3', 'a double tap answers once: ' + await p.textContent('#askStep'));
   await p.click('#askClose'); await p.waitForSelector('#askDoor', { state: 'detached' });
   await askThrough(p, ['Something else', 'Nothing', 'Nothing']);
@@ -8253,10 +8254,14 @@ await check('ask door: all Nothing shows the everyday defaults, Back and Start o
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
   expect((await p.$$eval('#askDoor button', (l) => l.map((b) => b.getBoundingClientRect().height))).every((h) => h >= 43.9), 'every button is 44px tall');
   await p.click('#starterBtn'); await p.waitForSelector('#askDoor', { state: 'detached' });
-  await p.click('#askDoorBtn'); await p.waitForSelector('#starter', { state: 'detached' });
+  expect(!(await p.$('#starter')), 'Not sure where to start? closes the ideas card, it does not open the topics on top');
+  await openIdeas(p); await p.waitForSelector('#starter', { state: 'detached' });
   expect(await p.textContent('#askStep') === 'Question 1 of 3', 'opens fresh');
+  await p.click('#askTopics'); await p.waitForSelector('#askDoor', { state: 'detached' }); await p.waitForSelector('#starter .cats');
+  await p.click('#starterIdeas'); await p.waitForSelector('#askDoor .chips button');
   await p.focus('#askDoor .chips button'); await p.keyboard.press('Escape'); await p.waitForSelector('#askDoor', { state: 'detached' });
-  expect(await p.evaluate(() => document.activeElement?.id) === 'askDoorBtn', 'Escape closes it and focus goes back to the link');
+  expect(await p.evaluate(() => document.activeElement?.id) === 'starterBtn', 'Escape closes it and focus goes back to Not sure where to start?');
+  expect(!(await p.$('text=Not sure what to ask?')), 'one door: the old link is gone');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

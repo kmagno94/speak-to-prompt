@@ -634,8 +634,8 @@ html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-
    under the other (a 390px phone has 308px there, they need 310). */
 .linkpair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); }
 #footerLinks { display: flex; margin: 0 0 4px -2px; }
-/* Calmer helpers (v2.1.110): the two help links share the first line; the utility links sit on one
-   quiet, smaller line under them (after the Not sure what to ask? card when it's open), 36px taps (above the 24px minimum) so the two quiet lines sit close. */
+/* Calmer helpers (v2.1.110): First time? sits on the first line (Not sure what to ask? merged into Not sure where to start? in v2.1.113); the utility links sit on one
+   quiet, smaller line under them 36px taps (above the 24px minimum) so the two quiet lines sit close. */
 .quietlinks { order: 4; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); margin-top: -8px; }
 .quietlinks button.getlink { color: var(--muted); font-weight: 600; font-size: 14px; min-height: 36px; padding: 4px 2px; }
 

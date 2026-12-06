@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.113",
+      "date": "2026-12-06",
+      "title": "One helper instead of two that sound alike",
+      "items": [
+        "Not sure where to start? and Not sure what to ask? sounded like the same thing. Now there is one: Not sure where to start?. Its first tile, Give me some ideas, opens the three quick questions about your week in the same spot and ends with three ideas.",
+        "The Not sure what to ask? link is gone from under Build my prompt, so First time? has that line to itself.",
+        "From the ideas you can tap Pick a topic instead to go back to the topic tiles. Tapping Not sure where to start? again closes whichever card is open."
+      ],
+      "checks": [
+        {
+          "say": "On staging, look under Build my prompt.",
+          "see": "Not sure where to start? and First time? are there, and Not sure what to ask? is not."
+        },
+        {
+          "say": "Tap Not sure where to start?, then Give me some ideas at the top of the tiles.",
+          "see": "The topic card swaps for Question 1 of 3, What ate your time this week?, in the same spot."
+        },
+        {
+          "say": "Answer the three questions and tap an idea.",
+          "see": "Its words land in the box with It's in the box under the button, and Build my prompt builds from them."
+        },
+        {
+          "say": "Open Give me some ideas again and tap Pick a topic instead.",
+          "see": "You're back on the topic tiles."
+        }
+      ]
+    },
+    {
       "version": "2.1.112",
       "date": "2026-12-06",
       "title": "After a copy, the page shows what comes next",
