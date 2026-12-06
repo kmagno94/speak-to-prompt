@@ -146,7 +146,7 @@
         <rect style="--i:2" x="112" y="22" width="140" height="4" rx="2"/>
       </g>
     </svg>
-    <p class="lede sxh"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, messy is fine, and shape it into the prompt that gets you going in any AI.</span></p>
+    <p class="lede sxh"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.</span></p>
     </div>
   </header>
 

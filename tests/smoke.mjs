@@ -3358,6 +3358,7 @@ await check('Share JumblePal: together with Your privacy; a card with a QR to sc
   await p.click('#shareLinkBtn');
   await p.waitForSelector('#shareCard[open]');
   expect(/Let a friend scan this with their phone camera\. No link to send\./.test(await p.textContent('#shareCard')), 'card wording');
+  expect((await p.textContent('#shareTag')).trim() === 'Jumbled thoughts in. Clean AI prompts out.' && await p.$$eval('#shareTag span', l => l.length === 2 && l[1].getBoundingClientRect().top > l[0].getBoundingClientRect().top), 'the name line sits under the title, one sentence a line (v2.1.106)');
   expect((await p.textContent('#shareLink')).trim() === 'jumblepal.com', 'the address is printed under the QR so people can trust it');
   const qr = await p.$eval('#shareQr', el => ({ d: el.querySelector('path').getAttribute('d').length, w: el.getBoundingClientRect().width, fill: getComputedStyle(el.parentElement).backgroundColor }));
   expect(qr.d > 200 && qr.w >= 200, 'a big QR code drawn right in the page: ' + JSON.stringify(qr));
@@ -3391,6 +3392,13 @@ await check('Share JumblePal: together with Your privacy; a card with a QR to sc
   await m.emulateMedia({ colorScheme: 'dark' });
   expect(await m.$eval('#shareQr', el => getComputedStyle(el.parentElement).backgroundColor) === 'rgb(255, 255, 255)', 'the QR stays black on white in dark mode so cameras read it');
   expect(!p.errors.length && !m.errors.length, 'page errors: ' + p.errors.concat(m.errors).join('; '));
+});
+
+await check('banner line: the name shows up as one word, jumbled is fine; the headline stays (v2.1.106)', async () => {
+  const p = await page();
+  const t = (await p.textContent('.lede')).replace(/\s+/g, ' ').trim();
+  expect(t === "Every great answer starts with a good first step. Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.", 'banner: ' + t);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('one relay address: no answer goes to the share sheet, never a second address (v2.1.95)', async () => {

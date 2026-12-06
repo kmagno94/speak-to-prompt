@@ -48,6 +48,7 @@
       <h2 id="shareTitle">Share JumblePal</h2>
       <button type="button" class="x" id="shareClose" onclick={close} aria-label="Close">✕</button>
     </div>
+    <p class="tag" id="shareTag"><span>Jumbled thoughts in.</span> <span>Clean AI prompts out.</span></p>
     <p class="lead">Let a friend scan this with their phone camera. No link to send.</p>
     <figure class="qr">
       <svg id="shareQr" viewBox="-4 -4 {QR_SIZE + 8} {QR_SIZE + 8}" role="img" aria-label="QR code for {LINK_TEXT}" shape-rendering="crispEdges">
@@ -70,6 +71,8 @@
   .sheet { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px 18px; display: grid; gap: 14px; }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   h2 { font-family: var(--display); font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
+  .tag { margin: -6px 0 0; font-size: 17px; font-weight: 700; color: var(--brand); }
+  .tag span { display: block; }
   .lead { margin: 0; font-size: 17px; line-height: 1.5; }
   .x { min-height: var(--tap); min-width: var(--tap); padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); font-size: 16px; flex: none; }
   .x:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.106",
+      "date": "2026-12-05",
+      "title": "The banner says jumbled, the Share card says the name line",
+      "items": [
+        "The line under the headline now reads \"Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.\" (was \"messy is fine\"). The headline stays.",
+        "The Share JumblePal card shows \"Jumbled thoughts in. Clean AI prompts out.\" under its title."
+      ],
+      "checks": [
+        {
+          "say": "Open staging, read the line under the headline",
+          "see": "\"...jumbled is fine...\""
+        },
+        {
+          "say": "Tap 📤 Share JumblePal",
+          "see": "\"Jumbled thoughts in. Clean AI prompts out.\" under Share JumblePal"
+        }
+      ]
+    },
+    {
       "version": "2.1.105",
       "date": "2026-12-05",
       "title": "Your privacy and Share JumblePal sit together",
