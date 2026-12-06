@@ -292,6 +292,9 @@ test('move: the route drops and picks up, needs no GitHub key or pass, and keeps
   assert.equal((await worker.fetch(req('/move', { body: { op: 'take', id: MID } }), {})).status, 503, 'no box bound: down, never a crash');
   const no = { limit: async () => ({ success: false }) };
   assert.equal((await worker.fetch(req('/move', { body: { op: 'take', id: MID } }), { ...menv, RL_MOVE: no })).status, 429);
+  let last = 0;
+  for (let i = 0; i < 11; i++) last = (await worker.fetch(req('/move', { body: { op: 'put', id: 'Z' + String(i).padStart(21, '0'), blob: BLOB }, ip: '10.7.7.7' }), menv)).status;
+  assert.equal(last, 429, 'sending is limited to 10 drops an hour per address');
   const big = await worker.fetch(req('/move', { body: { op: 'put', id: MID, blob: 'x'.repeat(MOVE_MAX_BLOB + 500) } }), menv);
   assert.equal(big.status, 413);
 });

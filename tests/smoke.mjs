@@ -3041,6 +3041,30 @@ await check('Copy prompt + my note: prompt first, then the note under a line tha
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('your note on screen: a 📝 Your note card under the prompt shows one line, opens to the whole note, and Copy my note only copies just the note (v2.1.118)', async () => {
+  const p = await page({ write: 'Plan the party for Friday the 13th at 7:30 PM.', intake: { title: 'Friday Party', need: 'N', category: 'Life', complexity: 'simple', questions: [{ question: 'Indoors?', choices: ['Yes'] }],
+    note: { headline: 'A Friday party plan', tags: [], summary: 'A party plan.', key_ideas: ['Keep it small'], action_items: ['Buy snacks'], unknowns: ['How many guests?'], clean_transcript: 'Party on the 13th at 7:30.' } } });
+  await withKey(p); await p.fill('#thoughts', 'party on the 14th, no wait, the 13th, at 7:30'); await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])'); await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
+  expect(await p.isVisible('#noteCard') && (await p.textContent('#noteToggle')).includes('A Friday party plan'), 'the card shows, closed, with what the note is about');
+  expect(!(await p.isVisible('#noteBody')), 'closed until tapped, so the result stays calm');
+  const order = await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('noteCard'), b = document.getElementById('copyNote'); return !!(o.compareDocumentPosition(c) & 4) && !!(c.compareDocumentPosition(b) & 4); });
+  expect(order, 'under the prompt, right above the copy buttons');
+  await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
+  const body = await p.textContent('#noteBody');
+  for (const part of ['A party plan.', 'Keep it small', 'Buy snacks', 'How many guests?', 'Indoors?', 'Yes', 'Your words, cleaned up', 'Party on the 13th at 7:30.'])
+    expect(body.includes(part), 'the whole note shows: ' + part);
+  expect(await p.getAttribute('#noteToggle', 'aria-expanded') === 'true', 'it says it is open');
+  expect((await p.textContent('#noteHint')).includes('full picture'), 'a line says what Prompt + my note is for');
+  await p.click('#copyNoteOnly'); await p.waitForTimeout(300);
+  const t = await p.evaluate(() => navigator.clipboard.readText());
+  expect(t.startsWith('Friday Party\n') && t.includes('\u2610 Buy snacks') && !t.includes('Plan the party for Friday') && !t.includes('MY ORIGINAL NOTE'), 'Copy my note only copies just the note:\n' + t);
+  expect(/Copied your note/.test(await p.textContent('#status')), 'it says so');
+  await p.click('#noteToggle'); await p.waitForTimeout(400);
+  expect(!(await p.isVisible('#noteBody')), 'tap again to close');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('my Notes shortcuts switch: off keeps the share sheet; on runs Save Voice Note and shows File voice note', async () => {
   const p = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
     intake: { title: 'Pre-Sleep Focus Setup', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [], note: { headline: 'H', tags: [], summary: 'S', key_ideas: [], action_items: [], unknowns: [], clean_transcript: 'every night' } } });

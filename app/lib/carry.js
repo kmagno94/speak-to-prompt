@@ -35,7 +35,7 @@ export const CARRY_KEYS = [
 export const DEV_CARRY_KEYS = ['stp-dev', 'stp-testlab'];
 export const NEVER = ['stp-gemini-key', 'stp-run-pass', 'stp-key-fp', 'stp-studio-fp'];
 
-export const MAX_CHARS = 2000000;     // all values together, before locking
+export const MAX_CHARS = 2000000;     // all values together, before locking (compressed, the Worker takes up to about 90 KB locked)
 export const CODE_MS = 15 * 60000;    // a move code works for 15 minutes
 export const DROP_MS = 10 * 60000;    // the Worker keeps a drop for 10 minutes
 const CODE_HEAD = 'JPMOVE2 ';
@@ -67,9 +67,62 @@ export function accept(items, staging = false) {
     if (typeof v !== 'string') return null;
     size += v.length;
     if (size > MAX_CHARS) return null;
-    out[k] = v;
+    const fixed = tidy(k, v);
+    if (fixed !== null) out[k] = fixed;
   }
   return out;
+}
+
+/* Every arriving item is rebuilt in the exact shape the app saves (v2.1.118 safety pass): a crafted
+   or broken drop can't leave JumblePal stuck on the new device. Anything off-shape is dropped. */
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const parse = (v) => { try { return JSON.parse(v); } catch (e) { return undefined; } };
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const SHORT = /^[\w.:-]{1,40}$/;
+const IDEA_STRINGS = ['kind', 'area', 'where', 'topic', 'topicLabel', 'soon', 'status', 'date', 'version', 'at', 'sentAt', 'from'];
+export function tidy(k, v) {
+  if (['stp-started', 'stp-firsttime-got', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-dev', 'stp-mine', 'stp-myshortcuts'].includes(k)) return v === '1' ? '1' : null;
+  if (k === 'stp-runs') return /^\d{1,6}$/.test(v) ? v : null;
+  if (k === 'stp-hear-rate') return /^\d(\.\d{1,2})?$/.test(v) ? v : null;
+  if (['stp-mode', 'stp-writer', 'stp-first'].includes(k)) return SHORT.test(v) ? v : null;
+  if (k === 'stp-ideas-name') return v.slice(0, 30);
+  const x = parse(v);
+  if (k === 'stp-context') {
+    if (!Array.isArray(x)) return null;
+    const list = x.filter(isObj).slice(0, 200).map((c) => ({ id: str(c.id, 40) || 'm' + Math.random().toString(36).slice(2, 8), title: str(c.title, 60), text: str(c.text, 6000) }));
+    return JSON.stringify(list);
+  }
+  if (k === 'stp-ideas') {
+    if (!Array.isArray(x)) return null;
+    const list = x.filter((i) => isObj(i) && typeof i.id === 'string' && typeof i.text === 'string').slice(0, 500).map((i) => {
+      const o = { id: i.id.slice(0, 40), text: i.text.slice(0, 1000) };
+      for (const f of IDEA_STRINGS) if (typeof i[f] === 'string') o[f] = i[f].slice(0, 80);
+      if (typeof i.keepOpen === 'boolean') o.keepOpen = i.keepOpen;
+      const c = isObj(i.context) ? i.context : {};
+      o.context = { trail: (Array.isArray(c.trail) ? c.trail : []).filter((t) => typeof t === 'string').slice(0, 5).map((t) => t.slice(0, 40)),
+        signals: (Array.isArray(c.signals) ? c.signals : []).filter(isObj).slice(0, 20).map((g) => ({ s: str(g.s, 40), area: str(g.area, 40) })) };
+      return o;
+    });
+    return JSON.stringify(list);
+  }
+  if (k === 'stp-memory') {
+    if (!isObj(x)) return null;
+    const facts = (Array.isArray(x.facts) ? x.facts : []).filter((f) => isObj(f) && typeof f.t === 'string' && f.t.trim()).slice(0, 100)
+      .map((f) => ({ t: f.t.slice(0, 500), at: typeof f.at === 'number' && isFinite(f.at) ? f.at : 0 }));
+    return JSON.stringify({ on: x.on === true, facts });
+  }
+  if (k === 'stp-core') {
+    if (!isObj(x)) return null;
+    return JSON.stringify({ user: str(x.user, 20000), soul: str(x.soul, 20000), role: str(x.role, 200), identity: str(x.identity, 20000), on: x.on !== false });
+  }
+  if (k === 'stp-tune') {
+    if (!isObj(x)) return null;
+    const t = {};
+    for (const [n, val] of Object.entries(x)) if (SHORT.test(n) && Number.isInteger(val) && val >= 1 && val <= 5) t[n] = val;
+    return JSON.stringify(t);
+  }
+  if (k === 'stp-tip' || k === 'stp-testlab') return isObj(x) ? JSON.stringify(x) : null;
+  return null;
 }
 
 /* Plain words for the confirm step: "your context, ideas and settings". */

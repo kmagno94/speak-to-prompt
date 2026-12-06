@@ -209,7 +209,7 @@ button.link { border: none; background: none; padding: 6px 2px; color: var(--bra
 .finish { display: grid; gap: var(--sp-2); }
 button.copybig { width: 100%; min-height: 56px; font-size: var(--fs-lg); font-family: var(--display); border-radius: var(--r-md); }
 button.copybig.copied { background: var(--ok); border-color: var(--ok); color: var(--surface); }
-.finish .secondary { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+.finish .secondary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-2); }
 .finish .secondary button { font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); }
 @media (prefers-reduced-motion: no-preference) {
   button.copybig.copied { animation: copied var(--dur-slow) var(--ease); }

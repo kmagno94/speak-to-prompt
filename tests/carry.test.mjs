@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { collect, accept, summary, newDrop, linkFor, dropFrom, sealDrop, openDrop, newPin, toCode, fromCode, putIn,
   CARRY_KEYS, NEVER, DROP_MS, CODE_MS, ID_RE, KEY_RE } from '../app/lib/carry.js';
 
-const saved = { 'stp-context': '[{"t":"I teach 3rd grade"}]', 'stp-ideas': '[1,2]', 'stp-mode': 'auto', 'stp-gemini-key': 'AIzaSECRET', 'stp-run-pass': 'pass', 'stp-dev': '1', 'stp-mic-deaf': '1' };
+const saved = { 'stp-context': '[{"id":"a","title":"Work","text":"I teach 3rd grade"}]', 'stp-ideas': '[{"id":"i1","text":"one","context":{"trail":[],"signals":[]}}]', 'stp-mode': 'auto', 'stp-gemini-key': 'AIzaSECRET', 'stp-run-pass': 'pass', 'stp-dev': '1', 'stp-mic-deaf': '1' };
 const get = (k) => (k in saved ? saved[k] : null);
 
 test('collect: your stuff only, never the key or the run log pass', () => {
@@ -97,4 +97,22 @@ test('merge: keeps both devices\' pieces, ideas and facts, this device\'s settin
   assert.equal(m['stp-runs'], '7');
   assert.equal(m['stp-started'], '1');
   assert.deepEqual(merge({ 'stp-context': 'not json' }, { 'stp-context': '[{"id":"z","title":"t","text":"x"}]' })['stp-context'], '[{"id":"z","title":"t","text":"x"}]', 'a broken local list never crashes it');
+});
+
+import { tidy } from '../app/lib/carry.js';
+test('tidy: a crafted or broken drop is rebuilt in the shape the app saves, or dropped, so it can never leave the app stuck', () => {
+  assert.equal(tidy('stp-context', '[{"id":"a","name":"Work","text":5},"junk",null]'), '[{"id":"a","title":"","text":""}]', 'wrong fields become empty strings, junk rows go');
+  assert.equal(tidy('stp-context', '{"not":"a list"}'), null);
+  assert.equal(tidy('stp-context', 'not json'), null);
+  const ideas = JSON.parse(tidy('stp-ideas', '[{"id":"i1","text":"hi","context":{"trail":"oops","signals":[1]},"kind":{"x":1},"evil":"<script>"},{"id":2,"text":"no"}]'));
+  assert.deepEqual(ideas, [{ id: 'i1', text: 'hi', context: { trail: [], signals: [] } }]);
+  assert.equal(tidy('stp-memory', '{"on":"yes","facts":[{"t":"Ohio","at":"x"},{"t":""},7]}'), '{"on":false,"facts":[{"t":"Ohio","at":0}]}');
+  assert.equal(tidy('stp-core', '[1]'), null);
+  assert.equal(tidy('stp-tune', '{"depth":4,"tone":9,"x y":3}'), '{"depth":4}');
+  assert.equal(tidy('stp-started', 'true'), null);
+  assert.equal(tidy('stp-started', '1'), '1');
+  assert.equal(tidy('stp-mode', 'auto'), 'auto');
+  assert.equal(tidy('stp-mode', '<img src=x>'), null);
+  assert.equal(tidy('stp-runs', '12'), '12');
+  assert.equal(tidy('stp-runs', '-1'), null);
 });

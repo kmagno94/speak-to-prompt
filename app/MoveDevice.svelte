@@ -8,7 +8,7 @@
   import { RELAY, relayPost } from './lib/report.svelte.js';
   import { IS_STAGING } from './lib/channel.js';
 
-  const POLL_MS = 3000;
+  const POLL_MS = 4000;
   let dialog;
   let step = $state('pick');   // pick | get | send | scan | code | confirmSend | sent | confirmGet | done
   let note = $state('');        // a plain status or problem line
@@ -140,6 +140,7 @@
     busy = true; note = '';
     try {
       const blob = await sealDrop(items, drop);
+      if (blob.length > 120000) { note = "That's too much to send by code to scan. Use a move code instead: No camera? Copy a move code."; return; }
       const { status } = await post({ op: 'put', id: drop.id, blob });
       if (status === 201) { step = 'sent'; return; }
       note = status === 409 ? 'That code was already used. Make a new code on your other device.' : "Couldn't send right now. Try again, or use a move code.";

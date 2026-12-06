@@ -74,7 +74,8 @@ const RUNS_PER_HOUR = 60;      // run stats per person (by IP), best effort
 const COUNTS_PER_HOUR = 300;   // usage counts per person (by IP), best effort
 const IDEAS_PER_HOUR = 10;     // idea sends per person (by IP), best effort
 const INBOX_PER_HOUR = 30;     // mailbox opens per person (by IP), so a pass can't be guessed
-const MOVES_PER_HOUR = 600;    // move drops and pickups per person (by IP); a waiting device asks every 3 seconds
+const MOVES_PER_HOUR = 600;    // move pickups per person (by IP); a waiting device asks every 4 seconds, so a shared school or office address fits several at once
+const MOVE_PUTS_PER_HOUR = 10; // move drops per person (by IP): sending is rare, so flooding the mailbox is slow
 const MAX_IDEA_REQUEST = 32000;   // bytes, one send of up to 20 ideas
 const RUN_LOG_ISSUE = 2;       // the locked "Run log (automatic)" issue
 const hits = new Map();         // key -> [timestamps], lives only in this Worker's memory
@@ -275,7 +276,7 @@ async function toInbox(env, payload) {
 /* Move to another device (v2.1.118). A drop id is 16 random bytes and a locked copy is
    base64url, nothing else. The box holds locked bytes only; it can't read them and doesn't try. */
 export const MOVE_ID = /^[A-Za-z0-9_-]{22}$/;
-export const MOVE_MAX_BLOB = 300000;     // characters of base64url, about 220 KB locked
+export const MOVE_MAX_BLOB = 120000;     // characters of base64url, about 90 KB locked; real drops are compressed and far smaller
 export const MOVE_KEEP_MS = 10 * 60000;  // not picked up in 10 minutes: deleted
 export const MOVE_MAX_WAITING = 2000;    // drops waiting at once; past it, drops are refused
 const MAX_MOVE_REQUEST = MOVE_MAX_BLOB + 200;
@@ -406,6 +407,7 @@ export default {
       if (!env.MOVES) return reply(503, DOWN, allowed);
       const mip = request.headers.get('CF-Connecting-IP') || 'unknown';
       if (await edgeBusy(env, 'move', mip) || tooMany('move:' + mip, Date.now(), MOVES_PER_HOUR)) return reply(429, BUSY, allowed);
+      if (m.op === 'put' && tooMany('moveput:' + mip, Date.now(), MOVE_PUTS_PER_HOUR)) return reply(429, BUSY, allowed);
       let r = null;
       try { r = await toMoves(env, m); } catch (e) {}
       if (!r || r.full) return reply(503, DOWN, allowed);

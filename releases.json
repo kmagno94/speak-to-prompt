@@ -4,16 +4,31 @@
     {
       "version": "2.1.118",
       "date": "2026-12-06",
-      "title": "📲 Move to another device: scan a QR code, or use a move code",
+      "title": "📲 Move to another device, and 📝 Your note on screen",
       "items": [
+        "📝 Your note now shows under every prompt. It's the note each build already made behind the scenes: summary, key ideas, to-dos, open questions, your answers and your words, cleaned up. Closed, it's one line saying what the note is about; tap it to see the whole note.",
+        "Right under it: Copy prompt + my note (your prompt first, then the note as background, for when you want your AI to have the full picture) and a new Copy my note only. A short line says what Prompt + my note is for.",
         "New 📲 Move to another device link under Big and simple mode. It takes your context pieces, ideas, Tailored to you facts and settings to another phone, computer or browser. Never your Gemini key: paste it again there.",
         "Main way: the new device taps 📥 Bring my stuff here and shows a QR code. The phone that has your stuff scans it (📤 Send my stuff from here → 📷 Scan the code, or just the Camera app), asks before sending, and the new device has it a few seconds later. Computers never need a camera.",
         "The QR holds a one-time lock key that never leaves the two screens. The report Worker only ever holds a locked copy it can't read, hands it out once, and deletes anything not picked up in 10 minutes. Your privacy says so.",
         "Backup way: Copy a move code, locked with a 6-digit PIN shown on the sending device, for no camera or no connection. It works for 15 minutes and sends nothing anywhere. On iPhone and Mac you can copy on one and paste on the other.",
         "One QR for both a brand new device and one already set up: a device with its own stuff is asked Merge (keep both, the main choice) or Replace. Merge keeps every context piece, idea and remembered fact from each, and that device's own settings.",
-        "The Worker's part (POST /move, the MoveBox mailbox and a per-minute edge limit) only deploys with the next promote, so on staging the QR way says it can't reach the mailbox until then. The move code works right away."
+        "The Worker's part (POST /move, the MoveBox mailbox and a per-minute edge limit) only deploys with the next promote, so on staging the QR way says it can't reach the mailbox until then. The move code works right away.",
+        "Safety pass on moving: everything that arrives is rebuilt in the exact shape the app saves, so a broken or crafted drop can't leave JumblePal stuck. Sending is limited to 10 drops an hour per address, drops are capped at about 90 KB locked, and a waiting device checks every 4 seconds."
       ],
       "checks": [
+        {
+          "say": "Build any prompt with your key and look right under the prompt",
+          "see": "A 📝 Your note card with one line saying what the note is about, then Copy prompt + my note and Copy my note only, and a line saying Prompt + my note gives your AI the full picture"
+        },
+        {
+          "say": "Tap 📝 Your note",
+          "see": "The whole note opens: Summary, Key ideas, To-dos, Open questions, Your answers and Your words. Tap again to close it"
+        },
+        {
+          "say": "Tap Copy my note only and paste it into Notes",
+          "see": "Just the note, starting with the chat name, with no prompt in it"
+        },
         {
           "say": "On staging in Safari, tap 📲 Move to another device → Send my stuff from here → No camera? Copy a move code",
           "see": "A 6-digit PIN in big numbers, a locked JPMOVE2 code, and 📋 Copy move code"
