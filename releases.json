@@ -2,6 +2,45 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.118",
+      "date": "2026-12-06",
+      "title": "📲 Move to another device: scan a QR code, or use a move code",
+      "items": [
+        "New 📲 Move to another device link under Big and simple mode. It takes your context pieces, ideas, Tailored to you facts and settings to another phone, computer or browser. Never your Gemini key: paste it again there.",
+        "Main way: the new device taps 📥 Bring my stuff here and shows a QR code. The phone that has your stuff scans it (📤 Send my stuff from here → 📷 Scan the code, or just the Camera app), asks before sending, and the new device has it a few seconds later. Computers never need a camera.",
+        "The QR holds a one-time lock key that never leaves the two screens. The report Worker only ever holds a locked copy it can't read, hands it out once, and deletes anything not picked up in 10 minutes. Your privacy says so.",
+        "Backup way: Copy a move code, locked with a 6-digit PIN shown on the sending device, for no camera or no connection. It works for 15 minutes and sends nothing anywhere. On iPhone and Mac you can copy on one and paste on the other.",
+        "One QR for both a brand new device and one already set up: a device with its own stuff is asked Merge (keep both, the main choice) or Replace. Merge keeps every context piece, idea and remembered fact from each, and that device's own settings.",
+        "The Worker's part (POST /move, the MoveBox mailbox and a per-minute edge limit) only deploys with the next promote, so on staging the QR way says it can't reach the mailbox until then. The move code works right away."
+      ],
+      "checks": [
+        {
+          "say": "On staging in Safari, tap 📲 Move to another device → Send my stuff from here → No camera? Copy a move code",
+          "see": "A 6-digit PIN in big numbers, a locked JPMOVE2 code, and 📋 Copy move code"
+        },
+        {
+          "say": "Copy it, open staging.jumblepal.com in a private tab, tap 📲 Move to another device → Bring my stuff here → Have a move code instead?, paste it and type the PIN",
+          "see": "Bring in your context… and your settings? with Bring it in. After tapping it the page reloads with your context and ideas, and no Gemini key"
+        },
+        {
+          "say": "Type a wrong PIN first",
+          "see": "That PIN doesn't match"
+        },
+        {
+          "say": "Add a My context piece in the private tab, then bring in a fresh move code again",
+          "see": "Merge (keep both) and Replace with the other device's. Merge keeps both pieces"
+        },
+        {
+          "say": "After the promote: on your Mac tap Bring my stuff here, and scan the QR with your iPhone's Camera app",
+          "see": "JumblePal opens and asks Send your context… to the device showing the code?. Tap Send: ✓ Sent, and the Mac asks to bring it in within a few seconds"
+        },
+        {
+          "say": "Open 🛡️ Your privacy",
+          "see": "A line saying a locked copy passes through our server that only your other device can open, deleted within 10 minutes"
+        }
+      ]
+    },
+    {
       "version": "2.1.117",
       "date": "2026-12-06",
       "title": "First time? pops up big for first timers",

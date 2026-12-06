@@ -6523,6 +6523,89 @@ await check('grader bench: the Saturday example (a spare, sent on its own) gets 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const setVis = (p, v) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
 
+/* Move to another device (v2.1.118, lib/carry.js): a fake Worker mailbox shared by two separate browsers. */
+function moveRelay(log) {
+  const box = new Map();
+  return async (r) => {
+    const b = JSON.parse(r.request().postData() || '{}'); log.push(b);
+    const reply = (status, j) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(j) });
+    if (b.op === 'put') { if (box.has(b.id)) return reply(409, { ok: false }); box.set(b.id, b.blob); return reply(201, { ok: true, put: true }); }
+    if (b.op === 'take') { const blob = box.get(b.id); box.delete(b.id); return reply(200, blob ? { ok: true, blob } : { ok: true, waiting: true }); }
+    return reply(400, { ok: false });
+  };
+}
+/* Read the QR the page drew: its path is 1x1 squares, so rebuild the picture and decode it. */
+async function readQR(p) {
+  const { default: jsQR } = await import('jsqr');
+  const [vb, d] = await p.$eval('#moveQR svg', (svg) => [svg.getAttribute('viewBox'), svg.querySelector('path').getAttribute('d')]);
+  const n = +vb.split(' ')[2] - 4, S = 6, Q = 4, W = (n + Q * 2) * S;
+  const px = new Uint8ClampedArray(W * W * 4).fill(255);
+  for (const m of d.matchAll(/M(\d+) (\d+)/g)) {
+    const x = +m[1] + Q, y = +m[2] + Q;
+    for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) { const i = ((y * S + dy) * W + x * S + dx) * 4; px[i] = px[i + 1] = px[i + 2] = 0; }
+  }
+  return jsQR(px, W, W)?.data || '';
+}
+
+await check('move to another device: the new device shows a QR, the old one opens the scanned link and sends a locked copy, the new one asks and brings it in, never the key; the move code works with its PIN (v2.1.118)', async () => {
+  const log = [];
+  const relay = moveRelay(log);
+  const NOTE = '[{"id":"c1","title":"Work","text":"I run a small bakery in Ohio"}]';
+  const a = await page();   /* the device that has your stuff */
+  await a.route('https://relay.test/report/move', relay);
+  await a.evaluate((n) => { localStorage.setItem('stp-context', n); localStorage.setItem('stp-ideas-on', '1'); localStorage.setItem('stp-gemini-key', 'AIzaOLDPHONEKEY'); }, NOTE);
+  const b = await page();   /* the new device */
+  await b.route('https://relay.test/report/move', relay);
+  await b.evaluate(() => localStorage.setItem('stp-gemini-key', 'AIzaNEWDEVICEKEY'));
+  expect(await b.isVisible('#moveDeviceBtn'), 'Move to another device sits with the quiet links');
+  await b.click('#moveDeviceBtn'); await b.waitForSelector('#moveDevice[open]');
+  await b.click('#moveGet'); await b.waitForSelector('#moveQR svg');
+  expect(/Waiting for your other device… \d+:\d\d/.test(await b.textContent('#moveWait')), 'it waits, with a countdown');
+  const link = await readQR(b);
+  expect(/^http:\/\/localhost:\d+\/#sendto=[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(link), 'the QR is a JumblePal link with the drop after #, got ' + link);
+  const key = link.split('.').pop();
+  expect(log.every((x) => !JSON.stringify(x).includes(key)), 'the lock key never goes to the server');
+  /* The Camera app opens the link on the old phone. */
+  await a.goto('about:blank'); await a.goto(link);
+  await a.waitForSelector('#moveDevice[open] #moveSendAsk');
+  expect((await a.textContent('#moveSendAsk')).includes('your context'), 'it asks first, in plain words');
+  expect(!(await a.evaluate(() => location.hash)), 'the link is cleared from the address bar');
+  expect(!(await a.$('.sh-halo')), 'Start here stays out of the way');
+  await a.click('#moveSendGo'); await a.waitForSelector('#moveSent');
+  const put = log.find((x) => x.op === 'put');
+  expect(put && !/bakery|AIza/.test(put.blob) && !Buffer.from(put.blob, 'base64').toString('latin1').includes('bakery'), 'the server only sees locked bytes');
+  await b.waitForSelector('#moveGetAsk', { timeout: 8000 });
+  await b.click('#moveBringIn'); await b.waitForSelector('#moveDone');
+  await b.waitForLoadState('load'); await b.waitForTimeout(1800);
+  expect(await b.evaluate(() => localStorage.getItem('stp-context')) === NOTE && await b.evaluate(() => localStorage.getItem('stp-ideas-on')) === '1', 'the new device has the context and settings');
+  expect(await b.evaluate(() => localStorage.getItem('stp-gemini-key')) === 'AIzaNEWDEVICEKEY', 'the key is never carried, and the new device keeps its own');
+  expect(log.some((x) => x.op === 'take' && x.id === put.id) && Object.keys(put).sort().join() === 'blob,id,op', 'only the id and locked bytes go up');
+  /* Backup: the move code with its PIN, nothing sent anywhere. */
+  const before = log.length;
+  const c = await page();   /* a device that already has its own stuff */
+  await c.route('https://relay.test/report/move', relay);
+  const MINE = '[{"id":"c1","title":"Home","text":"Two kids, one dog"}]';
+  await c.evaluate((m) => localStorage.setItem('stp-context', m), MINE); await c.reload();
+  await a.goto('about:blank'); await a.goto(BASE);
+  await a.click('#moveDeviceBtn'); await a.click('#moveSend'); await a.click('#moveMakeCode');
+  await a.waitForSelector('#myCode');
+  const code = await a.inputValue('#myCode'), pin = (await a.textContent('#myPin')).replace(/\D/g, '');
+  expect(code.startsWith('JPMOVE2 ') && !/bakery/.test(code) && /^\d{6}$/.test(pin), 'a locked code and a 6-digit PIN');
+  await c.click('#moveDeviceBtn'); await c.click('#moveGet');
+  await c.click('#moveCodeIn summary'); await c.fill('#moveCodeText', code);
+  await c.fill('#movePin', pin === '000000' ? '111111' : '000000'); await c.click('#moveCodeGo');
+  await c.waitForSelector('#moveNote');
+  expect(/PIN doesn't match/.test(await c.textContent('#moveNote')), 'a wrong PIN is refused');
+  await c.fill('#movePin', pin); await c.click('#moveCodeGo');
+  await c.waitForSelector('#moveMerge');
+  expect(await c.isVisible('#moveReplace') && !(await c.isVisible('#moveBringIn')), 'one QR or code for both: a device with its own stuff is offered Merge (main) or Replace');
+  await c.click('#moveMerge');
+  await c.waitForTimeout(2500);
+  const merged = JSON.parse(await c.evaluate(() => localStorage.getItem('stp-context')));
+  expect(merged.length === 2 && merged.some((x) => /bakery/.test(x.text)) && merged.some((x) => /dog/.test(x.text)) && new Set(merged.map((x) => x.id)).size === 2, 'Merge keeps both pieces, even with the same id: ' + JSON.stringify(merged));
+  expect(log.slice(before).every((x) => x.op === 'take'), 'the move code way puts nothing on the server');
+});
+
 await check('first time up top: a big First time? pops in at the top of the card once Start here is done, stays each open until Got it, then goes back to the small link', async () => {
   const p = await page({ fresh: true, ua: IPHONE });
   await p.waitForTimeout(2500);

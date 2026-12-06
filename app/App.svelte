@@ -66,12 +66,13 @@
   import KeyCatcher from './KeyCatcher.svelte';
   import MicButton from './MicButton.svelte';
   import FirstTime from './FirstTime.svelte';
+  import MoveDevice from './MoveDevice.svelte';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
   import { watchDraft } from './lib/draft.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   let tutorial;
-  let privacy, share;
+  let privacy, share, moveDev;
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
@@ -208,7 +209,7 @@
       <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): First time? gets the first line (Not sure what to ask? now lives inside Not sure where to start?, v2.1.113),
            and Big and simple mode, Your privacy and Share JumblePal drop to one quiet, smaller line
            under them. Nothing is hidden. Your privacy and Share JumblePal stay a pair (v2.1.105). -->
-      <span class="quietlinks"><button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button><span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span></span>
+      <span class="quietlinks"><button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button><button type="button" class="getlink" id="moveDeviceBtn" onclick={() => moveDev.open()}>📲 Move to another device</button><span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span></span>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
@@ -459,6 +460,7 @@
   {/if}
 
   <Tutorial bind:this={tutorial} />
+  <MoveDevice bind:this={moveDev} />
   <PrivacyCard bind:this={privacy} />
   <ShareCard bind:this={share} />
   <SaveContext />

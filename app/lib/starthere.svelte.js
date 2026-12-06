@@ -27,7 +27,7 @@ class StartHereState {
   open() {
     if (seen()) return;
     const h = (typeof location !== 'undefined' && location.hash) || '';
-    if (h === '#paste' || h.indexOf('#t=') === 0 || h.indexOf('#start=') === 0) return;   /* #start=: a starter link (AGT-9) */
+    if (h === '#paste' || h.indexOf('#t=') === 0 || h.indexOf('#start=') === 0 || h.indexOf('#sendto=') === 0) return;   /* #sendto=: a scanned move code (v2.1.118) */   /* #start=: a starter link (AGT-9) */
     this.active = true;
     if (inApp.show) return;   /* AGT-147: wait behind the in-app browser card, so nothing scrolls it away */
     this.#play(INTRO_MS);

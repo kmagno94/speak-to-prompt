@@ -225,7 +225,7 @@ test('ideas mailbox: full at the cap, and old ideas go after 90 days (v2.1.109)'
    before anything is posted or stored. No binding or a failing one never blocks. */
 function limiter(allow) { const keys = []; return { keys, limit: async ({ key }) => { keys.push(key); return { success: allow(keys.length) }; } }; }
 test('edge limits: each route asks its own binding, keyed by route and IP, and a no is a 429', async () => {
-  assert.deepEqual(Object.keys(EDGE).sort(), ['count', 'idea', 'inbox', 'report', 'run']);
+  assert.deepEqual(Object.keys(EDGE).sort(), ['count', 'idea', 'inbox', 'move', 'report', 'run']);
   const rl = limiter((n) => n <= 1);
   const e2 = { ...env, RL_REPORT: rl };
   posted = [];
@@ -243,4 +243,55 @@ test('edge limits: no binding, or a binding that throws, lets the request throug
   assert.equal(await edgeBusy({ RL_REPORT: { limit: async () => { throw new Error('down'); } } }, 'report', '1.2.3.4'), false);
   assert.equal(await edgeBusy({ RL_REPORT: { limit: async () => ({ success: true }) } }, 'report', '1.2.3.4'), false);
   assert.equal(await edgeBusy({ RL_REPORT: { limit: async () => ({ success: false }) } }, 'report', '1.2.3.4'), true);
+});
+
+/* Move to another device (v2.1.118): locked bytes in, locked bytes out, once. */
+import { moveBody, movebox, MoveBox, MOVE_KEEP_MS, MOVE_MAX_BLOB } from '../worker/report-relay.js';
+function fakeMovesEnv(extra = {}) {
+  const box = new MoveBox({ storage: { sql: fakeSql() } });
+  const ns = { idFromName: (n) => n, get: () => ({ fetch: (url, init) => box.fetch(new Request(url, init)) }) };
+  return { MOVES: ns, ...extra };
+}
+const MID = 'AbCdEfGhIjKlMnOpQrStUv';
+const BLOB = 'locked_bytes-only_' + 'x'.repeat(40);
+
+test('move: only an id and a locked blob, checked, and junk refused (v2.1.118)', () => {
+  assert.deepEqual(moveBody({ op: 'put', id: MID, blob: BLOB }), { op: 'put', id: MID, blob: BLOB });
+  assert.deepEqual(moveBody({ op: 'take', id: MID }), { op: 'take', id: MID });
+  assert.equal(moveBody({ op: 'take', id: 'short' }), null);
+  assert.equal(moveBody({ op: 'take', id: MID, extra: 1 }), null, 'no extra fields');
+  assert.equal(moveBody({ op: 'put', id: MID, blob: 'has spaces and {json} ' + 'x'.repeat(30) }), null, 'base64url only');
+  assert.equal(moveBody({ op: 'put', id: MID, blob: 'x'.repeat(MOVE_MAX_BLOB + 1) }), null);
+  assert.equal(moveBody({ op: 'list', id: MID }), null);
+  assert.equal(moveBody(['put']), null);
+});
+
+test('move: a drop is handed out once, never overwritten, and gone after 10 minutes (v2.1.118)', () => {
+  const box = movebox(fakeSql());
+  assert.deepEqual(box.take(MID, 1000), { waiting: true });
+  assert.deepEqual(box.put(MID, BLOB, 1000), { put: true });
+  assert.deepEqual(box.put(MID, 'other' + BLOB, 1001), { taken: true }, 'a second drop on the same id is refused');
+  assert.deepEqual(box.take(MID, 2000), { blob: BLOB });
+  assert.deepEqual(box.take(MID, 2001), { waiting: true }, 'handed out once');
+  box.put(MID, BLOB, 5000);
+  assert.deepEqual(box.take(MID, 5000 + MOVE_KEEP_MS + 1), { waiting: true }, 'old drops are deleted');
+});
+
+test('move: the route drops and picks up, needs no GitHub key or pass, and keeps its own limits (v2.1.118)', async () => {
+  const menv = fakeMovesEnv();
+  const ip = '10.9.9.9';
+  let r = await worker.fetch(req('/move', { body: { op: 'take', id: MID }, ip }), menv);
+  assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true, waiting: true });
+  r = await worker.fetch(req('/move', { body: { op: 'put', id: MID, blob: BLOB }, ip }), menv);
+  assert.equal(r.status, 201);
+  r = await worker.fetch(req('/move', { body: { op: 'put', id: MID, blob: BLOB }, ip }), menv);
+  assert.equal(r.status, 409, 'no overwrite');
+  r = await worker.fetch(req('/move', { body: { op: 'take', id: MID }, ip }), menv);
+  assert.deepEqual(await r.json(), { ok: true, blob: BLOB });
+  assert.equal((await worker.fetch(req('/move', { body: { op: 'take', id: MID }, origin: 'https://evil.example' }), menv)).status, 403);
+  assert.equal((await worker.fetch(req('/move', { body: { op: 'take', id: MID } }), {})).status, 503, 'no box bound: down, never a crash');
+  const no = { limit: async () => ({ success: false }) };
+  assert.equal((await worker.fetch(req('/move', { body: { op: 'take', id: MID } }), { ...menv, RL_MOVE: no })).status, 429);
+  const big = await worker.fetch(req('/move', { body: { op: 'put', id: MID, blob: 'x'.repeat(MOVE_MAX_BLOB + 500) } }), menv);
+  assert.equal(big.status, 413);
 });
