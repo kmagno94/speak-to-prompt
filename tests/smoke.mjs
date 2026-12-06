@@ -5734,6 +5734,80 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
   expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
 });
 
+/* v2.1.109: Send to Kevin. Ideas go privately to the relay's ideas mailbox (POST /idea, never GitHub), and Kevin's 📬 Get sent ideas brings them in. */
+await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent ideas and name to the mailbox, a second tap sends only new ones, a failed send falls back to Copy, and Get sent ideas brings the mailbox into Open by name, then empties it', async () => {
+  const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
+  // The cousin's phone
+  const c = await page();
+  const sends = []; let mailboxUp = true;
+  await c.route('https://relay.test/report/idea', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
+    sends.push(JSON.parse(r.request().postData()));
+    return mailboxUp ? r.fulfill({ status: 201, headers: H, body: JSON.stringify({ ok: true, added: sends.at(-1).ideas.length, same: 0 }) }) : r.fulfill({ status: 400, headers: H, body: '{"ok":false,"error":"Bad request"}' });
+  });
+  const other = []; c.on('request', (r) => { if (/relay\.test/.test(r.url()) && !/\/idea$/.test(r.url())) other.push(r.url()); });
+  await c.fill('#thoughts', 'SECRET-THOUGHTS my landlord dispute');
+  await ideasOn(c); await c.click('#ideaTab');
+  expect(await c.isVisible('#ideaSend') && !(await c.$('#ideaGetSent')) && /Send to Kevin/.test(await c.textContent('#ideaShare')), 'visitors get Send to Kevin, not the mailbox');
+  await c.click('#ideaSend');
+  expect(/No ideas of your own yet/.test(await c.textContent('#ideaShareMsg')) && !sends.length, 'nothing to send yet, and a tap says so');
+  await logIdea(c, 'idea', 'result', 'The prompt should say how long it is');
+  await logIdea(c, 'bug', 'copy', 'Copy did nothing the first time on my iPad');
+  await c.fill('#ideaName', 'Maria');
+  expect(/Send to Kevin \(2\)/.test(await c.textContent('#ideaSend')), 'the button counts unsent ideas');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 2 ideas to Kevin")');
+  expect(sends.length === 1 && sends[0].from === 'Maria' && sends[0].ideas.length === 2 && JSON.stringify(Object.keys(sends[0].ideas[0]).sort()) === JSON.stringify(['date', 'id', 'kind', 'soon', 'text', 'topicLabel', 'trail', 'version', 'where']), 'one send: her name and both ideas, known fields only: ' + JSON.stringify(sends[0]));
+  expect(!/SECRET-THOUGHTS|landlord/.test(JSON.stringify(sends)), 'never the prompt box');
+  await c.click('#ideaSend');
+  expect(/already sent/.test(await c.textContent('#ideaShareMsg')) && sends.length === 1, 'a second tap sends nothing new');
+  await logIdea(c, 'faster', 'input', 'Talk it out should start faster');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 1 idea to Kevin")');
+  expect(sends.length === 2 && sends[1].ideas.length === 1 && /start faster/.test(sends[1].ideas[0].text), 'only the new one goes');
+  // The mailbox says no (before the promote, the live relay has no /idea yet): Copy takes over
+  mailboxUp = false;
+  await logIdea(c, 'idea', 'look', 'Bigger buttons please');
+  await c.click('#ideaSend');
+  await c.waitForSelector('#ideaShareMsg:has-text("Couldn’t send right now")');
+  const note = await c.evaluate(() => navigator.clipboard.readText());
+  expect(/Copied 4 ideas/.test(await c.textContent('#ideaShareMsg')) && /^JumblePal · Shared ideas · from Maria · 4 ideas/.test(note), 'a failed send copies the message instead, so nothing gets stuck');
+  expect(/Send to Kevin \(1\)/.test(await c.textContent('#ideaSend')), 'the unsent idea stays unsent');
+  expect(!other.length, 'Send only ever calls /idea: ' + other.join(', '));
+  // Kevin's phone: the mailbox needs the run log pass
+  const k = await page();
+  await devOn(k);
+  const asks = [];
+  await k.route('https://relay.test/report/ideas', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H });
+    const b = JSON.parse(r.request().postData()); asks.push(b);
+    if (b.pass !== 'pass-1') return r.fulfill({ status: 403, headers: H, body: '{"ok":false,"error":"Not allowed"}' });
+    if (b.op === 'take') return r.fulfill({ status: 200, headers: H, body: JSON.stringify({ ok: true, taken: b.ids.length }) });
+    const one = (id, from, text, kind = 'idea') => ({ id, from, kind, soon: 'now', where: 'Your prompt', topicLabel: 'Prompt quality', date: '2026-12-06', version: '2.1.109', text, trail: ['Thoughts box'], got: '2026-12-06' });
+    return r.fulfill({ status: 200, headers: H, body: JSON.stringify({ ok: true, ideas: asks.filter((a) => a.op === 'take').length ? [] : [one('mar001abc', 'Maria', 'Prompt should say its length'), one('mar002abc', 'Maria', 'Copy failed on iPad', 'bug'), one('sam001abc', 'Sam', 'Dark mode toggle')] }) });
+  });
+  await ideasOn(k); await k.click('#ideaTab');
+  expect(await k.isVisible('#ideaGetSent') && !(await k.$('#ideaSend')), 'the owner gets the mailbox, not Send');
+  await k.click('#ideaGetSent');
+  expect(/run log pass/i.test(await k.textContent('#ideaShareMsg')) && !asks.length, 'no pass: it says where to add it, and asks nothing');
+  await k.evaluate(() => localStorage.setItem('stp-run-pass', 'wrong'));
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("didn’t take your pass")');
+  await k.evaluate(() => localStorage.setItem('stp-run-pass', 'pass-1'));
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("2 from Maria, 1 from Sam")');
+  const list = await k.textContent('#ideaPanel .list');
+  expect(/Open 3/.test(list) && (list.match(/from Maria/g) || []).length === 2 && /from Sam/.test(list), 'they land in Open by name: ' + list);
+  const take = asks.find((a) => a.op === 'take');
+  expect(take && take.ids.sort().join() === 'mar001abc,mar002abc,sam001abc', 'then the mailbox is told to drop them');
+  await k.click('#ideaGetSent');
+  await k.waitForSelector('#ideaShareMsg:has-text("mailbox is empty")');
+  await k.click('#ideaFix');
+  const fix = await k.evaluate(() => navigator.clipboard.readText());
+  expect(/from Sam/.test(fix) && /Dark mode toggle/.test(fix), 'sent ideas ride the Fix session');
+  expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
+});
+
 await check('ideas tab: a Gemini failure becomes a "Looks like it might be" suggestion', async () => {
   const fail = { 'gemini-3.8-flash': 500, 'gemini-3.7-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
   const p = await page({ fail });

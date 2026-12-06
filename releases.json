@@ -2,6 +2,32 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.109",
+      "date": "2026-12-06",
+      "title": "Send to Kevin: ideas go to a private mailbox",
+      "items": [
+        "People testing the app now get a Send to Kevin button in the Ideas jar. One tap sends their ideas and first name to a private mailbox. Nothing is posted publicly, and the next tap only sends new ideas.",
+        "If the send doesn't go through, the ideas are copied instead with a note saying so, so the old text-it-to-Kevin way still works as a backup.",
+        "On staging, your jar has a new Get sent ideas button. It opens the mailbox with your run log pass, puts every sent idea in Open with who sent it, then empties the mailbox. Anything left there is deleted after 90 days.",
+        "The mailbox lives on the report Worker and turns on at the next promote. Until then, Send falls back to copying.",
+        "The Ideas jar's privacy line now says Send to Kevin goes privately to Kevin."
+      ],
+      "checks": [
+        {
+          "say": "On staging, turn off Show my dev tools in More options, open the Ideas jar, drop in an idea, type a first name, and tap Send to Kevin.",
+          "see": "Until the promote, it says Couldn't send right now, so here's the backup, and the message is copied. After the promote, the same tap says Sent 1 idea to Kevin."
+        },
+        {
+          "say": "Turn Show my dev tools back on, open the Ideas jar, and tap Get sent ideas.",
+          "see": "Without a run log pass, it says where to add it. With your pass, before the promote it says it couldn't reach the mailbox; after the promote it brings in what was sent, or says the mailbox is empty."
+        },
+        {
+          "say": "Read the small privacy line at the bottom of the Ideas jar.",
+          "see": "It says Send to Kevin goes privately to Kevin and is never posted anywhere."
+        }
+      ]
+    },
+    {
       "version": "2.1.108",
       "date": "2026-12-05",
       "title": "Big and simple mode keeps the bottom tip box",
