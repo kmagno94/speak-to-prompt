@@ -8162,6 +8162,36 @@ await check('answer was off (AGT-62): Open in with no key also shows it, and com
   expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
 });
 
+await check('after a copy (v2.1.112): the page glides once so How was the answer? and Save to Notes show above the dock, a swipe of your own wins, and a second copy stays put', async () => {
+  const inView = (p) => p.evaluate(() => {
+    const dock = document.getElementById('nextDock').getBoundingClientRect().top;
+    const row = document.getElementById('fixRow')?.getBoundingClientRect(), keep = document.getElementById('keepBox').getBoundingClientRect();
+    return !!row && row.top >= 0 && keep.bottom <= dock;
+  });
+  const prompt = 'Write a 3 minute retirement toast for my boss Ray. He loves fishing. Funny but clean.';
+  for (const opts of [{}, { reduced: true }]) {
+    const p = await page({ intake: noQ, write: prompt, ...opts });
+    await withKey(p); await p.fill('#thoughts', 'need a 3 minute retirement toast for my boss Ray, he loves fishing, funny but clean'); await p.click('#build'); await done(p);
+    await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
+    expect(!(await inView(p)), 'setup: the help starts below the fold');
+    await p.click('#copy');
+    await p.waitForFunction(() => { const d = document.getElementById('nextDock').getBoundingClientRect().top, r = document.getElementById('fixRow')?.getBoundingClientRect(), k = document.getElementById('keepBox').getBoundingClientRect(); return r && r.top >= 0 && k.bottom <= d; }, null, { timeout: 4000 });
+    await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
+    await p.click('#copy'); const ys = []; for (let i = 0; i < 7; i++) { await p.waitForTimeout(200); ys.push(await p.evaluate(() => Math.round(scrollY))); }
+    expect(ys.every((y) => y < 20), 'a second copy on the same prompt leaves the page where it is: ' + ys.join() + ' ' + JSON.stringify(opts));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+  const q = await page({ intake: noQ, write: prompt });
+  await withKey(q); await q.fill('#thoughts', 'toast for my boss Ray, he loves fishing'); await q.click('#build'); await done(q);
+  await q.evaluate(() => window.scrollTo(0, 0)); await q.waitForTimeout(300);
+  await q.click('#copy'); await q.mouse.move(200, 300); await q.mouse.wheel(0, 30); await q.waitForTimeout(250);
+  const mine = await q.evaluate(() => Math.round(scrollY));
+  await q.waitForTimeout(1400);
+  expect(Math.abs(await q.evaluate(() => Math.round(scrollY)) - mine) < 5, 'a scroll of your own right after copying keeps the page where you put it');
+  expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+});
+
 await check('hold card copy: Copy first prompt only says Copied when it worked, else opens and selects the prompt', async () => {
   const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
   const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };

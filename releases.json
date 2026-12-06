@@ -2,6 +2,29 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.112",
+      "date": "2026-12-06",
+      "title": "After a copy, the page shows what comes next",
+      "items": [
+        "How was the answer? and Want a record of this? sit below the bottom bar, so quick tappers never saw them. Now, a moment after you copy your prompt (Copy prompt, Copy prompt + my note, or Copy paste-ready version), the page glides down just far enough to show both above the bottom bar.",
+        "It happens once per prompt, so copying again doesn't move the page. If it's already all in view, nothing moves. If you scroll or swipe right after copying, the page stays where you put it."
+      ],
+      "checks": [
+        {
+          "say": "On your phone, build a prompt, stay at the top of the result, and tap Copy prompt in the bottom bar.",
+          "see": "Copied shows, then the page glides down so How was the answer? and Save to Notes both show above the bottom bar."
+        },
+        {
+          "say": "Scroll back up and tap Copy prompt again.",
+          "see": "The page stays where you put it this time."
+        },
+        {
+          "say": "Build a new prompt, tap Copy prompt, and swipe right away.",
+          "see": "Your swipe wins and the page doesn't jump."
+        }
+      ]
+    },
+    {
       "version": "2.1.111",
       "date": "2026-12-06",
       "title": "Ideas go to JumblePal, not Kevin",

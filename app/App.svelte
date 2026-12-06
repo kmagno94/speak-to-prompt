@@ -295,7 +295,7 @@
       </div>
     </div>
     {/if}
-    <div class="keep sxh">
+    <div class="keep sxh" id="keepBox">
       <p class="keephead">Want a record of this?</p>
       <div class="row">
         <button type="button" id="saveNote">Save to Notes</button>
