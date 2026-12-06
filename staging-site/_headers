@@ -1,0 +1,13 @@
+# Response headers for staging.jumblepal.com (v2.1.116, security pass 12/06). GitHub Pages
+# can't send headers, so live keeps its meta tags; staging gets the real thing here.
+# The page's own Content-Security-Policy is still the meta tag from vite.config.js; this one only
+# adds what a meta tag can't do: nobody may show staging inside a frame on their site.
+# No Cross-Origin-Opener-Policy: Move my staging data (app/lib/move.js) needs window.opener.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), geolocation=(), payment=(), usb=(), microphone=(self)
+  Strict-Transport-Security: max-age=31536000
+  X-Robots-Tag: noindex, nofollow

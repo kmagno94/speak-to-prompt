@@ -3,7 +3,7 @@
 Turn messy thoughts, typed or spoken, into one ready-to-paste prompt for any AI. Stateless: nothing is saved. Built for AI beginners.
 
 **Live:** https://jumblepal.com/
-**Staging (test copy):** https://jumblepal.com/staging/
+**Staging (test copy):** https://staging.jumblepal.com/ (its own address since v2.1.116; the old https://jumblepal.com/staging/ copy stays until after the next promote)
 
 The old kmagno94.github.io/speak-to-prompt/ links redirect here.
 
@@ -27,6 +27,11 @@ Most people who try ChatGPT, Claude, or Gemini get mediocre answers because they
 **Usage counts (AGT-252, v2.1.99).** The live site sends `{ e, b }` to the Worker's `POST /count`: `built` when a prompt finishes, `copied` on its first Copy or Open in, and a return bucket (`w1`, `w2-4`, `m2+`) worked out on the phone from `stp-first` (the day of its first build, a date only, never sent). No words, no ID, no time; staging and pages with no relay never count (`app/lib/count.js`, `app/lib/bucket.js`). The Worker checks the two labels (`countBody`), limits 300 an hour per IP in memory, and writes one Workers Analytics Engine data point (`COUNTS` binding, dataset `jumblepal_counts`, in `worker/wrangler.toml`). Read it in Cloudflare, Workers, Analytics Engine.
 
 **Security pass (12/04).** Every Gemini call goes straight from the phone to Google with the person's own key; the Worker holds no Gemini key. The Worker (`worker/report-relay.js`) takes only reports and the run log, from `ALLOWED_ORIGINS` (a list; `*.` rules cover subdomains, jumblepal.com is written in and switched off), POST and JSON only, 8 KB cap, per-IP hourly limits, generic errors. Run records keep numbers and short labels only, on the phone (`runSafe` in `app/lib/app.js`) and again in the Worker (`runLabel`); Google's own error wording is cut to its number. Built pages carry a Content-Security-Policy (`csp()` in `vite.config.js`): own scripts only, connections only to the page itself, Gemini, and the relay. `tests/worker.test.mjs` runs the Worker in Node.
+
+**Security pass (12/06, v2.1.116).**
+- **Staging's own address.** Staging also deploys to `https://staging.jumblepal.com`, a Cloudflare Worker with static assets only (`staging-site/wrangler.toml`, the `staging-site` job in `deploy.yml`, with the same Cloudflare secrets as the report Worker). A different address means a separate browser storage area, so staging's dev tools, the Run log pass and staging's saved data no longer share one with live (the `stg:` prefix keeps keys apart but isn't a wall). `staging-site/_headers` adds what GitHub Pages can't send: `frame-ancestors 'none'`, `X-Frame-Options: DENY`, nosniff, a Permissions-Policy, HSTS, and `noindex`. The old `/staging/` copy shows **📦 Move my staging data** (`app/lib/move.js`): it opens the new address and hands over every `stg:` item with `postMessage` (each side checks the other's origin and window), or **📋 Copy move code** for the home-screen app, pasted into the box the new address shows on `#movein` and on first visits. Live items never move. Next step, after the promote that lets the relay accept the new address: retire `/staging/` on Pages (keep only the move box) and point the fix session and Test lab links at the new address.
+- **Edge rate limits.** On top of the hourly in-memory limits, each relay route asks a Cloudflare Rate Limiting binding (`[[ratelimits]]` in `worker/wrangler.toml`, `edgeBusy` in the Worker), counted at Cloudflare's edge per location: reports 3, run stats 30, counts 60, idea sends 5, mailbox opens 5, per IP per minute. No binding, or one that fails, never blocks.
+- **Read-only build token.** `deploy.yml` defaults to `contents: read`. Only `pick` (moves the `live-hold` tag on a roll back, runs no packages), `deploy` (Pages) and `tag` get more. The build job, which runs `npm ci`, the tests and the build, has a read-only token and checks out with `persist-credentials: false`. `tests/releases.test.mjs` checks this.
 
 ### Dev tools stay on staging (v2.1.85, AGT-251)
 
@@ -327,8 +332,8 @@ Staging first. Live only changes through a promote.
 
 - **Versions** are semver in `package.json`, shown on the staging badge. The version pill shows the commit each build came from. The newest `releases.json` entry always matches `package.json` (the release check fails otherwise).
 - **`releases.json`** (repo root, copied into the build) lists every staging build, newest first: version, date, title, plain-English items, and `checks` (`say` what to do, `see` what should happen). Never anything a user typed. The logic lives in `app/lib/releases.js`; `scripts/check-release.mjs` runs it in the deploy. The loop is ported from B&B Daily's continuous improvement loop.
-- **Saved data is kept apart.** Staging and live share one web address, so the staging build prefixes every saved key with `stg:`. Testing never touches live settings, and staging asks for its own Gemini key.
-- **Only a normal push to `main`** deploys the report Worker, so staging work never changes the live relay.
+- **Saved data is kept apart.** Staging's old copy shares live's web address, so the staging build prefixes every saved key with `stg:`; staging.jumblepal.com (v2.1.116) has its own storage outright. Testing never touches live settings, and staging asks for its own Gemini key.
+- **Only a normal push to `main`** deploys the report Worker, so staging work never changes the live relay. Every push deploys the staging build to staging.jumblepal.com (its own Worker, `jumblepal-staging`), which never touches the relay or live.
 
 ## Tests
 

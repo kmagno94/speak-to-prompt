@@ -3,7 +3,7 @@
    per-IP limit, generic errors, and run records that keep metadata only. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { originAllowed, runComment, runLabel, samePass } from '../worker/report-relay.js';
+import worker, { originAllowed, runComment, runLabel, samePass, edgeBusy, EDGE } from '../worker/report-relay.js';
 
 const APP = 'https://kmagno94.github.io';
 const env = { GITHUB_TOKEN: 'test-token', RUN_TOKEN: 'run-pass-123' };
@@ -29,7 +29,8 @@ test('origins: the list, exact matches, and *. subdomains', () => {
   assert.equal(originAllowed(''), false);
   assert.equal(originAllowed('https://jumblepal.com'), true);
   assert.equal(originAllowed('https://www.jumblepal.com'), true);
-  assert.equal(originAllowed('https://staging.jumblepal.com'), false);
+  assert.equal(originAllowed('https://staging.jumblepal.com'), true);   /* staging's own address (v2.1.116) */
+  assert.equal(originAllowed('https://evil.staging.jumblepal.com'), false);
   assert.equal(originAllowed('http://jumblepal.com'), false);
   const later = ['https://jumblepal.com', 'https://*.jumblepal.com'];
   assert.equal(originAllowed('https://jumblepal.com', later), true);
@@ -218,4 +219,28 @@ test('ideas mailbox: full at the cap, and old ideas go after 90 days (v2.1.109)'
   assert.equal(box.put('B', [idea('one000x')], now - INBOX_KEEP_MS - 500).full, true, 'full: refused, not dropped');
   assert.equal(box.put('B', [idea('one000x')], now).added, 1, 'past 90 days the old ones are gone, so it fits');
   assert.equal(box.list(now).length, 1);
+});
+
+/* Edge limits (v2.1.116): the Rate Limiting bindings answer first; a no from Cloudflare is a 429
+   before anything is posted or stored. No binding or a failing one never blocks. */
+function limiter(allow) { const keys = []; return { keys, limit: async ({ key }) => { keys.push(key); return { success: allow(keys.length) }; } }; }
+test('edge limits: each route asks its own binding, keyed by route and IP, and a no is a 429', async () => {
+  assert.deepEqual(Object.keys(EDGE).sort(), ['count', 'idea', 'inbox', 'report', 'run']);
+  const rl = limiter((n) => n <= 1);
+  const e2 = { ...env, RL_REPORT: rl };
+  posted = [];
+  assert.equal((await worker.fetch(req('/', { body: report, ip: '10.9.0.1' }), e2)).status, 201);
+  assert.equal((await worker.fetch(req('/', { body: report, ip: '10.9.0.1' }), e2)).status, 429);
+  assert.equal(posted.length, 1, 'the refused report never reached GitHub');
+  assert.deepEqual(rl.keys, ['report:10.9.0.1', 'report:10.9.0.1']);
+  const no = limiter(() => false);
+  assert.equal((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1' } }), { ...env, RL_COUNT: no })).status, 429);
+  assert.equal((await worker.fetch(req('/run', { body: { pass: PASS, run } }), { ...env, RL_RUN: no })).status, 429);
+  assert.equal((await worker.fetch(req('/ideas', { body: { pass: PASS, op: 'list' } }), { ...env, RL_INBOX: no })).status, 429);
+});
+test('edge limits: no binding, or a binding that throws, lets the request through', async () => {
+  assert.equal(await edgeBusy({}, 'report', '1.2.3.4'), false);
+  assert.equal(await edgeBusy({ RL_REPORT: { limit: async () => { throw new Error('down'); } } }, 'report', '1.2.3.4'), false);
+  assert.equal(await edgeBusy({ RL_REPORT: { limit: async () => ({ success: true }) } }, 'report', '1.2.3.4'), false);
+  assert.equal(await edgeBusy({ RL_REPORT: { limit: async () => ({ success: false }) } }, 'report', '1.2.3.4'), true);
 });

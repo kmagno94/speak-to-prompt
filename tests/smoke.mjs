@@ -6768,6 +6768,74 @@ if (process.env.APP_CHANNEL === 'staging') {
     expect(keys.raw.length && keys.raw.every(k => k.startsWith('stg:')), 'every stored key should start with stg:, got: ' + keys.raw.join(', '));
   });
 
+  /* Staging's own address (v2.1.116, lib/move.js). The built files are served at the two real
+     addresses (jumblepal.com/staging/ and staging.jumblepal.com) by routing, so the browser keeps
+     their saved data apart exactly as it will on the phone. */
+  await check('staging build: Move my staging data carries stg: items from jumblepal.com/staging/ to staging.jumblepal.com, by tab or by move code, and never live items (v2.1.116)', async () => {
+    const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json', svg: 'image/svg+xml' };
+    const site = async (opts = {}) => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com|generativelanguage|relay\.test/, (r) => r.abort());
+      /* The test build's files sit at the site root (/assets/...), so the whole jumblepal.com address is served. */
+      await ctx.route(/^https:\/\/(staging\.)?jumblepal\.com\//, (r) => {
+        const u = new URL(r.request().url());
+        let f = u.pathname.replace(/^\/staging\//, '/').replace(/^\//, '') || 'index.html';
+        if (f.endsWith('/')) f += 'index.html';
+        const file = path.join(ROOT, f);
+        if (!file.startsWith(ROOT) || !existsSync(file)) return r.fulfill({ status: 404, body: 'nope' });
+        return r.fulfill({ status: 200, contentType: TYPES[f.split('.').pop()] || 'application/octet-stream', body: readFileSync(file) });
+      });
+      return ctx;
+    };
+    /* Local copies (BASE) show no move box at all. */
+    const local = await page();
+    expect(!(await local.$('#stgMove')), 'no move box on a local staging copy');
+
+    const ctx = await site();
+    const old = await ctx.newPage();
+    const errs = []; old.on('pageerror', (e) => errs.push(e.message));
+    await old.goto('https://jumblepal.com/staging/');
+    await old.waitForSelector('#stgMove #stgMoveGo');
+    await old.evaluate(() => { localStorage.setItem('stp-probe-move', 'hello ☕'); localStorage['stp-live-only'] = 'LIVE'; });
+    const [tab] = await Promise.all([ctx.waitForEvent('page'), old.click('#stgMoveGo')]);
+    tab.on('pageerror', (e) => errs.push(e.message));
+    await old.waitForFunction(() => /Moved \d+ saved items/.test(document.getElementById('stgMoveSay').textContent), null, { timeout: 8000 });
+    await tab.waitForFunction(() => location.hash === '' && !!document.getElementById('stgBadge'), null, { timeout: 8000 });
+    const got = await tab.evaluate(() => { const raw = []; for (let i = 0; i < localStorage.length; i++) raw.push(localStorage.key(i)); return { probe: localStorage.getItem('stp-probe-move'), raw }; });
+    expect(got.probe === 'hello ☕', 'the staging item should arrive on the new address, got: ' + got.probe);
+    expect(!got.raw.includes('stp-live-only') && got.raw.every((k) => k.startsWith('stg:')), 'only stg: items arrive, never live ones: ' + got.raw.join(', '));
+    expect(!(await tab.$('#stgMove')), 'the new address shows no move box once data has moved in');
+    /* A first visit to the new address (a home-screen app can't open #movein) offers the box; Start fresh puts it away for good. */
+    const ctx3 = await site();
+    const first = await ctx3.newPage();
+    await first.goto('https://staging.jumblepal.com/');
+    await first.waitForSelector('#stgMove #stgMoveIn');
+    await first.click('#stgMoveFresh');
+    expect(!(await first.$('#stgMove')), 'Start fresh closes the box');
+    await first.reload(); await first.waitForSelector('#stgBadge');
+    expect(!(await first.$('#stgMove')), 'and it stays closed after a reload');
+
+    /* Move code: a second phone-like start with an empty new address. */
+    const ctx2 = await site({ permissions: ['clipboard-read', 'clipboard-write'] });
+    const old2 = await ctx2.newPage();
+    await old2.goto('https://jumblepal.com/staging/');
+    await old2.waitForSelector('#stgMoveCode');
+    await old2.evaluate(() => localStorage.setItem('stp-probe-move', 'by code'));
+    await old2.click('#stgMoveCode');
+    await old2.waitForFunction(() => /Copied|copy it by hand/.test(document.getElementById('stgMoveSay').textContent));
+    const code = (await old2.$('#stgMoveText')) ? await old2.inputValue('#stgMoveText') : await old2.evaluate(() => navigator.clipboard.readText());
+    expect(/^JPMOVE1 /.test(code), 'a move code should be copied, got: ' + code.slice(0, 20));
+    const neu = await ctx2.newPage();
+    await neu.goto('https://staging.jumblepal.com/#movein');
+    await neu.waitForSelector('#stgMoveIn');
+    await neu.fill('#stgMoveIn', 'not a code'); await neu.click('#stgMoveInGo');
+    expect(/isn.t a move code/.test(await neu.textContent('#stgMoveSay')), 'junk should be refused');
+    await neu.fill('#stgMoveIn', code); await neu.click('#stgMoveInGo');
+    await neu.waitForFunction(() => location.hash === '' && !!document.getElementById('stgBadge'), null, { timeout: 8000 });
+    expect(await neu.evaluate(() => localStorage.getItem('stp-probe-move')) === 'by code', 'the move code should carry the item');
+    expect(!errs.length, 'no page errors: ' + errs.join('; '));
+  });
+
   /* 🧪 Test lab (staging only). releases.json is mocked; ?live= sets the live version. */
   const LAB = { releases: [
     { version: '9.0.2', title: 'Two', items: ['x'], checks: [{ say: 'Check two A', see: 'Two A shows' }] },

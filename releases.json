@@ -2,6 +2,41 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.116",
+      "date": "2026-12-06",
+      "title": "Security pass: staging gets its own address, edge rate limits, read-only build token",
+      "items": [
+        "Staging is getting its own address, staging.jumblepal.com, so its dev tools and saved data no longer share a web address with live. The old jumblepal.com/staging/ copy stays until after the next promote.",
+        "jumblepal.com/staging/ shows an amber box under the STAGING badge: 📦 Move my staging data opens the new address and carries your Gemini key, ideas, Test lab marks, settings and run log pass over. 📋 Copy move code does the same by paste, for the home-screen app.",
+        "The new address sends extra safety headers: nobody can show it inside a frame on their site, and search engines skip it.",
+        "The report Worker now also has per-minute limits counted at Cloudflare's edge, on top of its hourly ones, for reports, run stats, usage counts, Send to Kevin and the mailbox. They start with the next promote.",
+        "The report Worker will accept staging.jumblepal.com from the next promote. Until then, Something went wrong?, Send to Kevin and Get sent ideas only work from the old /staging/ copy.",
+        "The deploy now builds with a read-only GitHub token: only the small steps that tag a version or publish the site get more, and nothing that installs packages can read the token."
+      ],
+      "checks": [
+        {
+          "say": "Open https://jumblepal.com/staging/",
+          "see": "An amber box under the STAGING badge: Staging is getting its own address, with 📦 Move my staging data, 📋 Copy move code and Open the new address"
+        },
+        {
+          "say": "In Safari, on jumblepal.com/staging/, tap 📦 Move my staging data",
+          "see": "A tab opens at staging.jumblepal.com, the old tab says ✓ Moved N saved items, and the new tab reloads with your Gemini key and your ideas in the 💡 jar"
+        },
+        {
+          "say": "On the new tab, scroll the page and open the 🧪 Test lab",
+          "see": "STAGING badge with v2.1.116, no amber box any more, and the Test lab marks you had"
+        },
+        {
+          "say": "If you use the home-screen app: open it, tap 📋 Copy move code, then open staging.jumblepal.com in Safari, put the move code in its box and tap 📥 Move it in",
+          "see": "✓ Moved in N saved items, then a reload with your data there"
+        },
+        {
+          "say": "Open jumblepal.com (live)",
+          "see": "No amber box, no STAGING badge: live is unchanged"
+        }
+      ]
+    },
+    {
       "version": "2.1.115",
       "date": "2026-12-06",
       "title": "Reports show the version number",
