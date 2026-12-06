@@ -367,7 +367,7 @@
       {/if}
       <div class="stats">
         <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
-        <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to Kevin (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
+        <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to JumblePal (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
       </div>
       {#if DEV}
       <div class="stats gradersrc" id="graderSrc" hidden={!core.dev}>

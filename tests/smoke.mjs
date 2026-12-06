@@ -5676,7 +5676,7 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
   expect(/No ideas of your own yet/.test(await c.textContent('#ideaShareMsg')), 'nothing to copy before any ideas, and a tap says so');
   await logIdea(c, 'idea', 'result', 'The prompt should say how long it is');
   await logIdea(c, 'bug', 'copy', 'Copy did nothing the first time on my iPad');
-  expect(!(await c.$('#ideaFixBox')) && !(await c.$('#ideaFix')) && !(await c.$('#ideaPasteShare')) && /Send your ideas to Kevin/.test(await c.textContent('#ideaShare')), 'with dev tools off there is no Fix session and no Paste, just Send your ideas to Kevin');
+  expect(!(await c.$('#ideaFixBox')) && !(await c.$('#ideaFix')) && !(await c.$('#ideaPasteShare')) && /Send your ideas to JumblePal/.test(await c.textContent('#ideaShare')) && !/Kevin/.test(await c.textContent('#ideaPanel')), 'with dev tools off there is no Fix session and no Paste, just Send your ideas to JumblePal, and no Kevin anywhere in the jar');
   await c.fill('#ideaName', 'Maria');
   await c.click('#ideaCopyShare');
   await c.waitForSelector('#ideaShareMsg:has-text("Copied 2 ideas")');
@@ -5748,22 +5748,22 @@ await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent
   const other = []; c.on('request', (r) => { if (/relay\.test/.test(r.url()) && !/\/idea$/.test(r.url())) other.push(r.url()); });
   await c.fill('#thoughts', 'SECRET-THOUGHTS my landlord dispute');
   await ideasOn(c); await c.click('#ideaTab');
-  expect(await c.isVisible('#ideaSend') && !(await c.$('#ideaGetSent')) && /Send to Kevin/.test(await c.textContent('#ideaShare')), 'visitors get Send to Kevin, not the mailbox');
+  expect(await c.isVisible('#ideaSend') && !(await c.$('#ideaGetSent')) && /Send to JumblePal/.test(await c.textContent('#ideaShare')), 'visitors get Send to JumblePal, not the mailbox');
   await c.click('#ideaSend');
   expect(/No ideas of your own yet/.test(await c.textContent('#ideaShareMsg')) && !sends.length, 'nothing to send yet, and a tap says so');
   await logIdea(c, 'idea', 'result', 'The prompt should say how long it is');
   await logIdea(c, 'bug', 'copy', 'Copy did nothing the first time on my iPad');
   await c.fill('#ideaName', 'Maria');
-  expect(/Send to Kevin \(2\)/.test(await c.textContent('#ideaSend')), 'the button counts unsent ideas');
+  expect(/Send to JumblePal \(2\)/.test(await c.textContent('#ideaSend')), 'the button counts unsent ideas');
   await c.click('#ideaSend');
-  await c.waitForSelector('#ideaShareMsg:has-text("Sent 2 ideas to Kevin")');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 2 ideas to JumblePal")');
   expect(sends.length === 1 && sends[0].from === 'Maria' && sends[0].ideas.length === 2 && JSON.stringify(Object.keys(sends[0].ideas[0]).sort()) === JSON.stringify(['date', 'id', 'kind', 'soon', 'text', 'topicLabel', 'trail', 'version', 'where']), 'one send: her name and both ideas, known fields only: ' + JSON.stringify(sends[0]));
   expect(!/SECRET-THOUGHTS|landlord/.test(JSON.stringify(sends)), 'never the prompt box');
   await c.click('#ideaSend');
   expect(/already sent/.test(await c.textContent('#ideaShareMsg')) && sends.length === 1, 'a second tap sends nothing new');
   await logIdea(c, 'faster', 'input', 'Talk it out should start faster');
   await c.click('#ideaSend');
-  await c.waitForSelector('#ideaShareMsg:has-text("Sent 1 idea to Kevin")');
+  await c.waitForSelector('#ideaShareMsg:has-text("Sent 1 idea to JumblePal")');
   expect(sends.length === 2 && sends[1].ideas.length === 1 && /start faster/.test(sends[1].ideas[0].text), 'only the new one goes');
   // The mailbox says no (before the promote, the live relay has no /idea yet): Copy takes over
   mailboxUp = false;
@@ -5772,7 +5772,7 @@ await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent
   await c.waitForSelector('#ideaShareMsg:has-text("Couldn’t send right now")');
   const note = await c.evaluate(() => navigator.clipboard.readText());
   expect(/Copied 4 ideas/.test(await c.textContent('#ideaShareMsg')) && /^JumblePal · Shared ideas · from Maria · 4 ideas/.test(note), 'a failed send copies the message instead, so nothing gets stuck');
-  expect(/Send to Kevin \(1\)/.test(await c.textContent('#ideaSend')), 'the unsent idea stays unsent');
+  expect(/Send to JumblePal \(1\)/.test(await c.textContent('#ideaSend')), 'the unsent idea stays unsent');
   expect(!other.length, 'Send only ever calls /idea: ' + other.join(', '));
   // Kevin's phone: the mailbox needs the run log pass
   const k = await page();

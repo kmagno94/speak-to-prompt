@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.111",
+      "date": "2026-12-06",
+      "title": "Ideas go to JumblePal, not Kevin",
+      "items": [
+        "People testing the app now see Send to JumblePal instead of Send to Kevin, since strangers won't know who Kevin is. The Ideas jar, its help line, its privacy line and the sent message all say JumblePal now.",
+        "The name box says Your first name, so we know who sent it.",
+        "If someone copies their ideas instead, it tells them to pass the message to whoever shared JumblePal with them."
+      ],
+      "checks": [
+        {
+          "say": "On staging, turn off Show my dev tools in More options, open the Ideas jar and read the Send box and the privacy line at the bottom.",
+          "see": "Send your ideas to JumblePal, a Send to JumblePal button, Your first name, so we know who sent it, and no Kevin anywhere in the jar."
+        },
+        {
+          "say": "Drop in an idea, type a first name, and tap Send to JumblePal.",
+          "see": "Until the promote it falls back to copying and says to paste it in a message to whoever shared JumblePal with you. After the promote it says Sent 1 idea to JumblePal."
+        }
+      ]
+    },
+    {
       "version": "2.1.110",
       "date": "2026-12-06",
       "title": "Calmer links under Build my prompt",

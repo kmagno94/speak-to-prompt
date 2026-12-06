@@ -32,7 +32,7 @@ export function packIdeas(list, { from = '', kinds, soons, areaLabel = (k) => k,
   const name = cleanName(from);
   const day = (date.getMonth() + 1) + '/' + date.getDate();
   const head = HEAD + (name ? ' · from ' + name : '') + ' · ' + items.length + ' idea' + (items.length === 1 ? '' : 's') + ' · ' + day;
-  const how = 'Send this whole message to Kevin. He copies it and taps 📥 Paste shared ideas in his 💡 Ideas jar.';
+  const how = 'For JumblePal: send this whole message along. It gets copied in with 📥 Paste shared ideas in the 💡 Ideas jar.';
   const esc = (t) => t.split('\n').map((l) => (SPECIAL.test(l) ? '\\' + l : l)).join('\n');
   const body = items.map((i) => {
     const k = kinds.find((x) => x.key === i.kind) || kinds[0];

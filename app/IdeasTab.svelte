@@ -97,7 +97,7 @@
       return sayShare(ideas.openList.length ? `Nothing to copy yet: your ${ideas.openList.length} open idea${ideas.openList.length === 1 ? ' was' : 's were'} pasted in from ${from || 'someone else'}, and Copy my ideas only sends ideas you drop in the jar here. Drop one in above, then tap Copy my ideas (1).` : 'No ideas of your own yet. Drop one in the jar above first, then Copy my ideas.', true);
     }
     const t = ideas.shareText();
-    const ok = lead + `Copied ${n} idea${n === 1 ? '' : 's'}. Paste it in a text to Kevin.`;
+    const ok = lead + `Copied ${n} idea${n === 1 ? '' : 's'}. Paste it in a message to whoever shared JumblePal with you.`;
     try { await writeClip(t); return sayShare(ok); } catch (e) {}
     shareOut = t;
     await tick();
@@ -135,7 +135,7 @@
     if (r.ok) {
       ideas.markSent(body.ideas.map((i) => i.id));
       const n = body.ideas.length, left = ideas.unsent.length;
-      return sayShare(`📬 Sent ${n} idea${n === 1 ? '' : 's'} to Kevin. Thanks!` + (left ? ` Tap Send again for the other ${left}.` : ' Only Kevin sees them.'));
+      return sayShare(`📬 Sent ${n} idea${n === 1 ? '' : 's'} to JumblePal. Thanks!` + (left ? ` Tap Send again for the other ${left}.` : ' Only the JumblePal maker sees them.'));
     }
     return copyShare('Couldn’t send right now, so here’s the backup. ');
   }
@@ -306,13 +306,13 @@
     {/if}
 
     <section class="fix share" id="ideaShare">
-      <p class="lbl">{owner ? '👥 Shared ideas' : '📤 Send your ideas to Kevin'}</p>
-      <p class="sub">{owner ? (CAN_SEND ? 'Ideas people send land in your mailbox: tap Get sent ideas. Got one as a text instead? Copy the whole message, then tap Paste. Either way they land in Open and ride your Fix session.' : 'Got ideas from someone testing the app? Copy their whole message, then tap Paste. They land in Open and ride your Fix session.') : CAN_SEND ? 'Type your first name and tap Send to Kevin. Only Kevin sees them. Or copy them and text him instead.' : 'Type your first name, tap Copy my ideas, and paste it in a text to Kevin. That’s it: he takes it from there.'}</p>
-      <label class="namebox" for="ideaName"><span>Your first name, so Kevin knows who sent it</span>
+      <p class="lbl">{owner ? '👥 Shared ideas' : '📤 Send your ideas to JumblePal'}</p>
+      <p class="sub">{owner ? (CAN_SEND ? 'Ideas people send land in your mailbox: tap Get sent ideas. Got one as a text instead? Copy the whole message, then tap Paste. Either way they land in Open and ride your Fix session.' : 'Got ideas from someone testing the app? Copy their whole message, then tap Paste. They land in Open and ride your Fix session.') : CAN_SEND ? 'Type your first name and tap Send to JumblePal. Only the JumblePal maker sees them. Or copy them and pass them along yourself.' : 'Type your first name, tap Copy my ideas, and paste it in a message to whoever shared JumblePal with you. That’s it: it gets passed along from there.'}</p>
+      <label class="namebox" for="ideaName"><span>Your first name, so we know who sent it</span>
         <input id="ideaName" maxlength="30" autocomplete="given-name" placeholder="Like Maria" value={ideas.name} oninput={(e) => { ideas.setName(e.currentTarget.value); if (shareBad) clearShare(); }}>
       </label>
       <div class="row">
-        {#if CAN_SEND && !owner}<button type="button" class="primary" id="ideaSend" class:quiet={!ideas.unsent.length} aria-busy={sending} onclick={sendShare}>{sending ? 'Sending…' : `📤 Send to Kevin${ideas.unsent.length ? ` (${ideas.unsent.length})` : ''}`}</button>{/if}
+        {#if CAN_SEND && !owner}<button type="button" class="primary" id="ideaSend" class:quiet={!ideas.unsent.length} aria-busy={sending} onclick={sendShare}>{sending ? 'Sending…' : `📤 Send to JumblePal${ideas.unsent.length ? ` (${ideas.unsent.length})` : ''}`}</button>{/if}
         {#if __DEV_OK__ && CAN_SEND && owner}<button type="button" id="ideaGetSent" aria-busy={getting} onclick={getSent}>{getting ? 'Checking…' : '📬 Get sent ideas'}</button>{/if}
         <button type="button" id="ideaCopyShare" class:quiet={!ideas.mine.length} onclick={copyShare}>📋 Copy my ideas{ideas.mine.length ? ` (${ideas.mine.length})` : ''}</button>
         {#if owner}<button type="button" id="ideaPasteShare" onclick={pasteShare}>📥 Paste shared ideas</button>{/if}
@@ -375,7 +375,7 @@
       {/if}
     </section>
 
-    <p class="privacy">Only what you type here is saved, in this browser. Nothing from your prompt box, questions, or results is ever kept. Send to Kevin sends only your ideas and first name, privately to Kevin, never posted anywhere; Copy my ideas only goes where you paste it. Turn off in More options.</p>
+    <p class="privacy">Only what you type here is saved, in this browser. Nothing from your prompt box, questions, or results is ever kept. Send to JumblePal sends only your ideas and first name, privately to the JumblePal maker, never posted anywhere; Copy my ideas only goes where you paste it. Turn off in More options.</p>
   </aside>
 {/if}
 
