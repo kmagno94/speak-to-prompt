@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.114",
+      "date": "2026-12-06",
+      "title": "Fix the flaky Something went wrong test",
+      "items": [
+        "Test only, the app is unchanged. The Something went wrong report check failed twice (v2.1.110 and v2.1.113) because the report's When line is to the minute and the test sends it a few seconds later, so a minute ticking over in between made the texts differ. The check now compares each fallback with the report as it is at that moment and still makes sure nothing but When changed."
+      ],
+      "checks": [
+        {
+          "say": "On staging, build a prompt, tap Something went wrong?, pick Too long and tap Send.",
+          "see": "It works the same as before: it says thanks with a report number, or falls back to the share sheet or a copy."
+        }
+      ]
+    },
+    {
       "version": "2.1.113",
       "date": "2026-12-06",
       "title": "One helper instead of two that sound alike",
