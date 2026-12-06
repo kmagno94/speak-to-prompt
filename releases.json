@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.110",
+      "date": "2026-12-06",
+      "title": "Calmer links under Build my prompt",
+      "items": [
+        "The two help links, Not sure what to ask? and First time?, now share one line instead of stacking.",
+        "Big and simple mode, Your privacy and Share JumblePal moved to one quieter, smaller line right under them. Nothing was removed, and every link is still a full-size tap.",
+        "First time? Start here is now just First time?, so both help links fit side by side on a phone."
+      ],
+      "checks": [
+        {
+          "say": "On your iPhone, open staging and scroll to just under Build my prompt and Not sure where to start?.",
+          "see": "One line with Not sure what to ask? and First time? in blue, then a smaller gray line with Big and simple mode, Your privacy and Share JumblePal (Your privacy and Share stay next to each other)."
+        },
+        {
+          "say": "Tap Not sure what to ask?.",
+          "see": "Its question card opens right under the blue line, and the gray line moves below the card."
+        },
+        {
+          "say": "Tap First time?, close it, then tap each gray link.",
+          "see": "First time? opens the walkthrough. Big and simple mode opens its card in More options, Your privacy opens the privacy paragraph, Share JumblePal opens the QR card."
+        }
+      ]
+    },
+    {
       "version": "2.1.109",
       "date": "2026-12-06",
       "title": "Send to Kevin: ideas go to a private mailbox",

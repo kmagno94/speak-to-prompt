@@ -201,10 +201,11 @@
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
       <AskDoor />
-      <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time? Start here</button>
-      <button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button>
-      <!-- Your privacy and Share JumblePal stay side by side, here and in the footer (v2.1.105). -->
-      <span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span>
+      <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time?</button>
+      <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): the two help links share one line,
+           and Big and simple mode, Your privacy and Share JumblePal drop to one quiet, smaller line
+           under them. Nothing is hidden. Your privacy and Share JumblePal stay a pair (v2.1.105). -->
+      <span class="quietlinks"><button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button><span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span></span>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
