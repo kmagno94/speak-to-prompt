@@ -1,5 +1,7 @@
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
-import { memory, answerFact } from './memory.svelte.js';   /* memory: dev-only, see memory.svelte.js */
+import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
+import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
+import { memory, answerFact } from './memory.svelte.js';   /* Tailored to you, see memory.svelte.js */
 import { analyze, spokenNumbers } from './xray.js';
 import { numberTokens, normalizeSpokenTimes, numberIssuesFor, numberFlags, flagText, numberDock } from './numcheck.js';
 import { PREFILL_ON, prefillLink } from './openlink.js';
@@ -446,8 +448,17 @@ export function startApp() {
     form.requestSubmit ? form.requestSubmit() : document.getElementById("build").click();
   }
   var GLIDE_MS = 1800;
+  /* Usage counts (AGT-252): one "built" per prompt (a held first prompt and its stronger
+     swap count once), and one "copied" for its first Copy or Open in. */
+  var countedFor = null, copyCounted = false;
+  document.addEventListener("click", function (e) {
+    if (copyCounted || !countedFor || !e.target || !e.target.closest) return;
+    if (e.target.closest("#copy, #copyNote, .openrow a, .openai")) { copyCounted = true; count("copied"); }
+  }, true);
   function showResult(text, madeBy, title) {
     notify("result");
+    var forWhat = session || text;
+    if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; count("built"); tipNudge.built(); }
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
@@ -4141,8 +4152,18 @@ export function startApp() {
   var appleKeep = /iPhone|iPad|iPod/.test(uaKeep) || (/Macintosh/.test(uaKeep) && navigator.maxTouchPoints > 1);
   /* "Use my Notes shortcuts" (More options, iPhone and iPad only, off by default).
      Kevin's phone has Save Voice Note and File Voice Note; other people don't, so
-     without the switch Save to Notes keeps the share sheet and no File button shows. */
+     without the switch Save to Notes keeps the share sheet and no File button shows.
+     v2.1.97: visitors never see the switch, only the system Share. It shows after opening
+     the page once with #mine (remembered on this browser), or if it was already on. */
   var MINE_KEY = "stp-myshortcuts";
+  var MINE_OK_KEY = "stp-mine";
+  function mineAllowed() { try { return appleKeep && (localStorage.getItem(MINE_OK_KEY) === "1" || localStorage.getItem(MINE_KEY) === "1"); } catch (e) { return false; } }
+  function takeMineHash() {
+    if (location.hash !== "#mine") return false;
+    try { localStorage.setItem(MINE_OK_KEY, "1"); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search);
+    return true;
+  }
   var mineBox = document.getElementById("myShortcuts");
   var fileLink = document.getElementById("fileLink");
   function mineOn() { try { return appleKeep && localStorage.getItem(MINE_KEY) === "1"; } catch (e) { return false; } }
@@ -4152,7 +4173,9 @@ export function startApp() {
     fileLink.hidden = !on;
     shareBtn.hidden = !on;
   }
-  document.getElementById("myShortcutsRow").hidden = !appleKeep;
+  takeMineHash();
+  document.getElementById("myShortcutsRow").hidden = !mineAllowed();
+  window.addEventListener("hashchange", function () { if (takeMineHash()) document.getElementById("myShortcutsRow").hidden = !mineAllowed(); });
   mineBox.addEventListener("change", function () {
     try { if (mineBox.checked) localStorage.setItem(MINE_KEY, "1"); else localStorage.removeItem(MINE_KEY); } catch (e) {}
     applyMine();
@@ -4351,7 +4374,7 @@ export function startApp() {
         ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
       ];
       if (core.dev) fr.push(["Core", core.active ? "on" : "off"]);
-      if (core.dev) fr.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved" : "off"]);
+      fr.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved" : "off"]);
       return fr;
     }
     var s = session || {}, qs = s.questions || [], ans = s.answers || [];
@@ -4376,7 +4399,7 @@ export function startApp() {
       ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
     ];
     if (core.dev) rows.push(["Core", core.active ? "on" : "off"]);
-    if (core.dev) rows.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved, " + ((session && session.memFacts) || []).length + " used" : "off"]);   /* counts only, never the facts */
+    rows.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved, " + ((session && session.memFacts) || []).length + " used" : "off"]);   /* counts only, never the facts */
     return rows;
   };
   testLog.init();

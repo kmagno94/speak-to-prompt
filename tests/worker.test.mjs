@@ -121,3 +121,26 @@ test('reports: both the old and the new app name are accepted (JumblePal rename,
   assert.equal((await worker.fetch(req('/', { body: report }), env)).status, 201);
   assert.equal((await worker.fetch(req('/', { body: { title: 'Report: x', body: 'Someone else report' } }), env)).status, 400);
 });
+
+test('usage counts: e and b only, no GitHub key or pass needed, one data point with just the labels (v2.1.99)', async () => {
+  const { countBody } = await import('../worker/report-relay.js');
+  assert.deepEqual(countBody({ e: 'built', b: 'w1' }), { e: 'built', b: 'w1' });
+  assert.equal(countBody({ e: 'built', b: 'w1', words: 'my landlord Bob' }), null);
+  assert.equal(countBody({ e: 'shared', b: 'w1' }), null);
+  assert.equal(countBody({ e: 'copied', b: 'week3' }), null);
+  assert.equal(countBody({ e: 'built' }), null);
+  assert.equal(countBody(['built', 'w1']), null);
+  const points = [];
+  const cenv = { COUNTS: { writeDataPoint: (d) => points.push(d) } };   /* no GITHUB_TOKEN, no RUN_TOKEN */
+  posted = [];
+  const ok = await worker.fetch(req('/count', { body: { e: 'copied', b: 'm2+' } }), cenv);
+  assert.equal(ok.status, 202);
+  assert.deepEqual(points, [{ blobs: ['copied', 'm2+'], indexes: ['copied'] }]);
+  assert.equal(posted.length, 0, 'counts never touch GitHub');
+  assert.equal((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1', ip: 'x' } }), cenv)).status, 400);
+  assert.equal((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1' }, origin: 'https://evil.example' }), cenv)).status, 403);
+  assert.equal((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1' } }), {})).status, 202, 'no binding yet: still a quiet 202');
+  const codes = [];
+  for (let i = 0; i < 301; i++) codes.push((await worker.fetch(req('/count', { body: { e: 'built', b: 'w1' }, ip: '7.7.7.7' }), cenv)).status);
+  assert.equal(codes.filter((c) => c === 429).length, 1, '300 an hour per IP, then 429');
+});

@@ -629,8 +629,11 @@ body.dock-on #qaList > :last-child { scroll-margin-bottom: calc(var(--dock-lift)
 body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-bottom: calc(var(--dock-lift) + 8px + 58px); }
 html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-bottom: calc(var(--dock-lift) + 8px + 72px); }
 #qaList .chips button { min-height: 44px; }
-/* Your privacy (AGT-246): the footer's link sits on its own line above the footer text. */
-#privacyFooter { display: block; margin: 0 0 4px -2px; }
+/* Your privacy (AGT-246) and Share JumblePal (v2.1.104) stay a pair (v2.1.105): on their own line
+   above the footer text, side by side; under the box, side by side where they fit, else one right
+   under the other (a 390px phone has 308px there, they need 310). */
+.linkpair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); }
+#footerLinks { display: flex; margin: 0 0 4px -2px; }
 
 /* Run log pass (AGT-251, staging dev tools only) */
 .runpass { display: block; font-weight: 700; margin-top: 8px; }

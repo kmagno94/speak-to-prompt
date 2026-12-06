@@ -17,3 +17,9 @@ keep_vars = true
 routes = [
   { pattern = "api.jumblepal.com", custom_domain = true },
 ]
+
+# Usage counts (AGT-252): POST /count writes one data point (two labels) to Workers
+# Analytics Engine. The dataset is created on the first write.
+[[analytics_engine_datasets]]
+binding = "COUNTS"
+dataset = "jumblepal_counts"

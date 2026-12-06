@@ -198,6 +198,7 @@
   let lastAI = $state('');
   const openList = $derived([...AIS.filter((a) => a.name === lastAI), ...AIS.filter((a) => a.name !== lastAI)]);
   const openedIn = (name) => setTimeout(() => { lastAI = name; menu = false; }, 0);
+  function shareApp() { menu = false; window.dispatchEvent(new CustomEvent('stp-share')); }
   function saveCtx() { menu = false; window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'savectx', where: 'result' } })); }
 
   /* Undo: app.js puts back your words and whatever was on screen (questions or the prompt). */
@@ -239,6 +240,11 @@
     <div class="grp" hidden={!showCopy}>
       <span class="ghead">Keep for later</span>
       <button type="button" id="dockSaveCtx" role="menuitem" onclick={saveCtx}>🧱 Save as context</button>
+    </div>
+    <!-- Share JumblePal (v2.1.104): the app itself, never the prompt. Opens ShareCard. -->
+    <div class="grp">
+      <span class="ghead">Tell a friend</span>
+      <button type="button" id="dockShare" role="menuitem" onclick={shareApp}>📤 Share JumblePal</button>
     </div>
     <div class="grp">
       <span class="ghead">Start again</span>

@@ -1,6 +1,5 @@
 <script>
   import { core, CORE_OPTIONS } from './lib/core.svelte.js';
-  import MemoryPanel from './MemoryPanel.svelte';
 
   let { onclose } = $props();
   let confirmClear = $state(false);
@@ -44,8 +43,6 @@
     </div>
     <textarea id="coreIdentity" rows="2" bind:value={core.identity} oninput={() => core.save()} placeholder="For example: Help me plan my week and keep me on track with school."></textarea>
   </section>
-
-  <MemoryPanel />
 
   {#if core.has}
     <details class="peek">

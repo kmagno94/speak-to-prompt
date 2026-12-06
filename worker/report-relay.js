@@ -29,7 +29,11 @@
    Each run becomes one comment on the locked Run log issue (#2), which is public.
    Metadata only: time, mode, lengths, timings, models, grade, and error kinds.
    Unknown fields, nested data, and any text that isn't a short label are dropped,
-   so a person's words can never land there. */
+   so a person's words can never land there.
+
+   POST /count (AGT-252): anonymous usage counts from every live page, { e, b } only
+   (built or copied, and a return bucket worked out on the phone). Written to Workers
+   Analytics Engine (the COUNTS binding in wrangler.toml). No words, no IP, no ID. */
 
 const REPO = 'kmagno94/speak-to-prompt';
 
@@ -48,6 +52,7 @@ const MAX_TITLE = 120;
 const MAX_BODY = 4000;
 const PER_HOUR = 5;            // reports per person (by IP), best effort
 const RUNS_PER_HOUR = 60;      // run stats per person (by IP), best effort
+const COUNTS_PER_HOUR = 300;   // usage counts per person (by IP), best effort
 const RUN_LOG_ISSUE = 2;       // the locked "Run log (automatic)" issue
 const hits = new Map();         // key -> [timestamps], lives only in this Worker's memory
 
@@ -136,6 +141,18 @@ export function runComment(run, now = new Date()) {
   return '**Run ' + now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC**\n\n| field | value |\n|---|---|\n' + rows.join('\n');
 }
 
+/* Usage counts (AGT-252): exactly { e, b } with known labels, nothing else. Returns the
+   two labels, or null. No words, no ID, no time: the data point is just these. */
+export const COUNT_EVENTS = ['built', 'copied'];
+export const COUNT_BUCKETS = ['w1', 'w2-4', 'm2+'];
+export function countBody(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const keys = Object.keys(data);
+  if (keys.length !== 2 || !keys.includes('e') || !keys.includes('b')) return null;
+  if (!COUNT_EVENTS.includes(data.e) || !COUNT_BUCKETS.includes(data.b)) return null;
+  return { e: data.e, b: data.b };
+}
+
 /* Same length, every character checked, so a wrong pass takes the same time however close it is. */
 export function samePass(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -179,6 +196,19 @@ export default {
     if (request.method !== 'POST') return reply(405, NOPE, allowed);
     if (!allowed) return reply(403, NOPE, '');
     if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return reply(415, BAD, allowed);
+    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+
+    /* POST /count: anonymous usage counts from everyone (AGT-252). Needs no GitHub key
+       and no run log pass. One Workers Analytics Engine data point with the two labels
+       only; the IP is used for the hourly limit in memory and never stored. */
+    if (path === '/count') {
+      const c = countBody(await readCapped(request));
+      if (!c) return reply(400, BAD, allowed);
+      if (tooMany('count:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), Date.now(), COUNTS_PER_HOUR)) return reply(429, BUSY, allowed);
+      try { if (env.COUNTS) env.COUNTS.writeDataPoint({ blobs: [c.e, c.b], indexes: [c.e] }); } catch (e) {}
+      return reply(202, { ok: true }, allowed);
+    }
+
     if (!env.GITHUB_TOKEN) return reply(503, DOWN, allowed);
 
     const data = await readCapped(request);
@@ -186,7 +216,7 @@ export default {
     if (data === undefined || !data || typeof data !== 'object') return reply(400, BAD, allowed);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
 
-    if (new URL(request.url).pathname.replace(/\/+$/, '') === '/run') {
+    if (path === '/run') {
       if (!samePass(data.pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);   /* dev-only: the run log pass (AGT-251) */
       const body = runComment(data.run);
       if (!body || body.length > 4000) return reply(400, BAD, allowed);
