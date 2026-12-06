@@ -65,6 +65,8 @@
   import KeyNudge from './KeyNudge.svelte';
   import KeyCatcher from './KeyCatcher.svelte';
   import MicButton from './MicButton.svelte';
+  import FirstTime from './FirstTime.svelte';
+  import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
   import { watchDraft } from './lib/draft.svelte.js';
   import { hasSpeech } from './lib/voice.js';
@@ -153,6 +155,8 @@
   <div class="sx"><JourneyStrip /></div>
 
   <form id="form" class="field hero" novalidate>
+    <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
+    <div class="sx"><FirstTime onopen={() => tutorial.open()} /></div>
     <label for="thoughts" class="herolabel">What's on your mind?</label>
     <div class="voice" id="voiceRow">
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
@@ -200,7 +204,7 @@
     </div>
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
-      <button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time?</button>
+      {#if !firstTime.big}<button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time?</button>{/if}
       <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): First time? gets the first line (Not sure what to ask? now lives inside Not sure where to start?, v2.1.113),
            and Big and simple mode, Your privacy and Share JumblePal drop to one quiet, smaller line
            under them. Nothing is hidden. Your privacy and Share JumblePal stay a pair (v2.1.105). -->

@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.117",
+      "date": "2026-12-06",
+      "title": "First time? pops up big for first timers",
+      "items": [
+        "Once the white Start here halo has played, First time? pops in as a big button at the top of the input card: 👋 First time? Start here, with a short line under it.",
+        "It stays at the top on every open, even after opening the walkthrough, until you tap Got it. Then it goes back to the small First time? link under Not sure where to start?, for good.",
+        "Only a yes/no flag is saved for Got it. Big and simple mode keeps its own calm screen without it."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com in a private tab and watch, without tapping anything",
+          "see": "The white halo plays on the title, then on Talk it out and the box, and only after it ends the big 👋 First time? Start here button pops in at the top of the card, with Got it under it"
+        },
+        {
+          "say": "Tap the big First time? Start here button, then close the walkthrough with ✕",
+          "see": "The walkthrough opens; after closing, the big button is still at the top and the small First time? link is not shown below"
+        },
+        {
+          "say": "Reload the page",
+          "see": "The big button is still at the top"
+        },
+        {
+          "say": "Tap Got it, then reload",
+          "see": "The big button is gone, and First time? is back as the small link under Not sure where to start? It stays that way after the reload"
+        }
+      ]
+    },
+    {
       "version": "2.1.116",
       "date": "2026-12-06",
       "title": "Security pass: staging gets its own address, edge rate limits, read-only build token",

@@ -92,6 +92,9 @@ async function page(opts = {}) {
      keep the old picker (Normal once a key exists); opts.auto runs the real Auto. */
   if (!opts.auto) await ctx.addInitScript(() => { window.__manualModes = true; });
   if (!opts.fresh) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-started', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
+  /* v2.1.117: First time? starts as a big button up top until Got it. Returning visitors have tapped Got it, so checks
+     written before it find the small link; opts.firstBig keeps the big one. */
+  if (!opts.fresh && !opts.firstBig) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   /* v2.1.33: a returning visitor has also built a few prompts (the time strip shows) and had their first pro prompt.
      opts.newbie keeps Start here off but starts with neither, for the first-timer checks. */
   if (!opts.fresh && !opts.newbie) await ctx.addInitScript((stg) => { try { const k = stg ? 'stg:' : ''; if (!localStorage.getItem(k + 'stp-runs')) localStorage.setItem(k + 'stp-runs', '3'); if (!localStorage.getItem(k + 'stp-pro')) localStorage.setItem(k + 'stp-pro', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
@@ -6519,6 +6522,36 @@ await check('grader bench: the Saturday example (a spare, sent on its own) gets 
 /* Build 3 (v2.1.6): Start here, the writer's block nudge, leaving mid-build, and prompt cooking. */
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const setVis = (p, v) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+
+await check('first time up top: a big First time? pops in at the top of the card once Start here is done, stays each open until Got it, then goes back to the small link', async () => {
+  const p = await page({ fresh: true, ua: IPHONE });
+  await p.waitForTimeout(2500);
+  expect(await p.isVisible('#startHere') || await p.$('.sh-halo'), 'Start here is still playing');
+  expect(!(await p.isVisible('#firstTimeBig')), 'the big First time? waits for the white halo to finish');
+  await p.waitForTimeout(5800);
+  expect(!(await p.$('.sh-halo')), 'Start here has ended');
+  await p.waitForTimeout(500);
+  expect(await p.isVisible('#firstTimeBig') && await p.isVisible('#firstTimeGot'), 'then the big First time? and Got it pop in');
+  expect(!(await p.isVisible('#firstTime')), 'the small link waits while the big one shows');
+  const order = await p.evaluate(() => { const c = document.getElementById('firstTimeCard'), l = document.querySelector('.herolabel'); return !!(c.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  expect(order, 'it sits at the top of the card, above What is on your mind?');
+  const h = await p.$eval('#firstTimeBig', el => el.getBoundingClientRect().height);
+  expect(h >= 56, 'it is a big button, got ' + h + 'px');
+  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
+  await p.click('#tutClose'); await p.waitForTimeout(300);
+  expect(await p.isVisible('#firstTimeBig'), 'opening it is not Got it: it stays until they say so');
+  await p.focus('#thoughts'); await p.waitForTimeout(200);
+  await p.reload(); await p.waitForTimeout(600);
+  expect(!(await p.$('.sh-halo')) && await p.isVisible('#firstTimeBig'), 'after Start here is done for good, the big one shows right away on the next open');
+  await p.click('#firstTimeGot'); await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime'), 'Got it tucks it back to the small First time? link');
+  expect(await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'Got it is remembered (a yes/no flag only)');
+  await p.reload(); await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime'), 'and it stays small after that');
+  await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]');
+  const s = await page({ firstBig: true, hash: '#simple' }); await s.waitForTimeout(600);
+  expect(!(await s.isVisible('#firstTimeBig')), 'Big and simple mode keeps its own calm screen');
+});
 
 await check('start here: title and description pulse first, then it scrolls to Talk it out and the box, holds the ideas, shows each open until the first action, then never again', async () => {
   const p = await page({ fresh: true, ua: IPHONE });
