@@ -6639,6 +6639,9 @@ await check('first time up top: a big First time? pops in at the top of the card
   expect(!(await p.$('.sh-halo')), 'Start here has ended');
   await p.waitForTimeout(500);
   expect(await p.isVisible('#firstTimeBig') && await p.isVisible('#firstTimeGot'), 'then the big First time? and Got it pop in');
+  await p.waitForSelector('#tutorial[open]', { timeout: 3000 });
+  expect(true, 'Start here played all the way through, so the walkthrough opens by itself (v2.1.119)');
+  await p.click('#tutClose'); await p.waitForTimeout(300);
   expect(!(await p.isVisible('#firstTime')), 'the small link waits while the big one shows');
   const order = await p.evaluate(() => { const c = document.getElementById('firstTimeCard'), l = document.querySelector('.herolabel'); return !!(c.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); });
   expect(order, 'it sits at the top of the card, above What is on your mind?');
@@ -6648,7 +6651,8 @@ await check('first time up top: a big First time? pops in at the top of the card
   await p.click('#tutClose'); await p.waitForTimeout(300);
   expect(await p.isVisible('#firstTimeBig'), 'opening it is not Got it: it stays until they say so');
   await p.focus('#thoughts'); await p.waitForTimeout(200);
-  await p.reload(); await p.waitForTimeout(600);
+  await p.reload(); await p.waitForTimeout(1200);
+  expect(!(await p.$('#tutorial[open]')), 'it opens by itself only once per browser');
   expect(!(await p.$('.sh-halo')) && await p.isVisible('#firstTimeBig'), 'after Start here is done for good, the big one shows right away on the next open');
   await p.click('#firstTimeGot'); await p.waitForTimeout(600);
   expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime'), 'Got it tucks it back to the small First time? link');
@@ -6658,6 +6662,29 @@ await check('first time up top: a big First time? pops in at the top of the card
   await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]');
   const s = await page({ firstBig: true, hash: '#simple' }); await s.waitForTimeout(600);
   expect(!(await s.isVisible('#firstTimeBig')), 'Big and simple mode keeps its own calm screen');
+});
+
+await check('first time opens by itself: only when Start here plays through untouched; tapping in first leaves just the big button; the whole guide tucks it away (v2.1.119)', async () => {
+  const q = await page({ fresh: true });
+  await q.waitForTimeout(2500); await q.focus('#thoughts'); await q.waitForTimeout(1500);
+  expect(await q.isVisible('#firstTimeBig') && !(await q.$('#tutorial[open]')), 'they tapped in first: the big button waits up top, nothing pops open');
+  const p = await page({ firstBig: true });
+  await withKey(p);
+  expect(await p.isVisible('#firstTimeBig') && !(await p.$('#tutorial[open]')), 'a returning visitor (no Start here this time) is never popped at');
+  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
+  await p.click('#tutTry'); await p.waitForSelector('#guide');
+  await p.click('#bannerPaste');
+  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  expect(await p.isVisible('#firstTimeBig'), 'still big partway through');
+  await p.click('#build');
+  await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  await p.click('#copy');
+  await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent));
+  await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'all the way through counts as Got it: the big button tucks itself away');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('start here: title and description pulse first, then it scrolls to Talk it out and the box, holds the ideas, shows each open until the first action, then never again', async () => {

@@ -5,6 +5,7 @@
      follows along whatever order things happen in. Skip anytime. */
   import { fly } from 'svelte/transition';
   import { guide } from './lib/guide.svelte.js';
+  import { firstTime } from './lib/firsttime.svelte.js';
   import { ms } from './lib/motion.js';
 
   const STEPS = ['paste', 'build', 'answer', 'copy'];
@@ -48,7 +49,7 @@
       if (s === stage) return;
       stage = s;
       mark(s);
-      if (s === 'done') doneTimer = setTimeout(end, 9000);
+      if (s === 'done') { firstTime.dismiss(); doneTimer = setTimeout(end, 9000); }   /* all the way through: First time? tucks itself away (v2.1.119) */
     }, 300);
     mark('paste');
     return () => { clearInterval(tick); clearTimeout(doneTimer); document.removeEventListener('click', onClick, true); if (lastTarget) lastTarget.classList.remove('guide-target'); lastTarget = null; };

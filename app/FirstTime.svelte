@@ -14,6 +14,14 @@
   let ready = $state(false);
   onMount(() => { const t = setTimeout(() => (ready = true), 0); return () => clearTimeout(t); });
   const show = $derived(ready && firstTime.big && !startHere.active);
+  /* v2.1.119: Start here just played all the way through with no tap, so this is someone looking
+     around: open the walkthrough for them, once per browser. If they tapped in first, they've
+     already started, so it only waits up top. */
+  let sawPlay = false;
+  $effect(() => {
+    if (startHere.active) { sawPlay = true; return; }
+    if (show && sawPlay && startHere.ended === 'time' && firstTime.autoOnce()) setTimeout(() => onopen(), 450);
+  });
 </script>
 
 {#if show}

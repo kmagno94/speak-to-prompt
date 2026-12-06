@@ -3,13 +3,22 @@
    First time? pops in as a big button at the top of the input card. It stays there on
    every open until they tap Got it, then it goes back to its small link under
    Not sure where to start? for good. The only thing saved is a yes/no flag
-   ("stp-firsttime-got"), never anything typed. FirstTime.svelte draws it. */
+   ("stp-firsttime-got"), never anything typed. FirstTime.svelte draws it.
+   v2.1.119 (Kevin 12/6, "reduce friction"): when Start here plays all the way through without a tap,
+   the walkthrough opens by itself, once per browser ("stp-firsttime-auto"). Following it all the way
+   (the guide's 🎉 That's it) counts as Got it, so the big button tucks itself away. */
 const KEY = 'stp-firsttime-got';
+const AUTO = 'stp-firsttime-auto';
 
 function got() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
 
 class FirstTimeState {
   big = $state(!got());   // the big button up top (the small link shows once this is false)
+  /* The walkthrough opens by itself only once per browser. */
+  autoOnce() {
+    try { if (localStorage.getItem(AUTO) === '1') return false; localStorage.setItem(AUTO, '1'); } catch (e) { return false; }
+    return true;
+  }
   dismiss() {
     try { localStorage.setItem(KEY, '1'); } catch (e) {}
     this.big = false;

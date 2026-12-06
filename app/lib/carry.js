@@ -29,7 +29,7 @@ export const CARRY_KEYS = [
   'stp-context', 'stp-context-keep', 'stp-core', 'stp-writer', 'stp-memory',
   'stp-ideas', 'stp-ideas-on', 'stp-ideas-name',
   'stp-mode', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-myshortcuts', 'stp-mine',
-  'stp-started', 'stp-firsttime-got', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip'
+  'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip'
 ];
 /* Staging also brings its dev tools switch and Test lab marks along (still never the run log pass). */
 export const DEV_CARRY_KEYS = ['stp-dev', 'stp-testlab'];
@@ -81,7 +81,7 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const SHORT = /^[\w.:-]{1,40}$/;
 const IDEA_STRINGS = ['kind', 'area', 'where', 'topic', 'topicLabel', 'soon', 'status', 'date', 'version', 'at', 'sentAt', 'from'];
 export function tidy(k, v) {
-  if (['stp-started', 'stp-firsttime-got', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-dev', 'stp-mine', 'stp-myshortcuts'].includes(k)) return v === '1' ? '1' : null;
+  if (['stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-dev', 'stp-mine', 'stp-myshortcuts'].includes(k)) return v === '1' ? '1' : null;
   if (k === 'stp-runs') return /^\d{1,6}$/.test(v) ? v : null;
   if (k === 'stp-hear-rate') return /^\d(\.\d{1,2})?$/.test(v) ? v : null;
   if (['stp-mode', 'stp-writer', 'stp-first'].includes(k)) return SHORT.test(v) ? v : null;

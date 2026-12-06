@@ -21,6 +21,7 @@ function seen() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { 
 class StartHereState {
   active = $state(false);
   phase = $state('');      // 'intro' | 'title' | 'box'
+  ended = $state('');      // how it last ended: 'time' (played through) or 'action' (they tapped in first)
   #timers = [];
 
   /* Shortcut hand-offs (#paste, #t=) and starter links (#start=) already know where to go, so they skip it. */
@@ -39,16 +40,17 @@ class StartHereState {
     this.#clear();
     this.#timers.push(setTimeout(() => { if (this.active) this.phase = 'title'; }, intro));
     this.#timers.push(setTimeout(() => { if (this.active) this.phase = 'box'; }, intro + TITLE_MS));
-    this.#timers.push(setTimeout(() => this.#end(), intro + TITLE_MS + BOX_MS));
+    this.#timers.push(setTimeout(() => this.#end('time'), intro + TITLE_MS + BOX_MS));
   }
   /* The first action: stop now and never show it again. */
   started() {
     try { localStorage.setItem(KEY, '1'); } catch (e) {}
-    if (this.active) this.#end();
+    if (this.active) this.#end('action');
   }
   #clear() { this.#timers.forEach(clearTimeout); this.#timers = []; }
-  #end() {
+  #end(how) {
     this.#clear();
+    this.ended = how;
     this.active = false;
     this.phase = '';
     try { window.dispatchEvent(new Event('stp-starthere-end')); } catch (e) {}

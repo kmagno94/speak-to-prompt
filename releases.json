@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.119",
+      "date": "2026-12-06",
+      "title": "First time? opens by itself, and tucks away once you finish it",
+      "items": [
+        "When the white Start here halo plays all the way through without a tap, the First time? walkthrough opens by itself right after, once per browser. The big First time? button waits behind it.",
+        "If someone taps into the box first, they've already started, so nothing pops open: the big button just waits up top. Returning visitors are never popped at.",
+        "Following the walkthrough all the way (practice note, Build, a question, Copy prompt, 🎉 That's it) counts as Got it: the big button tucks itself away into the small First time? link. Closing it early keeps the big button."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com in a private tab and watch without tapping",
+          "see": "After the white halo, the big First time? button pops in and the walkthrough opens by itself"
+        },
+        {
+          "say": "Close it with ✕ and reload",
+          "see": "The walkthrough doesn't open again; the big button is still at the top"
+        },
+        {
+          "say": "In a new private tab, tap into the box while the halo plays",
+          "see": "Nothing pops open; the big First time? button waits at the top"
+        },
+        {
+          "say": "Tap the big button, then Copy this note and try it, and follow the guide to 🎉 That's it",
+          "see": "The big button is gone, and First time? is back as the small link"
+        }
+      ]
+    },
+    {
       "version": "2.1.118",
       "date": "2026-12-06",
       "title": "📲 Move to another device, and 📝 Your note on screen",
