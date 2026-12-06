@@ -156,12 +156,29 @@ test('deploy tags main after a green live deploy, never on staging, never moves 
   const yml = readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8');
   const job = yml.slice(yml.indexOf('\n  tag:'));
   assert.ok(job.length > 10, 'deploy.yml has a tag job');
-  assert.match(job, /needs: \[build, deploy\]/, 'runs only after the deploy');
+  assert.match(job, /needs: \[pick, deploy\]/, 'runs only after the deploy');
   assert.match(job, /github\.ref == 'refs\/heads\/main'/, 'main pushes only, so staging never tags');
-  assert.match(job, /needs\.build\.outputs\.live == 'main'/, 'skipped while live is pinned by a roll back');
+  assert.match(job, /needs\.pick\.outputs\.live == 'main'/, 'skipped while live is pinned by a roll back');
   assert.match(job, /contents: write/);
   assert.match(job, /already tagged, left alone/, 'an existing tag is never moved');
   assert.doesNotMatch(job, /push -f|--force/, 'no force pushes');
+});
+
+/* Least privilege (v2.1.116, security pass 12/06): the workflow token is read-only unless a job
+   needs more, and the job that installs and runs packages never gets write access or keeps the token. */
+test('deploy: read-only by default, the build job (npm) gets read only, write access only where needed', () => {
+  const yml = readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8');
+  const top = yml.slice(0, yml.indexOf('\njobs:'));
+  assert.match(top, /\npermissions:\n  contents: read\n/, 'the workflow default is contents: read');
+  assert.doesNotMatch(top, /write/, 'no write access at the top');
+  const job = (name) => { const i = yml.indexOf('\n  ' + name + ':\n'); const rest = yml.slice(i + 1); const j = rest.search(/\n  [\w-]+:\n/); return j < 0 ? rest : rest.slice(0, j); };
+  const build = job('build');
+  assert.match(build, /permissions:\n      contents: read/, 'build runs npm with a read-only token');
+  assert.doesNotMatch(build, /: write/);
+  assert.equal((build.match(/^ +persist-credentials: false$/gm) || []).length, 2, 'both checkouts in build drop the token');
+  assert.doesNotMatch(job('pick'), /npm |npx /, 'the job with write access runs no packages');
+  assert.match(job('deploy'), /pages: write/);
+  assert.match(job('staging-site'), /workingDirectory: staging-site/, 'staging.jumblepal.com deploys from staging-site/');
 });
 
 test('test lab links (Test lab report 11/11, v2.1.39): a check that names a staging test link gets it as a link, once each, never #testlab or a backlog number', () => {

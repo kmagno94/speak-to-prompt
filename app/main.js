@@ -11,5 +11,7 @@ const fontSheet = document.getElementById('fontSheet');
 if (fontSheet) { if (fontSheet.sheet) fontSheet.media = 'all'; else fontSheet.addEventListener('load', () => { fontSheet.media = 'all'; }); }
 
 showStagingBadge();
+/* Staging's own address (v2.1.116): Move my staging data. Staging builds only; the live build drops it. */
+if (__CHANNEL__ === 'staging') import('./lib/move.js').then((m) => m.showMove()).catch(() => {});
 addManifest();
 mount(App, { target: document.getElementById('app') });

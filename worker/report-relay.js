@@ -53,6 +53,9 @@ export const ALLOWED_ORIGINS = [
   // run log keep working the moment the site moves. Exact names only, no wildcard.
   'https://jumblepal.com',
   'https://www.jumblepal.com',
+  // Staging's own address (v2.1.116, security pass 12/06): staging moves off jumblepal.com/staging/
+  // so its dev tools and saved data no longer share a web address with live. Exact name, no wildcard.
+  'https://staging.jumblepal.com',
 ];
 
 const MAX_REQUEST = 8000;      // bytes, the whole JSON body
@@ -116,6 +119,18 @@ const NOPE = { ok: false, error: 'Not allowed' };
 const BAD = { ok: false, error: 'Bad request' };
 const BUSY = { ok: false, error: 'Too many tries. Try again in an hour.' };
 const DOWN = { ok: false, error: 'Could not send right now. Try again later.' };
+
+/* Edge limits (v2.1.116, security pass 12/06). The hourly limits above live in each Worker copy's
+   memory, so a sender spread over many copies or a restart starts over. These per-minute limits use
+   Cloudflare's Rate Limiting bindings ([[ratelimits]] in wrangler.toml), counted at Cloudflare's edge
+   for every copy in a location. Keyed by route and IP; the IP is never stored. No binding (tests, or
+   a plan without it): skipped. A binding that fails never blocks a real send. */
+export const EDGE = { report: 'RL_REPORT', run: 'RL_RUN', count: 'RL_COUNT', idea: 'RL_IDEA', inbox: 'RL_INBOX' };
+export async function edgeBusy(env, route, ip) {
+  const rl = env && env[EDGE[route]];
+  if (!rl || typeof rl.limit !== 'function') return false;
+  try { const r = await rl.limit({ key: route + ':' + ip }); return !(r && r.success); } catch (e) { return false; }
+}
 
 function tooMany(ip, now, limit = PER_HOUR) {
   const recent = (hits.get(ip) || []).filter((t) => now - t < 3600000);
@@ -299,7 +314,8 @@ export default {
     if (path === '/count') {
       const c = countBody(await readCapped(request));
       if (!c) return reply(400, BAD, allowed);
-      if (tooMany('count:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), Date.now(), COUNTS_PER_HOUR)) return reply(429, BUSY, allowed);
+      const cip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      if (await edgeBusy(env, 'count', cip) || tooMany('count:' + cip, Date.now(), COUNTS_PER_HOUR)) return reply(429, BUSY, allowed);
       try { if (env.COUNTS) env.COUNTS.writeDataPoint({ blobs: [c.e, c.b], indexes: [c.e] }); } catch (e) {}
       return reply(202, { ok: true }, allowed);
     }
@@ -312,7 +328,8 @@ export default {
       const batch = ideaBatch(data);
       if (!batch) return reply(400, BAD, allowed);
       if (!env.IDEAS) return reply(503, DOWN, allowed);
-      if (tooMany('idea:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), Date.now(), IDEAS_PER_HOUR)) return reply(429, BUSY, allowed);
+      const iip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      if (await edgeBusy(env, 'idea', iip) || tooMany('idea:' + iip, Date.now(), IDEAS_PER_HOUR)) return reply(429, BUSY, allowed);
       let r = null;
       try { r = await toInbox(env, { op: 'put', ...batch }); } catch (e) {}
       if (!r || r.full) return reply(503, DOWN, allowed);
@@ -321,7 +338,8 @@ export default {
 
     /* POST /ideas: the owner's mailbox (v2.1.109). The run log pass opens it. */
     if (path === '/ideas') {
-      if (tooMany('inbox:' + (request.headers.get('CF-Connecting-IP') || 'unknown'), Date.now(), INBOX_PER_HOUR)) return reply(429, BUSY, allowed);
+      const bip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      if (await edgeBusy(env, 'inbox', bip) || tooMany('inbox:' + bip, Date.now(), INBOX_PER_HOUR)) return reply(429, BUSY, allowed);
       const data = await readCapped(request);
       if (!data || typeof data !== 'object') return reply(400, BAD, allowed);
       if (!samePass(data.pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);
@@ -344,7 +362,7 @@ export default {
       if (!samePass(data.pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);   /* dev-only: the run log pass (AGT-251) */
       const body = runComment(data.run);
       if (!body || body.length > 4000) return reply(400, BAD, allowed);
-      if (tooMany('run:' + ip, Date.now(), RUNS_PER_HOUR)) return reply(429, BUSY, allowed);
+      if (await edgeBusy(env, 'run', ip) || tooMany('run:' + ip, Date.now(), RUNS_PER_HOUR)) return reply(429, BUSY, allowed);
       const gh = await github(env, '/issues/' + RUN_LOG_ISSUE + '/comments', { body });
       if (!gh.ok) return reply(502, DOWN, allowed);
       return reply(201, { ok: true }, allowed);
@@ -353,7 +371,7 @@ export default {
     const body = clean(data.body, MAX_BODY);
     if (!title.startsWith('Report:') || !(body.startsWith('Speak to Prompt report') || body.startsWith('JumblePal report'))) return reply(400, BAD, allowed);
 
-    if (tooMany(ip, Date.now())) return reply(429, BUSY, allowed);
+    if (await edgeBusy(env, 'report', ip) || tooMany(ip, Date.now())) return reply(429, BUSY, allowed);
 
     /* Which address took it (api.jumblepal.com; the old workers.dev address is off since v2.1.95), so every
        report shows whether the custom domain answered, with Cloudflare Logs left off. */

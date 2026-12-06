@@ -1,5 +1,6 @@
 /* Staging vs live. The deploy builds the staging branch with APP_CHANNEL=staging and
-   serves it from /speak-to-prompt/staging/. That copy of the page:
+   serves it at https://staging.jumblepal.com (its own address since v2.1.116, app/lib/move.js)
+   and, until the next promote, at jumblepal.com/staging/. That copy of the page:
    - keeps its own saved settings: every localStorage and sessionStorage key gets a
      "stg:" prefix, because staging and live share one web address and would
      otherwise share (and overwrite) each other's saved data

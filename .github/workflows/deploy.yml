@@ -1,6 +1,7 @@
 # Builds Speak to Prompt, runs the smoke tests, and publishes BOTH versions to GitHub Pages:
 #   live    https://jumblepal.com/          (from main)
-#   staging https://jumblepal.com/staging/  (from the staging branch)
+#   staging https://staging.jumblepal.com/  (from the staging branch; its own address since v2.1.116,
+#           a Cloudflare Worker, staging-site job) and, for now, https://jumblepal.com/staging/
 #   The old kmagno94.github.io/speak-to-prompt/ paths redirect to these.
 # Pages hosts one site per repo and every deploy replaces all of it, so every run builds
 # both lanes together. That way a staging push never wipes live, and a live push never
@@ -39,21 +40,29 @@ on:
         required: false
         default: ''
 
+# Least privilege (v2.1.116, security pass 12/06): read-only by default. Only the small jobs that
+# need more get it: pick (moves the live-hold tag, no npm), deploy (Pages), tag (version tags).
+# The build job runs npm install, the tests and the build (third-party code) with a read-only token.
 permissions:
-  contents: write   # to move the live-hold tag during a roll back (the tag job has its own)
-  pages: write
-  id-token: write
-  actions: read     # to see whether main's commit already passed its full run
+  contents: read
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
+  # What goes live, and how hard to test it. Its own job (v2.1.116) because a roll back pushes the
+  # live-hold tag, which needs write access; nothing here installs or runs packages.
+  pick:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to move the live-hold tag during a roll back
+      actions: read     # to see whether main's commit already passed its full run
     outputs:
       live: ${{ steps.src.outputs.live }}
+      live_ref: ${{ steps.src.outputs.live_ref }}
+      test_live: ${{ steps.src.outputs.test_live }}
+      quick: ${{ needs.pick.outputs.quick }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,14 +109,25 @@ jobs:
           fi
           echo "test_live=$TEST_LIVE" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF" = "refs/heads/staging" ] && [ "$EVENT" = "push" ]; then echo "quick=1" >> "$GITHUB_OUTPUT"; else echo "quick=0" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    needs: pick
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # persist-credentials: false keeps the token out of .git/config, so no install script or
+      # test can read it.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.src.outputs.live_ref }}
+          ref: ${{ needs.pick.outputs.live_ref }}
           path: live
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           ref: staging
           path: stg
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -122,7 +142,7 @@ jobs:
         working-directory: live
         run: npm ci
       - name: Live lane, smoke tests (full)
-        if: steps.src.outputs.test_live == 'true'
+        if: needs.pick.outputs.test_live == 'true'
         working-directory: live
         run: |
           npx playwright install --with-deps chromium || npx playwright install chromium
@@ -138,12 +158,12 @@ jobs:
           if [ -f scripts/check-release.mjs ]; then node scripts/check-release.mjs; else echo "No release check on this branch yet."; fi
       # Staging push: the QUICK core set gates the deploy (about a minute); the full suite runs
       # in the background job below. Main push or roll back: the full suite gates the deploy.
-      - name: Staging lane, smoke tests (${{ steps.src.outputs.quick == '1' && 'quick' || 'full' }})
+      - name: Staging lane, smoke tests (${{ needs.pick.outputs.quick == '1' && 'quick' || 'full' }})
         working-directory: stg
         run: |
           npm ci
           npx playwright install --with-deps chromium || npx playwright install chromium
-          env -u GITHUB_SHA APP_CHANNEL=staging QUICK=${{ steps.src.outputs.quick }} npm test
+          env -u GITHUB_SHA APP_CHANNEL=staging QUICK=${{ needs.pick.outputs.quick }} npm test
 
       - name: Build live
         working-directory: live
@@ -164,6 +184,12 @@ jobs:
           cp -r stg/dist/. site/staging/
           echo "live:    $(cat site/version.json)"
           echo "staging: $(cat site/staging/version.json)"
+      # The staging build again on its own, for staging.jumblepal.com (staging-site job below).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-site
+          path: stg/dist
+          retention-days: 3
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -202,8 +228,8 @@ jobs:
   # template) and CLOUDFLARE_ACCOUNT_ID. Without them it skips with a note, and
   # the Worker can still be pasted by hand.
   worker:
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.live == 'main'
+    needs: [pick, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
     runs-on: ubuntu-latest
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
@@ -222,9 +248,44 @@ jobs:
           wranglerVersion: "4.171.0"
           command: deploy
 
+  # Staging's own address (v2.1.116, security pass 12/06): the staging build, already tested above,
+  # goes to https://staging.jumblepal.com (a static-assets Worker, staging-site/wrangler.toml) on
+  # every push, next to the old /staging/ copy on Pages. Same Cloudflare secrets as the worker job;
+  # without them it skips with a note. It never touches the report Worker or live.
+  staging-site:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: env.HAS_TOKEN != 'true'
+        run: echo "::notice title=Staging site not deployed::No CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets, so staging.jumblepal.com was not updated."
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: staging-site
+          path: staging-site/site
+      - if: env.HAS_TOKEN == 'true'
+        run: cp staging-site/_headers staging-site/site/_headers && cat staging-site/site/version.json
+      - if: env.HAS_TOKEN == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: staging-site
+          wranglerVersion: "4.171.0"
+          command: deploy
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -239,8 +300,8 @@ jobs:
   # backfills one missed promote. A tag that already exists is left alone, never moved.
   tag:
     name: Tag live version
-    needs: [build, deploy]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.live == 'main'
+    needs: [pick, deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

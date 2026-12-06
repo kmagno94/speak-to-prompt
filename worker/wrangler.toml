@@ -34,3 +34,31 @@ class_name = "IdeaBox"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["IdeaBox"]
+
+# Edge limits (v2.1.116, security pass 12/06): per-minute limits counted at Cloudflare's edge, on top
+# of the Worker's hourly in-memory limits (edgeBusy in report-relay.js). period is 10 or 60 seconds.
+# namespace_id is any number unique to this Cloudflare account. No dashboard step.
+[[ratelimits]]
+name = "RL_REPORT"
+namespace_id = "11601"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "RL_RUN"
+namespace_id = "11602"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "RL_COUNT"
+namespace_id = "11603"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RL_IDEA"
+namespace_id = "11604"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "RL_INBOX"
+namespace_id = "11605"
+simple = { limit = 5, period = 60 }

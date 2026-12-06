@@ -1,0 +1,18 @@
+# Staging's own address (v2.1.116, security pass 12/06): https://staging.jumblepal.com
+# A Cloudflare Worker with static assets only (no script): the deploy copies the staging build
+# into ./site, adds _headers, and runs wrangler deploy here (.github/workflows/deploy.yml,
+# staging-site job). On its own address, staging's dev tools, Run log pass and saved data no
+# longer share a web address (and so a browser storage area) with live jumblepal.com.
+# The deploy token that already deploys the report Worker (api.jumblepal.com) creates the
+# custom domain and its DNS record on the first deploy. No dashboard step.
+name = "jumblepal-staging"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "staging.jumblepal.com", custom_domain = true },
+]
+
+[assets]
+directory = "./site"

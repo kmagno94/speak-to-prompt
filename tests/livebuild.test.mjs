@@ -28,7 +28,9 @@ function build(env) {
 /* Words only dev tools use: their switches, the benches, the Test lab, the Mic log, the grader tools. */
 const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run grader bench', 'Flow bench', 'Bench builder', 'STP Bench Runner',
   'bench.json', 'flowbench.json', 'benchbuild.json', 'Copy for grader check', 'Copy full result', 'Grader on this device', 'Paste draft link',
-  'Mic log', 'Paste for Improve this app', 'Improve this app', 'Set up your core', 'Write with', 'Run log pass', 'stp-run-pass', '#benchback', 'lowgrade', 'writefail'];
+  'Mic log', 'Paste for Improve this app', 'Improve this app', 'Set up your core', 'Write with', 'Run log pass', 'stp-run-pass', '#benchback', 'lowgrade', 'writefail',
+  /* Move my staging data (v2.1.116): staging only, never on live */
+  'Move my staging data', 'JPMOVE1', 'staging.jumblepal.com'];
 
 test('the live build carries no dev tools code', () => {
   const live = build({});
