@@ -17,7 +17,7 @@
   import { ms } from './lib/motion.js';
 
   const mode = $derived(ui.mode === 'auto' ? 'Auto' : ui.mode === 'quick' ? 'Quick' : 'Normal');
-  /* The My context editor can be opened from elsewhere (Save as context, Bring in): it lives in here, so open up. */
+  /* The My context editor can be opened from elsewhere (Save as context): it lives in here, so open up. */
   $effect(() => { if (context.open) ui.optionsOpen = true; });
 
   /* Snap to My context (v2.1.48, idea mwmew9f943qi): when Options opens and the My context

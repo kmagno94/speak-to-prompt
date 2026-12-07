@@ -15,7 +15,7 @@
    Budget: picks should stay under BUDGET tokens. Past 100%, a build with a key runs one
    Flash-Lite squeeze (app.js) and keeps the shorter version here in memory only, for these
    exact picks: the saved pieces never change, and a reload or a new pick drops it. */
-import { merge, freeTitle } from './contextsync.js';
+import { freeTitle } from './overlap.js';
 
 const KEY = 'stp-context';
 const KEEP_KEY = 'stp-context-keep';
@@ -84,7 +84,7 @@ class Context {
 
   /* A piece you just added picks itself for this prompt the moment it gets its first words
      (v2.1.38, idea mw9q183odo7y), so writing one doesn't end with hunting for its chip. Once
-     only: untick it and it stays unticked. Pieces from Bring in are never picked for you. */
+     only: untick it and it stays unticked. */
   fresh = [];
   add() {
     const c = { id: newId(), title: '', text: '' };
@@ -118,15 +118,6 @@ class Context {
     this.list = [...this.list.slice(0, at), gone.piece, ...this.list.slice(at)];
     if (gone.picked && !this.picked.includes(gone.piece.id)) this.picked = [...this.picked, gone.piece.id];
     this.save();
-  }
-  /* Bring in pieces from another device (lib/contextsync.js). Saved only if Save in this browser is on.
-     New titles come in; a title that's already here with different words is NOT changed any more
-     (v2.1.37, #50): it comes back in r.conflicts for the overlap screen to settle. */
-  bringIn(incoming) {
-    const r = merge(this.list, incoming, newId);
-    this.list = r.list;
-    this.save();
-    return r;
   }
   /* Save as context (#50): a finished piece goes in as a normal piece, newest first. */
   addPiece(title, text) {

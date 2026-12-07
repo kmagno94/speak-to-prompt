@@ -2,6 +2,39 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.124",
+      "date": "2026-12-07",
+      "title": "My context: Move to another device replaces Notes sync, and titles fill from your first line",
+      "items": [
+        "The On all your devices card is gone from the My context editor (Copy for Notes, Bring in, Share another way, and the share sheet error).",
+        "In its place, one quiet row: 📲 Move to another device, Bring your pieces to your phone, iPad or computer with a quick scan. It opens the same Move sheet as the link under the box.",
+        "Your pieces go along even if Save in this browser is off, and arrive in the app's own shape. Never your Gemini key or the run log pass.",
+        "Paste into a piece's text box while the title is empty and the title fills from the first line, cleaned of #, **, Title:, quotes and a trailing colon, and cut with … past about 60 characters. The line stays in the text, a typed title is never touched, and From your first line shows until you edit it."
+      ],
+      "checks": [
+        {
+          "say": "Open Options, then My context, then + Add context you can reuse",
+          "see": "No On all your devices card. Under Save in this browser: 📲 Move to another device, with Bring your pieces to your phone, iPad or computer with a quick scan."
+        },
+        {
+          "say": "Tap 📲 Move to another device",
+          "see": "The same Move sheet as 📲 Move to another device under the box"
+        },
+        {
+          "say": "Copy a few lines that start with ## My title:, then paste them into an empty piece's text box",
+          "see": "The title fills with My title, the ## line is still in the text, and From your first line shows under the title"
+        },
+        {
+          "say": "Type one letter in the title",
+          "see": "The hint goes away and your letter stays"
+        },
+        {
+          "say": "On a piece you already titled, paste more text",
+          "see": "The title doesn't change"
+        }
+      ]
+    },
+    {
       "version": "2.1.123",
       "date": "2026-12-07",
       "title": "🍜 Find food: a Quick go chip with Talk it out or Guide me, and Open in Maps",

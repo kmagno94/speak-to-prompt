@@ -7,6 +7,7 @@
   import { collect, summary, newDrop, linkFor, dropFrom, sealDrop, openDrop, newPin, toCode, fromCode, putIn, looksLikeCode, hasStuff, merge, DROP_MS } from './lib/carry.js';
   import { RELAY, relayPost } from './lib/report.svelte.js';
   import { IS_STAGING } from './lib/channel.js';
+  import { context } from './lib/context.svelte.js';
 
   const POLL_MS = 4000;
   let dialog;
@@ -26,7 +27,14 @@
   const canQR = !!RELAY;
   const canShare = typeof navigator !== 'undefined' && !!navigator.share;
 
-  const store = () => collect((k) => localStorage.getItem(k), IS_STAGING);
+  /* Your context pieces come along even when Save in this browser is off (v2.1.124): those live in
+     memory only, so they're added from the page. Same shape as a saved list; accept() rebuilds them on arrival. */
+  const store = () => {
+    const items = collect((k) => localStorage.getItem(k), IS_STAGING);
+    const live = context.list.filter((c) => c.title.trim() || c.text.trim()).map((c) => ({ id: c.id, title: c.title, text: c.text }));
+    if (!items['stp-context'] && live.length) items['stp-context'] = JSON.stringify(live);
+    return items;
+  };
 
   export function open(start = 'pick') {
     reset();
@@ -186,7 +194,10 @@
     const d = dropFrom(location.hash);
     if (location.hash.indexOf('#sendto=') === 0) history.replaceState(null, '', location.pathname + location.search);
     if (d) { open('pick'); drop = d; step = 'confirmSend'; if (!hasStuff(store())) note = nothingNote; }
-    return reset;
+    /* The My context editor's 📲 Move to another device row (v2.1.124) opens this same sheet. */
+    const fromContext = () => open('pick');
+    addEventListener('stp-move-open', fromContext);
+    return () => { removeEventListener('stp-move-open', fromContext); reset(); };
   });
 </script>
 

@@ -5185,102 +5185,6 @@ await check('wake lock: the screen stays awake only while Gemini works, and phon
 
 /* My context: reusable background picked per prompt. In the main app since v2.1.21 (#4, idea
    mvxaikmmygq5): shown without dev tools, saved only after Save in this browser is on. */
-await check('my context sync (v2.1.28): Send to Notes packs every piece into one note, Bring in on another device reads it back, adds or updates by title, and never saves without opt-in', async () => {
-  const p = await page();
-  await p.click('#contextNew');
-  await p.fill('#contextEditor .ctxtitle', 'Corner bakery orders');
-  await p.fill('#contextEditor .ctxtext', 'Sourdough on Mondays, 40 loaves. Owner is Dana. Café ☕ emoji test, accents: jalapeño.');
-  await p.click('#contextNew');
-  await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', 'Weekend soccer team');
-  await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'U10 Rockets, practice Saturday 9am at Elm Park.');
-  await p.evaluate(() => { delete navigator.share; Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
-  await p.click('#contextSend');
-  await p.waitForSelector('#contextSyncMsg');
-  const note = await p.evaluate(() => navigator.clipboard.readText());
-  expect(/^JumblePal · My context · 2 pieces/.test(note) && /## Corner bakery orders/.test(note) && /## Weekend soccer team/.test(note) && /\n~ end of My context ~$/.test(note) && !/STPCTX1/.test(note), 'the note is plain words ending with the end line, no code:\n' + note);
-  expect(/Copied/.test(await p.textContent('#contextSyncMsg')), 'no share sheet: it copies and says so');
-  expect(!/\u2014/.test(note), 'no em dashes in the note');
-  // Another device: an empty My context, the note on the clipboard
-  const q = await page();
-  await q.evaluate((n) => navigator.clipboard.writeText(n), note);
-  expect(await q.isVisible('#contextInQuick'), 'an empty My context offers Bring in from another device');
-  await q.click('#contextInQuick');
-  await q.waitForSelector('#contextSyncMsg:has-text("2 added")');
-  expect(await q.isVisible('#contextRow .ctxchip:has-text("Corner bakery orders")') && await q.isVisible('#contextRow .ctxchip:has-text("Weekend soccer team")'), 'both pieces come in as chips');
-  const texts = await ctxTexts(q);
-  expect(texts.some((t) => /Café ☕/.test(t) && /jalapeño/.test(t)), 'emoji and accents survive the trip: ' + JSON.stringify(texts));
-  expect(/Turn on Save in this browser/.test(await q.textContent('#contextSyncMsg')) && !(await q.evaluate(() => Object.keys(localStorage).some((k) => /stp-context/.test(k)))), 'brought-in pieces are not saved until Save in this browser is on');
-  // Again, with one piece changed on the first device: 1 already here, and the changed one is never overwritten without asking (v2.1.37, #50)
-  await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'U10 Rockets, practice moved to Sunday 10am at Elm Park.');
-  await p.click('#contextSend');
-  await q.evaluate((n) => navigator.clipboard.writeText(n), await p.evaluate(() => navigator.clipboard.readText()));
-  await q.check('#contextKeep');
-  await q.click('#contextIn');
-  await q.waitForSelector('#contextSyncMsg:has-text("1 needs your pick")');
-  await q.waitForSelector('#saveCtx[open] #ctxOverlapLine');
-  expect(/1 already here/.test(await q.textContent('#contextSyncMsg')), 'the unchanged piece is just counted: ' + await q.textContent('#contextSyncMsg'));
-  expect(/Saturday/.test(await q.textContent('#ctxOld')) && /Sunday 10am/.test(await q.textContent('#ctxNew')), 'the overlap screen shows old vs new');
-  expect(!(await q.evaluate(() => /Sunday 10am/.test(localStorage.getItem('stp-context') || ''))), 'nothing is overwritten before you pick');
-  await q.click('#ctxUpdate');
-  await q.waitForSelector('#ctxDoneLine:has-text("1 updated")');
-  expect(/1 already here/.test(await q.textContent('#ctxDoneLine')), 'the summary counts both: ' + await q.textContent('#ctxDoneLine'));
-  await q.click('#ctxDone');
-  await q.waitForFunction(() => !document.getElementById('saveCtx').open);
-  expect((await q.$$eval('#contextRow .ctxchip', (l) => l.length)) === 2, 'same titles update in place, no duplicates');
-  expect((await ctxTexts(q)).some((t) => /Sunday 10am/.test(t)), 'the changed words came across');
-  expect(await q.evaluate(() => /Sunday 10am/.test(localStorage.getItem('stp-context') || '')), 'with Save on, brought-in pieces are kept');
-  // A clipboard without the code: the paste box opens, and junk says what to do
-  await q.evaluate(() => navigator.clipboard.writeText('just some random grocery list'));
-  await q.click('#contextIn');
-  await q.waitForSelector('#contextPaste');
-  await q.fill('#contextPaste', 'eggs, milk, STPCTX1:%%%broken');
-  await q.click('#contextPasteGo');
-  expect(/isn't a My context note/.test(await q.textContent('#contextSyncMsg')) && (await q.$$eval('#contextRow .ctxchip', (l) => l.length)) === 2, 'junk changes nothing and says to copy the whole note');
-  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
-});
-
-await check('my context sync (v2.1.28 Test lab report): Copy for Notes copies the note and offers Open Notes on iPhone, never the share sheet first; Share another way sends text only; no code block at the end, and big pieces still come back', async () => {
-  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Mobile/15E148 Safari/604.1';
-  const p = await page({ ua: IPHONE });
-  await p.addInitScript(() => { window.__shares = []; Object.defineProperty(navigator, 'share', { value: (d) => { window.__shares.push(d); return Promise.reject(Object.assign(new Error('x'), { name: 'AbortError' })); }, configurable: true }); });
-  await p.reload();
-  await p.click('#contextNew');
-  const big = 'Roast notes for the shop, made up. '.repeat(108);   // about 3,800 characters
-  const titles = ['Weekend soccer', 'Fancy Diner roast log', 'Rio Knights inventory'];
-  for (let i = 0; i < titles.length; i++) {
-    if (i) await p.click('#contextNew');
-    await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', titles[i]);
-    await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', i ? big + ' piece ' + i : 'Practice Saturday 9am');
-  }
-  await p.click('#contextSend');
-  await p.waitForSelector('#contextSyncMsg');
-  const note = await p.evaluate(() => navigator.clipboard.readText());
-  expect(await p.evaluate(() => window.__shares.length) === 0, 'Copy for Notes must not open the share sheet');
-  expect(/Copied/.test(await p.textContent('#contextSyncMsg')) && /Open Notes/.test(await p.textContent('#contextSyncMsg')), 'it says copied and what to do in Notes');
-  expect((await p.getAttribute('#contextOpenNotes', 'href')) === 'mobilenotes://', 'iPhone gets an Open Notes button');
-  expect(!/STPCTX1/.test(note) && /~ end of My context ~$/.test(note), 'no code block at the end of the note');
-  expect(note.split('\n').every((l) => l.length <= 4000), 'no giant unbroken line in the note');
-  // Share another way: text only, and a cancel says nothing
-  await p.click('#contextShare');
-  await p.waitForTimeout(100);
-  const shared = await p.evaluate(() => window.__shares[0]);
-  expect(shared && shared.text === note && !('title' in shared), 'the backup share sends the note as text only, no title');
-  expect(!(await p.$('#contextSyncMsg.bad')), 'cancelling the share sheet shows no error');
-  // Another device brings the wrapped note back in, big pieces intact
-  const q = await page();
-  await q.evaluate((n) => navigator.clipboard.writeText(n), note);
-  await q.click('#contextInQuick');
-  await q.waitForSelector('#contextSyncMsg:has-text("3 added")');
-  const texts = await ctxTexts(q);
-  expect(texts.some((t) => t.length > 3700 && /piece 2$/.test(t)), 'a 3,800 character piece comes back whole');
-  // A computer: no Open Notes button, still copies
-  const c = await page();
-  await c.click('#contextNew'); await c.fill('#contextEditor .ctxtitle', 'Book club'); await c.fill('#contextEditor .ctxtext', 'Third Thursday');
-  await c.click('#contextSend'); await c.waitForSelector('#contextSyncMsg');
-  expect(!(await c.$('#contextOpenNotes')) && /Copied/.test(await c.textContent('#contextSyncMsg')), 'computers copy without the iPhone Notes button');
-  expect(!p.errors.length && !q.errors.length && !c.errors.length, 'page errors: ' + p.errors.concat(q.errors, c.errors).join('; '));
-});
-
 await check('my context compact (v2.1.28): recently used pieces go first, only 3 chips show with +N more, a picked piece always shows, and long titles stay on one line', async () => {
   const p = await page();
   await p.click('#contextNew'); await p.check('#contextKeep');
@@ -5600,38 +5504,6 @@ await check('draft net ends with a finished prompt (v2.1.49): a finished prompt 
   expect(!(await keys()).length && !(await p.$('#draftNote')), 'a finished prompt clears the draft and its note');
   expect(await p.evaluate(() => !Object.keys(localStorage).some((k) => /draft/.test(k) && !/lessons/.test(k))), 'never in localStorage');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
-});
-
-await check('my context notes (v2.1.28 Test lab report): the note has no garbage code at the end, an edit made in Notes comes across, lines starting with ## stay inside their piece, jotting below the end line is ignored, and old notes with the code still come in', async () => {
-  const { pack } = await import('../app/lib/contextsync.js');
-  const p = await page();
-  await p.click('#contextNew');
-  await p.fill('#contextEditor .ctxtitle', 'Weekend soccer');
-  await p.fill('#contextEditor .ctxtext', 'Practice Saturday 9am at Elm Park.\n## bring cones\nSnacks rotate weekly.');
-  await p.click('#contextSend'); await p.waitForSelector('#contextSyncMsg');
-  const note = await p.evaluate(() => navigator.clipboard.readText());
-  expect(!/STPCTX1/.test(note) && !/[A-Za-z0-9+/=]{60,}/.test(note), 'no block of code characters in the note:\n' + note);
-  expect(/\n~ end of My context ~$/.test(note) && /\\## bring cones/.test(note), 'ends with a plain end line, and a ## text line is marked so it stays in the piece:\n' + note);
-  // In Notes: the time changes, and a jot goes below the end line
-  const edited = note.replace('Saturday 9am', 'Sunday 10am') + '\n\nremember to ask about jerseys';
-  const q = await page();
-  await q.evaluate((n) => navigator.clipboard.writeText(n), edited);
-  await q.click('#contextInQuick');
-  await q.waitForSelector('#contextSyncMsg:has-text("1 added")');
-  const texts = await ctxTexts(q);
-  expect(texts.length === 1 && /Sunday 10am/.test(texts[0]) && /\n## bring cones\n/.test(texts[0]) && !/jerseys/.test(texts[0]), 'the Notes edit comes across, the ## line is back as written, the jot is ignored: ' + JSON.stringify(texts));
-  await q.click('#contextIn');
-  await q.waitForSelector('#contextSyncMsg:has-text("1 already here")');
-  expect((await q.$$eval('#contextRow .ctxchip', (l) => l.length)) === 1, 'Bring in again: no duplicate');
-  // An old note (from before today) with the STPCTX1 code still comes in
-  const old = 'Speak to Prompt · My context · 1 piece · 11/6\nhow\n\n## Book club\nThird Thursday\n\nSTPCTX1:' + Buffer.from(JSON.stringify([{ title: 'Book club', text: 'Third Thursday' }])).toString('base64');
-  const r = await page();
-  await r.evaluate((n) => navigator.clipboard.writeText(n), old);
-  await r.click('#contextInQuick');
-  await r.waitForSelector('#contextSyncMsg:has-text("1 added")');
-  expect(await r.isVisible('#contextRow .ctxchip:has-text("Book club")'), 'an old note with the code still comes in');
-  expect(typeof pack === 'function' && !/—/.test(note), 'no em dashes');
-  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
 await check('safari mic pauses (v2.1.28 Test lab report): a phrase after a pause gets its space, so the last word never runs into the next one', async () => {
@@ -7465,7 +7337,7 @@ await check('save as context: suggests a name right after your first answer, bef
 });
 
 /* v2.1.38 Fix session: idea mw9q183odo7y, #5 Worked great, #37 leave warning. */
-await check('my context: a piece you just added picks itself once it has words, once only, and brought-in pieces stay unpicked (v2.1.38)', async () => {
+await check('my context: a piece you just added picks itself once it has words, once only (v2.1.38)', async () => {
   const p = await page();
   await p.click('#contextNew');
   await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', 'Pottery class');
@@ -7481,12 +7353,6 @@ await check('my context: a piece you just added picks itself once it has words, 
   await p.click('#contextEdit');
   await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'Thursday nights at Kiln House, wheel throwing, 9 students.');
   expect(await p.getAttribute('#contextRow .ctxchip:has-text("Pottery class")', 'aria-pressed') === 'false', 'unticked stays unticked when you edit it');
-  // Bring in: pieces from a note are never picked for you
-  const note = 'Speak to Prompt · My context · 1 piece · 11/11\nhow\n\n## Run club\nSaturday 7am at the pier\n\n~ end of My context ~';
-  await p.evaluate((n) => navigator.clipboard.writeText(n), note);
-  await p.click('#contextIn');
-  await p.waitForSelector('#contextRow .ctxchip:has-text("Run club")');
-  expect(await p.getAttribute('#contextRow .ctxchip:has-text("Run club")', 'aria-pressed') === 'false', 'a brought-in piece is not picked for you');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -9115,6 +8981,62 @@ await check('food wizard (#103): with a key, Read is told the taps and asked for
   const read2 = p.calls.filter((c) => c.intake).pop().text;
   expect(/already picked dine in, takeout, or delivery, what food, budget, the vibe, where with taps, so never ask about those/.test(read2), 'Read is told what the taps covered');
   expect(await p.textContent('#foodMapsQuery') === 'upscale family friendly burgers restaurants near me', 'taps win over Read: ' + await p.textContent('#foodMapsQuery'));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('my context move doorway (v2.1.124): the Notes card is gone, one 📲 Move to another device row opens the Move sheet, and pieces you never saved still move, never the key', async () => {
+  const a = await page();
+  await a.evaluate(() => localStorage.setItem('stp-gemini-key', 'AIzaNEVERMOVES'));
+  await a.reload();
+  expect(await a.isVisible('#contextInQuick') && /Bring in from another device/.test(await a.textContent('#contextInQuick')), 'an empty My context still offers a way in');
+  await a.click('#contextInQuick'); await a.waitForSelector('#moveDevice[open]');
+  await a.click('#moveClose');
+  await a.click('#contextNew');
+  await a.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', 'Bakery shifts');
+  await a.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'I open the bakery at 5am Tuesday to Saturday.');
+  expect(!(await a.$('#contextSync')) && !(await a.$('#contextSend')) && !(await a.$('#contextShare')) && !/Copy for Notes|iCloud|share sheet/.test(await a.textContent('#contextEditor')), 'no Notes card, no Copy for Notes, no Share another way');
+  const row = await a.textContent('#contextMove');
+  expect(/📲 Move to another device/.test(row) && /Bring your pieces to your phone, iPad or computer with a quick scan\./.test(row), 'the quiet row and its sub-line: ' + row);
+  expect((await a.$eval('#contextMove', (b) => b.getBoundingClientRect().height)) >= 44, 'a full tap');
+  expect(!(await a.evaluate(() => localStorage.getItem('stp-context'))), 'Save in this browser is off, so nothing is saved');
+  await a.click('#contextMove'); await a.waitForSelector('#moveDevice[open]');
+  expect(await a.isVisible('#moveSend') && await a.isVisible('#moveGet'), 'the same Move sheet as the link under the box');
+  await a.click('#moveSend'); await a.click('#moveMakeCode'); await a.waitForSelector('#myCode');
+  const code = await a.inputValue('#myCode'), pin = (await a.textContent('#myPin')).replace(/\D/g, '');
+  const b = await page();
+  await b.click('#moveDeviceBtn'); await b.click('#moveGet');
+  await b.click('#moveCodeIn summary'); await b.fill('#moveCodeText', code); await b.fill('#movePin', pin); await b.click('#moveCodeGo');
+  await b.waitForSelector('#moveBringIn'); await b.click('#moveBringIn');
+  await b.waitForTimeout(2500);
+  const got = JSON.parse(await b.evaluate(() => localStorage.getItem('stp-context')) || '[]');
+  expect(got.length === 1 && got[0].title === 'Bakery shifts' && /5am/.test(got[0].text) && Object.keys(got[0]).sort().join() === 'id,text,title', 'the unsaved piece arrived in the app\'s own shape: ' + JSON.stringify(got));
+  expect(!(await b.evaluate(() => localStorage.getItem('stp-gemini-key'))) && !(await b.evaluate(() => localStorage.getItem('stp-run-pass'))), 'never the key or the run log pass');
+  await b.waitForSelector('#contextRow .ctxchip:has-text("Bakery shifts")');
+  expect(!a.errors.length && !b.errors.length, 'page errors: ' + a.errors.concat(b.errors).join('; '));
+});
+
+await check('my context first line title (v2.1.124): a paste into the text box fills an empty title from its first line, cleaned and cut at 60, keeps the line in the text, shows a hint until you edit, and never overwrites a typed title', async () => {
+  const { titleFrom } = await import('../app/lib/firstline.js');
+  expect(titleFrom('## **Title: Bean N Bean roasting:**\nWe roast Tuesdays') === 'Bean N Bean roasting', 'strips #, **, Title: and the colon');
+  expect(titleFrom('\n\n  "My home network"  \nRouter in the hall') === 'My home network' && titleFrom('“Kiln House class”:') === 'Kiln House class', 'skips blank lines, strips wrapping quotes');
+  const long = titleFrom('This is a really long first line that keeps going and going way past the sixty character cap');
+  expect(long.endsWith('…') && long.length <= 60 && !/ …$/.test(long) && /\bgoing…$|\band…$/.test(long), 'cut at a word break with …: ' + long);
+  expect(titleFrom('#\n**\n') === '', 'nothing left means no title');
+  const p = await page();
+  const paste = async (text) => { await p.evaluate((t) => navigator.clipboard.writeText(t), text); await p.focus('#ctxText'); await p.keyboard.press('ControlOrMeta+V'); await p.waitForTimeout(150); };
+  await p.click('#contextNew');
+  await paste('## **Title: Bean N Bean roasting:**\nWe roast Tuesday and Friday.');
+  expect(await p.inputValue('#ctxTitle') === 'Bean N Bean roasting', 'the title fills from the first line: ' + await p.inputValue('#ctxTitle'));
+  expect((await p.inputValue('#ctxText')).startsWith('## **Title: Bean N Bean roasting:**\nWe roast'), 'the first line stays in the text');
+  expect(await p.textContent('#ctxTitleHint') === 'From your first line', 'the small hint shows');
+  await paste('\nSecond paste, Tuesday line');
+  expect(await p.inputValue('#ctxTitle') === 'Bean N Bean roasting', 'a title that is already there is never overwritten');
+  await p.focus('#ctxTitle'); await p.keyboard.press('End'); await p.keyboard.type('!');
+  expect(!(await p.$('#ctxTitleHint')) && await p.inputValue('#ctxTitle') === 'Bean N Bean roasting!', 'editing the title hides the hint and keeps it editable: ' + await p.inputValue('#ctxTitle') + ' hint ' + !!(await p.$('#ctxTitleHint')));
+  await p.click('#contextEditor button:text-is("+ Add another")');
+  await p.fill('#ctxTitle', 'Mine');
+  await paste('Some other first line\nmore');
+  expect(await p.inputValue('#ctxTitle') === 'Mine' && !(await p.$('#ctxTitleHint')), 'a typed title is never touched');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

@@ -13,10 +13,10 @@
      any number you never said, or a note past the cap, and your own words are used instead.
    - Saving: a normal My context piece (lib/context.svelte.js), so it follows Save on this
      phone like every other piece. An overlap with a piece you already have shows old vs new
-     with Update, Keep both, or Skip. Bring in uses the same screen for its overlaps.
+     with Update, Keep both, or Skip.
    Everything here lives in memory until you tap Save. Closing the sheet drops it. */
 import { context, CAP } from './context.svelte.js';
-import { findOverlap } from './contextsync.js';
+import { findOverlap } from './overlap.js';
 import { CTX_PARTS, interviewPrompt, ironPrompt } from './prompts.js';
 
 export const PARTS = CTX_PARTS;
@@ -87,7 +87,7 @@ class SaveCtx {
   /* The sheet. */
   open = $state(false);
   stage = $state('');         // ask | thinking | ironing | review | overlap | done
-  from = $state('');          // nudge | result | editor | bringin
+  from = $state('');          // nudge | result | editor
   title = $state('');
   /* The name (11/14): suggested for you right after your first answer, before the rest of the
      questions, so you can change it while you go. Once you type in it, it's yours and never
@@ -146,16 +146,6 @@ class SaveCtx {
     else if (from === 'result') this.setStat('manual');
     this.next();
   }
-  /* Bring in found pieces whose title is already here with different words. */
-  review(conflicts, tally) {
-    this.reset();
-    this.from = 'bringin';
-    this.conflicts = conflicts;
-    this.tally = { added: tally.added || 0, same: tally.same || 0, updated: 0, both: 0, skipped: 0 };
-    this.stage = 'overlap';
-    this.open = true;
-  }
-
   /* You typed in the name: it stays yours. */
   editTitle(v) { this.title = String(v || '').slice(0, TITLE_MAX); this.titleMine = true; this.titleSuggested = false; }
   /* Fill or improve the name, only while it isn't yours. ai: a name from the interview call. */
@@ -243,9 +233,7 @@ class SaveCtx {
     const t = { ...this.tally };
     if (how === 'update') t.updated++; else if (how === 'both') t.both++; else t.skipped++;
     this.tally = t;
-    if (this.from !== 'bringin') return how === 'skip' ? this.close() : this.saved(id);
-    if (this.at + 1 < this.conflicts.length) this.at++;
-    else this.stage = 'done';
+    return how === 'skip' ? this.close() : this.saved(id);
   }
   saved(id) {
     this.savedId = id;
