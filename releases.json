@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.120",
+      "date": "2026-12-07",
+      "title": "First time? shows what a free key adds",
+      "items": [
+        "The First time? walkthrough now has a What a free key adds card right after the example: no key and free key side by side (questions, your prompt, the Quality check, the cost).",
+        "Under it: $0 with no card, any Google account, about 1 minute, and the key goes only to Google. One big Get my free key (1 min) button closes the walkthrough and opens the key panel.",
+        "Once a key is in, the card is gone."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com in a private tab, let the walkthrough open by itself, and scroll past the example",
+          "see": "A What a free key adds card compares No key with Free key, row by row, with Get my free key (1 min) under it"
+        },
+        {
+          "say": "Tap Get my free key (1 min)",
+          "see": "The walkthrough closes and the Unlock smarter prompts panel opens, ready for your key"
+        },
+        {
+          "say": "With your key in, open First time? again",
+          "see": "The What a free key adds card is gone"
+        }
+      ]
+    },
+    {
       "version": "2.1.119",
       "date": "2026-12-06",
       "title": "First time? opens by itself, and tucks away once you finish it",

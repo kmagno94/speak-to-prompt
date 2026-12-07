@@ -6687,6 +6687,25 @@ await check('first time opens by itself: only when Start here plays through unto
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('first time sells the key: the walkthrough shows what a free key adds side by side, one tap opens the key panel, and it goes once a key is in (v2.1.120)', async () => {
+  const p = await page({ newbie: true });
+  await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]');
+  await p.locator('#tutKeyWhy').scrollIntoViewIfNeeded();
+  expect(await p.isVisible('#tutKeyWhy'), 'with no key, the walkthrough has a What a free key adds card');
+  const t = await p.textContent('#tutKeyWhy');
+  expect(/What a free key adds/.test(t) && /No key/.test(t) && /Free key/.test(t), 'it compares no key with a free key');
+  expect(/Questions/.test(t) && /Your prompt/.test(t) && /Quality check/.test(t) && /Still free/.test(t), 'row by row: questions, the prompt, the Quality check, and the cost');
+  expect(/\$0, no card/.test(t) && /About 1 minute/.test(t) && /never to this site/.test(t), 'free, quick, and private, so it is an easy yes');
+  const order = await p.evaluate(() => { const k = document.getElementById('tutKeyWhy'), f = document.querySelector('#tutorial .flow'); return !!(f.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  expect(order, 'it comes right after the example, so they have just seen what the full version does');
+  await p.click('#tutKeyGo'); await p.waitForSelector('#tutorial', { state: 'hidden' });
+  expect(await p.evaluate(() => document.getElementById('keyPanel').open), 'Get my free key closes the walkthrough and opens the key panel');
+  await p.fill('#gkey', 'FAKE'); await p.waitForTimeout(200);
+  await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]');
+  expect(!(await p.$('#tutKeyWhy')), 'once a key is in, the card is gone');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('start here: title and description pulse first, then it scrolls to Talk it out and the box, holds the ideas, shows each open until the first action, then never again', async () => {
   const p = await page({ fresh: true, ua: IPHONE });
   await p.waitForTimeout(300);
@@ -8746,7 +8765,7 @@ await check('tap size: the first-time tour and the report panel give every butto
   }).filter((x) => x.h < 44), scope);
   const p = await page({ reduced: true });
   await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]'); await p.waitForTimeout(500);
-  let bad = await short(p, '#tutClose, #tutShowMic, #tutShuffle, #tutKey, #tutorial summary');
+  let bad = await short(p, '#tutClose, #tutShowMic, #tutShuffle, #tutKey, #tutKeyGo, #tutorial summary');
   expect(!bad.length, 'tour: ' + JSON.stringify(bad));
   await p.click('#tutClose'); await p.click('#frontReportBtn'); await p.waitForSelector('#frontReportBox'); await p.waitForTimeout(500);
   bad = await short(p, '#frontReportBox .chips button, #frontReportBox summary');
