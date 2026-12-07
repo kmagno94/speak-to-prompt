@@ -223,13 +223,15 @@ jobs:
       - run: env -u GITHUB_SHA APP_CHANNEL=staging SHARD=${{ matrix.shard }}/3 npm test
 
   # The Cloudflare Worker (worker/report-relay.js), only after the tests pass, and only
-  # from a normal push to main, so staging work never changes the live relay.
+  # from main (a push, or Run workflow on main with live_tag empty or main), so staging work never
+  # changes the live relay. A manual run counts too (v2.1.122): the v2.1.121 merge started no
+  # deploy, and the by-hand run that put it live has to bring the Worker and the tag with it.
   # Needs two repo secrets: CLOUDFLARE_API_TOKEN ("Edit Cloudflare Workers"
   # template) and CLOUDFLARE_ACCOUNT_ID. Without them it skips with a note, and
   # the Worker can still be pasted by hand.
   worker:
     needs: [pick, build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
+    if: github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
     runs-on: ubuntu-latest
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
@@ -293,7 +295,7 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-  # Promote tags itself. After a green live deploy from a normal push to main, tag main with
+  # Promote tags itself. After a green live deploy from main (a push, or a manual run on main), tag main with
   # its package.json version (like v2.1.16), so Roll back always has a tag to pin to. Chat
   # sessions can't push tags or releases, so the deploy does it. It also tags the commit
   # live had before this push (main's first parent) if that version never got its tag, which
@@ -301,7 +303,7 @@ jobs:
   tag:
     name: Tag live version
     needs: [pick, deploy]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
+    if: github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

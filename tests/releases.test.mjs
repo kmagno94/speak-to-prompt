@@ -164,6 +164,20 @@ test('deploy tags main after a green live deploy, never on staging, never moves 
   assert.doesNotMatch(job, /push -f|--force/, 'no force pushes');
 });
 
+/* v2.1.122: the v2.1.121 merge started no deploy. Run workflow on main must then do the whole live
+   deploy, so the Worker and the tag run on a manual run from main too, not only on a push. */
+test('deploy: a manual run on main also deploys the Worker and tags, still never from staging or a pinned live', () => {
+  const yml = readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8');
+  for (const name of ['worker', 'tag']) {
+    const i = yml.indexOf('\n  ' + name + ':\n');
+    const job = yml.slice(i, i + 400);
+    const cond = (job.match(/\n    if: (.*)/) || [])[1] || '';
+    assert.match(cond, /github\.ref == 'refs\/heads\/main'/, name + ' runs from main only');
+    assert.match(cond, /needs\.pick\.outputs\.live == 'main'/, name + ' is skipped while live is pinned');
+    assert.doesNotMatch(cond, /event_name == 'push'/, name + ' is not limited to pushes');
+  }
+});
+
 /* Least privilege (v2.1.116, security pass 12/06): the workflow token is read-only unless a job
    needs more, and the job that installs and runs packages never gets write access or keeps the token. */
 test('deploy: read-only by default, the build job (npm) gets read only, write access only where needed', () => {

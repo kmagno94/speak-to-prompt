@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X PATCH repos/kmagno94/speak-to-prompt -F allow_auto_merge=true*)",
+      "Bash(gh api -X PUT repos/kmagno94/speak-to-prompt/rulesets/28826917 *)",
+      "Bash(gh api -X PUT repos/kmagno94/speak-to-prompt/pulls/*/ccr/auto_merge *)"
+    ]
+  }
+}
