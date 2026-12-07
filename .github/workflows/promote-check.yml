@@ -1,10 +1,10 @@
 # Promote check: runs on the pull request from staging into main, before it's merged.
 # The full suite on exactly what will go live (live build, no STAGING badge), plus the
-# release check. Merge only when it's green. The main push then runs the full suite on
+# release check. The pull request auto-merges once it's green. The main push then runs the full suite on
 # both lanes again before deploying, so live never gets a build that skipped a check.
 #
-# Optional, one time: Settings > Branches > add a rule for main > Require status checks >
-# pick "Full tests (what goes live)", so GitHub won't let the merge happen while it's red.
+# Auto-merge (12/07): Settings > General allows auto-merge, and a rule on main requires
+# "Full tests (what goes live)" (not "up to date"), so a promote merges itself only when green.
 name: Promote check
 
 on:
