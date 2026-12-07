@@ -107,7 +107,7 @@
     sayShare(lead + 'Couldn’t copy by itself here. The message is selected below: copy it by hand.', true);
   }
 
-  /* Send to Kevin (v2.1.109): one tap posts your own unsent open ideas to the private ideas
+  /* Send to JumblePal (v2.1.109): one tap posts your own unsent open ideas to the private ideas
      mailbox on the relay (POST /idea; never GitHub, never public). Sent ideas are marked so the
      next tap only sends new ones. No answer in 8 seconds, or any no, falls back to Copy my ideas,
      so an idea never gets stuck. With no relay set (a build without one) the button isn't there. */

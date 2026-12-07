@@ -5772,7 +5772,7 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
   expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
 });
 
-/* v2.1.109: Send to Kevin. Ideas go privately to the relay's ideas mailbox (POST /idea, never GitHub), and Kevin's 📬 Get sent ideas brings them in. */
+/* v2.1.109: Send to JumblePal. Ideas go privately to the relay's ideas mailbox (POST /idea, never GitHub), and Kevin's 📬 Get sent ideas brings them in. */
 await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent ideas and name to the mailbox, a second tap sends only new ones, a failed send falls back to Copy, and Get sent ideas brings the mailbox into Open by name, then empties it', async () => {
   const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
   // The cousin's phone

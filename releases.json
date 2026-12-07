@@ -8,7 +8,8 @@
       "items": [
         "When the white Start here halo plays all the way through without a tap, the First time? walkthrough opens by itself right after, once per browser. The big First time? button waits behind it.",
         "If someone taps into the box first, they've already started, so nothing pops open: the big button just waits up top. Returning visitors are never popped at.",
-        "Following the walkthrough all the way (practice note, Build, a question, Copy prompt, 🎉 That's it) counts as Got it: the big button tucks itself away into the small First time? link. Closing it early keeps the big button."
+        "Following the walkthrough all the way (practice note, Build, a question, Copy prompt, 🎉 That's it) counts as Got it: the big button tucks itself away into the small First time? link. Closing it early keeps the big button.",
+        "Housekeeping from the security handoff: the last code notes that still said Send to Kevin now say Send to JumblePal (the button itself has said Send to JumblePal since v2.1.111), and the .env note no longer names anyone. No change you can see."
       ],
       "checks": [
         {

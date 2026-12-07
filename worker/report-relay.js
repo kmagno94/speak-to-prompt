@@ -35,7 +35,7 @@
    (built or copied, and a return bucket worked out on the phone). Written to Workers
    Analytics Engine (the COUNTS binding in wrangler.toml). No words, no IP, no ID.
 
-   POST /idea (v2.1.109): 💡 Ideas jar sends from people testing the app (Send to Kevin).
+   POST /idea (v2.1.109): 💡 Ideas jar sends from people testing the app (Send to JumblePal).
    Kept private: they go into the IdeaBox Durable Object (its own SQLite storage, the IDEAS
    binding in wrangler.toml), never GitHub, so nothing lands in the public repo. Only known
    fields, short labels, and the idea text (1,000 characters) are kept; no IP, no device.
@@ -382,7 +382,7 @@ export default {
       return reply(202, { ok: true }, allowed);
     }
 
-    /* POST /idea: Send to Kevin from the 💡 Ideas jar (v2.1.109). Private: into the IdeaBox
+    /* POST /idea: Send to JumblePal from the 💡 Ideas jar (v2.1.109). Private: into the IdeaBox
        mailbox, never GitHub. No pass needed; the hourly limit is by IP, kept in memory only. */
     if (path === '/idea') {
       const data = await readCapped(request, MAX_IDEA_REQUEST);

@@ -146,7 +146,7 @@ test('usage counts: e and b only, no GitHub key or pass needed, one data point w
   assert.equal(codes.filter((c) => c === 429).length, 1, '300 an hour per IP, then 429');
 });
 
-/* Ideas mailbox (v2.1.109): Send to Kevin keeps ideas private in the IdeaBox Durable Object.
+/* Ideas mailbox (v2.1.109): Send to JumblePal keeps ideas private in the IdeaBox Durable Object.
    Node's own SQLite stands in for Durable Object storage (same sql.exec shape). */
 import { DatabaseSync } from 'node:sqlite';
 import { ideaBatch, inbox, IdeaBox, INBOX_MAX, INBOX_KEEP_MS } from '../worker/report-relay.js';
