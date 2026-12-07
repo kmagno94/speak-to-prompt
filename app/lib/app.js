@@ -1,3 +1,5 @@
+import { food } from './food.svelte.js';
+import { withFoodRead } from './food.js';
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
@@ -360,7 +362,8 @@ export function startApp() {
     /* #29 (v2.1.42): the sliders sit in Options under the box now, so they shape any build. Each one
        off the middle goes in as one plain line with your words (the same line a starting point
        carries). In the middle they add nothing, so the words are sent as typed. */
-    var sent = starter.withTune(raw);
+    var sent = food.withFood(starter.withTune(raw));   /* #103: food mode asks for picks */
+    food.newBuild();
     if (ui.round && ui.round.stage === "edit" && rounds.length && key) { roundNext(sent); return; }   /* Rework: the next round */
     if (ui.round || rounds.length || reworkDraft) clearRounds();
     rememberUsed(raw);
@@ -442,7 +445,7 @@ export function startApp() {
   function retryBuild() {
     notify("result");
     var r = session && session.retryWrite;
-    if (r && !busy && ui.hasKey && starter.withTune(thoughts.value.trim()) === session.raw && currentMode() === r.mode) {
+    if (r && !busy && ui.hasKey && food.withFood(starter.withTune(thoughts.value.trim())) === session.raw && currentMode() === r.mode) {
       window.dispatchEvent(new Event("stp-build-start"));   /* same as a Build tap: calls off the full-version countdown */
       ui.switched = false;
       delete session.writeError;
@@ -653,6 +656,7 @@ export function startApp() {
     if (usedPrints.length > 5) usedPrints = usedPrints.slice(-5);
   }
   function startOver() {
+    food.clear();   /* #103: New prompt ends food mode */
     memory.suggestions = [];
     pastedPrint = ""; pendingPaste = null;
     xray.clear(); myNote.clear();
@@ -2516,6 +2520,7 @@ export function startApp() {
       memUse: Array.isArray(data.use_memory) ? data.use_memory : [],
       memRemember: (Array.isArray(data.remember) ? data.remember : []).map(function (x) { return String(x || "").trim(); }).filter(Boolean).slice(0, 2),
       /* Save as context (#50): background worth keeping, spotted by this same call. */
+      maps: String(data.maps || "").slice(0, 120),   /* #103: food mode only */
       candidate: (function (c) { return c && typeof c === "object" && String(c.title || "").trim() ? { title: String(c.title), why: String(c.why || "") } : null; })(data.context_candidate),
       questions: qs.slice(0, 5).map(function (q) {
         return {
@@ -2661,6 +2666,7 @@ export function startApp() {
     snapTo(document.getElementById("buildTrack"));
     var base = core.dev ? withStackHint(ANALYZE, STACK) : ANALYZE;
     if (memory.active) base = withMemory(base, memory.numbered());   /* memory */
+    if (food.active) base = withFoodRead(base, food.covered());   /* #103: don't re-ask the taps; one more field, a Maps search */
     base = withCandidate(base);   /* #50: the same Read call also spots background worth saving, no extra call */
     memory.suggestions = [];
     var intakeText = "";
@@ -2693,6 +2699,7 @@ export function startApp() {
       session.complexity = intake.complexity;
       session.category = intake.category;
       session.need = intake.need;
+      if (intake.maps) food.setRead(intake.maps);   /* #103: the Open in Maps search for a talked-out food note */
       savectx.setCandidate(intake.candidate);   /* #50: the nudge shows under the tracker while it writes, or under the result */
       session.readSecs = (Date.now() - session.t0) / 1000;   /* the Write clock picks up from here */
       setBusy(false);

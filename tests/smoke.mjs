@@ -9013,6 +9013,111 @@ await check('group chat card: a pasted thread brings its card into view, typing 
   expect(!p.errors.length && !b.errors.length && !t.errors.length, 'page errors');
 });
 
+await check('food wizard (#103): the 🍜 Find food chip opens two equal buttons, Guide me taps go into the box and build, and the result has an Open in Maps link from the taps with no extra AI call', async () => {
+  const f = await import('../app/lib/food.js');
+  expect(f.tapQuery({ how: 'Takeout', craving: 'Mexican', budget: '$', where: 'near' }) === 'cheap mexican takeout near me', 'taps make the Maps search');
+  expect(f.tapQuery({ how: 'Dine in', craving: '🤷 Surprise me', budget: '$$', vibe: 'Date night', where: 'Austin' }) === 'romantic restaurants in Austin', 'surprise me, a vibe and a town');
+  expect(f.mapsUrl('cheap tacos in Austin') === 'https://www.google.com/maps/search/?api=1&query=cheap%20tacos%20in%20Austin' && f.mapsUrl('') .endsWith('restaurants%20near%20me'), 'always Google Maps');
+  const p = await page({ calm: true });
+  expect(await p.isVisible('#quickGo') && await p.textContent('#foodBtn') === '🍜 Find food', 'the Quick go row sits under the box');
+  const boxBottom = await p.$eval('#thoughts', (b) => b.getBoundingClientRect().bottom), rowTop = await p.$eval('#quickGo', (b) => b.getBoundingClientRect().top);
+  expect(rowTop >= boxBottom - 1 && rowTop - boxBottom < 120, 'right under the words box: ' + boxBottom + ' to ' + rowTop);
+  await p.click('#foodBtn'); await p.waitForSelector('#foodCard');
+  const [a, b] = await p.$$eval('#foodCard .two button', (l) => l.map((x) => { const r = x.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), t: Math.round(r.top), text: x.textContent }; }));
+  expect(a.text.includes('Talk it out') && b.text.includes('Guide me') && a.w === b.w && a.h === b.h && a.t === b.t && a.h >= 44, 'two equal buttons side by side: ' + JSON.stringify([a, b]));
+  await p.fill('#thoughts', 'my sister is visiting');
+  await p.click('#foodGuide');
+  for (const c of ['Takeout', 'Mexican', '$']) { await p.click(`#foodCard [data-food="${c}"]`); }
+  await p.click('#foodSkip');
+  await p.waitForSelector('#foodNear');
+  await p.click('#foodNear');
+  await done(p);
+  await p.waitForSelector('#foodMaps', { timeout: 5000 });
+  const sent = await p.inputValue('#thoughts');
+  expect(/^I need help with finding somewhere to eat\./.test(sent) && /How: Takeout\./.test(sent) && /Craving: Mexican\./.test(sent) && /Budget: \$ \(cheap\)\./.test(sent) && !/Vibe:/.test(sent) && /Where: Near me\./.test(sent) && /In my own words: my sister is visiting/.test(sent) && /What I want back: 3 picks/.test(sent), 'the taps went in through the starter: ' + sent);
+  expect(await p.textContent('#foodMapsQuery') === 'cheap mexican takeout near me', 'the search comes from the taps');
+  expect(await p.getAttribute('#foodMapsGo', 'href') === 'https://www.google.com/maps/search/?api=1&query=cheap%20mexican%20takeout%20near%20me' && await p.getAttribute('#foodMapsGo', 'target') === '_blank', 'Open in Maps goes to Google Maps');
+  expect(p.calls.length === 0, 'no key, no Gemini call');
+  await p.waitForSelector('#foodMode', { state: 'visible', timeout: 3000 });
+  expect(!(await p.$('#foodCard')), 'the card closed at once (AGT-239) and food mode shows');
+  await menuTap(p, '#reset'); await p.waitForSelector('#foodMaps', { state: 'detached', timeout: 5000 });
+  expect(!(await p.$('#foodMode')), 'New prompt ends food mode');
+  await p.fill('#thoughts', 'help me plan a surprise party for my dad'); await p.click('#build'); await done(p); await p.waitForTimeout(400);
+  expect(!(await p.$('#foodMaps')), 'a normal prompt has no Maps card');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('food wizard (#103): Somewhere else takes a town, Back steps back, no location is asked, and #start=eat opens the card while #start=food still opens Food and cooking', async () => {
+  const p = await page();
+  let asked = false;
+  await p.exposeFunction('__geoAsked', () => { asked = true; });
+  await p.evaluate(() => { if (navigator.geolocation) { navigator.geolocation.getCurrentPosition = () => window.__geoAsked(); navigator.geolocation.watchPosition = () => window.__geoAsked(); } });
+  await p.click('#foodBtn'); await p.click('#foodGuide');
+  await p.click('#foodCard [data-food="Dine in"]'); await p.click('#foodBack');
+  expect(await p.isVisible('#foodCard [data-food="Delivery"]'), 'Back shows the first question again');
+  await p.click('#foodCard [data-food="Delivery"]'); await p.click('#foodCard [data-food="Pizza"]'); await p.click('#foodCard [data-food="$$"]'); await p.click('#foodCard [data-food="Late night"]');
+  await p.click('#foodElse'); await p.waitForSelector('#foodTown');
+  await p.click('#foodTownGo');
+  expect(await p.isVisible('#foodTown'), 'an empty town box waits');
+  await p.fill('#foodTown', 'Denver'); await p.press('#foodTown', 'Enter');
+  await done(p); await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'open late pizza delivery in Denver', 'the town goes in the search: ' + await p.textContent('#foodMapsQuery'));
+  expect(/Where: In Denver\./.test(await p.inputValue('#thoughts')) && /Vibe: Late night\./.test(await p.inputValue('#thoughts')), 'the town and vibe are in the box');
+  expect(!asked, 'never asks for location');
+  const small = await p.$$eval('#quickGo button, #foodMaps a', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '44px taps, no sideways scroll');
+  const q = await page();
+  await q.goto(BASE + '#start=eat'); await q.waitForSelector('#foodCard', { timeout: 5000 });
+  expect(!(await q.isVisible('#starter')), 'the food link opens the food card, not the starter');
+  await q.goto(BASE + '#start=food'); await q.reload(); await q.waitForSelector('#starter', { timeout: 5000 });
+  expect(/Food and cooking/.test(await q.textContent('#starter')) && !(await q.$('#foodCard')), '#start=food is still Food and cooking');
+  await q.click('#starterClose'); await q.click('#starterBtn');
+  expect(!/Find food/.test(await q.textContent('#starter')), 'Find food is not in the Not sure where to start? grid');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('food wizard (#103): Talk it out turns on food mode and the mic; no key spots food words on the phone, with restaurants near me when it finds none', async () => {
+  const f = await import('../app/lib/food.js');
+  expect(f.spotFood('i want some spicy ramen for takeout tonight') === 'spicy ramen takeout near me', 'spots food, spice and takeout');
+  expect(f.spotFood('cheap tacos in Austin please') === 'cheap tacos in Austin', 'spots a town');
+  expect(f.spotFood('im in the mood for something') === 'restaurants near me', 'nothing found: restaurants near me');
+  const p = await page();
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await p.click('#foodBtn'); await p.click('#foodTalk');
+  await p.waitForSelector('#foodMode');
+  expect(await p.getAttribute('#micBtn', 'aria-pressed') === 'true' && await p.isVisible('#foodHeard'), 'the mic comes on with a food mode note');
+  await p.click('#micBtn');
+  await p.fill('#thoughts', 'craving pho, cheap, takeout'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'cheap pho takeout near me', 'the on-phone word list: ' + await p.textContent('#foodMapsQuery'));
+  await menuTap(p, '#reset');
+  await p.click('#foodBtn'); await p.click('#foodTalk'); await p.click('#micBtn');
+  await p.fill('#thoughts', 'somewhere good to eat'); await p.click('#build'); await done(p); await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'restaurants near me', 'falls back to restaurants near me');
+  expect(/What I want back: 3 picks/.test(await p.inputValue('#output')), 'a talked-out note asks for 3 picks');
+  expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
+});
+
+await check('food wizard (#103): with a key, Read is told the taps and asked for one more field, a Maps search, used for a talked-out note', async () => {
+  const p = await page({ intake: { ...noQ, maps: 'spicy ramen takeout near me' }, write: 'Find me 3 ramen spots.' });
+  await withKey(p);
+  await p.click('#foodBtn'); await p.click('#foodTalk');
+  await p.fill('#thoughts', 'i really want something hot and soupy with a kick, to go'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#foodMaps');
+  const read = p.calls.find((c) => c.intake).text;
+  expect(/looking for food/.test(read) && /"maps"/.test(read) && !/already picked/.test(read), 'Read gets food mode and the maps field');
+  expect(p.calls.filter((c) => c.intake).length === 1, 'one Read call, no extra');
+  expect(await p.textContent('#foodMapsQuery') === 'spicy ramen takeout near me', 'Read\'s Maps search is used');
+  await menuTap(p, '#reset');
+  await p.click('#foodBtn'); await p.click('#foodGuide');
+  for (const c of ['Dine in', 'Burgers', '$$$', 'Family']) await p.click(`#foodCard [data-food="${c}"]`);
+  await p.click('#foodNear'); await done(p); await p.waitForSelector('#foodMaps');
+  const read2 = p.calls.filter((c) => c.intake).pop().text;
+  expect(/already picked dine in, takeout, or delivery, what food, budget, the vibe, where with taps, so never ask about those/.test(read2), 'Read is told what the taps covered');
+  expect(await p.textContent('#foodMapsQuery') === 'upscale family friendly burgers restaurants near me', 'taps win over Read: ' + await p.textContent('#foodMapsQuery'));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await browser.close();
 server.kill();
 for (const r of results) console.log(r.join('  '));

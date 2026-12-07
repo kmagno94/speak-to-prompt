@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.123",
+      "date": "2026-12-07",
+      "title": "🍜 Find food: a Quick go chip with Talk it out or Guide me, and Open in Maps",
+      "items": [
+        "A slim Quick go row right under the words box holds one chip, 🍜 Find food. Its card opens with two equal buttons: 🎤 Talk it out and 👆 Guide me.",
+        "Guide me asks a few taps: Dine in, Takeout or Delivery, what you're craving (Pizza, Asian, Mexican, Burgers, Healthy, 🤷 Surprise me), the budget ($, $$, $$$), an optional vibe, and Where (📍 Near me, or Somewhere else with a town box). The last tap puts the answers in the box and builds the normal way, and with a key the questions step is told what the taps already covered so it doesn't ask again.",
+        "Talk it out turns on food mode and the mic, so you say it your way and tap Build my prompt.",
+        "A prompt built in food mode shows 🗺️ Open in Maps under it: a Google Maps search from your taps (like cheap mexican takeout near me). With a key and Talk it out, the same Read call writes the search; with no key the phone spots food and place words, or uses restaurants near me.",
+        "JumblePal never asks for your location: Near me goes into the search and Google works out where you are. No extra AI call, nothing saved. New prompt, or ✕ on the Food mode pill, ends food mode. #start=eat opens the card."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com and look right under the words box",
+          "see": "A Quick go row with one 🍜 Find food chip"
+        },
+        {
+          "say": "Tap 🍜 Find food",
+          "see": "A Find food card with two equal buttons side by side: 🎤 Talk it out and 👆 Guide me"
+        },
+        {
+          "say": "Tap Guide me, then Takeout, Mexican, $, Skip, and 📍 Near me",
+          "see": "The card closes, the box fills with your picks, and it builds right away. Under the prompt: 🗺️ Find it on the map, searching for cheap mexican takeout near me"
+        },
+        {
+          "say": "Tap 🗺️ Open in Maps",
+          "see": "Google Maps opens a search for cheap mexican takeout near me, and JumblePal never asked for your location"
+        },
+        {
+          "say": "Tap New prompt, then 🍜 Find food, Talk it out, and say you want spicy ramen to go",
+          "see": "The mic comes on and a Food mode pill shows. After Build, Open in Maps searches for something like spicy ramen takeout near me"
+        }
+      ]
+    },
+    {
       "version": "2.1.122",
       "date": "2026-12-07",
       "title": "Promotes merge themselves when green, and a by-hand deploy brings the Worker too",

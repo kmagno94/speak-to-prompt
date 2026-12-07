@@ -164,7 +164,7 @@
       {:else if !starter.cat}
         <div class="cats" role="group" aria-label="What do you want help with?" in:fly={{ y: 6, duration: ms(180) }}>
           <button type="button" class="general" id="starterIdeas" onclick={() => starter.openIdeas()}><span aria-hidden="true">💭</span>Give me some ideas</button>
-          {#each CATEGORIES.filter((c) => !c.dev || core.dev) as c (c.id)}
+          {#each CATEGORIES.filter((c) => (!c.dev || core.dev) && !c.door) as c (c.id)}
             <button type="button" class:general={c.id === 'general'} class:dev={c.dev} onclick={() => starter.pick(c)}><span aria-hidden="true">{c.emoji}</span>{c.label}</button>
           {/each}
         </div>

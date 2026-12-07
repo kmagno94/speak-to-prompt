@@ -8,8 +8,11 @@ import { CATEGORIES } from './starters.js';
 export function startCategory(hash) {
   const m = /^#start=([a-z]+)$/i.exec(String(hash || ''));
   if (!m) return null;
-  return CATEGORIES.find((c) => c.id === m[1].toLowerCase() && !c.dev) || null;
+  return CATEGORIES.find((c) => c.id === m[1].toLowerCase() && !c.dev && !c.door) || null;
 }
+
+/* #start=eat opens the Find food card (FoodCard.svelte), not the starter. */
+export const isFoodLink = (hash) => /^#start=eat$/i.test(String(hash || ''));
 
 export function startLink(cat) {
   if (!cat || cat.dev || typeof location === 'undefined') return '';

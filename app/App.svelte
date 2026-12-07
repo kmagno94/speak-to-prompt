@@ -46,6 +46,8 @@
   import FixChips from './FixChips.svelte';
   import WalkThrough from './WalkThrough.svelte';
   import GoesTo from './GoesTo.svelte';
+  import FoodCard from './FoodCard.svelte';
+  import FoodMaps from './FoodMaps.svelte';
   import HoldCard from './HoldCard.svelte';
   import InAppCard from './InAppCard.svelte';
   import ProMoment from './ProMoment.svelte';
@@ -187,6 +189,8 @@
       <button type="button" class="ideas-show sxh" id="ideasShow" hidden>💡 Show ideas</button>
       <div class="sx"><StartHere /></div>
     </div>
+    <!-- 🍜 Find food (#103): a slim Quick go row right under the box. -->
+    <div class="sx"><FoodCard /></div>
     <DraftNote />
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><GhostCoach /></div>
@@ -275,6 +279,8 @@
     <div class="sx"><WalkThrough /></div>
     <!-- Where's it going? (AGT-89): only when your words name a text, email, checklist, or spreadsheet. -->
     <div class="sx"><GoesTo /></div>
+    <!-- Open in Maps (#103): only for a prompt built in food mode. -->
+    <div class="sx"><FoodMaps /></div>
     <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
     <div class="finish sxh">
