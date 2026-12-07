@@ -2,6 +2,31 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.121",
+      "date": "2026-12-07",
+      "title": "Reset link for first-visit checks, and the guide finishes by itself",
+      "items": [
+        "Staging only: #fresh replays a first visit on the page you already have open (Start here, then First time? opening by itself) and keeps your key, saved or only typed in. No new private tab, no pasting the key again.",
+        "#freshnokey does the same but leaves your key out for that one load, so the no-key parts like What a free key adds show. A saved key stays saved and is back on the next reload.",
+        "In the Test lab, every check that starts in a private tab now shows a 🔗 Open #fresh button too.",
+        "The first-run guide no longer waits on Copy prompt: a couple of seconds after the prompt shows, it moves on to 🎉 That's it, with Copy prompt still glowing for when they want it."
+      ],
+      "checks": [
+        {
+          "say": "With your key in, tap #fresh",
+          "see": "The page reloads as a first visit: the white halo plays, then First time? opens by itself, and your key is still in"
+        },
+        {
+          "say": "Close it and tap #freshnokey, then scroll the First time? window past the example",
+          "see": "What a free key adds shows, comparing No key with Free key, with Get my free key (1 min) under it. Reload: your key is back"
+        },
+        {
+          "say": "Tap #fresh, tap the big First time?, then Copy this note and try it, and follow the guide to Tap Copy prompt without copying",
+          "see": "After a couple of seconds the guide says 🎉 That's it, Copy prompt keeps its glow, and First time? is back as the small link under the box"
+        }
+      ]
+    },
+    {
       "version": "2.1.120",
       "date": "2026-12-07",
       "title": "First time? shows what a free key adds, and counts as done at Copy prompt",

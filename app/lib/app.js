@@ -21,6 +21,7 @@ import { myNote } from './note.svelte.js';   /* Your note, on screen under the p
 import { starter } from './starter.svelte.js';
 import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
+import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
 
 export function startApp() {
@@ -1176,12 +1177,19 @@ export function startApp() {
     return p.intake;
   }
 
-  var saved = storeGet();
+  /* #fresh / #freshnokey (lib/fresh.js, staging and test builds): skip the saved key for this one
+     load, or bring back a key that was typed in before the reset. */
+  var fresh = takeFreshKey();
+  var saved = fresh.noKey ? "" : storeGet();
   if (saved) {
     gkey.value = saved;
     remember.checked = true;
     gemini.key = saved;
     setKeyStatus("Key saved in this browser. Tap Check key to test it.");
+  } else if (fresh.carried) {
+    gkey.value = fresh.carried;
+    gemini.key = fresh.carried;
+    setKeyStatus("Your key came along through the reset, for this tab only.");
   }
 
   gkey.addEventListener("input", function () { setKeyStatus(""); gemini.model = ""; gemini.plan = null; });

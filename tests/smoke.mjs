@@ -6707,6 +6707,64 @@ await check('first time sells the key: the walkthrough shows what a free key add
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('reset link: #fresh replays a first visit on the open page and keeps the key (saved or only typed); #freshnokey leaves the key out for one load so the key card shows (v2.1.121)', async () => {
+  const p = await page({ fresh: true });   /* no test flags put back on each reload: this page's storage is its own */
+  const stg = process.env.APP_CHANNEL === 'staging' ? 'stg:' : '';
+  /* A saved key survives #fresh, and the first visit plays again: Start here, then First time? opens by itself. */
+  await p.evaluate((k) => { ['stp-started', 'stp-firsttime-auto', 'stp-firsttime-got', 'stp-ideas-on'].forEach((n) => localStorage.setItem(k + n, '1')); localStorage.setItem(k + 'stp-runs', '3'); localStorage.setItem(k + 'stp-gemini-key', 'SAVEDKEY'); }, stg);
+  await p.reload(); await p.waitForTimeout(400);
+  expect(!(await p.$('.sh-halo')) && await p.isVisible('#firstTime'), 'a returning visitor: no Start here, the small First time? link');
+  await p.evaluate(() => { location.hash = '#fresh'; });
+  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  expect(true, 'the tapped link reloads into a first visit: Start here plays');
+  expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'the saved key is still in');
+  expect(!/#fresh/.test(await p.evaluate(() => location.href)), 'the link takes itself out of the address');
+  await p.waitForSelector('#tutorial[open]', { timeout: 15000 });
+  expect(!(await p.$('#tutKeyWhy')), 'First time? opens by itself; with the key in, no key card');
+  expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-ideas-on'), stg) === '1', 'settings like the Ideas tab are left alone');
+  await p.click('#tutClose');
+  /* #freshnokey: the key sits out this one load, so the no-key card shows; a reload brings it back. */
+  await p.evaluate(() => { location.hash = '#freshnokey'; });
+  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  expect(await p.inputValue('#gkey') === '', 'no key on this load');
+  await p.waitForSelector('#tutorial[open]', { timeout: 15000 });
+  expect(await p.isVisible('#tutKeyWhy'), 'so What a free key adds shows');
+  expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-gemini-key'), stg) === 'SAVEDKEY', 'the saved key stays saved');
+  await p.reload(); await p.waitForTimeout(400);
+  expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'and is back on the next reload');
+  /* A key that was only typed in (private tab, not remembered) rides through the reset. */
+  await p.evaluate((k) => localStorage.removeItem(k + 'stp-gemini-key'), stg);
+  await p.reload(); await p.waitForTimeout(400);
+  await p.fill('#gkey', 'TYPEDKEY');
+  await p.evaluate(() => { location.hash = '#fresh'; });
+  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  expect(await p.inputValue('#gkey') === 'TYPEDKEY', 'a typed key comes along through the reset');
+  expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-gemini-key') === null && sessionStorage.getItem(k + 'stp-key-carry') === null, stg), 'without being saved, and the carry is gone once read');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('guide finishes by itself: a couple of seconds on Tap Copy prompt, then 🎉 That\'s it with no copy, Copy prompt still glowing (v2.1.121)', async () => {
+  const p = await page({ firstBig: true });
+  await withKey(p);
+  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
+  await p.click('#tutTry'); await p.waitForSelector('#guide');
+  await p.click('#bannerPaste');
+  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  await p.click('#build');
+  await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  const t0 = Date.now();
+  await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent), null, { timeout: 6000 });
+  const waited = Date.now() - t0;
+  expect(waited > 1500 && waited < 5000, 'it waits a couple of seconds on Copy prompt first (' + waited + 'ms)');
+  expect(/Tap Copy prompt whenever/.test(await p.textContent('#guideText')), 'the done card still says how to copy it');
+  expect(await p.evaluate(() => document.getElementById('copy').classList.contains('guide-target')), 'Copy prompt keeps its glow');
+  expect(await p.isVisible('#guideSkip') && /Done/.test(await p.textContent('#guideSkip')), 'the button says Done');
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime'), 'and First time? is back as the small link');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('start here: title and description pulse first, then it scrolls to Talk it out and the box, holds the ideas, shows each open until the first action, then never again', async () => {
   const p = await page({ fresh: true, ua: IPHONE });
   await p.waitForTimeout(300);

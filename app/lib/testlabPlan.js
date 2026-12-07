@@ -20,7 +20,14 @@ export const asksForNote = (say) => /\bpaste (a|this|the|any)\b|\bmessy note\b|\
    #flashbusy-slowtest") gets that link as a button to tap, so you never type it into the
    address bar (Test lab report 11/11, v2.1.39). Each #word in the check's Do line, once, in
    order. #testlab is where you already are, and a bare number like #5 is a backlog item. */
-export const stepLinks = (say) => [...new Set(String(say || '').match(/#[a-z][a-z0-9]*(?:-[a-z0-9]+)*/gi) || [])].filter((h) => h.toLowerCase() !== '#testlab');
+/* A check that starts in a private tab also gets #fresh (v2.1.121): it replays a first visit on this
+   page, key kept, so there's no new private tab and no pasting the key again (lib/fresh.js). */
+export const stepLinks = (say) => {
+  const s = String(say || '');
+  const tags = [...new Set(s.match(/#[a-z][a-z0-9]*(?:-[a-z0-9]+)*/gi) || [])].filter((h) => h.toLowerCase() !== '#testlab');
+  if (/private (tab|window)/i.test(s) && !tags.some((h) => /^#fresh/i.test(h))) tags.push('#fresh');
+  return tags;
+};
 
 export const stepKey = (version, i) => `${version}#${i}`;
 

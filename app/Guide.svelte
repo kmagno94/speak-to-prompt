@@ -16,8 +16,13 @@
   const el = (id) => document.getElementById(id);
   function visible(el) { return !!el && !el.hidden && el.offsetParent !== null; }
 
+  /* v2.1.121 (Kevin 12/7: "wait a couple seconds and then go to the last card ... so it doesn't hang"):
+     the finished prompt is the end of the walk. A couple of seconds on Tap Copy prompt, then 🎉 That's it,
+     copied or not. */
+  const FINISH_MS = 2500;
+  let copyAt = 0;
   function read() {
-    if (copiedPrompt) return 'done';
+    if (copiedPrompt || (copyAt && Date.now() - copyAt >= (window.__guideFinishMs ?? FINISH_MS))) return 'done';
     const result = el('result'), qa = el('qa'), build = el('build'), box = el('thoughts');
     if (visible(result) && el('madeBy') && el('madeBy').textContent.trim()) return 'copy';
     if (visible(qa) && document.querySelector('#qaList .chips button')) return 'answer';
@@ -27,6 +32,7 @@
   }
   function targetFor(s) {
     if (s === 'paste') return visible(el('bannerPaste')) ? el('bannerPaste') : el('thoughts');
+    if (s === 'done') return copiedPrompt ? null : el('copy');   /* not copied yet: Copy prompt keeps its glow */
     return { build: el('build'), answer: el('qa'), copy: el('copy') }[s] || null;
   }
   function mark(s) {
@@ -40,7 +46,7 @@
 
   $effect(() => {
     if (!guide.active) return;
-    copiedPrompt = false; stage = 'paste';
+    copiedPrompt = false; copyAt = 0; stage = 'paste';
     const onClick = (e) => { if (e.target.closest && e.target.closest('#copy, #copyAll')) copiedPrompt = true; };
     document.addEventListener('click', onClick, true);
     let doneTimer = 0;
@@ -48,6 +54,7 @@
       const s = read();
       if (s === stage) return;
       stage = s;
+      if (s === 'copy' && !copyAt) copyAt = Date.now();
       mark(s);
       /* Reaching the finished prompt counts as all the way through, copied or not (Kevin 12/7: "they may not
          want to copy it"): First time? tucks itself back into its small link (v2.1.119, at Copy since v2.1.120). */
@@ -68,7 +75,7 @@
     wait: 'Reading your note and figuring out what\'s missing...',
     answer: 'Answer with a tap. Pick whatever fits, it\'s just practice. Then keep going.',
     copy: 'Here\'s your prompt! Tap Copy prompt, then open ChatGPT, Claude, or Gemini and paste it.',
-    done: '🎉 That\'s it. Next time, use your own messy thoughts.'
+    done: copiedPrompt ? '🎉 That\'s it. Next time, use your own messy thoughts.' : '🎉 That\'s it, you made your first prompt! Tap Copy prompt whenever you want to paste it into an AI. Next time, use your own messy thoughts.'
   }[stage]);
 </script>
 
