@@ -6709,7 +6709,8 @@ await check('first time sells the key: the walkthrough shows what a free key add
 
 await check('reset link: #fresh replays a first visit on the open page and keeps the key (saved or only typed); #freshnokey leaves the key out for one load so the key card shows (v2.1.121)', async () => {
   const p = await page({ fresh: true });   /* no test flags put back on each reload: this page's storage is its own */
-  const stg = process.env.APP_CHANNEL === 'staging' ? 'stg:' : '';
+  /* Once the page is up, staging's storage adds its own stg: prefix (channel.js), so these use plain names. */
+  const stg = '';
   /* A saved key survives #fresh, and the first visit plays again: Start here, then First time? opens by itself. */
   await p.evaluate((k) => { ['stp-started', 'stp-firsttime-auto', 'stp-firsttime-got', 'stp-ideas-on'].forEach((n) => localStorage.setItem(k + n, '1')); localStorage.setItem(k + 'stp-runs', '3'); localStorage.setItem(k + 'stp-gemini-key', 'SAVEDKEY'); }, stg);
   await p.reload(); await p.waitForTimeout(400);
