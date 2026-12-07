@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.122",
+      "date": "2026-12-07",
+      "title": "Promotes merge themselves when green, and a by-hand deploy brings the Worker too",
+      "items": [
+        "The promote pull request now merges itself once its Promote check is green, and never while it's red. Saying Pre-flight passed, promote is the go-ahead.",
+        "If a merge into main ever starts no deploy (v2.1.121's didn't), Run workflow on main with live_tag empty now does the whole live deploy: the app, the report Worker, and the version tag.",
+        "Nothing changes in the app itself."
+      ],
+      "checks": [
+        {
+          "say": "Open the live site and check the version pill",
+          "see": "It shows v2.1.122"
+        },
+        {
+          "say": "On live, open 📲 Move to another device and make a move code",
+          "see": "A code shows, with no Couldn't reach the relay message"
+        }
+      ]
+    },
+    {
       "version": "2.1.121",
       "date": "2026-12-07",
       "title": "Reset link for first-visit checks, and the guide finishes by itself",

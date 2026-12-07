@@ -3,7 +3,7 @@
 # release check. The pull request auto-merges once it's green. The main push then runs the full suite on
 # both lanes again before deploying, so live never gets a build that skipped a check.
 #
-# Auto-merge (12/07): Settings > General allows auto-merge, and a rule on main requires
+# Auto-merge (12/07): Settings > General allows auto-merge, and the "Protect main" ruleset requires
 # "Full tests (what goes live)" (not "up to date"), so a promote merges itself only when green.
 name: Promote check
 
