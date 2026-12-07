@@ -92,6 +92,9 @@ async function page(opts = {}) {
      keep the old picker (Normal once a key exists); opts.auto runs the real Auto. */
   if (!opts.auto) await ctx.addInitScript(() => { window.__manualModes = true; });
   if (!opts.fresh) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-started', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
+  /* v2.1.117: First time? starts as a big button up top until Got it. Returning visitors have tapped Got it, so checks
+     written before it find the small link; opts.firstBig keeps the big one. */
+  if (!opts.fresh && !opts.firstBig) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   /* v2.1.33: a returning visitor has also built a few prompts (the time strip shows) and had their first pro prompt.
      opts.newbie keeps Start here off but starts with neither, for the first-timer checks. */
   if (!opts.fresh && !opts.newbie) await ctx.addInitScript((stg) => { try { const k = stg ? 'stg:' : ''; if (!localStorage.getItem(k + 'stp-runs')) localStorage.setItem(k + 'stp-runs', '3'); if (!localStorage.getItem(k + 'stp-pro')) localStorage.setItem(k + 'stp-pro', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
@@ -3038,6 +3041,30 @@ await check('Copy prompt + my note: prompt first, then the note under a line tha
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('your note on screen: a 📝 Your note card under the prompt shows one line, opens to the whole note, and Copy my note only copies just the note (v2.1.118)', async () => {
+  const p = await page({ write: 'Plan the party for Friday the 13th at 7:30 PM.', intake: { title: 'Friday Party', need: 'N', category: 'Life', complexity: 'simple', questions: [{ question: 'Indoors?', choices: ['Yes'] }],
+    note: { headline: 'A Friday party plan', tags: [], summary: 'A party plan.', key_ideas: ['Keep it small'], action_items: ['Buy snacks'], unknowns: ['How many guests?'], clean_transcript: 'Party on the 13th at 7:30.' } } });
+  await withKey(p); await p.fill('#thoughts', 'party on the 14th, no wait, the 13th, at 7:30'); await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])'); await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
+  expect(await p.isVisible('#noteCard') && (await p.textContent('#noteToggle')).includes('A Friday party plan'), 'the card shows, closed, with what the note is about');
+  expect(!(await p.isVisible('#noteBody')), 'closed until tapped, so the result stays calm');
+  const order = await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('noteCard'), b = document.getElementById('copyNote'); return !!(o.compareDocumentPosition(c) & 4) && !!(c.compareDocumentPosition(b) & 4); });
+  expect(order, 'under the prompt, right above the copy buttons');
+  await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
+  const body = await p.textContent('#noteBody');
+  for (const part of ['A party plan.', 'Keep it small', 'Buy snacks', 'How many guests?', 'Indoors?', 'Yes', 'Your words, cleaned up', 'Party on the 13th at 7:30.'])
+    expect(body.includes(part), 'the whole note shows: ' + part);
+  expect(await p.getAttribute('#noteToggle', 'aria-expanded') === 'true', 'it says it is open');
+  expect((await p.textContent('#noteHint')).includes('full picture'), 'a line says what Prompt + my note is for');
+  await p.click('#copyNoteOnly'); await p.waitForTimeout(300);
+  const t = await p.evaluate(() => navigator.clipboard.readText());
+  expect(t.startsWith('Friday Party\n') && t.includes('\u2610 Buy snacks') && !t.includes('Plan the party for Friday') && !t.includes('MY ORIGINAL NOTE'), 'Copy my note only copies just the note:\n' + t);
+  expect(/Copied your note/.test(await p.textContent('#status')), 'it says so');
+  await p.click('#noteToggle'); await p.waitForTimeout(400);
+  expect(!(await p.isVisible('#noteBody')), 'tap again to close');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('my Notes shortcuts switch: off keeps the share sheet; on runs Save Voice Note and shows File voice note', async () => {
   const p = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
     intake: { title: 'Pre-Sleep Focus Setup', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [], note: { headline: 'H', tags: [], summary: 'S', key_ideas: [], action_items: [], unknowns: [], clean_transcript: 'every night' } } });
@@ -5745,7 +5772,7 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
   expect(!c.errors.length && !k.errors.length, 'page errors: ' + c.errors.concat(k.errors).join('; '));
 });
 
-/* v2.1.109: Send to Kevin. Ideas go privately to the relay's ideas mailbox (POST /idea, never GitHub), and Kevin's 📬 Get sent ideas brings them in. */
+/* v2.1.109: Send to JumblePal. Ideas go privately to the relay's ideas mailbox (POST /idea, never GitHub), and Kevin's 📬 Get sent ideas brings them in. */
 await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent ideas and name to the mailbox, a second tap sends only new ones, a failed send falls back to Copy, and Get sent ideas brings the mailbox into Open by name, then empties it', async () => {
   const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS', 'content-type': 'application/json' };
   // The cousin's phone
@@ -6519,6 +6546,225 @@ await check('grader bench: the Saturday example (a spare, sent on its own) gets 
 /* Build 3 (v2.1.6): Start here, the writer's block nudge, leaving mid-build, and prompt cooking. */
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const setVis = (p, v) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+
+/* Move to another device (v2.1.118, lib/carry.js): a fake Worker mailbox shared by two separate browsers. */
+function moveRelay(log) {
+  const box = new Map();
+  return async (r) => {
+    const b = JSON.parse(r.request().postData() || '{}'); log.push(b);
+    const reply = (status, j) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(j) });
+    if (b.op === 'put') { if (box.has(b.id)) return reply(409, { ok: false }); box.set(b.id, b.blob); return reply(201, { ok: true, put: true }); }
+    if (b.op === 'take') { const blob = box.get(b.id); box.delete(b.id); return reply(200, blob ? { ok: true, blob } : { ok: true, waiting: true }); }
+    return reply(400, { ok: false });
+  };
+}
+/* Read the QR the page drew: its path is 1x1 squares, so rebuild the picture and decode it. */
+async function readQR(p) {
+  const { default: jsQR } = await import('jsqr');
+  const [vb, d] = await p.$eval('#moveQR svg', (svg) => [svg.getAttribute('viewBox'), svg.querySelector('path').getAttribute('d')]);
+  const n = +vb.split(' ')[2] - 4, S = 6, Q = 4, W = (n + Q * 2) * S;
+  const px = new Uint8ClampedArray(W * W * 4).fill(255);
+  for (const m of d.matchAll(/M(\d+) (\d+)/g)) {
+    const x = +m[1] + Q, y = +m[2] + Q;
+    for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) { const i = ((y * S + dy) * W + x * S + dx) * 4; px[i] = px[i + 1] = px[i + 2] = 0; }
+  }
+  return jsQR(px, W, W)?.data || '';
+}
+
+await check('move to another device: the new device shows a QR, the old one opens the scanned link and sends a locked copy, the new one asks and brings it in, never the key; the move code works with its PIN (v2.1.118)', async () => {
+  const log = [];
+  const relay = moveRelay(log);
+  const NOTE = '[{"id":"c1","title":"Work","text":"I run a small bakery in Ohio"}]';
+  const a = await page();   /* the device that has your stuff */
+  await a.route('https://relay.test/report/move', relay);
+  await a.evaluate((n) => { localStorage.setItem('stp-context', n); localStorage.setItem('stp-ideas-on', '1'); localStorage.setItem('stp-gemini-key', 'AIzaOLDPHONEKEY'); }, NOTE);
+  const b = await page();   /* the new device */
+  await b.route('https://relay.test/report/move', relay);
+  await b.evaluate(() => localStorage.setItem('stp-gemini-key', 'AIzaNEWDEVICEKEY'));
+  expect(await b.isVisible('#moveDeviceBtn'), 'Move to another device sits with the quiet links');
+  await b.click('#moveDeviceBtn'); await b.waitForSelector('#moveDevice[open]');
+  await b.click('#moveGet'); await b.waitForSelector('#moveQR svg');
+  expect(/Waiting for your other device… \d+:\d\d/.test(await b.textContent('#moveWait')), 'it waits, with a countdown');
+  const link = await readQR(b);
+  expect(/^http:\/\/localhost:\d+\/#sendto=[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(link), 'the QR is a JumblePal link with the drop after #, got ' + link);
+  const key = link.split('.').pop();
+  expect(log.every((x) => !JSON.stringify(x).includes(key)), 'the lock key never goes to the server');
+  /* The Camera app opens the link on the old phone. */
+  await a.goto('about:blank'); await a.goto(link);
+  await a.waitForSelector('#moveDevice[open] #moveSendAsk');
+  expect((await a.textContent('#moveSendAsk')).includes('your context'), 'it asks first, in plain words');
+  expect(!(await a.evaluate(() => location.hash)), 'the link is cleared from the address bar');
+  expect(!(await a.$('.sh-halo')), 'Start here stays out of the way');
+  await a.click('#moveSendGo'); await a.waitForSelector('#moveSent');
+  const put = log.find((x) => x.op === 'put');
+  expect(put && !/bakery|AIza/.test(put.blob) && !Buffer.from(put.blob, 'base64').toString('latin1').includes('bakery'), 'the server only sees locked bytes');
+  await b.waitForSelector('#moveGetAsk', { timeout: 8000 });
+  await b.click('#moveBringIn'); await b.waitForSelector('#moveDone');
+  await b.waitForLoadState('load'); await b.waitForTimeout(1800);
+  expect(await b.evaluate(() => localStorage.getItem('stp-context')) === NOTE && await b.evaluate(() => localStorage.getItem('stp-ideas-on')) === '1', 'the new device has the context and settings');
+  expect(await b.evaluate(() => localStorage.getItem('stp-gemini-key')) === 'AIzaNEWDEVICEKEY', 'the key is never carried, and the new device keeps its own');
+  expect(log.some((x) => x.op === 'take' && x.id === put.id) && Object.keys(put).sort().join() === 'blob,id,op', 'only the id and locked bytes go up');
+  /* Backup: the move code with its PIN, nothing sent anywhere. */
+  const before = log.length;
+  const c = await page();   /* a device that already has its own stuff */
+  await c.route('https://relay.test/report/move', relay);
+  const MINE = '[{"id":"c1","title":"Home","text":"Two kids, one dog"}]';
+  await c.evaluate((m) => localStorage.setItem('stp-context', m), MINE); await c.reload();
+  await a.goto('about:blank'); await a.goto(BASE);
+  await a.click('#moveDeviceBtn'); await a.click('#moveSend'); await a.click('#moveMakeCode');
+  await a.waitForSelector('#myCode');
+  const code = await a.inputValue('#myCode'), pin = (await a.textContent('#myPin')).replace(/\D/g, '');
+  expect(code.startsWith('JPMOVE2 ') && !/bakery/.test(code) && /^\d{6}$/.test(pin), 'a locked code and a 6-digit PIN');
+  await c.click('#moveDeviceBtn'); await c.click('#moveGet');
+  await c.click('#moveCodeIn summary'); await c.fill('#moveCodeText', code);
+  await c.fill('#movePin', pin === '000000' ? '111111' : '000000'); await c.click('#moveCodeGo');
+  await c.waitForSelector('#moveNote');
+  expect(/PIN doesn't match/.test(await c.textContent('#moveNote')), 'a wrong PIN is refused');
+  await c.fill('#movePin', pin); await c.click('#moveCodeGo');
+  await c.waitForSelector('#moveMerge');
+  expect(await c.isVisible('#moveReplace') && !(await c.isVisible('#moveBringIn')), 'one QR or code for both: a device with its own stuff is offered Merge (main) or Replace');
+  await c.click('#moveMerge');
+  await c.waitForTimeout(2500);
+  const merged = JSON.parse(await c.evaluate(() => localStorage.getItem('stp-context')));
+  expect(merged.length === 2 && merged.some((x) => /bakery/.test(x.text)) && merged.some((x) => /dog/.test(x.text)) && new Set(merged.map((x) => x.id)).size === 2, 'Merge keeps both pieces, even with the same id: ' + JSON.stringify(merged));
+  expect(log.slice(before).every((x) => x.op === 'take'), 'the move code way puts nothing on the server');
+});
+
+await check('first time up top: a big First time? pops in at the top of the card once Start here is done, stays each open until Got it, then goes back to the small link', async () => {
+  const p = await page({ fresh: true, ua: IPHONE });
+  await p.waitForTimeout(2500);
+  expect(await p.isVisible('#startHere') || await p.$('.sh-halo'), 'Start here is still playing');
+  expect(!(await p.isVisible('#firstTimeBig')), 'the big First time? waits for the white halo to finish');
+  await p.waitForTimeout(5800);
+  expect(!(await p.$('.sh-halo')), 'Start here has ended');
+  await p.waitForTimeout(500);
+  expect(await p.isVisible('#firstTimeBig') && await p.isVisible('#firstTimeGot'), 'then the big First time? and Got it pop in');
+  await p.waitForSelector('#tutorial[open]', { timeout: 3000 });
+  expect(true, 'Start here played all the way through, so the walkthrough opens by itself (v2.1.119)');
+  await p.click('#tutClose'); await p.waitForTimeout(300);
+  expect(!(await p.isVisible('#firstTime')), 'the small link waits while the big one shows');
+  const order = await p.evaluate(() => { const c = document.getElementById('firstTimeCard'), l = document.querySelector('.herolabel'); return !!(c.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  expect(order, 'it sits at the top of the card, above What is on your mind?');
+  const h = await p.$eval('#firstTimeBig', el => el.getBoundingClientRect().height);
+  expect(h >= 56, 'it is a big button, got ' + h + 'px');
+  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
+  await p.click('#tutClose'); await p.waitForTimeout(300);
+  expect(await p.isVisible('#firstTimeBig'), 'opening it is not Got it: it stays until they say so');
+  await p.focus('#thoughts'); await p.waitForTimeout(200);
+  await p.reload(); await p.waitForTimeout(1200);
+  expect(!(await p.$('#tutorial[open]')), 'it opens by itself only once per browser');
+  expect(!(await p.$('.sh-halo')) && await p.isVisible('#firstTimeBig'), 'after Start here is done for good, the big one shows right away on the next open');
+  await p.click('#firstTimeGot'); await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime'), 'Got it tucks it back to the small First time? link');
+  expect(await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'Got it is remembered (a yes/no flag only)');
+  await p.reload(); await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime'), 'and it stays small after that');
+  await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]');
+  const s = await page({ firstBig: true, hash: '#simple' }); await s.waitForTimeout(600);
+  expect(!(await s.isVisible('#firstTimeBig')), 'Big and simple mode keeps its own calm screen');
+});
+
+await check('first time opens by itself: only when Start here plays through untouched; tapping in first leaves just the big button; the whole guide tucks it away, at Copy prompt even with no copy (v2.1.119, v2.1.120)', async () => {
+  const q = await page({ fresh: true });
+  await q.waitForTimeout(2500); await q.focus('#thoughts'); await q.waitForTimeout(1500);
+  expect(await q.isVisible('#firstTimeBig') && !(await q.$('#tutorial[open]')), 'they tapped in first: the big button waits up top, nothing pops open');
+  const p = await page({ firstBig: true });
+  await withKey(p);
+  expect(await p.isVisible('#firstTimeBig') && !(await p.$('#tutorial[open]')), 'a returning visitor (no Start here this time) is never popped at');
+  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
+  await p.click('#tutTry'); await p.waitForSelector('#guide');
+  await p.click('#bannerPaste');
+  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  expect(await p.isVisible('#firstTimeBig'), 'still big partway through');
+  await p.click('#build');
+  await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime') && await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'reaching Copy prompt counts as done, copied or not: the big button tucks back into the small First time? link (v2.1.120)');
+  await p.click('#copy');
+  await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent));
+  expect(!(await p.isVisible('#firstTimeBig')), 'and it stays tucked away after copying');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('first time sells the key: the walkthrough shows what a free key adds side by side, one tap opens the key panel, and it goes once a key is in (v2.1.120)', async () => {
+  const p = await page({ newbie: true });
+  await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]');
+  await p.locator('#tutKeyWhy').scrollIntoViewIfNeeded();
+  expect(await p.isVisible('#tutKeyWhy'), 'with no key, the walkthrough has a What a free key adds card');
+  const t = await p.textContent('#tutKeyWhy');
+  expect(/What a free key adds/.test(t) && /No key/.test(t) && /Free key/.test(t), 'it compares no key with a free key');
+  expect(/Questions/.test(t) && /Your prompt/.test(t) && /Quality check/.test(t) && /Still free/.test(t), 'row by row: questions, the prompt, the Quality check, and the cost');
+  expect(/\$0, no card/.test(t) && /About 1 minute/.test(t) && /never to this site/.test(t), 'free, quick, and private, so it is an easy yes');
+  const order = await p.evaluate(() => { const k = document.getElementById('tutKeyWhy'), f = document.querySelector('#tutorial .flow'); return !!(f.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  expect(order, 'it comes right after the example, so they have just seen what the full version does');
+  await p.click('#tutKeyGo'); await p.waitForSelector('#tutorial', { state: 'hidden' });
+  expect(await p.evaluate(() => document.getElementById('keyPanel').open), 'Get my free key closes the walkthrough and opens the key panel');
+  await p.fill('#gkey', 'FAKE'); await p.waitForTimeout(200);
+  await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]');
+  expect(!(await p.$('#tutKeyWhy')), 'once a key is in, the card is gone');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('reset link: #fresh replays a first visit on the open page and keeps the key (saved or only typed); #freshnokey leaves the key out for one load so the key card shows (v2.1.121)', async () => {
+  const p = await page({ fresh: true });   /* no test flags put back on each reload: this page's storage is its own */
+  /* Once the page is up, staging's storage adds its own stg: prefix (channel.js), so these use plain names. */
+  const stg = '';
+  /* A saved key survives #fresh, and the first visit plays again: Start here, then First time? opens by itself. */
+  await p.evaluate((k) => { ['stp-started', 'stp-firsttime-auto', 'stp-firsttime-got', 'stp-ideas-on'].forEach((n) => localStorage.setItem(k + n, '1')); localStorage.setItem(k + 'stp-runs', '3'); localStorage.setItem(k + 'stp-gemini-key', 'SAVEDKEY'); }, stg);
+  await p.reload(); await p.waitForTimeout(400);
+  expect(!(await p.$('.sh-halo')) && await p.isVisible('#firstTime'), 'a returning visitor: no Start here, the small First time? link');
+  await p.evaluate(() => { location.hash = '#fresh'; });
+  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  expect(true, 'the tapped link reloads into a first visit: Start here plays');
+  expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'the saved key is still in');
+  expect(!/#fresh/.test(await p.evaluate(() => location.href)), 'the link takes itself out of the address');
+  await p.waitForSelector('#tutorial[open]', { timeout: 15000 });
+  expect(!(await p.$('#tutKeyWhy')), 'First time? opens by itself; with the key in, no key card');
+  expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-ideas-on'), stg) === '1', 'settings like the Ideas tab are left alone');
+  await p.click('#tutClose');
+  /* #freshnokey: the key sits out this one load, so the no-key card shows; a reload brings it back. */
+  await p.evaluate(() => { location.hash = '#freshnokey'; });
+  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  expect(await p.inputValue('#gkey') === '', 'no key on this load');
+  await p.waitForSelector('#tutorial[open]', { timeout: 15000 });
+  expect(await p.isVisible('#tutKeyWhy'), 'so What a free key adds shows');
+  expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-gemini-key'), stg) === 'SAVEDKEY', 'the saved key stays saved');
+  await p.reload(); await p.waitForTimeout(400);
+  expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'and is back on the next reload');
+  /* A key that was only typed in (private tab, not remembered) rides through the reset. */
+  await p.evaluate((k) => localStorage.removeItem(k + 'stp-gemini-key'), stg);
+  await p.reload(); await p.waitForTimeout(400);
+  await p.evaluate(() => { document.getElementById('keyPanel').open = true; }); await p.fill('#gkey', 'TYPEDKEY');
+  await p.evaluate(() => { location.hash = '#fresh'; });
+  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  expect(await p.inputValue('#gkey') === 'TYPEDKEY', 'a typed key comes along through the reset');
+  expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-gemini-key') === null && sessionStorage.getItem(k + 'stp-key-carry') === null, stg), 'without being saved, and the carry is gone once read');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('guide finishes by itself: a couple of seconds on Tap Copy prompt, then 🎉 That\'s it with no copy, Copy prompt still glowing (v2.1.121)', async () => {
+  const p = await page({ firstBig: true });
+  await withKey(p);
+  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
+  await p.click('#tutTry'); await p.waitForSelector('#guide');
+  await p.click('#bannerPaste');
+  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  await p.click('#build');
+  await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  const t0 = Date.now();
+  await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent), null, { timeout: 6000 });
+  const waited = Date.now() - t0;
+  expect(waited > 1500 && waited < 5000, 'it waits a couple of seconds on Copy prompt first (' + waited + 'ms)');
+  expect(/Tap Copy prompt whenever/.test(await p.textContent('#guideText')), 'the done card still says how to copy it');
+  expect(await p.evaluate(() => document.getElementById('copy').classList.contains('guide-target')), 'Copy prompt keeps its glow');
+  expect(await p.isVisible('#guideSkip') && /Done/.test(await p.textContent('#guideSkip')), 'the button says Done');
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime'), 'and First time? is back as the small link');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
 
 await check('start here: title and description pulse first, then it scrolls to Talk it out and the box, holds the ideas, shows each open until the first action, then never again', async () => {
   const p = await page({ fresh: true, ua: IPHONE });
@@ -8579,7 +8825,7 @@ await check('tap size: the first-time tour and the report panel give every butto
   }).filter((x) => x.h < 44), scope);
   const p = await page({ reduced: true });
   await p.click('#firstTime'); await p.waitForSelector('#tutorial[open]'); await p.waitForTimeout(500);
-  let bad = await short(p, '#tutClose, #tutShowMic, #tutShuffle, #tutKey, #tutorial summary');
+  let bad = await short(p, '#tutClose, #tutShowMic, #tutShuffle, #tutKey, #tutKeyGo, #tutorial summary');
   expect(!bad.length, 'tour: ' + JSON.stringify(bad));
   await p.click('#tutClose'); await p.click('#frontReportBtn'); await p.waitForSelector('#frontReportBox'); await p.waitForTimeout(500);
   bad = await short(p, '#frontReportBox .chips button, #frontReportBox summary');

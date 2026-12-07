@@ -1,13 +1,13 @@
 {
   "name": "speak-to-prompt",
   "private": true,
-  "version": "2.1.116",
+  "version": "2.1.121",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node --test tests/releases.test.mjs tests/secrets.test.mjs tests/pasted.test.mjs tests/worker.test.mjs tests/count.test.mjs tests/livebuild.test.mjs tests/shareqr.test.mjs tests/move.test.mjs && DEV_TOOLS=1 VITE_REPORT_RELAY=https://relay.test/report VITE_TIP_URL=https://tip.test/jumblepal vite build && node tests/smoke.mjs",
+    "test": "node --test tests/releases.test.mjs tests/secrets.test.mjs tests/pasted.test.mjs tests/worker.test.mjs tests/count.test.mjs tests/livebuild.test.mjs tests/shareqr.test.mjs tests/move.test.mjs tests/carry.test.mjs && DEV_TOOLS=1 VITE_REPORT_RELAY=https://relay.test/report VITE_TIP_URL=https://tip.test/jumblepal vite build && node tests/smoke.mjs",
     "check:release": "node scripts/check-release.mjs"
   },
   "devDependencies": {

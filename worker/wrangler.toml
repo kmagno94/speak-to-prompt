@@ -35,6 +35,16 @@ class_name = "IdeaBox"
 tag = "v1"
 new_sqlite_classes = ["IdeaBox"]
 
+# Move to another device (v2.1.118): POST /move keeps locked copies (never readable here) in the
+# MoveBox Durable Object for up to 10 minutes, handed out once. Created by this migration on deploy.
+[[durable_objects.bindings]]
+name = "MOVES"
+class_name = "MoveBox"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["MoveBox"]
+
 # Edge limits (v2.1.116, security pass 12/06): per-minute limits counted at Cloudflare's edge, on top
 # of the Worker's hourly in-memory limits (edgeBusy in report-relay.js). period is 10 or 60 seconds.
 # namespace_id is any number unique to this Cloudflare account. No dashboard step.
@@ -62,3 +72,8 @@ simple = { limit = 5, period = 60 }
 name = "RL_INBOX"
 namespace_id = "11605"
 simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "RL_MOVE"
+namespace_id = "11606"
+simple = { limit = 40, period = 60 }

@@ -2,6 +2,171 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.121",
+      "date": "2026-12-07",
+      "title": "Reset link for first-visit checks, and the guide finishes by itself",
+      "items": [
+        "Staging only: #fresh replays a first visit on the page you already have open (Start here, then First time? opening by itself) and keeps your key, saved or only typed in. No new private tab, no pasting the key again.",
+        "#freshnokey does the same but leaves your key out for that one load, so the no-key parts like What a free key adds show. A saved key stays saved and is back on the next reload.",
+        "In the Test lab, every check that starts in a private tab now shows a 🔗 Open #fresh button too.",
+        "The first-run guide no longer waits on Copy prompt: a couple of seconds after the prompt shows, it moves on to 🎉 That's it, with Copy prompt still glowing for when they want it."
+      ],
+      "checks": [
+        {
+          "say": "With your key in, tap #fresh",
+          "see": "The page reloads as a first visit: the white halo plays, then First time? opens by itself, and your key is still in"
+        },
+        {
+          "say": "Close it and tap #freshnokey, then scroll the First time? window past the example",
+          "see": "What a free key adds shows, comparing No key with Free key, with Get my free key (1 min) under it. Reload: your key is back"
+        },
+        {
+          "say": "Tap #fresh, tap the big First time?, then Copy this note and try it, and follow the guide to Tap Copy prompt without copying",
+          "see": "After a couple of seconds the guide says 🎉 That's it, Copy prompt keeps its glow, and First time? is back as the small link under the box"
+        }
+      ]
+    },
+    {
+      "version": "2.1.120",
+      "date": "2026-12-07",
+      "title": "First time? shows what a free key adds, and counts as done at Copy prompt",
+      "items": [
+        "The First time? walkthrough now has a What a free key adds card right after the example: no key and free key side by side (questions, your prompt, the Quality check, the cost).",
+        "Under it: $0 with no card, any Google account, about 1 minute, and the key goes only to Google. One big Get my free key (1 min) button closes the walkthrough and opens the key panel.",
+        "Once a key is in, the card is gone.",
+        "Following the guide to the finished prompt now counts as done, even without tapping Copy prompt: the big First time? button tucks back into its small link under the box."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com in a private tab, let the walkthrough open by itself, and scroll past the example",
+          "see": "A What a free key adds card compares No key with Free key, row by row, with Get my free key (1 min) under it"
+        },
+        {
+          "say": "Tap Get my free key (1 min)",
+          "see": "The walkthrough closes and the Unlock smarter prompts panel opens, ready for your key"
+        },
+        {
+          "say": "With your key in, open First time? again",
+          "see": "The What a free key adds card is gone"
+        },
+        {
+          "say": "In a new private tab, tap the big First time?, then Copy this note and try it, and follow the guide until it says Tap Copy prompt, without copying",
+          "see": "The big First time? button is gone, and First time? is back as the small link under the box"
+        }
+      ]
+    },
+    {
+      "version": "2.1.119",
+      "date": "2026-12-06",
+      "title": "First time? opens by itself, and tucks away once you finish it",
+      "items": [
+        "When the white Start here halo plays all the way through without a tap, the First time? walkthrough opens by itself right after, once per browser. The big First time? button waits behind it.",
+        "If someone taps into the box first, they've already started, so nothing pops open: the big button just waits up top. Returning visitors are never popped at.",
+        "Following the walkthrough all the way (practice note, Build, a question, Copy prompt, 🎉 That's it) counts as Got it: the big button tucks itself away into the small First time? link. Closing it early keeps the big button.",
+        "Housekeeping from the security handoff: the last code notes that still said Send to Kevin now say Send to JumblePal (the button itself has said Send to JumblePal since v2.1.111), and the .env note no longer names anyone. No change you can see."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com in a private tab and watch without tapping",
+          "see": "After the white halo, the big First time? button pops in and the walkthrough opens by itself"
+        },
+        {
+          "say": "Close it with ✕ and reload",
+          "see": "The walkthrough doesn't open again; the big button is still at the top"
+        },
+        {
+          "say": "In a new private tab, tap into the box while the halo plays",
+          "see": "Nothing pops open; the big First time? button waits at the top"
+        },
+        {
+          "say": "Tap the big button, then Copy this note and try it, and follow the guide to 🎉 That's it",
+          "see": "The big button is gone, and First time? is back as the small link"
+        }
+      ]
+    },
+    {
+      "version": "2.1.118",
+      "date": "2026-12-06",
+      "title": "📲 Move to another device, and 📝 Your note on screen",
+      "items": [
+        "📝 Your note now shows under every prompt. It's the note each build already made behind the scenes: summary, key ideas, to-dos, open questions, your answers and your words, cleaned up. Closed, it's one line saying what the note is about; tap it to see the whole note.",
+        "Right under it: Copy prompt + my note (your prompt first, then the note as background, for when you want your AI to have the full picture) and a new Copy my note only. A short line says what Prompt + my note is for.",
+        "New 📲 Move to another device link under Big and simple mode. It takes your context pieces, ideas, Tailored to you facts and settings to another phone, computer or browser. Never your Gemini key: paste it again there.",
+        "Main way: the new device taps 📥 Bring my stuff here and shows a QR code. The phone that has your stuff scans it (📤 Send my stuff from here → 📷 Scan the code, or just the Camera app), asks before sending, and the new device has it a few seconds later. Computers never need a camera.",
+        "The QR holds a one-time lock key that never leaves the two screens. The report Worker only ever holds a locked copy it can't read, hands it out once, and deletes anything not picked up in 10 minutes. Your privacy says so.",
+        "Backup way: Copy a move code, locked with a 6-digit PIN shown on the sending device, for no camera or no connection. It works for 15 minutes and sends nothing anywhere. On iPhone and Mac you can copy on one and paste on the other.",
+        "One QR for both a brand new device and one already set up: a device with its own stuff is asked Merge (keep both, the main choice) or Replace. Merge keeps every context piece, idea and remembered fact from each, and that device's own settings.",
+        "The Worker's part (POST /move, the MoveBox mailbox and a per-minute edge limit) only deploys with the next promote, so on staging the QR way says it can't reach the mailbox until then. The move code works right away.",
+        "Safety pass on moving: everything that arrives is rebuilt in the exact shape the app saves, so a broken or crafted drop can't leave JumblePal stuck. Sending is limited to 10 drops an hour per address, drops are capped at about 90 KB locked, and a waiting device checks every 4 seconds."
+      ],
+      "checks": [
+        {
+          "say": "Build any prompt with your key and look right under the prompt",
+          "see": "A 📝 Your note card with one line saying what the note is about, then Copy prompt + my note and Copy my note only, and a line saying Prompt + my note gives your AI the full picture"
+        },
+        {
+          "say": "Tap 📝 Your note",
+          "see": "The whole note opens: Summary, Key ideas, To-dos, Open questions, Your answers and Your words. Tap again to close it"
+        },
+        {
+          "say": "Tap Copy my note only and paste it into Notes",
+          "see": "Just the note, starting with the chat name, with no prompt in it"
+        },
+        {
+          "say": "On staging in Safari, tap 📲 Move to another device → Send my stuff from here → No camera? Copy a move code",
+          "see": "A 6-digit PIN in big numbers, a locked JPMOVE2 code, and 📋 Copy move code"
+        },
+        {
+          "say": "Copy it, open staging.jumblepal.com in a private tab, tap 📲 Move to another device → Bring my stuff here → Have a move code instead?, paste it and type the PIN",
+          "see": "Bring in your context… and your settings? with Bring it in. After tapping it the page reloads with your context and ideas, and no Gemini key"
+        },
+        {
+          "say": "Type a wrong PIN first",
+          "see": "That PIN doesn't match"
+        },
+        {
+          "say": "Add a My context piece in the private tab, then bring in a fresh move code again",
+          "see": "Merge (keep both) and Replace with the other device's. Merge keeps both pieces"
+        },
+        {
+          "say": "After the promote: on your Mac tap Bring my stuff here, and scan the QR with your iPhone's Camera app",
+          "see": "JumblePal opens and asks Send your context… to the device showing the code?. Tap Send: ✓ Sent, and the Mac asks to bring it in within a few seconds"
+        },
+        {
+          "say": "Open 🛡️ Your privacy",
+          "see": "A line saying moving to another device sends a locked copy only your other device can open, gone within 10 minutes"
+        }
+      ]
+    },
+    {
+      "version": "2.1.117",
+      "date": "2026-12-06",
+      "title": "First time? pops up big for first timers",
+      "items": [
+        "Once the white Start here halo has played, First time? pops in as a big button at the top of the input card: 👋 First time? Start here, with a short line under it.",
+        "It stays at the top on every open, even after opening the walkthrough, until you tap Got it. Then it goes back to the small First time? link under Not sure where to start?, for good.",
+        "Only a yes/no flag is saved for Got it. Big and simple mode keeps its own calm screen without it."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com in a private tab and watch, without tapping anything",
+          "see": "The white halo plays on the title, then on Talk it out and the box, and only after it ends the big 👋 First time? Start here button pops in at the top of the card, with Got it under it"
+        },
+        {
+          "say": "Tap the big First time? Start here button, then close the walkthrough with ✕",
+          "see": "The walkthrough opens; after closing, the big button is still at the top and the small First time? link is not shown below"
+        },
+        {
+          "say": "Reload the page",
+          "see": "The big button is still at the top"
+        },
+        {
+          "say": "Tap Got it, then reload",
+          "see": "The big button is gone, and First time? is back as the small link under Not sure where to start? It stays that way after the reload"
+        }
+      ]
+    },
+    {
       "version": "2.1.116",
       "date": "2026-12-06",
       "title": "Security pass: staging gets its own address, edge rate limits, read-only build token",

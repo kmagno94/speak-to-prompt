@@ -4,7 +4,7 @@
    so Copy fix session hands them to Claude like his own, and ideas-done.json closes them by id
    (on both phones, since the ids travel with the note).
    The note only goes where the person who copied it puts it, and it holds only what was typed
-   into the Ideas panel, never the prompt box. Since v2.1.109 Send to Kevin is the first choice
+   into the Ideas panel, never the prompt box. Since v2.1.109 Send to JumblePal is the first choice
    (a private mailbox on the relay, see ideas.svelte.js); this note is the backup when it can't send.
 
    Format (plain text, readable in Messages):

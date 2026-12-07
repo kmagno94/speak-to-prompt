@@ -1,7 +1,7 @@
 /* 💡 Ideas tab: Kevin's own bug, idea, and "faster way" jar for improving Speak to Prompt.
    Ported from B&B Daily's Ideas tab, cut down for a static site:
    - Owner only. Hidden until "Show my Ideas tab" is on in More options.
-   - Saved on this browser only (localStorage). Shared ideas travel two ways: Send to Kevin
+   - Saved on this browser only (localStorage). Shared ideas travel two ways: Send to JumblePal
      (v2.1.109) posts the person's own open ideas to the private ideas mailbox on the relay
      (worker/report-relay.js, POST /idea, never GitHub), or Copy my ideas (v2.1.48) makes a
      note they text themselves. Kevin's 📬 Get sent ideas brings the mailbox into his jar.
@@ -54,7 +54,7 @@ export const AREAS = [
     topics: [['setup', 'Getting a key', 'Setting up the key '], ['limits', 'Daily limits', 'It ran out of ']] },
   { key: 'dev', label: 'Dev tools and core', group: 'Setup', sel: '#moreOpts, #devRow, #testLog, #coreBtn',
     topics: [['core', 'Your core', 'Your core '], ['grader', 'Grader and bench', 'The grader '], ['stats', 'Run stats', 'Run stats ']] },
-  { key: 'guide', label: 'First time and guide', group: 'Setup', sel: '#tutorial, #guide, #firstTime',
+  { key: 'guide', label: 'First time and guide', group: 'Setup', sel: '#tutorial, #guide, #firstTime, #firstTimeCard',
     topics: [['tutorial', 'Tutorial', 'The tutorial ']] },
   { key: 'look', label: 'Look and feel', group: 'Anywhere', sel: '',
     topics: [['layout', 'Layout', 'On my phone the '], ['words', 'Wording', 'The words '], ['motion', 'Animation', 'The animation ']] }
@@ -128,7 +128,7 @@ class Ideas {
   shareText(date = new Date()) { return packIdeas(this.mine, { from: this.name, kinds: KINDS, soons: SOON, areaLabel: (a) => areaOf(a)?.label || a, date }); }
   readShared(text) { return unpackIdeas(text, { kinds: KINDS, soons: SOON }); }
 
-  /* Send to Kevin (v2.1.109): your own open ideas not sent yet, up to 20 a send, in the shape
+  /* Send to JumblePal (v2.1.109): your own open ideas not sent yet, up to 20 a send, in the shape
      the relay's POST /idea takes (only these fields; the relay drops anything else). */
   unsent = $derived(this.mine.filter((i) => !i.sentAt));
   sendBody() {

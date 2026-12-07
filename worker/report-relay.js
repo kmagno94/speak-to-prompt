@@ -35,13 +35,21 @@
    (built or copied, and a return bucket worked out on the phone). Written to Workers
    Analytics Engine (the COUNTS binding in wrangler.toml). No words, no IP, no ID.
 
-   POST /idea (v2.1.109): 💡 Ideas jar sends from people testing the app (Send to Kevin).
+   POST /idea (v2.1.109): 💡 Ideas jar sends from people testing the app (Send to JumblePal).
    Kept private: they go into the IdeaBox Durable Object (its own SQLite storage, the IDEAS
    binding in wrangler.toml), never GitHub, so nothing lands in the public repo. Only known
    fields, short labels, and the idea text (1,000 characters) are kept; no IP, no device.
    POST /ideas: the owner's mailbox. Needs the run log pass (RUN_TOKEN). { op: 'list' } returns
    what's waiting; { op: 'take', ids } deletes those once Kevin's phone has them. Anything left
-   waiting is deleted after 90 days. */
+   waiting is deleted after 90 days.
+
+   POST /move (v2.1.118): Move to another device. The new device shows a QR code holding a random
+   drop id and a lock key; the key never leaves the two screens (it rides in the link's # part,
+   which browsers never send). The phone locks the person's stuff with that key in the browser
+   and drops the locked copy here: { op: 'put', id, blob }. The new device asks for it with
+   { op: 'take', id } and unlocks it. This Worker only ever holds locked bytes it cannot read,
+   in the MoveBox Durable Object (the MOVES binding): one drop per id, handed out once and then
+   deleted, and anything not picked up is deleted after 10 minutes. No IP or device is kept. */
 
 const REPO = 'kmagno94/speak-to-prompt';
 
@@ -66,6 +74,8 @@ const RUNS_PER_HOUR = 60;      // run stats per person (by IP), best effort
 const COUNTS_PER_HOUR = 300;   // usage counts per person (by IP), best effort
 const IDEAS_PER_HOUR = 10;     // idea sends per person (by IP), best effort
 const INBOX_PER_HOUR = 30;     // mailbox opens per person (by IP), so a pass can't be guessed
+const MOVES_PER_HOUR = 600;    // move pickups per person (by IP); a waiting device asks every 4 seconds, so a shared school or office address fits several at once
+const MOVE_PUTS_PER_HOUR = 10; // move drops per person (by IP): sending is rare, so flooding the mailbox is slow
 const MAX_IDEA_REQUEST = 32000;   // bytes, one send of up to 20 ideas
 const RUN_LOG_ISSUE = 2;       // the locked "Run log (automatic)" issue
 const hits = new Map();         // key -> [timestamps], lives only in this Worker's memory
@@ -125,7 +135,7 @@ const DOWN = { ok: false, error: 'Could not send right now. Try again later.' };
    Cloudflare's Rate Limiting bindings ([[ratelimits]] in wrangler.toml), counted at Cloudflare's edge
    for every copy in a location. Keyed by route and IP; the IP is never stored. No binding (tests, or
    a plan without it): skipped. A binding that fails never blocks a real send. */
-export const EDGE = { report: 'RL_REPORT', run: 'RL_RUN', count: 'RL_COUNT', idea: 'RL_IDEA', inbox: 'RL_INBOX' };
+export const EDGE = { report: 'RL_REPORT', run: 'RL_RUN', count: 'RL_COUNT', idea: 'RL_IDEA', inbox: 'RL_INBOX', move: 'RL_MOVE' };
 export async function edgeBusy(env, route, ip) {
   const rl = env && env[EDGE[route]];
   if (!rl || typeof rl.limit !== 'function') return false;
@@ -263,6 +273,58 @@ async function toInbox(env, payload) {
   return r.ok ? r.json() : null;
 }
 
+/* Move to another device (v2.1.118). A drop id is 16 random bytes and a locked copy is
+   base64url, nothing else. The box holds locked bytes only; it can't read them and doesn't try. */
+export const MOVE_ID = /^[A-Za-z0-9_-]{22}$/;
+export const MOVE_MAX_BLOB = 120000;     // characters of base64url, about 90 KB locked; real drops are compressed and far smaller
+export const MOVE_KEEP_MS = 10 * 60000;  // not picked up in 10 minutes: deleted
+export const MOVE_MAX_WAITING = 2000;    // drops waiting at once; past it, drops are refused
+const MAX_MOVE_REQUEST = MOVE_MAX_BLOB + 200;
+export function moveBody(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  if (!MOVE_ID.test(String(data.id || ''))) return null;
+  if (data.op === 'take') return Object.keys(data).length === 2 ? { op: 'take', id: data.id } : null;
+  if (data.op !== 'put' || Object.keys(data).length !== 3) return null;
+  const blob = data.blob;
+  if (typeof blob !== 'string' || blob.length < 24 || blob.length > MOVE_MAX_BLOB || !/^[A-Za-z0-9_-]+$/.test(blob)) return null;
+  return { op: 'put', id: data.id, blob };
+}
+export function movebox(sql) {
+  sql.exec('CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, put INTEGER NOT NULL, blob TEXT NOT NULL)');
+  const sweep = (now) => sql.exec('DELETE FROM moves WHERE put < ?', now - MOVE_KEEP_MS);
+  return {
+    /* One drop per id: a second drop on the same id is refused, never overwrites. */
+    put(id, blob, now = Date.now()) {
+      sweep(now);
+      if (sql.exec('SELECT id FROM moves WHERE id = ?', id).toArray().length) return { taken: true };
+      if (sql.exec('SELECT COUNT(*) AS n FROM moves').toArray()[0].n >= MOVE_MAX_WAITING) return { full: true };
+      sql.exec('INSERT INTO moves (id, put, blob) VALUES (?, ?, ?)', id, now, blob);
+      return { put: true };
+    },
+    /* Handed out once, then gone. */
+    take(id, now = Date.now()) {
+      sweep(now);
+      const row = sql.exec('SELECT blob FROM moves WHERE id = ?', id).toArray()[0];
+      if (!row) return { waiting: true };
+      sql.exec('DELETE FROM moves WHERE id = ?', id);
+      return { blob: row.blob };
+    }
+  };
+}
+export class MoveBox {
+  constructor(ctx) { this.box = movebox(ctx.storage.sql); }
+  async fetch(request) {
+    const { op, id, blob } = await request.json();
+    const out = op === 'put' ? this.box.put(id, blob) : op === 'take' ? this.box.take(id) : null;
+    return new Response(JSON.stringify(out), { status: out ? 200 : 400, headers: { 'Content-Type': 'application/json' } });
+  }
+}
+async function toMoves(env, payload) {
+  const stub = env.MOVES.get(env.MOVES.idFromName('moves'));
+  const r = await stub.fetch('https://moves/', { method: 'POST', body: JSON.stringify(payload) });
+  return r.ok ? r.json() : null;
+}
+
 /* Same length, every character checked, so a wrong pass takes the same time however close it is. */
 export function samePass(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -320,7 +382,7 @@ export default {
       return reply(202, { ok: true }, allowed);
     }
 
-    /* POST /idea: Send to Kevin from the 💡 Ideas jar (v2.1.109). Private: into the IdeaBox
+    /* POST /idea: Send to JumblePal from the 💡 Ideas jar (v2.1.109). Private: into the IdeaBox
        mailbox, never GitHub. No pass needed; the hourly limit is by IP, kept in memory only. */
     if (path === '/idea') {
       const data = await readCapped(request, MAX_IDEA_REQUEST);
@@ -334,6 +396,23 @@ export default {
       try { r = await toInbox(env, { op: 'put', ...batch }); } catch (e) {}
       if (!r || r.full) return reply(503, DOWN, allowed);
       return reply(201, { ok: true, added: r.added, same: r.same }, allowed);
+    }
+
+    /* POST /move: Move to another device (v2.1.118). Locked bytes in, locked bytes out, once. */
+    if (path === '/move') {
+      const data = await readCapped(request, MAX_MOVE_REQUEST);
+      if (data === null) return reply(413, BAD, allowed);
+      const m = moveBody(data);
+      if (!m) return reply(400, BAD, allowed);
+      if (!env.MOVES) return reply(503, DOWN, allowed);
+      const mip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      if (await edgeBusy(env, 'move', mip) || tooMany('move:' + mip, Date.now(), MOVES_PER_HOUR)) return reply(429, BUSY, allowed);
+      if (m.op === 'put' && tooMany('moveput:' + mip, Date.now(), MOVE_PUTS_PER_HOUR)) return reply(429, BUSY, allowed);
+      let r = null;
+      try { r = await toMoves(env, m); } catch (e) {}
+      if (!r || r.full) return reply(503, DOWN, allowed);
+      if (r.taken) return reply(409, BAD, allowed);
+      return reply(m.op === 'put' ? 201 : 200, { ok: true, ...r }, allowed);
     }
 
     /* POST /ideas: the owner's mailbox (v2.1.109). The run log pass opens it. */

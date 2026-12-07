@@ -9,6 +9,7 @@
   import { guide } from './lib/guide.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   import { core } from './lib/core.svelte.js';
+  import { ui } from './lib/ui.svelte.js';
   const SHORTCUT = 'https://www.icloud.com/shortcuts/391f35e4646d443e92a73e098e0e559b';
   let ex = $state(pick());
   function shuffle() { ex = pick(ex); }
@@ -111,7 +112,7 @@
           <span class="bubble">{ex.q}</span>
           <span class="chips">{#each ex.chips as c, i}<i class:on={i === 0}>{c}</i>{/each}</span>
         </div>
-        <p class="aside">Questions need a free Gemini key (about a minute). No key? You still get a quick prompt right away. <button type="button" class="inline" id="tutKey" onclick={openKey}>Set up my key</button></p>
+        <p class="aside">Questions need a free Gemini key (about a minute, more below). No key? You still get a quick prompt right away. <button type="button" class="inline" id="tutKey" onclick={openKey}>Set up my key</button></p>
       </li>
       <li>
         <h3>Copy it into any AI</h3>
@@ -120,6 +121,31 @@
         <div class="mock ais" aria-hidden="true"><i>ChatGPT</i><i>Claude</i><i>Gemini</i></div>
       </li>
     </ol>
+
+    <!-- v2.1.120 (Kevin's Test lab note 12/7: "they should be convinced to get the key is a no brainer"):
+         what a free key adds, side by side, with one big button to get it. Gone once a key is in. -->
+    {#if !ui.hasKey}
+    <section class="keywhy" id="tutKeyWhy" aria-labelledby="tutKeyWhyTitle">
+      <h3 id="tutKeyWhyTitle">🔑 What a free key adds</h3>
+      <p class="lead">The example above is the full version. It takes a free Gemini key, and it's worth the minute:</p>
+      <table class="vs">
+        <thead><tr><th scope="col"><span class="sr">What you get</span></th><th scope="col">No key</th><th scope="col" class="yes">Free key</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Questions</th><td>Your AI asks them later, back and forth</td><td class="yes">Asked right here, one tap each</td></tr>
+          <tr><th scope="row">Your prompt</th><td>A quick starter</td><td class="yes">One complete prompt, made to fit you</td></tr>
+          <tr><th scope="row">Quality check</th><td>None</td><td class="yes">Scored and polished for you</td></tr>
+          <tr><th scope="row">Cost</th><td>Free</td><td class="yes">Still free</td></tr>
+        </tbody>
+      </table>
+      <ul class="easy">
+        <li>✓ $0, no card</li>
+        <li>✓ Any Google account</li>
+        <li>✓ About 1 minute</li>
+        <li>✓ Goes only to Google, never to this site</li>
+      </ul>
+      <button type="button" class="primary keygo" id="tutKeyGo" onclick={openKey}>Get my free key (1 min)</button>
+    </section>
+    {/if}
 
     <details class="extras">
       <summary>Extras you can skip for now</summary>
@@ -189,6 +215,23 @@
   .inline { min-height: 0; padding: 0; border: 0; background: none; color: var(--brand); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
   .inline { position: relative; }
   .inline::after { content: ''; position: absolute; inset: -12px -4px; }   /* a 44px tap area, same look */
+
+  /* What a free key adds: a soft accent card so it reads as the one upgrade worth taking. */
+  .keywhy { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+  .keywhy h3 { margin: 0; }
+  .keywhy .lead { margin: 0; font-size: 15px; }
+  .vs { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.35; table-layout: fixed; }
+  .vs th, .vs td { text-align: left; vertical-align: top; padding: 7px 6px; border-top: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+  .vs thead th { border-top: 0; font-family: var(--display); font-size: 14px; color: var(--muted); }
+  .vs thead th:first-child { width: 26%; }
+  .vs tbody th { font-weight: 700; color: var(--ink); }
+  .vs td { color: var(--muted); }
+  .vs .yes { color: var(--ink); font-weight: 700; }
+  .vs thead .yes { color: var(--accent); }
+  .vs td.yes::before { content: '✓ '; color: var(--ok); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .easy { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; font-weight: 700; color: var(--ok); }
+  .keygo { width: 100%; min-height: var(--tap); }
 
   .extras { border-top: 1px solid var(--line); }
   .extras summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 10px 0; line-height: 24px; }

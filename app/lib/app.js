@@ -17,9 +17,11 @@ import { compareRounds } from './compare.js';   /* core: dev-only, see core.svel
 import { context, blockTokens } from './context.svelte.js';   /* My context: main app, opt-in save, see context.svelte.js */
 import { report, RELAY, relayPost } from './report.svelte.js';
 import { xray } from './xray.svelte.js';
+import { myNote } from './note.svelte.js';   /* Your note, on screen under the prompt (v2.1.118) */
 import { starter } from './starter.svelte.js';
 import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
+import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
 
 export function startApp() {
@@ -387,13 +389,14 @@ export function startApp() {
     /* Cooking (v2.1.19): until the prompt is ready, the card shows only the heading, the
        tracker, and messages. The prompt comes up once Write, Polish, and Check are done. */
     document.getElementById("result").classList.toggle("cooking", !ready);
-    if (!ready) xray.clear();
+    if (!ready) { xray.clear(); myNote.clear(); }
     document.getElementById("copy").disabled = !ready;
     if (__DEV_OK__) {   /* Copy for grader check, Copy full result: left out of the live build (AGT-251) */
     document.getElementById("copyAll").disabled = !ready;
     document.getElementById("copyGrader").disabled = !ready;
     }
     document.getElementById("copyNote").disabled = !ready;
+    document.getElementById("copyNoteOnly").disabled = !ready;
     document.getElementById("saveNote").disabled = !ready;
     document.getElementById("saveShare").disabled = !ready;
     output.placeholder = ready ? "" : "Your prompt will appear here when it's ready.";
@@ -464,7 +467,7 @@ export function startApp() {
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
     if (typeof resetKeep === "function") resetKeep();
     report.reset();
-    xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(ownAnswers(session.answers)) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
+    noteSync(); xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(ownAnswers(session.answers)) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
     setCategoryLine();
     setReady(true);
     output.value = text;
@@ -586,6 +589,17 @@ export function startApp() {
     out.push("", "PROMPT", output.value);
     return out.join("\n");
   }
+  /* Your note on screen (v2.1.118): the same note Save to Notes makes, in parts, for NoteCard.svelte. */
+  function noteSync() {
+    var s0 = session || { raw: thoughts.value.trim() }, n = s0.note || {};
+    var list = function (v) { return Array.isArray(v) ? v.filter(Boolean).map(String) : []; };
+    myNote.set({ headline: n.headline || s0.title || "", summary: n.summary || "", keyIdeas: list(n.keyIdeas), actionItems: list(n.actionItems), unknowns: list(n.unknowns),
+      answers: (s0.answers || []).map(function (a) { return { q: a.question, a: a.answer }; }), words: n.transcript || s0.raw || "", clean: !!n.transcript });
+  }
+  document.getElementById("copyNoteOnly").addEventListener("click", function () {
+    if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) { selectFallback(); return; }
+    navigator.clipboard.writeText(buildNote("notes", false)).then(function () { status.textContent = "Copied your note. Paste it wherever you keep notes."; }, selectFallback);
+  });
   /* Copy prompt + my note: the prompt first, then the original note under a clear
      line that says which one to follow, so a corrected detail ("the 14th, no wait,
      the 13th") can't win over the prompt. */
@@ -641,7 +655,7 @@ export function startApp() {
   function startOver() {
     memory.suggestions = [];
     pastedPrint = ""; pendingPaste = null;
-    xray.clear();
+    xray.clear(); myNote.clear();
     clearRounds();
     document.getElementById("categoryLine").hidden = true;
     thoughts.value = "";
@@ -718,7 +732,7 @@ export function startApp() {
       output.value = u.result.output;
       setReady(true);
       restoreResult(u.result.dom);
-      xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
+      noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
       ui.grade = u.result.grade;
       ui.round = u.result.round;
       rounds = u.result.rounds || [];
@@ -1163,12 +1177,19 @@ export function startApp() {
     return p.intake;
   }
 
-  var saved = storeGet();
+  /* #fresh / #freshnokey (lib/fresh.js, staging and test builds): skip the saved key for this one
+     load, or bring back a key that was typed in before the reset. */
+  var fresh = takeFreshKey();
+  var saved = fresh.noKey ? "" : storeGet();
   if (saved) {
     gkey.value = saved;
     remember.checked = true;
     gemini.key = saved;
     setKeyStatus("Key saved in this browser. Tap Check key to test it.");
+  } else if (fresh.carried) {
+    gkey.value = fresh.carried;
+    gemini.key = fresh.carried;
+    setKeyStatus("Your key came along through the reset, for this tab only.");
   }
 
   gkey.addEventListener("input", function () { setKeyStatus(""); gemini.model = ""; gemini.plan = null; });
@@ -2909,7 +2930,7 @@ export function startApp() {
     if (!session) return;
     session.basePrompt = text;
     output.value = extras(text);
-    xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
+    noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
     showNumberCheck(text);
   }
   function gapAdd(row) {
@@ -3605,7 +3626,7 @@ export function startApp() {
     restoreResult(r.dom);
     if (typeof resetKeep === "function") resetKeep();
     setReady(true);
-    xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
+    noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
     ui.grade = r.grade;
     qa.hidden = true;
     result.hidden = false;
@@ -3966,7 +3987,7 @@ export function startApp() {
           session.basePrompt = fixed;
           if (!session.cooking) {   /* while cooking, the reveal shows the fixed version */
             output.value = extras(fixed);
-            xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
+            noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
           }
           var nc = session.cooking ? promptFlags(fixed) : showNumberCheck(fixed);
           session.numFlags = nc.extra.length + nc.missing.length + nc.dates.length;
@@ -4309,7 +4330,7 @@ export function startApp() {
     var t = e.target;
     if (t.closest("#xrayBtn")) { pendingRun.xray_opened = true; return; }
     var ai = t.closest(".openai");
-    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : ai ? "opened " + ai.textContent.trim() : t.closest("#saveNote, #saveShare") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
+    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : t.closest("#copyNoteOnly") ? "copied note" : ai ? "opened " + ai.textContent.trim() : t.closest("#saveNote, #saveShare") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
       : t.closest("#reset") ? "started over" : t.closest("#reportSend, #reportIssue") ? "reported" : t.closest("#build, #dockBuild") ? "rebuilt" : "";
     if (a) flushRun(a);
   }, true);

@@ -1,5 +1,7 @@
 // channel.js comes first: on the staging build it prefixes saved keys before anything reads them.
 import { showStagingBadge } from './lib/channel.js';
+// fresh.js next: a #fresh link (staging and test builds) clears the first-visit flags before anything reads them.
+import './lib/fresh.js';
 import { mount } from 'svelte';
 import './app.css';
 import App from './App.svelte';

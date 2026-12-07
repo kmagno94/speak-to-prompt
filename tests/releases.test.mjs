@@ -186,4 +186,8 @@ test('test lab links (Test lab report 11/11, v2.1.39): a check that names a stag
   assert.deepEqual(stepLinks('Open #flashbusy, then #slowtest, then #flashbusy again.'), ['#flashbusy', '#slowtest']);
   assert.deepEqual(stepLinks('Open the Test lab (#testlab) and tap Start. See backlog #51.'), []);
   assert.deepEqual(stepLinks(''), []);
+  /* v2.1.121: a check that starts in a private tab gets the #fresh reset link too, once. */
+  assert.deepEqual(stepLinks('Open staging.jumblepal.com in a private tab and watch'), ['#fresh']);
+  assert.deepEqual(stepLinks('Tap #freshnokey (or open a private tab), then scroll'), ['#freshnokey']);
+  assert.deepEqual(stepLinks('Tap #fresh, or open a private window'), ['#fresh']);
 });
