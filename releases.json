@@ -4,11 +4,12 @@
     {
       "version": "2.1.120",
       "date": "2026-12-07",
-      "title": "First time? shows what a free key adds",
+      "title": "First time? shows what a free key adds, and counts as done at Copy prompt",
       "items": [
         "The First time? walkthrough now has a What a free key adds card right after the example: no key and free key side by side (questions, your prompt, the Quality check, the cost).",
         "Under it: $0 with no card, any Google account, about 1 minute, and the key goes only to Google. One big Get my free key (1 min) button closes the walkthrough and opens the key panel.",
-        "Once a key is in, the card is gone."
+        "Once a key is in, the card is gone.",
+        "Following the guide to the finished prompt now counts as done, even without tapping Copy prompt: the big First time? button tucks back into its small link under the box."
       ],
       "checks": [
         {
@@ -22,6 +23,10 @@
         {
           "say": "With your key in, open First time? again",
           "see": "The What a free key adds card is gone"
+        },
+        {
+          "say": "In a new private tab, tap the big First time?, then Copy this note and try it, and follow the guide until it says Tap Copy prompt, without copying",
+          "see": "The big First time? button is gone, and First time? is back as the small link under the box"
         }
       ]
     },

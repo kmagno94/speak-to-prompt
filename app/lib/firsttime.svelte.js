@@ -6,7 +6,7 @@
    ("stp-firsttime-got"), never anything typed. FirstTime.svelte draws it.
    v2.1.119 (Kevin 12/6, "reduce friction"): when Start here plays all the way through without a tap,
    the walkthrough opens by itself, once per browser ("stp-firsttime-auto"). Following it all the way
-   (the guide's 🎉 That's it) counts as Got it, so the big button tucks itself away. */
+   (since v2.1.120, reaching the guide's Copy prompt step, copied or not) counts as Got it, so the big button tucks itself away. */
 const KEY = 'stp-firsttime-got';
 const AUTO = 'stp-firsttime-auto';
 

@@ -6664,7 +6664,7 @@ await check('first time up top: a big First time? pops in at the top of the card
   expect(!(await s.isVisible('#firstTimeBig')), 'Big and simple mode keeps its own calm screen');
 });
 
-await check('first time opens by itself: only when Start here plays through untouched; tapping in first leaves just the big button; the whole guide tucks it away (v2.1.119)', async () => {
+await check('first time opens by itself: only when Start here plays through untouched; tapping in first leaves just the big button; the whole guide tucks it away, at Copy prompt even with no copy (v2.1.119, v2.1.120)', async () => {
   const q = await page({ fresh: true });
   await q.waitForTimeout(2500); await q.focus('#thoughts'); await q.waitForTimeout(1500);
   expect(await q.isVisible('#firstTimeBig') && !(await q.$('#tutorial[open]')), 'they tapped in first: the big button waits up top, nothing pops open');
@@ -6680,10 +6680,11 @@ await check('first time opens by itself: only when Start here plays through unto
   await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
   await p.click('#qaList .chips button'); await p.click('#qaGo');
   await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#firstTime') && await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'reaching Copy prompt counts as done, copied or not: the big button tucks back into the small First time? link (v2.1.120)');
   await p.click('#copy');
   await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent));
-  await p.waitForTimeout(600);
-  expect(!(await p.isVisible('#firstTimeBig')) && await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'all the way through counts as Got it: the big button tucks itself away');
+  expect(!(await p.isVisible('#firstTimeBig')), 'and it stays tucked away after copying');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

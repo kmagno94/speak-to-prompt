@@ -49,7 +49,10 @@
       if (s === stage) return;
       stage = s;
       mark(s);
-      if (s === 'done') { firstTime.dismiss(); doneTimer = setTimeout(end, 9000); }   /* all the way through: First time? tucks itself away (v2.1.119) */
+      /* Reaching the finished prompt counts as all the way through, copied or not (Kevin 12/7: "they may not
+         want to copy it"): First time? tucks itself back into its small link (v2.1.119, at Copy since v2.1.120). */
+      if (s === 'copy' || s === 'done') firstTime.dismiss();
+      if (s === 'done') doneTimer = setTimeout(end, 9000);
     }, 300);
     mark('paste');
     return () => { clearInterval(tick); clearTimeout(doneTimer); document.removeEventListener('click', onClick, true); if (lastTarget) lastTarget.classList.remove('guide-target'); lastTarget = null; };
