@@ -6735,7 +6735,7 @@ await check('reset link: #fresh replays a first visit on the open page and keeps
   /* A key that was only typed in (private tab, not remembered) rides through the reset. */
   await p.evaluate((k) => localStorage.removeItem(k + 'stp-gemini-key'), stg);
   await p.reload(); await p.waitForTimeout(400);
-  await p.fill('#gkey', 'TYPEDKEY');
+  await p.evaluate(() => { document.getElementById('keyPanel').open = true; }); await p.fill('#gkey', 'TYPEDKEY');
   await p.evaluate(() => { location.hash = '#fresh'; });
   await p.waitForSelector('.sh-halo', { timeout: 8000 });
   expect(await p.inputValue('#gkey') === 'TYPEDKEY', 'a typed key comes along through the reset');
