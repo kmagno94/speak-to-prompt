@@ -11,7 +11,7 @@
         "Explore the app while you wait brings the page back while it keeps cooking, with a small pill at the bottom: mini Chef Pal, Simmering your prompt, the timer and Back to Pal. When it's ready the pill turns coral with a cheering Chef Pal, 🍽️ Plated! and See my prompt.",
         "The tip card only shows after a prompt is ready, below it. Never on the starting screen or while it cooks, in both modes.",
         "Hear it has a 🔊 Hear it header with Done, Pal perched on the prompt card talking with little sound waves, and the progress bar, big pause button and speed chip in their own card.",
-        "Glow-Up shows Before on the left with sad Pal and After: the prompt on the right with fresh Pal, the coral handle resting a little left of middle, and a coral Save as image pill. The saved image now ends right under jumblepal.com.",
+        "Glow-Up shows Before on the left with sad Pal and After: the prompt on the right with fresh Pal, the coral handle resting a little left of middle, and a coral Save as image pill. The saved image now looks like the preview: Before with sad Pal on the left, the coral seam and handle, After with fresh Pal on the right, word counts and your-words %, ending right under jumblepal.com.",
         "X-ray has a bigger tech Pal header, and in the dark themes each sentence's color is deepened so the words stay readable."
       ],
       "checks": [
@@ -45,7 +45,7 @@
         },
         {
           "say": "Tap Glow-Up, then Save as image",
-          "see": "Sad Pal and Before on the left, fresh Pal and After on the right, a coral Save as image; the image ends right under jumblepal.com"
+          "see": "Sad Pal and Before on the left, fresh Pal and After on the right, a coral Save as image; the saved image has the same split card with the coral seam and ends right under jumblepal.com"
         },
         {
           "say": "Tap X-ray in Night desk",

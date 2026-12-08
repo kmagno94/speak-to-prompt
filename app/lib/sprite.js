@@ -31,7 +31,11 @@ export function calm() {
    in its own little SVG file, made in the browser. */
 export function palImage(id) {
   const inner = SPRITE.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' + viewBox(id) + '" width="240" height="' + Math.round(240 * ratio(id)) + '">' + inner + '<use href="#' + id + '" xlink:href="#' + id + '"/></svg>';
+  /* 12/08: some Pals reach past their own box (sad Pal's "?", fresh Pal's sparkles). The page lets them
+     overflow, so the picture gets a little room on every side and does the same. */
+  const [x, y, w, h] = viewBox(id).split(/\s+/).map(Number), m = Math.round(Math.max(w, h) * 0.12);
+  const box = [x - m, y - m, w + m * 2, h + m * 2].join(' ');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' + box + '" width="240" height="' + Math.round(240 * (h + m * 2) / (w + m * 2)) + '"><style>symbol{overflow:visible}</style>' + inner + '<use href="#' + id + '" xlink:href="#' + id + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" style="overflow:visible"/></svg>';
   return new Promise((res) => {
     const img = new Image();
     img.onload = () => res(img);
@@ -39,7 +43,6 @@ export function palImage(id) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
-function ratio(id) { const b = viewBox(id).split(/\s+/).map(Number); return b[3] / b[2] || 1; }
 
 /* A theme's colors from tokens.css, read off a hidden preview element (the saved image is always Paper). */
 export function tokens(theme, names) {

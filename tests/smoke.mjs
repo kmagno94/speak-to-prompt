@@ -9649,6 +9649,9 @@ await check('hear it, glow-up and x-ray match mockup 10 (FIX 12/08): Hear it hea
   await p.click('#glowSave'); await p.waitForFunction(() => window.__png, null, { timeout: 10000 });
   const dims = await p.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.src = window.__png; }));
   expect(dims[0] === 1080 && dims[1] < 1350 && dims[1] > 600, 'the saved image ends under jumblepal.com, no empty space: ' + dims);
+  /* 12/08: the saved image looks like the preview: a coral seam runs down the card between Before and After. */
+  const seam = await p.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const x = 64 + Math.round(952 * 0.38); let n = 0; for (let y = 230; y < 560; y += 30) { const d = g.getImageData(x, y, 1, 1).data; if (d[0] > 180 && d[1] < 140 && d[2] < 120) n++; } res(n); }; i.src = window.__png; }));
+  expect(seam >= 10, 'coral seam down the middle of the saved card: ' + seam + '/11');
   await p.click('#glowDone');
   await p.click('#xrayBtn'); await p.waitForSelector('#xray');
   const x = await p.$eval('#xray .xhead', (h) => ({ pal: h.querySelector('.xpal').getBoundingClientRect().width, t: h.textContent.replace(/\s+/g, ' ').trim() }));
