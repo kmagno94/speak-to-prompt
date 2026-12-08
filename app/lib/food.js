@@ -64,7 +64,8 @@ export function spotFood(text) {
   const s = String(text || '').split(/^The (?:letter|message|group chat|text):$/m)[0];
   const low = ' ' + s.toLowerCase().replace(/[^a-z0-9$' ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
   const foods = [];
-  let rest = low;
+  /* "not sushi", "no pizza", "anything but tacos": a food you ruled out is never searched for. */
+  let rest = low.replace(/ (?:not|no|without|except|anything but|but not|don't want|dont want) (?:any |the |more )?[a-z]+/g, ' ');
   for (const f of FOODS) {
     if (foods.length >= 2) break;
     const re = new RegExp(' ' + f + 's? ');
@@ -115,4 +116,24 @@ export function withFoodRead(analyze, done) {
   return analyze.replace('RAW THOUGHTS:',
     'This person is looking for food. ' + said + 'Ask only what would really change the picks, often nothing. ' +
     'Also add "maps" to your JSON: a short Google Maps search built only from what they said, 2 to 7 plain words, ending with "near me" unless they named a place (for example: spicy ramen takeout near me, or cheap tacos in Austin). No quotes, no punctuation.\n\nRAW THOUGHTS:');
+}
+
+/* The one request of the Maps-first finish (12/08 adjustment): the best Google Maps search for what
+   the box says, nothing else. Same rules as the Read field, so every search reads alike. */
+export function mapsSearchPrompt(text) {
+  return 'MAPS SEARCH TO WRITE: Read what this person wants to eat and write the single best Google Maps search for it. ' +
+    '2 to 7 plain words, ending with "near me" unless they named a place (for example: spicy ramen takeout near me, or cheap tacos in Austin). ' +
+    'Use only what they said; leave out anything that is not food, price, how they eat, or where. Reply with the search only: no quotes, no punctuation, no other words.\n\nWHAT THEY SAID:\n"""\n' +
+    String(text || '').slice(0, 2000) + '\n"""';
+}
+
+/* The on-phone search for the Maps-first finish: the taps, with any food you typed or said yourself
+   standing in for the craving, or for a Talk it out note, the word list alone. */
+export function phoneQuery(taps, words) {
+  const t = taps || {};
+  if (!Object.keys(t).length) return spotFood(words);
+  const said = spotFood(words);
+  const foods = FOODS.filter((f) => new RegExp('(^| )' + f + 's?( |$)').test(said));
+  if (!foods.length) return tapQuery(t);
+  return tapQuery({ ...t, craving: foods.slice(0, 2).join(' ') });
 }

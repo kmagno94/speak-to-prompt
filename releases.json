@@ -2,6 +2,44 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.128",
+      "date": "2026-12-08",
+      "title": "Find food, Maps first: the box fills as you tap, one request writes the best Maps search, and Go deeper with AI is optional",
+      "items": [
+        "Guide me fills the words box above as you tap, so you can see your answers and type into it anytime. Once you change the box yourself, your edits stay and new taps add a line at the end.",
+        "The last tap ends on a finish card: Searches for: with the search, a big 🗺️ Open in Maps button (Google Maps), and under it an optional ✨ Go deeper with AI that builds the normal prompt with 3 picks and why, without asking again what the taps covered.",
+        "With a key, one quick request writes the best Google Maps search from your taps and words. Without a key, the phone builds the search from food and place words, falling back to restaurants near me. If the request fails, the phone search stays.",
+        "Talk it out ends the same way once you stop talking: the search, Open in Maps, and Go deeper with AI.",
+        "A food you rule out (not sushi, no pizza) is never searched for."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🍜 Find food, then Guide me, and tap Takeout",
+          "see": "The words box above fills in with your answer right away"
+        },
+        {
+          "say": "Type something into the box, then tap the next answer",
+          "see": "Your typing stays and the new answer is added as a line at the end"
+        },
+        {
+          "say": "Finish the taps with no key, after saying ramen in the box",
+          "see": "Searches for: ramen takeout near me, with a big 🗺️ Open in Maps button"
+        },
+        {
+          "say": "Tap 🗺️ Open in Maps",
+          "see": "Google Maps opens in a new tab searching that same text"
+        },
+        {
+          "say": "Go back and tap ✨ Go deeper with AI",
+          "see": "The normal build runs without asking again what you tapped, and the result keeps the same Maps search"
+        },
+        {
+          "say": "With a key, talk it out about late night pho and stop",
+          "see": "Writing the best search… then a short Maps search, Open in Maps, and Go deeper with AI"
+        }
+      ]
+    },
+    {
       "version": "2.1.127",
       "date": "2026-12-08",
       "title": "Crumple Pal round 2: the Big Crumple with Chef Pal, big mode one step per screen, Hear it karaoke, Glow-Up and X-ray with Pal, and themes",

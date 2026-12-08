@@ -4,11 +4,16 @@
      and 👆 Guide me (a few taps: how, craving, budget, an optional vibe, and where). After the
      last tap the answers go into the box through the starter engine and Build starts, the normal
      way (Read, questions, write). The result shows 🗺️ Open in Maps (FoodMaps.svelte). JumblePal
-     never asks for location; nothing here is saved. */
+     never asks for location; nothing here is saved.
+     12/08 adjustment: the words box (right above this card) fills in as you tap and stays yours to
+     edit. Maps is the default finish: after the last tap, or once a Talk it out note is in, one
+     request on your own key writes the best Google Maps search (no key: the on-phone search), and
+     the main button is 🗺️ Open in Maps. ✨ Go deeper with AI under it runs the normal Build with the
+     taps, so Read doesn't ask again. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
-  import { FOOD_STEPS } from './lib/food.js';
+  import { FOOD_STEPS, mapsUrl } from './lib/food.js';
   import { isFoodLink } from './lib/startlink.js';
   import { ms } from './lib/motion.js';
 
@@ -49,22 +54,43 @@
   }
   function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); goTown(); } }
 
-  /* The last tap: the answers go into the box and Build starts, like a finished starting point. */
-  /* Like the starter (AGT-239): building closes the card at once, no slide, so a card still shrinking
-     above the new prompt can't push it up off the screen. */
+  /* Building closes the card at once, no slide (AGT-239), so a card still shrinking above the new
+     prompt can't push it up off the screen. */
   let quick = $state(false);
   $effect(() => { if (food.open) quick = false; });
-  $effect(() => {
-    if (food.path === 'guide' && food.done) {
-      const box = document.getElementById('thoughts');
+
+  /* The finish shows after the last tap, or under the box once a Talk it out note is in (and the mic
+     is off). The search is written once on arrival and again when you change the words. */
+  let boxText = $state('');
+  let listening = $state(false);
+  const guideDone = $derived(food.open && food.path === 'guide' && food.done);
+  const talkDone = $derived(food.active && food.talked && !food.open && !!boxText.trim() && !listening);
+  const finishing = $derived(guideDone || talkDone);
+  let waitT = 0, lastAsked = '';
+  function ask(now) {
+    clearTimeout(waitT);
+    const text = boxText.trim();
+    if (!text || text === lastAsked) return;
+    const go = () => { lastAsked = text; food.refresh(text); };
+    if (now) { go(); return; }
+    food.stopRefresh(); food.local(text);   /* the on-phone search right away, the written one once you pause */
+    waitT = setTimeout(go, 1200);
+  }
+  $effect(() => { if (finishing) { boxText; ask(lastAsked === '' && guideDone); } else { clearTimeout(waitT); lastAsked = ''; } });
+  function readBox() { const b = document.getElementById('thoughts'); boxText = b ? b.value : ''; listening = !!(b && b.dataset.listening); }
+
+  /* ✨ Go deeper with AI: the normal Build (Read, questions, a prompt with 3 picks and why). */
+  async function deeper() {
+    const box = document.getElementById('thoughts');
+    if (food.path === 'guide') {
       flushSync(() => (quick = true));
       box.value = food.use(box.value);
       box.dispatchEvent(new Event('input', { bubbles: true }));
-      heard = '';
-      town = '';
-      tick().then(() => document.getElementById('form').requestSubmit());
-    }
-  });
+    } else food.stopRefresh();
+    heard = ''; town = '';
+    await tick();
+    document.getElementById('form').requestSubmit();
+  }
 
   /* Food mode off: ✕ on the pill, or New prompt (food.clear in app.js). */
   function off() { food.clear(); heard = ''; }
@@ -79,9 +105,26 @@
   onMount(() => {
     fromLink();
     addEventListener('hashchange', fromLink);
-    return () => removeEventListener('hashchange', fromLink);
+    const box = document.getElementById('thoughts');
+    readBox();
+    box?.addEventListener('input', readBox);
+    const mo = box ? new MutationObserver(readBox) : null;
+    mo?.observe(box, { attributes: true, attributeFilter: ['data-listening'] });
+    return () => { removeEventListener('hashchange', fromLink); box?.removeEventListener('input', readBox); mo?.disconnect(); };
   });
 </script>
+
+{#snippet finish()}
+  <div class="finish" id="foodFinish" in:fly={{ y: 6, duration: ms(200) }}>
+    <p class="fq">
+      {#if food.writing}<span class="writing" id="foodWriting">Writing the best search…</span>{:else}Searches for:{/if}
+      <mark id="foodSearch">{food.search || 'restaurants near me'}</mark>
+    </p>
+    <a class="primary go" id="foodOpenMaps" href={mapsUrl(food.search)} target="_blank" rel="noopener noreferrer">🗺️ Open in Maps</a>
+    <button type="button" class="deeper" id="foodDeeper" onclick={deeper}>✨ Go deeper with AI</button>
+    <p class="fine">Maps opens Google Maps with this search. Go deeper asks a few quick questions and writes a prompt with 3 picks and why. You can change the words in the box anytime.</p>
+  </div>
+{/snippet}
 
 <div class="quickgo" id="quickGo">
   <span class="lbl">Quick go</span>
@@ -90,7 +133,8 @@
     <span class="mode" id="foodMode" transition:slide={{ duration: ms(160), axis: 'x' }}>Food mode<button type="button" class="off" id="foodOff" aria-label="Turn food mode off" onclick={off}>✕</button></span>
   {/if}
 </div>
-{#if heard && food.active && !food.open}<p class="heard" id="foodHeard" role="status">{heard}</p>{/if}
+{#if heard && food.active && !food.open && !talkDone}<p class="heard" id="foodHeard" role="status">{heard}</p>{/if}
+{#if talkDone}{@render finish()}{/if}
 
 {#if food.open}
   <div class="food" id="foodCard" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
@@ -142,7 +186,13 @@
           <p class="fine">No location needed. Near me goes into the Maps search, and Google works out where you are.</p>
         </div>
       {/if}
-      {#if food.current}<button type="button" class="back" id="foodBack" onclick={() => food.back()}>Back</button>{/if}
+      {#if guideDone}
+        <p class="edit" id="foodEditNote">✏️ Your answers are in the box above. Change or add anything.</p>
+        {@render finish()}
+      {:else}
+        <p class="edit" id="foodEditNote">✏️ Each tap fills in the box above. You can type in it anytime.</p>
+      {/if}
+      <button type="button" class="back" id="foodBack" onclick={() => food.back()}>Back</button>
     {/if}
   </div>
 {/if}
@@ -185,5 +235,13 @@
   .townrow input { min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font-size: 16px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
   .townrow button { min-height: 44px; padding: 6px 18px; }
   .fine { margin: 0; font-size: 13px; color: var(--muted); }
+  .edit { margin: 0; font-size: 14px; color: var(--muted); }
+  .finish { display: grid; gap: 10px; padding: 14px; margin-top: 4px; border-radius: 16px; background: var(--accent-soft); min-width: 0; }
+  .fq { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
+  .fq mark { background: var(--tip-note); color: var(--note-ink); font-weight: 700; border-radius: 4px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .writing { color: var(--muted); }
+  .go { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 8px 16px; border-radius: 999px; background: var(--cta); color: var(--on-cta); font-weight: 800; font-size: 18px; text-decoration: none; box-shadow: 0 4px 0 var(--cta-shadow); }
+  .go:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--cta-shadow); }
+  .deeper { min-height: 48px; border-radius: 999px; font-weight: 700; font-size: 16px; background: var(--card); color: var(--ink); border: 1.5px solid var(--card-edge); }
   .back { justify-self: start; min-height: 44px; padding: 4px 2px; border: none; background: none; box-shadow: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
 </style>

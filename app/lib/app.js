@@ -1,5 +1,5 @@
 import { food } from './food.svelte.js';
-import { withFoodRead } from './food.js';
+import { withFoodRead, mapsSearchPrompt } from './food.js';
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
@@ -2675,6 +2675,18 @@ export function startApp() {
       new Promise(function (res) { timer = setTimeout(function () { if (mine.clean.status === "running") mine.clean = { status: "failed", why: "slow", ms: Date.now() - t0 }; res(); }, CLEAN_LIMIT + 2000); })
     ]).then(function () { clearTimeout(timer); if (session === mine) refreshClean(); });
   }
+
+  /* 🍜 Find food, 12/08 adjustment (#103): Maps is the default finish. One small request, on your
+     own key, writes the best Google Maps search from what's in the box. No key, a slow answer or
+     any error: '' back, and the card keeps the on-phone search (lib/food.js). Nothing is saved. */
+  food.searcher = function (text) {
+    var key = gemini.key || gkey.value.trim();
+    if (!key || !String(text || "").trim()) return Promise.resolve("");
+    var ready = gemini.plan && gemini.key === key ? Promise.resolve() : verifyKey(key);
+    return ready.then(function () {
+      return askGemini(mapsSearchPrompt(text), false, gemini.plan.intake, "quick", null, 12000);
+    }).then(function (r) { return String((r && r.text) || "").split("\n")[0]; }).catch(function () { return ""; });
+  };
 
   function geminiFlow(raw, key) {
     session = { raw: raw, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */

@@ -195,6 +195,12 @@ async function page(opts = {}) {
       if (opts.squeezeFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 300 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.squeeze || '[Roastery]\nSQUEEZED: roast Tuesday and Friday.' }] } }] }) });
     }
+    /* 🍜 Find food, 12/08: the Maps-first finish's one request (kept apart, so older checks count only intake and writes) */
+    if (/^MAPS SEARCH TO WRITE:/.test(ask)) {
+      (p.maps = p.maps || []).push({ model, text: ask });
+      if (opts.mapsFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 60 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.mapsSearch || 'best birria tacos takeout near me' }] } }] }) });
+    }
     if (opts.failRound2 && /ROUND 2: THE PERSON REWORKED/.test(ask)) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
     p.calls.push({ model, intake, level: body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel, text: ask });
     /* slow: these writers hang (no answer) until p.releaseSlow() or the page stops them */
@@ -9165,6 +9171,10 @@ await check('food wizard (#103): the 🍜 Find food chip opens two equal buttons
   await p.click('#foodSkip');
   await p.waitForSelector('#foodNear');
   await p.click('#foodNear');
+  /* 12/08: Maps is the default finish; Go deeper with AI runs the normal Build */
+  await p.waitForSelector('#foodFinish');
+  expect(await p.textContent('#foodSearch') === 'cheap mexican takeout near me' && await p.getAttribute('#foodOpenMaps', 'href') === 'https://www.google.com/maps/search/?api=1&query=cheap%20mexican%20takeout%20near%20me', 'no key: the on-phone search, ready in Open in Maps');
+  await p.click('#foodDeeper');
   await done(p);
   await p.waitForSelector('#foodMaps', { timeout: 5000 });
   const sent = await p.inputValue('#thoughts');
@@ -9194,6 +9204,7 @@ await check('food wizard (#103): Somewhere else takes a town, Back steps back, n
   await p.click('#foodTownGo');
   expect(await p.isVisible('#foodTown'), 'an empty town box waits');
   await p.fill('#foodTown', 'Denver'); await p.press('#foodTown', 'Enter');
+  await p.click('#foodDeeper');
   await done(p); await p.waitForSelector('#foodMaps');
   expect(await p.textContent('#foodMapsQuery') === 'open late pizza delivery in Denver', 'the town goes in the search: ' + await p.textContent('#foodMapsQuery'));
   expect(/Where: In Denver\./.test(await p.inputValue('#thoughts')) && /Vibe: Late night\./.test(await p.inputValue('#thoughts')), 'the town and vibe are in the box');
@@ -9245,11 +9256,63 @@ await check('food wizard (#103): with a key, Read is told the taps and asked for
   await menuTap(p, '#reset');
   await p.click('#foodBtn'); await p.click('#foodGuide');
   for (const c of ['Dine in', 'Burgers', '$$$', 'Family']) await p.click(`#foodCard [data-food="${c}"]`);
-  await p.click('#foodNear'); await done(p); await p.waitForSelector('#foodMaps');
+  await p.click('#foodNear');
+  /* 12/08: with a key, one request writes the best search for the finish; the result keeps it */
+  await p.waitForFunction(() => document.getElementById('foodSearch') && document.getElementById('foodSearch').textContent === 'best birria tacos takeout near me', null, { timeout: 8000 });
+  expect(/Burgers/.test(p.maps.pop().text), 'the search request reads the box');
+  await p.click('#foodDeeper'); await done(p); await p.waitForSelector('#foodMaps');
   const read2 = p.calls.filter((c) => c.intake).pop().text;
   expect(/already picked dine in, takeout, or delivery, what food, budget, the vibe, where with taps, so never ask about those/.test(read2), 'Read is told what the taps covered');
-  expect(await p.textContent('#foodMapsQuery') === 'upscale family friendly burgers restaurants near me', 'taps win over Read: ' + await p.textContent('#foodMapsQuery'));
+  expect(await p.textContent('#foodMapsQuery') === 'best birria tacos takeout near me', 'the result keeps the finish\'s search: ' + await p.textContent('#foodMapsQuery'));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('food wizard 12/08 (v2.1.128): the box fills in as you tap and keeps your edits; Maps is the default finish with one search request on your own key (on-phone search with no key or a failed request); Go deeper with AI builds; Talk it out gets the same finish', async () => {
+  const fw = await import('../app/lib/food.js');
+  expect(fw.spotFood('really want ramen, not sushi') === 'ramen near me' && fw.spotFood('no pizza tonight, maybe thai') === 'thai near me', 'a food you ruled out is never searched for');
+  const p = await page({ calm: true });
+  await p.click('#foodBtn'); await p.click('#foodGuide');
+  await p.click('#foodCard [data-food="Takeout"]');
+  expect(/How: Takeout\./.test(await p.inputValue('#thoughts')) && await p.isVisible('#thoughts') && await p.isVisible('#foodEditNote'), 'the first tap is already in the box, which stays in view to edit');
+  await p.click('#foodCard [data-food="Asian"]');
+  expect(/Craving: Asian\./.test(await p.inputValue('#thoughts')), 'each tap fills in');
+  await p.fill('#thoughts', (await p.inputValue('#thoughts')) + '\nreally want ramen, not sushi');
+  await p.click('#foodCard [data-food="$$"]');
+  const box = await p.inputValue('#thoughts');
+  expect(/really want ramen, not sushi\nBudget: \$\$ \(mid-range\)\.$/.test(box) && (box.match(/How: Takeout/g) || []).length === 1, 'an edit stays; the next tap is one line at the end: ' + box);
+  await p.click('#foodSkip'); await p.click('#foodNear');
+  await p.waitForSelector('#foodFinish');
+  expect(await p.textContent('#foodSearch') === 'ramen takeout near me' && /ramen%20takeout%20near%20me$/.test(await p.getAttribute('#foodOpenMaps', 'href')), 'no key: the on-phone search, your own food word first: ' + await p.textContent('#foodSearch'));
+  expect(await p.getAttribute('#foodOpenMaps', 'target') === '_blank' && /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/.test(await p.getAttribute('#foodOpenMaps', 'href')), 'Open in Maps is the main button, Google Maps only');
+  expect(await p.isVisible('#foodDeeper') && (await p.textContent('#foodDeeper')).includes('Go deeper with AI'), 'Go deeper with AI sits under it');
+  const order = await p.evaluate(() => document.getElementById('foodOpenMaps').getBoundingClientRect().top < document.getElementById('foodDeeper').getBoundingClientRect().top);
+  expect(order, 'Maps first, then Go deeper');
+  await p.fill('#thoughts', (await p.inputValue('#thoughts')).replace('ramen', 'pho'));
+  await p.waitForFunction(() => document.getElementById('foodSearch').textContent === 'pho takeout near me', null, { timeout: 4000 });
+  const small = await p.$$eval('#foodFinish a, #foodFinish button', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '44px taps, no sideways scroll');
+  expect(!/—/.test(await p.textContent('#foodCard')), 'no em dashes');
+  expect(!p.calls.length && !(p.maps || []).length, 'no key: nothing sent');
+  await p.click('#foodDeeper'); await done(p); await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'pho takeout near me', 'Go deeper builds, and the result keeps the same search');
+  /* with a key: one request; a failed one keeps the on-phone search */
+  const k = await page({ calm: true, intake: noQ, mapsSearch: 'late night pho takeout near me' });
+  await withKey(k);
+  await k.click('#foodBtn'); await k.click('#foodTalk');
+  await k.fill('#thoughts', 'craving pho, takeout, it is late');
+  await k.waitForSelector('#foodFinish');
+  await k.waitForFunction(() => document.getElementById('foodSearch').textContent === 'late night pho takeout near me', null, { timeout: 8000 });
+  expect(k.maps.length === 1 && !k.calls.length, 'Talk it out: one search request, no Build yet');
+  await k.click('#foodDeeper'); await done(k); await k.waitForSelector('#foodMaps');
+  expect(k.calls.filter((c) => c.intake).length === 1, 'Go deeper runs the normal Build');
+  const f = await page({ calm: true, mapsFail: true });
+  await withKey(f);
+  await f.click('#foodBtn'); await f.click('#foodGuide');
+  for (const c of ['Delivery', 'Pizza', '$']) await f.click(`#foodCard [data-food="${c}"]`);
+  await f.click('#foodSkip'); await f.click('#foodNear');
+  await f.waitForFunction(() => !document.getElementById('foodWriting'), null, { timeout: 15000 });
+  expect(await f.textContent('#foodSearch') === 'cheap pizza delivery near me', 'a failed request keeps the on-phone search: ' + await f.textContent('#foodSearch'));
+  expect(!p.errors.length && !k.errors.length && !f.errors.length, 'page errors: ' + p.errors.concat(k.errors, f.errors).join('; '));
 });
 
 await check('my context move doorway (v2.1.124): the Notes card is gone, one 📲 Move to another device row opens the Move sheet, and pieces you never saved still move, never the key', async () => {
