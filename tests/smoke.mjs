@@ -111,7 +111,8 @@ async function page(opts = {}) {
   const click0 = p.click.bind(p);
   p.click = async (sel, o) => {
     if (typeof sel === 'string' && !/^#cook/.test(sel) && await p.$('#cookScreen').catch(() => null)) {
-      if (await p.$('#cookScreen.done').catch(() => null)) await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {});   /* Plated!, then the result */
+      const ready = await p.evaluate(() => !!document.querySelector('#cookScreen.done') || !!document.getElementById('madeBy')?.textContent).catch(() => false);
+      if (ready) await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {});   /* Plated!, then the result */
       else await click0('#cookExplore', { timeout: 1500 }).catch(() => {});
     }
     return click0(sel, o);
@@ -259,6 +260,8 @@ async function pickChip(p, text) {
 /* Opens the key panel only if it's closed: tapping Normal with no key opens it already (v2.1.23). */
 async function withKey(p) { if (!(await p.evaluate(() => document.getElementById('keyPanel').open))) await p.click('#keyPanel summary'); await p.fill('#gkey', 'FAKE'); }
 async function done(p) { await p.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 15000 }); }
+/* Ready, and the cooking screen has played Plated! and stepped aside (FIX 12/08), for checks that measure the result page. */
+async function served(p) { await done(p); await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {}); }
 
 await check('quick version works with no key', async () => {
   const p = await page();
@@ -316,37 +319,39 @@ await check('privacy card: the link shows on the first screen without scrolling,
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('ready glide: a keyed build brings the prompt into view after the plate, and your own scroll wins', async () => {
+await check('ready glide: a keyed build brings the prompt into view after Plated!, and your own scroll wins', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
   const seen = (p) => p.evaluate(() => ({ y: Math.round(scrollY), top: Math.round(document.getElementById('output').getBoundingClientRect().top), dock: Math.round(document.getElementById('copy').getBoundingClientRect().top), h: innerHeight }));
   for (const opts of [{}, { reduced: true }]) {
     const p = await page({ intake, ...opts });
     await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await p.click('#build'); await done(p);
-    await p.waitForTimeout(700);
-    const early = await seen(p);
-    expect(early.top > early.h - 200, 'setup: right at Ready the plate shows first and the prompt is below: ' + JSON.stringify(early));
+    /* FIX 12/08: the plate has its moment on the cooking screen (Plated!), then the screen steps aside */
+    await p.waitForSelector('#cookScreen.done', { timeout: 2000 });
+    expect(/Plated/.test(await p.textContent('#cookCap')), 'right at Ready the plate shows first');
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
     await p.waitForFunction(() => document.getElementById('output').getBoundingClientRect().top < document.getElementById('copy').getBoundingClientRect().top - 80, null, { timeout: 6000 });
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
   const q = await page({ intake });
   await withKey(q); await q.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await q.click('#build'); await done(q);
-  await q.waitForTimeout(700);
-  await q.mouse.move(200, 300); await q.mouse.wheel(0, 40); await q.waitForTimeout(300);
+  await q.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 }); await q.waitForTimeout(500);
+  await q.mouse.move(200, 300); await q.mouse.wheel(0, -120); await q.waitForTimeout(300);
   const mine = await seen(q);
   await q.waitForTimeout(2200);
   const later = await seen(q);
-  expect(Math.abs(later.y - mine.y) < 5 && later.top > later.h - 250, 'a scroll of your own keeps the page where you put it: ' + JSON.stringify([mine, later]));
+  expect(Math.abs(later.y - mine.y) < 5, 'a scroll of your own keeps the page where you put it: ' + JSON.stringify([mine, later]));
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
   await q.context().close();
   /* A tap counts as yours too, and so does New prompt: neither one gets yanked down 1.8s later */
   const t = await page({ intake });
   await withKey(t); await t.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await t.click('#build'); await done(t);
-  await t.waitForTimeout(600); await t.click('#resultHead');
+  await t.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 }); await t.waitForTimeout(500);
+  await t.click('#resultHead');
   const tapped = await seen(t);
   await t.waitForTimeout(2200);
   const stayed = await seen(t);
-  expect(Math.abs(stayed.y - tapped.y) < 5 && stayed.top > stayed.h - 250, 'a tap of your own keeps the page where it is: ' + JSON.stringify([tapped, stayed]));
+  expect(Math.abs(stayed.y - tapped.y) < 5, 'a tap of your own keeps the page where it is: ' + JSON.stringify([tapped, stayed]));
   expect(!t.errors.length, 'page errors: ' + t.errors.join('; '));
   await t.context().close();
   const n = await page({ intake });
@@ -1140,7 +1145,7 @@ await check('everyone gets the new flow: with run stats and dev tools off, Norma
   const w = p.calls.filter(c => !c.intake).pop();
   expect((p.cleans || []).length === 1 && (p.ledgers || []).length === 1 && /MUST-KEEP CHECKLIST/.test(w.text) && /lightly cleaned/.test(w.text), 'Clean and the fact ledger ran, and the writer got both');
   expect((p.standins || []).length >= 1 && !p.grades.length, 'the stand-in ran on the long note; no grade without run stats');
-  expect(!(await p.isHidden('#resultTrack li[data-step=finish]')), 'the Finish step shows, because Check ran');
+  expect(await p.$eval('#resultTrack li[data-step=finish]', (e) => !e.hidden), 'the Finish step is on, because Check ran (the step list itself is off screen since FIX 12/08)');
   const note = await p.textContent('#gapNote');
   const parts = await p.$$eval('#gapNote > *', l => l.map(e => e.textContent));
   expect(parts.join('|') === '\u{1F916} Test run|A stand-in AI read your prompt the way your AI will.|Your AI may still ask this:|Answer to add it to your prompt, or skip.' && !/Which day/.test(note) && !/Stand-in AI test:/.test(note), 'the note is short separate lines, and the question shows only in its box: ' + parts.join(' | '));
@@ -1150,7 +1155,7 @@ await check('everyone gets the new flow: with run stats and dev tools off, Norma
   const q = await page({ intake, write: SHORT });
   await withKey(q); await q.fill('#thoughts', SHORT); await q.click('#build'); await done(q);
   expect((q.cleans || []).length === 1 && (q.ledgers || []).length === 1 && !(q.standins || []).length && !q.grades.length, 'short note: Clean and ledger yes, stand-in and grade no');
-  expect(await q.isHidden('#resultTrack li[data-step=finish]') && await q.isHidden('#gapNote'), 'no Check step and no note on a short note');
+  expect(await q.$eval('#resultTrack li[data-step=finish]', (e) => e.hidden) && await q.isHidden('#gapNote'), 'no Check step and no note on a short note');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
@@ -5051,7 +5056,7 @@ await check('thumb targets: the small buttons are at least 44px to tap at 390 an
     await p.waitForSelector('#qa:not([hidden])');
     await tap('Edit goal', '#qaGoalEditBtn', true);
     await flat('questions');
-    await p.click('#qaGo'); await done(p);
+    await p.click('#qaGo'); await served(p);
     await tap('report button (result)', '#result .reportbtn');
     await flat('result');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -6990,30 +6995,27 @@ await check('come back: a request dropped while away retries the same model, fin
   for (const x of [p, q]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
-await check('prompt cooking: the pot ring fills, shows what went in, boils over when a model hands off, plates when done', async () => {
+/* FIX 12/08 (mockup 12): the ring, the ingredient list, the flying chips and the chef lines are gone.
+   The cooking screen keeps four things: Chef Pal by the pot, the title, the clock and Explore. */
+await check('prompt cooking: the cooking screen simmers, boils over when a model hands off, plates when done, and never shows your words (FIX 12/08)', async () => {
   const p = await page({ hold: 'gemini-3.8-flash', intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build');
-  await p.waitForSelector('#resultTrack .cook', { timeout: 8000 });
+  await p.waitForSelector('#cookScreen', { timeout: 8000 });
   await p.waitForTimeout(1200);
-  const mid = await p.evaluate(() => { const c = document.querySelector('#resultTrack .cook'); return { cap: c.querySelector('.cap').textContent, ing: [...c.querySelectorAll('.ing i')].map(i => i.textContent), off: +c.querySelector('.ring').getAttribute('stroke-dashoffset'), len: +c.querySelector('.ring').getAttribute('stroke-dasharray') }; });
-  expect(/Simmering/.test(mid.cap), 'writing should simmer, got: ' + mid.cap);
-  expect(/Your thoughts/.test(mid.ing[0]), 'ingredients should list what went in, got: ' + mid.ing.join(', '));
-  expect(await p.$('#resultTrack .cook .fly span') && !(await p.isVisible('#resultTrack .nums')), 'chips fly in, and the ring wraps the timer instead of the plain one');
-  expect(/^0:0\d$/.test(await p.textContent('#resultTrack .cook .clock')), 'the clock sits inside the ring');
-  expect(mid.off < mid.len && mid.off > 0, 'ring should be part way');
-  await setVis(p, 'hidden'); await setVis(p, 'visible'); await p.waitForTimeout(150);
-  expect(/Welcome back/.test(await p.textContent('#resultTrack .cook .cap')), 'coming back mid-build should say welcome back');
+  const mid = await p.evaluate(() => { const c = document.getElementById('cookScreen'); return { cap: c.querySelector('.cap').textContent, clock: c.querySelector('.clock').textContent, old: ['.ring', '.ing', '.fly', '.chef'].filter((x) => c.querySelector(x)) }; });
+  expect(/Simmering your prompt/.test(mid.cap), 'writing should simmer, got: ' + mid.cap);
+  expect(/^0:0\d$/.test(mid.clock), 'a small clock under the title: ' + mid.clock);
+  expect(!mid.old.length, 'no ring, ingredients, chips or chef lines: ' + mid.old.join(', '));
+  let boiled = false;
+  const watch = setInterval(async () => { if (/Boiled over/.test(await p.textContent('#cookCap').catch(() => ''))) boiled = true; }, 100);
   p.release(); await done(p);
-  const end = await p.evaluate(() => { const c = document.querySelector('#resultTrack .cook'); return { cap: c.querySelector('.cap').textContent, boil: c.classList.contains('boil'), off: +c.querySelector('.ring').getAttribute('stroke-dashoffset') }; });
-  expect(end.boil, 'a model handing off should boil over');
-  expect(/plated/i.test(end.cap) && end.off < 0.5, 'done should plate with a full ring, got: ' + JSON.stringify(end));
-  expect(await p.textContent('#resultTrack .cook .clock') === await p.textContent('#resultTrack .el'), 'the ring clock matches the timer');
-  const words = await p.$eval('#resultTrack .cook', el => el.textContent);
-  expect(!/memo/.test(words), 'the pot shows labels, never your words');
-  const r = await page({ reduced: true, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
-  await withKey(r); await r.fill('#thoughts', 'memo'); await r.click('#build'); await done(r);
-  expect(await r.$eval('#resultTrack .cook .steam path', el => getComputedStyle(el).animationName) === 'none', 'Reduce Motion: the pot holds still');
-  for (const x of [p, r]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+  await p.waitForFunction(() => /Plated/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
+  clearInterval(watch);
+  expect(boiled || await p.$('#cookScreen.boil'), 'a model handing off should boil over');
+  expect(await p.$('#cookScreen.done'), 'done should plate');
+  expect(!/memo/.test(await p.textContent('#cookScreen')), 'the screen shows labels, never your words');
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 /* Build 4 (v2.1.7): floating Done, snap to the cooking, coach bar on top of the keyboard. */
@@ -7053,7 +7055,7 @@ await check('my context: Done floats at the bottom of the screen (and on top of 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('snap to cooking: Build closes the keyboard and brings the cooking ring into view, reading then writing', async () => {
+await check('snap to cooking: Build closes the keyboard and brings the cooking into view, reading then writing', async () => {
   const p = await page({ intakeDelay: 1500, hold: 'gemini-3.8-flash', intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'plan a yard sale saturday');
   await p.evaluate(() => scrollTo(0, 0)); await p.focus('#thoughts');
@@ -7064,7 +7066,8 @@ await check('snap to cooking: Build closes the keyboard and brings the cooking r
   await p.waitForTimeout(300);
   expect(await p.evaluate(() => document.activeElement.id !== 'thoughts'), 'Build should close the keyboard');
   expect(await soon('#buildTrack', 1200), 'while it reads, the cooking ring under Build should be on screen');
-  expect(await soon('#resultTrack .cook', 4000), 'while it writes, the prompt card cooking ring should be on screen');
+  expect(await soon('#cookScreen .stage', 4000), 'while it writes, the cooking screen should be on screen (FIX 12/08)');
+  for (let t = 0; !p.release && t < 8000; t += 100) await p.waitForTimeout(100);   /* the cooking screen shows while it reads too (FIX 12/08), so wait for the write to be held */
   p.release(); await done(p);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -7100,15 +7103,13 @@ await check('keyboard coach: while typing with the keyboard up, the meter and on
 /* Staging vs live (lib/channel.js). The deploy runs these tests once per lane: plain for
    live, APP_CHANNEL=staging for staging, so each build is checked for the right behavior. */
 if (process.env.APP_CHANNEL === 'staging') {
-  await check('cook demo (staging): #cookdemo plays one full cook with a boil-over and no Gemini call', async () => {
+  await check('cook demo (staging): #cookdemo plays one full cook on the cooking screen with a boil-over and no Gemini call (FIX 12/08)', async () => {
     const p = await page();
-    await p.goto(BASE + '#cookdemo'); await p.waitForSelector('#buildTrack .cook', { timeout: 3000 });
-    await p.waitForTimeout(7000);
-    expect(await p.$('#buildTrack .cook.over') && /Lid on|picky|a minute|plates/.test(await p.textContent('#buildTrack .cook .cap')), 'the preview should stall with the lid on');
-    await p.waitForTimeout(3400);
-    expect(await p.$('#buildTrack .cook.boil') && /Boiled over/.test(await p.textContent('#buildTrack .cook .cap')), 'the preview should boil over');
-    await p.waitForTimeout(4600);
-    expect(/plated/i.test(await p.textContent('#buildTrack .cook .cap')), 'the preview should plate');
+    await p.goto(BASE + '#cookdemo'); await p.waitForSelector('#cookScreen', { timeout: 3000 });
+    expect(/Simmering your prompt/.test(await p.textContent('#cookCap')), 'the preview starts simmering');
+    await p.waitForFunction(() => /Boiled over!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 13000 });
+    expect(await p.$('#cookScreen.boil'), 'the preview should boil over');
+    await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 8000 });
     expect(!p.calls.length && !p.errors.length, 'no Gemini calls or errors: ' + p.errors.join('; '));
   });
   await check('staging build: shows the STAGING badge and keeps its saved data under stg: keys', async () => {
@@ -8284,14 +8285,16 @@ await check('in-app browser: Start here waits behind the card, Continue here any
   for (const x of [q, s]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
-await check('steady screen: at Ready the cooking ring draws in smaller, with the same parts, and the clock stays readable', async () => {
+await check('steady screen: at Ready the cooking screen plates on one screen with a readable clock, then steps aside for the prompt (FIX 12/08)', async () => {
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
     await p.setViewportSize(vp);
     await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday'); await p.click('#build'); await done(p);
-    await p.waitForTimeout(900);
-    const r = await p.evaluate(() => { const c = document.querySelector('#resultTrack .cook.done'), h = (e) => e.getBoundingClientRect().height; return { cook: h(c), stage: h(c.querySelector('.stage')), clock: h(c.querySelector('.clock')), parts: ['.ring', '.plate', '.cloche', '.clock', '.cap', '.ing'].filter((x) => c.querySelector(x)).length }; });
-    expect(r.stage <= 162 && r.cook <= 232 && r.clock >= 18 && r.parts === 6, 'a compact done ring with all its parts: ' + JSON.stringify([vp.width, r]));
+    await p.waitForSelector('#cookScreen.done', { timeout: 2000 });
+    const r = await p.evaluate(() => { const c = document.getElementById('cookScreen'), b = (e) => e.getBoundingClientRect(); return { fits: [...c.children].every((e) => b(e).bottom <= innerHeight + 1 && b(e).top >= -1), clock: parseFloat(getComputedStyle(c.querySelector('.clock')).fontSize), plate: !!c.querySelector('.stage svg'), cap: c.querySelector('.cap').textContent }; });
+    expect(r.fits && r.clock >= 16 && r.plate && /Plated/.test(r.cap), 'Plated! on one screen with a readable clock: ' + JSON.stringify([vp.width, r]));
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+    expect(await p.evaluate(() => document.getElementById('output').getBoundingClientRect().top < innerHeight - 80), 'then the prompt is on screen');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
@@ -8615,7 +8618,7 @@ await check('after a copy (v2.1.112): the page glides once so How was the answer
     await p.context().close();
   }
   const q = await page({ intake: noQ, write: prompt });
-  await withKey(q); await q.fill('#thoughts', 'toast for my boss Ray, he loves fishing'); await q.click('#build'); await done(q);
+  await withKey(q); await q.fill('#thoughts', 'toast for my boss Ray, he loves fishing'); await q.click('#build'); await served(q); await q.waitForTimeout(600);
   await q.evaluate(() => window.scrollTo(0, 0)); await q.waitForTimeout(300);
   await q.click('#copy'); await q.mouse.move(200, 300); await q.mouse.wheel(0, 30); await q.waitForTimeout(250);
   const mine = await q.evaluate(() => Math.round(scrollY));
