@@ -215,6 +215,10 @@ test('deploy: full suites run in time-limited shards, build runs only the QUICK 
   assert.match(job('tests-passed'), /if: always\(\)/, 'Tests passed runs even when a shard job is skipped, and checks the skip was meant');
   assert.match(job('tests-passed'), /needs: \[pick, test-live, test-staging\]/);
   for (const name of ['deploy', 'staging-site', 'worker']) assert.match(job(name), /needs: \[[^\]]*tests-passed[^\]]*\]/, name + ' waits for Tests passed');
+  /* A skipped shard job upstream skips every job below it unless that job has its own if: (12/08: v2.1.136's
+     first staging push skipped deploy, staging-site, worker and tag). Each must check the results it needs. */
+  for (const name of ['deploy', 'staging-site', 'worker']) assert.match(job(name), /\n    if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' && needs\.tests-passed\.result == 'success'/, name + ' runs when build and Tests passed succeed, even with a shard job skipped');
+  assert.match(job('tag'), /\n    if: \$\{\{ !cancelled\(\) && needs\.deploy\.result == 'success'/, 'tag runs when deploy succeeds, even with a shard job skipped');
 });
 
 test('test lab links (Test lab report 11/11, v2.1.39): a check that names a staging test link gets it as a link, once each, never #testlab or a backlog number', () => {

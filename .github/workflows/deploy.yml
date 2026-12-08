@@ -255,7 +255,9 @@ jobs:
       - run: npx playwright install --with-deps chromium || npx playwright install chromium
       - run: env -u GITHUB_SHA PROGRESS=1 APP_CHANNEL=staging SHARD=${{ matrix.shard }}/3 npm test
 
-  # Every deploy job waits for this (v2.1.136). always() so it runs even when a shard job is
+  # Every deploy job waits for this (v2.1.136). GitHub skips a job when any job upstream of it was
+  # skipped, even through this one, so deploy, staging-site, worker and tag each check the results
+  # they need in their own if: (!cancelled() plus success of build and Tests passed, or of deploy). always() so it runs even when a shard job is
   # skipped, and then checks that each skip was meant: live is skipped only when pick said it
   # needs no re-test, staging only on a staging push (where full-staging runs in the background).
   tests-passed:
@@ -316,7 +318,7 @@ jobs:
   # the Worker can still be pasted by hand.
   worker:
     needs: [pick, build, tests-passed]
-    if: github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests-passed.result == 'success' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main' }}
     runs-on: ubuntu-latest
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
@@ -341,7 +343,7 @@ jobs:
   # without them it skips with a note. It never touches the report Worker or live.
   staging-site:
     needs: [build, tests-passed]
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests-passed.result == 'success' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
@@ -369,6 +371,7 @@ jobs:
 
   deploy:
     needs: [build, tests-passed]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests-passed.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -388,7 +391,7 @@ jobs:
   tag:
     name: Tag live version
     needs: [pick, deploy]
-    if: github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

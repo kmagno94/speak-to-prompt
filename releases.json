@@ -7,7 +7,8 @@
       "title": "Deploys test in 3 parallel parts with time limits, and staging pushes are quick again",
       "items": [
         "Behind the scenes only, nothing changes in the app. A live deploy used to run the full suite twice in one long step, live then staging, with no time limit: about 75 minutes, and up to 6 hours if it hung. Now each lane runs it in 3 parallel parts with a 30-minute limit each, so a live deploy takes about 15 minutes, and nothing deploys until every part passes.",
-        "Staging pushes are quick again. A setting meant to run only the short core set on a staging push pointed at itself, so every staging push ran the full suite before deploying (36 minutes on 12/08). Now a staging push deploys after the core set in a few minutes, and the full suite runs in the background as intended."
+        "Staging pushes are quick again. A setting meant to run only the short core set on a staging push pointed at itself, so every staging push ran the full suite before deploying (36 minutes on 12/08). Now a staging push deploys after the core set in a few minutes, and the full suite runs in the background as intended.",
+        "Each deploy job now checks for itself that the build and the tests passed. The first push of this build skipped every deploy job, because GitHub skips a job when any job before it was skipped, and on a staging push the full-suite parts are skipped on purpose."
       ],
       "checks": [
         {
