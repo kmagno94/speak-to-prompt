@@ -192,8 +192,17 @@ JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The sp
 - **Pal travels** (`app/lib/pal.js`): from his seat by the title to the active step, perched on that card's top-right corner (title pal-idle, words box pal-listen, questions and writing pal-think, result pal-done, any error pal-oops). His seat stays reserved so the title never shifts. He reads the page from what's on screen, like the journey strip, so app.js has no Pal wiring beyond one `jp:idea` event.
 - **The Snap**: once per visit (`jp-snap`, sessionStorage) the title letters spring into place and Pal pops out as a crumpled ball. Reduce Motion: no Snap, Pal fades between stops, no steam drift, the emoji bubble fades.
 - **Pal's crumpled notes**: the idea strip is cream notes with a Pal's pick sticker. A swipe crumples the note away, the next unfolds, and title Pal peeks at it with that note's emoji. Try this one flattens it into the box.
-- **Coffee break**: the tip box shows pal-coffee; Buy me a coffee swaps to pal-cheers for about a second, then opens the tip link in a new tab.
+- **Coffee break**: the tip box shows pal-coffee; Buy me a coffee swaps to pal-cheers and Thank you! for about 2.5 seconds (a thin bar fills), then opens the tip link in a new tab (v2.1.126). If the browser blocks that late tab, the button glows and the next tap opens it directly.
 - Icons: `node scripts/make-icons.mjs` draws the home screen icons from pal-app and the tab icon from pal-tab.
+
+### Crumple Pal round 2 (v2.1.127, rebrand Build 2)
+
+- **The Big Crumple** (`app/lib/crumple.js`): Build my prompt scrunches your words into pal-ball over the box (or over the button when the box has scrolled away), and the ball arcs into the cooking pot. A picture on top only: the build starts at once and its logic is untouched. Pal adds a kitchen stop: Chef Pal (pal-chef, drawn inline so his `.pal-note`s float one at a time) beside the pot, then 🍽️ Plated! for about 1.5 s (pal-chef-cheer, sprite pal-plate with pal-cloche lifting in `CookPot.svelte`), then he hops onto the prompt and `#output` unfolds. Classic keeps the old plate and caption. Reduce Motion: a crossfade, no flight.
+- **Big and simple mode, one step per screen** (`app/BigGuide.svelte`): three dots and Pal's bubble; the step is read from the page and set as `data-big` on the root element (start, say, ask, cook, done), and app.css shows only that step. Type it (`ui.bigTyping`) opens the box; Start over is the dock's New prompt. One question per screen with 68px answers and Skip. Hidden in big mode: the top chips, the tagline, File voice note. The Saved note is a toast that fades.
+- **Hear it karaoke** (`app/HearIt.svelte`, shared reader `app/lib/speak.js`, which keeps the v2.1.34 iPhone rules): the follow-along card stands in for the prompt while it reads, with the sentence tinted, the word bold and underlined (speech boundary events), a progress bar, pause and a speed chip. Pal talks along (`jp:talk`).
+- **Glow-Up**: pal-sad on Before, pal-fresh on After. The saved image is Paper colors from tokens.css, the prompt big, a small header with Pal before and after, ✨ My Glow-Up, word counts and jumblepal.com.
+- **X-ray**: pal-tech in the header, one scan sweep on open (none with Reduce Motion), and a play button on every part that reads just that part with the karaoke underline.
+- **Themes** (`app/lib/theme.js`, `app/ThemePicker.svelte`, `app/lib/cameo.js`): Paper, Night desk and Classic in More options, saved as `jp-theme` (no pick follows the phone). Classic is the live v2.1.122 look as a token block with `--mascot: cameo`: the waveform logo returns, and pal-ride surfs it once, then settles as pal-peek-card over the box card.
 
 ### The journey (what the page looks like)
 

@@ -76,6 +76,10 @@
   import { hasSpeech } from './lib/voice.js';
   import PalSprite from './PalSprite.svelte';
   import PalIcon from './PalIcon.svelte';
+  import BigGuide from './BigGuide.svelte';
+  import ThemePicker from './ThemePicker.svelte';
+  import { startCameo } from './lib/cameo.js';
+  import { startCrumple } from './lib/crumple.js';
   import { startPal, palState } from './lib/pal.js';
   let tutorial;
   let privacy, share, moveDev;
@@ -99,7 +103,10 @@
   /* The page markup renders once; app.js wires up the behavior after it mounts. */
   /* Big and simple mode (AGT-36): #simple, this tab already chose it, or Keep it on (v2.1.76, this phone). */
   const syncSimple = () => { ui.simple = fromHash() || ui.simple && document.documentElement.classList.contains('simple'); ui.simpleKept = ui.simple && isKept(); };
-  function leaveSimple() { exitSimple(); ui.simple = false; ui.simpleKept = false; ui.simplePreview = false; }
+  /* Big mode, one step per screen (v2.1.127): Type it opens the box; Start over is the dock's New prompt. */
+  function bigType() { ui.bigTyping = true; setTimeout(() => document.getElementById('thoughts')?.focus(), 0); }
+  function bigOver() { document.getElementById('reset')?.click(); ui.bigTyping = false; document.getElementById('thoughts')?.blur(); }
+  function leaveSimple() { ui.bigTyping = false; exitSimple(); ui.simple = false; ui.simpleKept = false; ui.simplePreview = false; }
   /* v2.1.76: the first screen's door to big mode opens More options at its card (Preview it, Copy link). */
   function simpleDoor() {
     const more = document.getElementById('moreOpts'), card = document.getElementById('simplePick');
@@ -113,6 +120,8 @@
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
     const stopPal = startPal();   /* Crumple Pal (v2.1.125): hops to the active step */
+    const stopCameo = startCameo();   /* Classic theme: Pal surfs the waveform, then peeks over the card */
+    const stopCrumple = startCrumple();   /* Build 2 Part D: your words scrunch into a ball and land in the pot */
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
@@ -120,7 +129,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { stopCrumple(); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 
@@ -147,11 +156,29 @@
       <h1 class="wordmark">{#each 'Jumble'.split('') as c, i}<span class="l" style="--i:{i}">{c}</span>{/each}<span class="palword">{#each 'Pal'.split('') as c, i}<span class="l" style="--i:{i + 6}">{c}</span>{/each}</span></h1>
       <span class="palseat sxh" id="palSeat" aria-hidden="true"></span>
     </div>
+    <!-- Classic theme only (v2.1.127): the original waveform + lines logo, where Pal surfs in (lib/cameo.js). -->
+    <svg class="wave sxh" id="classicWave" viewBox="0 0 340 30" aria-hidden="true" focusable="false">
+      <g class="v">
+        <rect style="--i:0" x="0" y="11" width="4" height="8" rx="2"/><rect style="--i:1" x="8" y="6" width="4" height="18" rx="2"/>
+        <rect style="--i:2" x="16" y="2" width="4" height="26" rx="2"/><rect style="--i:3" x="24" y="8" width="4" height="14" rx="2"/>
+        <rect style="--i:4" x="32" y="4" width="4" height="22" rx="2"/><rect style="--i:5" x="40" y="10" width="4" height="10" rx="2"/>
+        <rect style="--i:6" x="48" y="5" width="4" height="20" rx="2"/><rect style="--i:7" x="56" y="1" width="4" height="28" rx="2"/>
+        <rect style="--i:8" x="64" y="7" width="4" height="16" rx="2"/><rect style="--i:9" x="72" y="11" width="4" height="8" rx="2"/>
+        <rect style="--i:10" x="80" y="9" width="4" height="12" rx="2"/><rect style="--i:11" x="88" y="12" width="4" height="6" rx="2"/>
+        <rect style="--i:12" x="96" y="13" width="4" height="4" rx="2"/>
+      </g>
+      <g class="t">
+        <rect style="--i:0" x="112" y="4" width="200" height="4" rx="2"/>
+        <rect style="--i:1" x="112" y="13" width="228" height="4" rx="2"/>
+        <rect style="--i:2" x="112" y="22" width="140" height="4" rx="2"/>
+      </g>
+    </svg>
     <p class="lede sxh"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.</span></p>
     </div>
   </header>
 
   <div class="sx"><JourneyStrip /></div>
+  <BigGuide />
 
   <form id="form" class="field hero" novalidate>
     <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
@@ -160,6 +187,7 @@
     <div class="voice" id="voiceRow">
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
       <MicButton />
+      {#if ui.simple}<button type="button" class="bigtype" id="bigType" onclick={bigType}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7.5 14h9"/></svg>Type it</button>{/if}
       <!-- v2.1.125: Paste and File voice note sit as smaller chips on the line under Talk it out. -->
       <span class="vbreak" aria-hidden="true"></span>
       <!-- The Voice Memos shortcut: the main way to talk where there's no speech-to-text, otherwise behind dev tools. -->
@@ -354,6 +382,7 @@
     <summary>More options</summary>
     <div class="morebody">
       <SimplePick />
+      <ThemePicker />
       <div class="how">
         <p class="sub">How it works</p>
         <ol>
@@ -480,6 +509,7 @@
   <KeyboardCoach />
   <NextDock />
 
+  {#if ui.simple}<button type="button" class="getlink" id="bigOver" onclick={bigOver}>Start over</button>{/if}
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
   <TipBanner place="foot" />

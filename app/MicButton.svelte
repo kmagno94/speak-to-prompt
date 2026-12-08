@@ -338,6 +338,10 @@
   .mic.on { color: var(--ink); background: color-mix(in srgb, var(--mic) 12%, var(--card)); border-color: color-mix(in srgb, var(--mic) 45%, var(--card-edge)); box-shadow: 0 4px 0 var(--card-edge); }
   .mic.on .dot { border-radius: 50%; background: var(--mic); animation: breathe 1.4s ease-in-out infinite; }
   .mic.on .dot::after { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--card); }
+  /* Classic theme (v2.1.127): the original white pill with a red dot. */
+  :global(:root[data-theme='classic']) .mic:not(.on) { color: var(--ink); background: var(--card); border-color: var(--card-edge); box-shadow: none; font-family: var(--font-body); font-size: 17px; min-height: 48px; padding: 11px 20px 11px 12px; }
+  :global(:root[data-theme='classic']) .mic:not(.on) .dot { width: 24px; height: 24px; border-radius: 50%; background: var(--mic); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mic) 18%, transparent); }
+  :global(:root[data-theme='classic']) .mic:not(.on) .dot svg { display: none; }
   @keyframes breathe { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--record) 10%, transparent); } }
   @media (prefers-reduced-motion: reduce) { .mic.on .dot { animation: none; box-shadow: 0 0 0 6px color-mix(in srgb, var(--record) 25%, transparent); } }
   /* The floating Stop pill: red, centered, always on screen while the mic is on. */

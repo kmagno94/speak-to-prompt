@@ -3,11 +3,16 @@
      other, with a slider between them. It sweeps once from messy to clean when it
      opens, then you can drag it. "Save as image" draws a card on the phone and
      opens the share sheet. Nothing is uploaded, and your core (About me) is never
-     on the card. Shows a short preview unless you choose Show more. */
+     on the card. Shows a short preview unless you choose Show more.
+     Crumple Pal (Build 2 Part F, mockup 10): sad, crumpled Pal on Before and brand new flat Pal on After,
+     so dragging the handle transforms him. The saved image makes the prompt the star: a small header
+     (JumblePal wordmark + Pal before and after), "✨ My Glow-Up", the prompt big, word counts,
+     jumblepal.com. Paper colors and fonts from tokens.css. */
   import { xray } from './lib/xray.svelte.js';
   import { analyze } from './lib/xray.js';
+  import { palImage, tokens } from './lib/sprite.js';
+  import PalIcon from './PalIcon.svelte';
 
-  const APP_URL = (location.host + location.pathname).replace(/\/$/, '');   /* jumblepal.com after the switch-over */
   const SHORT_WORDS = 45;
 
   let dialog;
@@ -54,9 +59,8 @@
   function drag() { stopSweep(); }
 
   /* ---------- The image card, drawn on a canvas (1080 x 1350, fits a text or a story) ---------- */
-  const C = { bg: '#f6f3ee', card: '#ffffff', ink: '#18212c', muted: '#5a5f68', line: '#e4ddd2', rule: '#e2d8ca', accent: '#1f4e8c', soft: '#e2eaf5' };   // JumblePal colors (v2.1.92), light
-  const DISPLAY = '"Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif';
-  const BODY = '"Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif';
+  const SITE = 'jumblepal.com';
+  const fontOf = (v, fb) => (v || fb);
 
   function wrap(ctx, text, width, maxLines) {
     const lines = [];
@@ -82,67 +86,53 @@
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
-  export function drawCard(canvas) {
+  export function drawCard(canvas, pals = {}) {
     const W = 1080, H = 1350, P = 72;
+    const C = tokens('paper', ['bg', 'card', 'card-edge', 'ink', 'muted', 'coral', 'font-head', 'font-body']);
+    const HEAD = fontOf(C['font-head'], '"Fredoka", system-ui, sans-serif'), BODY = fontOf(C['font-body'], '"Nunito", system-ui, sans-serif');
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
     ctx.textBaseline = 'top';
 
-    // Header
-    ctx.fillStyle = C.soft; roundRect(ctx, P, P, 236, 56, 28); ctx.fill();
-    ctx.fillStyle = C.accent; ctx.font = '700 28px ' + BODY; ctx.fillText('✨ Glow-Up', P + 26, P + 13);
-    ctx.fillStyle = C.ink; ctx.font = '700 58px ' + DISPLAY;
-    ctx.fillText('From messy thoughts', P, P + 92); ctx.fillText('to a ready prompt', P, P + 156);
+    // Small header: the wordmark, and Pal before -> after like a signature
+    ctx.font = '700 60px ' + HEAD;
+    ctx.fillStyle = C.ink; ctx.fillText('Jumble', P, P);
+    const jw = ctx.measureText('Jumble').width;
+    ctx.fillStyle = C.coral; ctx.fillText('Pal', P + jw, P);
+    const ps = 96, px = W - P - ps * 2 - 64;
+    if (pals.sad) ctx.drawImage(pals.sad, px, P - 18, ps, ps * pals.sad.height / pals.sad.width);
+    ctx.fillStyle = C.coral; ctx.font = '700 44px ' + BODY; ctx.textAlign = 'center'; ctx.fillText('→', px + ps + 32, P + 8); ctx.textAlign = 'left';
+    if (pals.fresh) ctx.drawImage(pals.fresh, px + ps + 64, P - 18, ps, ps * pals.fresh.height / pals.fresh.width);
+    ctx.fillStyle = C.coral; ctx.font = '800 30px ' + BODY;
+    ctx.fillText('✨ MY GLOW-UP', P, P + 104);
 
-    const size = full ? 27 : 31, lh = Math.round(size * 1.45);
-    const innerW = W - P * 2 - 72;
+    // The prompt, big and readable: the star of the card. The card fits the prompt.
+    const top = P + 168, foot = 190;
+    const maxH = H - top - foot;
+    const innerW = W - P * 2 - 96;
+    let size = 52, lines, lh;
+    for (;;) {
+      ctx.font = '600 ' + size + 'px ' + BODY; lh = Math.round(size * 1.42);
+      const max = Math.floor((maxH - 96) / lh);
+      lines = wrap(ctx, after, innerW, max);
+      if (lines.length < max || size <= 32) break;
+      size -= 2;
+    }
+    const boxH = Math.min(maxH, lines.length * lh + 96);
+    ctx.fillStyle = C.card; roundRect(ctx, P, top, W - P * 2, boxH, 28); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = C['card-edge']; ctx.stroke();
+    ctx.fillStyle = C.ink;
+    lines.forEach((l, i) => ctx.fillText(l, P + 48, top + 48 + i * lh));
 
-    // Before: loose scratchpad, slightly tilted
-    ctx.font = size + 'px ' + BODY;
-    const bLines = wrap(ctx, before || '(nothing typed)', innerW, full ? 8 : 5);
-    const bH = 76 + bLines.length * lh + 34;
-    let y = P + 260;
-    ctx.save();
-    ctx.translate(W / 2, y + bH / 2); ctx.rotate(-0.012); ctx.translate(-W / 2, -(y + bH / 2));
-    ctx.fillStyle = '#f4f6f9'; roundRect(ctx, P, y, W - P * 2, bH, 22); ctx.fill();
-    ctx.setLineDash([12, 10]); ctx.lineWidth = 3; ctx.strokeStyle = C.line; ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = C.muted; ctx.font = '700 24px ' + BODY; ctx.fillText('Before: what I said', P + 36, y + 30);
-    ctx.fillStyle = C.muted; ctx.font = size + 'px ' + BODY;
-    bLines.forEach((l, i) => ctx.fillText(l, P + 36, y + 76 + i * lh));
-    ctx.restore();
-
-    // Arrow between
-    y += bH + 22;
-    ctx.fillStyle = C.accent; ctx.font = '700 40px ' + BODY; ctx.textAlign = 'center'; ctx.fillText('↓', W / 2, y); ctx.textAlign = 'left';
-    y += 64;
-
-    // After: clean index card with ruled lines
-    ctx.font = size + 'px ' + BODY;
-    const room = H - y - 210;
-    const aMax = Math.max(4, Math.floor((room - 110) / lh));
-    const aLines = wrap(ctx, after, innerW, aMax);
-    const aH = 76 + aLines.length * lh + 34;
-    ctx.fillStyle = C.card; roundRect(ctx, P, y, W - P * 2, aH, 22); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = C.line; ctx.stroke();
-    ctx.fillStyle = C.accent; ctx.fillRect(P, y + 18, 10, aH - 36);
-    ctx.strokeStyle = C.rule; ctx.lineWidth = 2;
-    for (let i = 0; i < aLines.length; i++) { const ly = y + 76 + (i + 1) * lh - 4; ctx.beginPath(); ctx.moveTo(P + 36, ly); ctx.lineTo(W - P - 36, ly); ctx.stroke(); }
-    ctx.fillStyle = C.accent; ctx.font = '700 24px ' + BODY; ctx.fillText('After: the prompt', P + 36, y + 30);
-    ctx.fillStyle = C.ink; ctx.font = size + 'px ' + BODY;
-    aLines.forEach((l, i) => ctx.fillText(l, P + 36, y + 76 + i * lh));
-
-    // Numbers
-    y += aH + 40;
-    ctx.fillStyle = C.ink; ctx.font = '700 34px ' + DISPLAY;
-    ctx.fillText(words(raw) + ' messy words → ' + words(prompt) + ' clear ones', P, y);
-    ctx.fillStyle = C.muted; ctx.font = '28px ' + BODY;
-    ctx.fillText(pct + '% of the prompt is my own words', P, y + 50);
-
-    // Footer
-    ctx.fillStyle = C.line; ctx.fillRect(P, H - P - 64, W - P * 2, 2);
-    ctx.fillStyle = C.ink; ctx.font = '700 30px ' + DISPLAY; ctx.fillText('JumblePal', P, H - P - 40);
-    ctx.fillStyle = C.muted; ctx.font = '26px ' + BODY; ctx.textAlign = 'right'; ctx.fillText(APP_URL, W - P, H - P - 36); ctx.textAlign = 'left';
+    // Word counts and the site
+    const y = top + boxH + 48;
+    ctx.fillStyle = C.ink; ctx.font = '800 34px ' + BODY;
+    const a = String(words(raw)), b = String(words(prompt));
+    let x = P;
+    const part = (t, bold) => { ctx.font = (bold ? '800 ' : '500 ') + '34px ' + BODY; ctx.fillStyle = bold ? C.ink : C.muted; ctx.fillText(t, x, y); x += ctx.measureText(t).width; };
+    part(a, true); part(' messy words → ', false); part(b, true); part(' clear ones', false);
+    ctx.fillStyle = C.muted; ctx.font = '700 30px ' + BODY; ctx.fillText(SITE, P, y + 62);
     return canvas;
   }
 
@@ -150,7 +140,8 @@
     saving = true; status = '';
     try {
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
-      const canvas = drawCard(document.createElement('canvas'));
+      const [sad, fresh] = await Promise.all([palImage('pal-sad'), palImage('pal-fresh')]);
+      const canvas = drawCard(document.createElement('canvas'), { sad, fresh });
       const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
       const file = new File([blob], 'glow-up.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
@@ -181,8 +172,8 @@
     <p class="intro">Drag to see your messy thoughts turn into the prompt.</p>
 
     <div class="stage" class:full style="--v: {v}%">
-      <div class="layer before" id="glowBefore"><span class="lbl">Before: what you said</span><p>{before}</p></div>
-      <div class="layer after" id="glowAfter" aria-hidden={v < 50}><span class="lbl">After: the prompt</span><p>{after}</p></div>
+      <div class="layer before" id="glowBefore"><span class="gpal" aria-hidden="true"><PalIcon name="pal-sad" size={52} /></span><span class="lbl">Before: what you said</span><p>{before}</p></div>
+      <div class="layer after" id="glowAfter" aria-hidden={v < 50}><span class="gpal right" aria-hidden="true"><PalIcon name="pal-fresh" size={52} /></span><span class="lbl">After: the prompt</span><p>{after}</p></div>
       <div class="seam" aria-hidden="true"><i></i></div>
       <input type="range" id="glowRange" min="0" max="100" bind:value={v} oninput={drag} onpointerdown={drag} aria-label="Before and after">
     </div>
@@ -218,17 +209,20 @@
   .layer { position: absolute; inset: 0; padding: 14px 16px; overflow: hidden; font-size: 15px; line-height: 1.55; }
   .layer p { margin: 6px 0 0; white-space: pre-wrap; }
   .layer::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: linear-gradient(transparent, var(--fade)); }
-  .lbl { font-size: 12px; font-weight: 700; }
+  .lbl { display: block; font-size: 12px; font-weight: 700; }
+  .gpal { display: block; width: 52px; height: 52px; margin-bottom: 6px; }
+  .gpal.right { margin-left: auto; margin-right: 4px; }
+  .gpal :global(svg) { width: 100%; height: 100%; display: block; overflow: visible; }
   .before { --fade: var(--bg); background: var(--bg); border: 1.5px dashed var(--line); border-radius: 14px; color: var(--muted); }
   .before p { transform: rotate(-0.6deg); }
-  .after { --fade: var(--surface); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 14px; color: var(--ink);
+  .after { --fade: var(--surface); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--coral); border-radius: 14px; color: var(--ink);
     background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.55em - 1px), var(--rule) calc(1.55em - 1px), var(--rule) 1.55em); background-position: 0 calc(14px + 18px + 6px);
     clip-path: inset(0 calc(100% - var(--v)) 0 0); }
-  .after .lbl { color: var(--accent); }
+  .after .lbl { color: var(--coral-shadow); }
   .seam { position: absolute; top: 0; bottom: 0; left: var(--v); width: 0; pointer-events: none; }
-  .seam::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1.5px; width: 3px; background: var(--accent); }
-  .seam i { position: absolute; top: 50%; left: -16px; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: var(--accent); box-shadow: 0 2px 10px rgba(10, 20, 40, 0.3); }
-  .seam i::before { content: "‹ ›"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent-ink); font-style: normal; font-weight: 700; font-size: 14px; letter-spacing: 1px; }
+  .seam::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1.5px; width: 3px; background: var(--coral); }
+  .seam i { position: absolute; top: 50%; left: -16px; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: var(--coral); box-shadow: 0 2px 10px rgba(10, 20, 40, 0.3); }
+  .seam i::before { content: "‹ ›"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--on-coral); font-style: normal; font-weight: 700; font-size: 14px; letter-spacing: 1px; }
   input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
   .stage:focus-within .seam i { outline: 3px solid var(--accent); outline-offset: 3px; }
 

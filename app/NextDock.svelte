@@ -297,7 +297,7 @@
   .dock[data-moment='input']::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); height: calc(100% + 56px);
     background: linear-gradient(to bottom, transparent, var(--dock-fade) 45%, var(--bg)); pointer-events: none; }
   .dock[data-moment='input'] .bar { padding: 0 0 5px; background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .dock[data-moment='input'] .bar button.main { min-height: 56px; font-size: 20px; border-radius: var(--radius-row); background: var(--coral); border-color: var(--coral); color: var(--on-coral); box-shadow: 0 5px 0 var(--coral-shadow); }
+  .dock[data-moment='input'] .bar button.main { min-height: 56px; font-size: 20px; border-radius: var(--radius-row); background: var(--cta); border-color: var(--cta); color: var(--on-cta); box-shadow: 0 5px 0 var(--cta-shadow); }
   /* Every question answered (#1, idea mvu5bffsox6n): Write my prompt wears the Start here white
      halo, so the next tap is obvious. The ring itself never animates; it pops in once (transform
      only), and with Reduce Motion it just appears. */

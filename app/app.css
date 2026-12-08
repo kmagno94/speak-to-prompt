@@ -645,7 +645,6 @@ html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-
   .palseat { width: 44px; height: 44px; }
   .pal.perched { top: -30px; right: 6px; width: 44px; height: 44px; }
 }
-html.simple .pal { display: none; }
 
 /* ---- Part B: Home overhaul ---- */
 .lede span:first-child { font-family: var(--font-head); font-weight: 600; font-size: 19px; line-height: 1.35; }
@@ -709,5 +708,104 @@ details.key[open] > summary::after { transform: none; }
 #footerLinks button.getlink { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--card-edge); background: var(--card); color: var(--ink); text-decoration: none; font-size: 14px; }
 footer { font-size: 13px; color: var(--muted); }
 /* Build my prompt: a bold coral bar, white Fredoka (ink in Night desk), with a coral shadow under it. */
-button.primary#build { background: var(--coral); border-color: var(--coral); color: var(--on-coral); font-family: var(--font-head); font-size: 20px; box-shadow: 0 5px 0 var(--coral-shadow); margin-bottom: 5px; }
-button.primary#build:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--coral-shadow); }
+button.primary#build { background: var(--cta); border-color: var(--cta); color: var(--on-cta); font-family: var(--font-head); font-size: 20px; box-shadow: 0 5px 0 var(--cta-shadow); margin-bottom: 5px; }
+button.primary#build:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--cta-shadow); }
+
+/* ===================== Crumple Pal rebrand, Build 2 (v2.1.127) ===================== */
+
+/* ---- Part G: Themes. Classic keeps the original look: cream title, waveform + lines logo, step circles,
+   the white Talk it out pill with a red dot, tan Build my prompt / Copy prompt. Pal is only a cameo. ---- */
+.wave { display: none; width: min(100%, 340px); height: 30px; margin: 2px 0 4px; position: relative; z-index: 1; overflow: visible; }
+.wave .v rect { fill: var(--coral); transform-box: fill-box; transform-origin: center; }
+.wave .t rect { fill: var(--classic-blue, var(--ink)); opacity: 0.85; }
+:root[data-theme="classic"] .wave { display: block; }
+:root[data-theme="classic"] .palseat { display: none; }
+:root[data-theme="classic"] h1, :root[data-theme="classic"] h1 .palword { color: var(--classic-title); font-weight: 700; letter-spacing: -0.025em; }
+:root[data-theme="classic"] .hero { box-shadow: 0 1px 0 var(--card-edge), 0 18px 40px -28px rgba(0, 0, 0, 0.6); }
+:root[data-theme="classic"] .ideas .panel { rotate: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme="classic"] .wave .v rect { animation: speak 0.9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 40ms); }
+  :root[data-theme="classic"] .wave .t rect { animation: settle 0.6s ease-out both; animation-delay: calc(700ms + var(--i) * 90ms); transform-box: fill-box; transform-origin: left center; }
+  @keyframes speak { from { transform: scaleY(0.1); } }
+  @keyframes settle { from { transform: scaleX(0); } }
+}
+/* The cameo (lib/cameo.js): pal-ride on the waveform, then pal-peek-card over the main card's top-right
+   corner. Only his eyes and the top of his head show; the card covers the rest. */
+.cameo-ride { position: absolute; z-index: 3; width: 56px; height: 45px; pointer-events: none; }
+.cameo-ride svg, .cameo-peek svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cameo-peek { position: absolute; bottom: 100%; right: 26px; width: 52px; height: 27px; overflow: hidden; pointer-events: none; }
+.cameo-peek svg { height: 48px; }
+
+/* ---- Part D: Big Crumple + Chef Pal (lib/crumple.js, lib/pal.js, CookPot) ---- */
+.crumple { position: fixed; z-index: 60; pointer-events: none; }
+.crumple-sheet { position: absolute; inset: 0; overflow: hidden; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--card-edge);
+  color: var(--ink); font: 16px/1.45 var(--font-body); transform-origin: 50% 50%; }
+.crumple-ball { position: absolute; }
+.crumple-ball svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* Chef Pal stands beside the pot, bottom left of the ring, clear of the timer. */
+.cook .stage > .pal.perched { top: auto; right: auto; bottom: 2%; left: -26%; width: 84px; height: 84px; }
+.cook.done .stage > .pal.perched { left: -36%; width: 60px; height: 60px; }
+@media (max-width: 379px) { .cook .stage > .pal.perched { left: -18%; width: 54px; height: 54px; } }
+/* His music notes float up and fade, one at a time. */
+.pal[data-mood="pal-chef"] .pal-note { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .pal[data-mood="pal-chef"] .pal-note { transform-box: fill-box; animation: jp-note 3s ease-out calc(var(--n, 0) * 0.6s) infinite; }
+  @keyframes jp-note { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 45% { opacity: 0; transform: translateY(-12px); } 100% { opacity: 0; } }
+  .pal[data-mood="pal-chef-cheer"] svg { animation: jp-chefhop 0.5s cubic-bezier(.34,1.56,.64,1) 2; }
+  @keyframes jp-chefhop { 50% { transform: translateY(-8px) rotate(4deg); } }
+  /* The prompt card unfolds from the paper ball and settles straight. */
+  #output.unfold { animation: jp-unfold 0.8s cubic-bezier(.3,1.3,.5,1) both; transform-origin: 50% 0; }
+  @keyframes jp-unfold { 0% { transform: perspective(700px) rotateX(-70deg) scale(0.85) rotate(-2deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) { .pal[data-mood="pal-chef"] .pal-note[style*="--n: 0"] { opacity: 1; } }
+
+/* ---- Part E: Big and simple mode, one step per screen (BigGuide.svelte sets data-big) ---- */
+/* Hidden in big mode only: the top chips (Tailored to you, version), the tagline (.lede, already), File voice note. */
+html.simple header .toprow, html.simple #fileLink, html.simple .herolabel { display: none !important; }
+html.simple .titlerow { justify-content: center; }
+html.simple h1.wordmark { font-size: 26px; }
+html.simple .hero { border: 0; box-shadow: none; background: transparent; padding: 0; }
+.bigtype { display: none; }
+html.simple .bigtype { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 68px; border-radius: 999px;
+  border: 2.5px solid var(--ink); background: var(--card); color: var(--ink); font-family: var(--font-head); font-size: 24px; font-weight: 600; }
+.bigtype svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#bigOver { display: none; }
+html.simple[data-big='say'] #bigOver, html.simple[data-big='ask'] #bigOver, html.simple[data-big='done'] #bigOver { display: block; align-self: center; min-height: 44px; margin: 4px 0 0; font-size: 18px; }
+html.simple[data-big]:not([data-big='start']) #simpleExit { margin-top: 0; }
+/* 1. Start: Pal asks, two giant choices. */
+html.simple[data-big='start'] .ideabox, html.simple[data-big='start'] .buildrow, html.simple[data-big='start'] #pasteWrap,
+html.simple[data-big='start'] .vbreak { display: none !important; }
+html.simple[data-big='start'] .hero .voice { flex-direction: column; align-items: stretch; gap: 16px; }
+html.simple[data-big='start'] #micBtn { width: 100%; min-height: 68px; font-size: 24px; }
+/* 2. Say it messy: the box, Build my prompt, Start over. The mic shows only while it's listening. */
+html.simple[data-big='say'] .bigtype { display: none; }
+html.simple[data-big='say'] #thoughts:not([data-listening]) { border: 2px solid var(--coral); }
+html.simple[data-big='say'] .hero .voice:not(:has(#thoughts[data-listening])) { display: none; }
+html.simple[data-big='say'] .hero:has(#thoughts[data-listening]) .voice { display: flex; }
+html.simple[data-big='say'] #build { width: 100%; min-height: 68px; }
+/* 3. Questions: one per screen, full-width answers 68px tall, Skip as a link. */
+html.simple[data-big='ask'] #form, html.simple[data-big='cook'] #form > :not(.tracker):not(#buildStatus), html.simple[data-big='done'] #form { display: none !important; }
+html.simple[data-big='ask'] #qa { border: 0; box-shadow: none; background: transparent; padding: 0; }
+html.simple #qa .eyebrow, html.simple #qa #qaTitle, html.simple #qa #qaNeed, html.simple #qa #qaGoalHint, html.simple #qa #qaPlan, html.simple #qa #qaSkip,
+html.simple #qa .brief, html.simple #qa .composer, html.simple #qaList .chips .pick { display: none !important; }
+html.simple #qaList .msg { display: none; }
+html.simple #qaList .msg.ai:has(+ .chips), html.simple #qaList .msg.typing { display: block; }
+html.simple #qaList .msg.ai:has(+ .chips) p { font-family: var(--font-head); font-size: 30px; line-height: 1.2; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; margin: 0 0 18px; box-shadow: none; }
+html.simple #qaList .chips { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+html.simple #qaList .chips button { width: 100%; min-height: 68px; border-radius: 999px; font-size: 22px; }
+html.simple #qaList .chips button.skip { order: 9; align-self: center; width: auto; min-height: 44px; border: 0; background: none; text-decoration: underline; font-size: 18px; color: var(--ink); }
+/* 4. Cooking: only Chef Pal, the pot, the caption and the timer. */
+html.simple[data-big='cook'] .tracker > :not(.cookslot), html.simple .cook .ing, html.simple .cook .ringnote,
+html.simple[data-big='cook'] #result > :not(#resultTrack), html.simple[data-big='cook'] #qa { display: none !important; }
+html.simple[data-big='cook'] .tracker, html.simple[data-big='cook'] #result { border: 0; box-shadow: none; background: transparent; }
+html.simple .cook .cap { font-family: var(--font-head); font-size: 26px; line-height: 1.2; }
+/* 5. Result: the prompt with Pal perched, the giant Copy prompt (dock), Start over. */
+html.simple[data-big='done'] #resultHead, html.simple[data-big='done'] #madeBy, html.simple[data-big='done'] #resultTrack,
+html.simple[data-big='done'] #chatName, html.simple[data-big='done'] #categoryLine, html.simple[data-big='done'] #qualityCheck,
+html.simple[data-big='done'] #gradeNote, html.simple[data-big='done'] #result .tipbanner { display: none !important; }
+html.simple[data-big='done'] #result { border: 0; box-shadow: none; background: transparent; padding: 0; }
+html.simple[data-big='done'] #output { border: 2px solid var(--coral); border-radius: var(--radius-card); }
+
+/* ---- Part F: Hear it karaoke, Glow-Up, X-ray (HearIt, GlowUp, PromptXray) ---- */
+/* While Hear it reads, the follow-along card stands in for the prompt box. */
+#result:has(#hearPlayer) #output { display: none; }

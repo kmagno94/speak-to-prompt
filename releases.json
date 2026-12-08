@@ -2,6 +2,45 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.127",
+      "date": "2026-12-08",
+      "title": "Crumple Pal round 2: the Big Crumple with Chef Pal, big mode one step per screen, Hear it karaoke, Glow-Up and X-ray with Pal, and themes",
+      "items": [
+        "The Big Crumple: tap Build my prompt and your words scrunch into a paper ball that lands in the pot. Chef Pal stands by the pot humming (his notes float up one at a time), cheers at 🍽️ Plated! while the cloche lifts, then hops onto your prompt as it unfolds.",
+        "Big and simple mode is one step per screen: three dots up top and Pal's bubble say what to do. What's on your mind? with Talk it out and Type it, I'm listening… with the box, Quick question! with one question and big answers, then just Chef Pal and the pot, then Ta-da! Copy it. Start over is always one tap away. The Saved note is now a small toast that fades.",
+        "Hear it reads in karaoke mode: the sentence being read is tinted, the word is bold and underlined, with a progress bar, a big pause button and a speed chip. Pal talks along on the prompt.",
+        "Glow-Up: sad, crumpled Pal on Before and fresh, flat Pal on After. The saved image puts your prompt front and center with ✨ My Glow-Up, word counts and jumblepal.com.",
+        "X-ray: Pal the X-ray tech heads it, a scan line sweeps the prompt once, and every part has a small play button to hear just that part.",
+        "Themes in More options: Paper, Night desk and Classic. Classic brings back the original navy look and waveform logo, and Pal only makes a cameo (he surfs the waveform, then peeks over the card). No pick follows the phone's light or dark."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy thought and tap Build my prompt",
+          "see": "Your words scrunch into a paper ball that flies into the pot"
+        },
+        {
+          "say": "Watch the pot while it cooks",
+          "see": "Chef Pal stands by the pot with little music notes, then cheers at 🍽️ Plated! and hops onto the prompt"
+        },
+        {
+          "say": "Tap 🔊 Hear it",
+          "see": "The prompt reads along: tinted sentence, bold underlined word, pause button and speed chip, and Pal's mouth moves"
+        },
+        {
+          "say": "Tap 🩻 X-ray, then a part's play button",
+          "see": "Pal in goggles at the top, a scan line sweeps once, and just that part is read"
+        },
+        {
+          "say": "More options, Theme, tap Classic",
+          "see": "The navy look and waveform come back, and a tiny Pal surfs it then peeks over the card"
+        },
+        {
+          "say": "Open the big mode link (staging link plus #simple)",
+          "see": "What's on your mind? with Pal, Talk it out and Type it, three dots on top"
+        }
+      ]
+    },
+    {
       "version": "2.1.126",
       "date": "2026-12-08",
       "title": "Crumple Pal touch-ups: a deeper coral step tab, and a longer thank-you before Ko-fi opens",

@@ -406,7 +406,7 @@ await check('see what a key adds (AGT-63): the no key quick result plays a sampl
 
   /* big and simple mode keeps it out of the way */
   const b = await page({ hash: '#simple' });
-  await b.fill('#thoughts', 'help me plan a 5k'); await b.click('#build'); await done(b); await b.waitForTimeout(300);
+  await b.click('#bigType'); await b.fill('#thoughts', 'help me plan a 5k'); await b.click('#build'); await done(b); await b.waitForTimeout(300);
   expect(!(await b.isVisible('#sampleGo')), 'hidden in big mode');
   expect(!s.errors.length && !r.errors.length && !b.errors.length, 'page errors: ' + [...s.errors, ...r.errors, ...b.errors].join('; '));
 });
@@ -3389,7 +3389,7 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30t
   /* Big and simple mode (v2.1.108, Kevin's Test lab report): only the box above the footer, tucked at the bottom. */
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
   await s.evaluate(() => { localStorage.setItem('stp-tip', JSON.stringify({ c: 9 })); });
-  await s.fill('#thoughts', 'plan a cheap date night saturday'); await s.click('#build'); await s.waitForSelector('#result:not([hidden])'); await s.waitForTimeout(150);
+  await s.click('#bigType'); await s.fill('#thoughts', 'plan a cheap date night saturday'); await s.click('#build'); await s.waitForSelector('#result:not([hidden])'); await s.waitForTimeout(150);
   expect(!(await s.$('#tipBanner')), 'Big and simple mode: no nudge under the prompt, even on the 10th');
   expect(await s.isVisible('#tipBannerFoot') && /Coffee is not\./.test(await s.textContent('#tipBannerFoot')), 'Big and simple mode: the box above the footer is there');
   const sb = await s.$eval('#tipBannerFoot', el => { const r = el.getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect(), res = document.getElementById('result').getBoundingClientRect(); return { below: r.top >= res.bottom, aboveFooter: r.bottom <= f.top + 1, btn: el.querySelector('a').getBoundingClientRect().height }; });
@@ -4735,6 +4735,114 @@ await check('crumple pal coffee break: tip note with Pal sipping coffee, Buy me 
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   await p.waitForSelector('#testLog:not([hidden])');
   expect((await p.textContent('#testLogHead .title')) === 'Run stats' && /runs?/.test(await p.textContent('#testLogHead .counts')), 'Run stats title line, then the counts: ' + await p.textContent('#testLogHead'));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('crumple pal kitchen (v2.1.127): Build scrunches the words into a paper ball, Chef Pal stands by the pot with his notes, Plated! for a beat, then he hops onto the prompt as it unfolds', async () => {
+  const p = await page({ slow: ['gemini-3.8-flash'] });
+  await withKey(p); await p.fill('#thoughts', 'plan a cozy book club night for six friends');
+  await p.click('#build');
+  expect(await p.evaluate(() => !!document.querySelector('.crumple .crumple-sheet')), 'the words scrunch up over the box');
+  await p.waitForSelector('#qa:not([hidden])');
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => { const x = window.__palState(); return x.stop === 'kitchen' && x.mood === 'pal-chef'; }, null, { timeout: 8000 });
+  expect(await p.evaluate(() => !!document.getElementById('pal').closest('.cook .stage')), 'Chef Pal is in the kitchen, beside the pot');
+  expect(await p.evaluate(() => document.querySelectorAll('#pal .pal-note').length) >= 3, 'his music notes are drawn so they can float');
+  const sideBy = await p.evaluate(() => { const a = document.getElementById('pal').getBoundingClientRect(), c = document.querySelector('.cook .clock').getBoundingClientRect(); return a.right <= c.left + 4 || a.bottom <= c.top; });
+  expect(sideBy, 'he stands clear of the timer');
+  await p.releaseSlow();
+  await p.waitForFunction(() => window.__palState().stop === 'plated', null, { timeout: 8000 });
+  expect(await p.evaluate(() => window.__palState().mood) === 'pal-chef-cheer', 'Chef Pal cheers when it is done');
+  expect(/Plated!/.test(await p.textContent('.cook .cap')), 'caption: Plated!');
+  expect(await p.isVisible('.cook .served .sp-cloche'), 'the sprite cloche lifts off the plate');
+  await p.waitForFunction(() => { const x = window.__palState(); return x.stop === 'result' && x.mood === 'pal-done'; }, null, { timeout: 6000 });
+  expect(await p.evaluate(() => !document.querySelector('.crumple')), 'the paper ball is gone');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('crumple pal starring (v2.1.127): Hear it karaoke (sentence tint, bold underlined word, progress, pause, speed chip) with Pal talking along; Glow-Up sad Pal to fresh Pal; X-ray tech Pal, one scan, a play button on every part', async () => {
+  const PROMPT = 'You are a friendly party planner who loves a good pun. Plan a birthday dinner for my sister.\nKeep it under $90.';
+  const intake = { title: 'Party', need: 'Plan a party', category: 'Social', complexity: 'quick', questions: [] };
+  const p = await page({ intake, write: PROMPT });
+  await p.addInitScript(() => {
+    window.__said = []; window.__paused = 0;
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speaking: false, pending: false, speak(u) { window.__said.push(u); }, cancel() {}, pause() { window.__paused++; }, resume() {} } });
+  });
+  await p.reload();
+  await withKey(p); await p.fill('#thoughts', 'party for my sister she likes puns'); await p.click('#build'); await done(p);
+  await p.waitForFunction(() => window.__palState().stop === 'result', null, { timeout: 6000 });
+  await p.click('#hearBtn');
+  expect(await p.isVisible('#hearPlayer') && !(await p.isVisible('#output')), 'the follow-along card stands in for the prompt box');
+  await p.evaluate(() => { const u = window.__said[0]; u.onstart(); u.onboundary({ name: 'word', charIndex: 15 }); });
+  await p.waitForTimeout(50);
+  expect((await p.textContent('#hearText .w')) === 'friendly', 'the word being read is marked: ' + await p.textContent('#hearText .w'));
+  const k = await p.evaluate(() => { const w = document.querySelector('#hearText .w'), cs = getComputedStyle(w); return { bold: Number(cs.fontWeight) >= 700, line: cs.textDecorationLine, s: [...document.querySelectorAll('#hearText .s')].map((e) => e.textContent).join('') }; });
+  expect(k.bold && /underline/.test(k.line), 'bold with an underline: ' + JSON.stringify(k));
+  expect(/^You are a friendly party planner who loves a good pun\.$/.test(k.s.trim()), 'the sentence being read is tinted: ' + k.s);
+  expect(Number(await p.getAttribute('#hearPlayer [role=progressbar]', 'aria-valuenow')) > 0, 'the progress bar moves');
+  const moods = new Set();
+  for (let i = 0; i < 8; i++) { moods.add(await p.evaluate(() => window.__palState().mood)); await p.waitForTimeout(80); }
+  expect(moods.has('pal-talk') && moods.has('pal-idle'), 'Pal talks along on the prompt: ' + [...moods]);
+  await p.click('#hearPause');
+  expect(await p.evaluate(() => window.__paused) === 1 && /Keep reading/.test(await p.getAttribute('#hearPause', 'aria-label')), 'the big round button pauses');
+  const r0 = await p.textContent('#hearSpeedChip');
+  await p.click('#hearSpeedChip');
+  expect((await p.textContent('#hearSpeedChip')) !== r0 && /x$/.test(await p.textContent('#hearSpeedChip')), 'the speed chip changes speed: ' + r0 + ' to ' + await p.textContent('#hearSpeedChip'));
+  await p.click('#hearBtn');
+  expect(!(await p.$('#hearPlayer')) && await p.isVisible('#output'), 'Stop brings the prompt box back');
+  await p.waitForFunction(() => window.__palState().mood === 'pal-done', null, { timeout: 3000 });
+  /* Glow-Up */
+  await p.click('#glowBtn'); await p.waitForSelector('#glowup[open]');
+  expect(!!(await p.$('#glowBefore use[href="#pal-sad"]')) && !!(await p.$('#glowAfter use[href="#pal-fresh"]')), 'sad Pal on Before, fresh Pal on After');
+  await p.click('#glowDone');
+  /* X-ray */
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+  expect(!!(await p.$('#xray .xhead use[href="#pal-tech"]')), 'Pal the X-ray tech heads the card');
+  expect(!!(await p.$('#xrayScan')), 'a scan line sweeps once');
+  await p.waitForTimeout(1700);
+  expect(!(await p.$('#xrayScan')), 'only once');
+  const n = await p.evaluate(() => [document.querySelectorAll('#xrayText .seg:not(.plain)').length, document.querySelectorAll('#xrayText .partplay').length]);
+  expect(n[0] > 0 && n[0] === n[1], 'every part has a play button: ' + n);
+  const before = await p.evaluate(() => window.__said.length);
+  await p.click('#xrayText .partplay');
+  const part = await p.evaluate(() => { const u = window.__said[window.__said.length - 1]; u.onstart(); u.onboundary({ name: 'word', charIndex: 0 }); return u.text; });
+  expect(await p.evaluate(() => window.__said.length) > before && part.length < PROMPT.length, 'plays just that part: ' + part);
+  await p.waitForTimeout(50);
+  expect(await p.getAttribute('#xrayText .partplay.on', 'aria-pressed') === 'true' && !!(await p.$('#xrayText .kw')), 'pause icon with a ring, and the karaoke word');
+  await p.click('#xrayText .partplay.on');
+  expect(!(await p.$('#xrayText .partplay.on')), 'tap again stops');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* Reduce Motion: no scan */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-started', '1'); localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
+  const q = await ctx.newPage(); await q.goto(BASE); await q.fill('#thoughts', 'plan a birthday dinner for my sister, keep it cheap'); await q.click('#build'); await done(q);
+  await q.click('#xrayBtn'); await q.waitForSelector('#xray');
+  expect(!(await q.$('#xrayScan')), 'Reduce Motion: no sweep');
+  await ctx.close();
+});
+
+await check('crumple pal themes (v2.1.127): Paper, Night desk and Classic swatches save the choice; Classic brings back the waveform with a Pal cameo; no choice follows the phone', async () => {
+  const p = await page();
+  const key = (process.env.APP_CHANNEL === 'staging' ? 'stg:' : '') + 'jp-theme';
+  expect(await p.evaluate(() => !document.documentElement.dataset.theme), 'no saved theme: no data-theme, the phone\'s light or dark decides');
+  await p.click('#moreOpts summary');
+  expect(await p.isVisible('#theme-paper') && await p.isVisible('#theme-night') && await p.isVisible('#theme-classic'), 'three swatches');
+  await p.click('#theme-night');
+  expect(await p.evaluate(() => document.documentElement.dataset.theme) === 'night' && await p.evaluate((k) => localStorage.getItem(k), key) === 'night', 'Night desk is saved');
+  expect(await p.getAttribute('#theme-night', 'aria-pressed') === 'true', 'the picked swatch shows as pressed');
+  await p.click('#theme-classic');
+  expect(await p.isVisible('#classicWave'), 'Classic: the waveform is back');
+  expect(!(await p.isVisible('#palSeat')), 'Classic: no Pal in the title');
+  await p.waitForSelector('#palPeek');
+  expect(await p.evaluate(() => getComputedStyle(document.getElementById('pal')).display === 'none' || !document.getElementById('pal').getClientRects().length), 'Classic: the traveling Pal stays hidden (cameo only)');
+  await p.reload(); await p.waitForSelector('#thoughts');
+  expect(await p.evaluate(() => document.documentElement.dataset.theme) === 'classic', 'the choice survives a reload');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((k) => { localStorage.setItem(k, 'classic'); }, key);
+  const q = await ctx.newPage(); await q.goto(BASE); await q.waitForSelector('#palPeek');
+  expect(!(await q.$('.cameo-ride')), 'Reduce Motion: no surf, just the peek');
+  await ctx.close();
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -8609,7 +8717,7 @@ await check('thumb targets: Options sliders and the More options checkbox rows t
 await check('big and simple mode (AGT-36): #simple hides everything but the title, mic, box, Build, questions, prompt and dock, in big sizes; Exit big mode brings it all back; a normal link is unchanged', async () => {
   const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
   const HIDE = ['.lede', '#palSeat', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
-  const SHOW = ['h1', '#micBtn', '#thoughts', '#build'];
+  const SHOW = ['h1', '#thoughts', '#build'];   /* v2.1.127: Talk it out is on the start screen; the box screen shows the mic only while it listens */
   /* normal link: nothing changes, and no Exit link */
   const n = await page({ calm: true });
   for (const sel of ['.lede', '.helpers', '#keyPanel', '#moreOpts']) expect(await vis(n, sel), 'normal page shows ' + sel);
@@ -8622,8 +8730,14 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
     await p.waitForSelector('#simpleExit');
     expect(await p.evaluate(() => location.hash === ''), 'the hash is cleared after');
     for (const sel of HIDE) expect(!(await vis(p, sel)), w + ' hidden in big mode: ' + sel);
+    /* v2.1.127: one step per screen. The start screen is Pal's question with Talk it out and Type it; Type it opens the box. */
+    for (const sel of ['h1', '#micBtn', '#bigType']) expect(await vis(p, sel), w + ' start screen shows: ' + sel);
+    expect(!(await vis(p, '#thoughts')), w + ' start screen: no box yet');
+    const micH = await p.evaluate(() => document.getElementById('micBtn').getBoundingClientRect().height);
+    await p.click('#bigType');
     for (const sel of SHOW) expect(await vis(p, sel), w + ' shown in big mode: ' + sel);
-    const sz = await p.evaluate(() => ({ box: parseFloat(getComputedStyle(document.getElementById('thoughts')).fontSize), build: document.getElementById('build').getBoundingClientRect().height, mic: document.getElementById('micBtn').getBoundingClientRect().height }));
+    const sz = await p.evaluate(() => ({ box: parseFloat(getComputedStyle(document.getElementById('thoughts')).fontSize), build: document.getElementById('build').getBoundingClientRect().height, }));
+    sz.mic = micH;
     expect(sz.box >= 24 && sz.build >= 64 && sz.mic >= 64, w + ' sizes: ' + JSON.stringify(sz));
     expect(await p.evaluate(() => /Messy is fine/.test(document.getElementById('thoughts').placeholder)), w + ' the empty box keeps its hint (no idea strip in big mode)');
     expect(await p.evaluate(() => { const t = getComputedStyle(document.getElementById('thoughts')); return t.lineHeight === '36px' && t.backgroundImage.includes('35px'); }), w + ' ruled lines match the bigger text');
@@ -8635,6 +8749,7 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
   {
     const p = await page({ hash: '#simple' });
     await p.waitForSelector('#simpleExit');
+    await p.click('#bigType');
     await p.fill('#thoughts', 'help me write a birthday card for my sister'); await p.click('#build'); await done(p);
     expect(/birthday card/.test(await p.inputValue('#output')), 'a no key build lands a prompt');
     for (const sel of ['#output', '#nextDock']) expect(await vis(p, sel), 'after Build, shown: ' + sel);
@@ -8658,6 +8773,52 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
   expect(big.h >= 56 && big.f >= 20 && big.wide, 'question chips are big: ' + JSON.stringify(big));
   expect(!k.errors.length, 'page errors: ' + k.errors.join('; '));
   await k.context().close();
+});
+
+await check('big and simple mode, one step per screen (v2.1.127): three dots and Pal\'s bubble lead Start, I\'m listening, Quick question, cooking and Ta-da; one question per screen with big answers and Skip; Start over and Exit big mode', async () => {
+  const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
+  const step = (p) => p.evaluate(() => document.documentElement.dataset.big);
+  const say = (p) => p.evaluate(() => (document.getElementById('bigSay') || {}).textContent || '');
+  const p = await page({ slow: ['gemini-3.8-flash'], intake: { title: 'Card', need: 'N', category: 'Writing', complexity: 'standard', questions: [{ question: 'How many people?', choices: ['Just me', '2 people', '3 or more'] }, { question: 'What tone?', choices: ['Warm', 'Funny'] }] } });
+  await withKey(p);
+  await p.evaluate(() => { location.hash = '#simple'; });
+  await p.waitForSelector('#bigGuide');
+  expect(await step(p) === 'start' && await say(p) === "What's on your mind?", 'start: ' + await say(p));
+  expect(await p.evaluate(() => document.querySelectorAll('.bigdots i').length === 3 && document.querySelectorAll('.bigdots i.on').length === 1), 'three dots, the first one on');
+  expect(await vis(p, '.bigpal') && await vis(p, '#bigType') && await vis(p, '#simpleExit') && !(await vis(p, '#bigOver')), 'start: big Pal, Type it, Exit big mode, no Start over');
+  for (const sel of ['#saveChip', '#versionPill', '.lede', '#fileLink', '.journey']) expect(!(await vis(p, sel)), 'hidden in big mode: ' + sel);
+  const h = await p.evaluate(() => [document.getElementById('micBtn').getBoundingClientRect().height, document.getElementById('bigType').getBoundingClientRect().height]);
+  expect(h[0] >= 64 && h[1] >= 64, 'giant Talk it out and Type it: ' + h);
+  await p.click('#bigType');
+  expect(await step(p) === 'say' && /listening/.test(await say(p)), 'Type it: I\'m listening…');
+  await p.waitForFunction(() => window.__palState().stop === 'box' && window.__palState().mood === 'pal-listen', null, { timeout: 4000 });
+  expect(await vis(p, '#thoughts') && await vis(p, '#build') && await vis(p, '#bigOver'), 'the box, Build my prompt and Start over');
+  await p.click('#bigOver');
+  expect(await step(p) === 'start', 'Start over goes back to the start');
+  await p.click('#bigType'); await p.fill('#thoughts', 'birthday message for my sister, she turns 30 and loves hiking');
+  await p.click('#build');
+  await p.waitForSelector('#qaList .chips button');
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'ask', null, { timeout: 4000 });
+  expect(await say(p) === 'Quick question!', 'ask: Quick question!');
+  expect(await p.evaluate(() => document.querySelectorAll('.bigdots i.on').length === 1 && document.querySelectorAll('.bigdots i')[1].classList.contains('on')), 'the second dot is on');
+  expect(!(await vis(p, '#form')) && !(await vis(p, '#qaTitle')) && !(await vis(p, '#qaSkip')), 'only the question shows');
+  const ans = await p.evaluate(() => [...document.querySelectorAll('#qaList .chips button:not(.skip):not(.pick)')].map((b) => b.getBoundingClientRect()));
+  expect(ans.length === 3 && ans.every((r) => r.height >= 68 && r.width >= 300), 'full-width answers 68px tall: ' + ans.map((r) => Math.round(r.width) + 'x' + Math.round(r.height)));
+  expect(await vis(p, '#qaList .chips .skip'), 'Skip is there');
+  await p.click('#qaList .chips button');
+  await p.waitForFunction(() => /What tone/.test([...document.querySelectorAll('#qaList .msg.ai')].filter((m) => m.getClientRects().length).map((m) => m.textContent).join('')), null, { timeout: 6000 });
+  expect(!(await p.evaluate(() => [...document.querySelectorAll('#qaList .msg')].some((m) => m.getClientRects().length && /How many/.test(m.textContent)))), 'one question per screen: the first one is gone');
+  await p.click('#qaList .chips .skip');
+  await p.click('#qaGoCard');
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'cook', null, { timeout: 6000 });
+  expect(await vis(p, '.cook .stage') && !(await vis(p, '#bigSay')) && !(await vis(p, '.cook .ing')), 'cooking: the pot and the timer, no bubble, no list');
+  await p.releaseSlow();
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done', null, { timeout: 15000 });
+  expect(await say(p) === 'Ta-da! Copy it.' && await vis(p, '#output') && await vis(p, '#bigOver') && !(await vis(p, '#resultHead')), 'Ta-da! Copy it., the prompt, Start over');
+  await p.waitForFunction(() => window.__palState().stop === 'result', null, { timeout: 6000 });
+  await p.click('#simpleExit');
+  expect(await p.evaluate(() => !document.documentElement.dataset.big) && !(await p.$('#bigGuide')) && await vis(p, '.lede'), 'Exit big mode: the normal page');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('big and simple mode for everyone (v2.1.76): a first screen link and a More options card with a drawing, Preview it with Keep it on or Go back, Keep it on lasts on this phone until Exit, and Copy link to share', async () => {
@@ -8684,9 +8845,9 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   /* Preview it, then Keep it on */
   await p.click('#simplePreviewBtn'); await p.click('#simpleKeep');
   expect(await p.evaluate(() => localStorage.getItem('stp-simple-keep') === '1'), 'Keep it on saves one flag on this phone');
-  expect(/every time in this browser/.test(await p.textContent('#simpleBar')), 'a short Saved note');
-  await p.click('#simpleOk');
-  expect(!(await p.$('#simpleBar')) && await big(p), 'OK leaves big mode on with no bar');
+  expect(/every time in this browser/.test(await p.textContent('#simpleBar')), 'a short Saved toast');
+  await p.waitForSelector('#simpleBar', { state: 'detached', timeout: 6000 });
+  expect(await big(p), 'the toast fades on its own and big mode stays on with no bar (v2.1.127)');
   expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /lake|trip/.test(v))), 'no words saved');
   /* a new tab on the same phone opens in big mode, with no bar */
   const q = await p.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message));

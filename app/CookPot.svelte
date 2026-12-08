@@ -11,6 +11,8 @@
   import { fade } from 'svelte/transition';
   import { cook } from './lib/cook.svelte.js';
   import { ms } from './lib/motion.js';
+  import { mascotFull } from './lib/sprite.js';
+  import PalIcon from './PalIcon.svelte';
   let { place } = $props();
 
   const R = 92, C = 2 * Math.PI * R;
@@ -19,6 +21,11 @@
     write: ['🍲 Simmering your prompt', '🥄 Stirring in your answers', '🧂 A pinch of context', '🔥 Bringing it to a gentle boil', '🌿 Letting the flavors meld', '👨‍🍳 Seasoning to taste'],
     over: ['🫕 Lid on, low and slow', '👨‍🍳 The chef is being extra picky', '⏳ Good prompts take a minute', '🍽️ Warming the plates']
   };
+
+  /* Crumple Pal (Build 2 Part D): with the full mascot the plate and cloche are the sprite's own drawings
+     and the caption is "Plated!". Classic (cameo) keeps the old plate and line. */
+  let full = $state(mascotFull());
+  $effect(() => { const f = () => { full = mascotFull(); }; addEventListener('jp:theme', f); return () => removeEventListener('jp:theme', f); });
 
   let moment = $state('');   // 'boil' | 'back' for a few seconds
   let n = $state(0);         // which chef line is showing
@@ -44,7 +51,7 @@
 
   const list = $derived(cook.over ? LINES.over : LINES[cook.stage] || LINES.write);
   const caption = $derived(
-    cook.done ? '🍽️ Order up! Your prompt is plated'
+    cook.done ? (full ? '🍽️ Plated!' : '🍽️ Order up! Your prompt is plated')
     : moment === 'boil' ? '💥 Boiled over! Switching burners...'
     : moment === 'back' ? '👋 Welcome back, still simmering'
     : list[n % list.length]
@@ -53,7 +60,7 @@
 </script>
 
 {#if cook.place === place}
-  <div class="cook" class:boil={moment === 'boil'} class:over={cook.over && !cook.done} class:done={cook.done} data-place={place}>
+  <div class="cook" class:sprite={full} class:boil={moment === 'boil'} class:over={cook.over && !cook.done} class:done={cook.done} data-place={place}>
     <div class="stage">
       <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
         <circle class="track" cx="100" cy="100" r={R} />
@@ -97,6 +104,12 @@
         <text class="clock" x="100" y="161" text-anchor="middle">{cook.el}</text>
         <text class="sub" x="100" y="175" text-anchor="middle">{cook.left}</text>
       </svg>
+      {#if full && cook.done}
+        <div class="served" aria-hidden="true">
+          <PalIcon name="pal-plate" cls="sp-plate" />
+          <PalIcon name="pal-cloche" cls="sp-cloche" />
+        </div>
+      {/if}
       <div class="fly" aria-hidden="true">
         {#each cook.ingredients as name, i}<span style="--i:{i}; --sx:{i % 2 ? 150 : -150}px">{name}</span>{/each}
       </div>
@@ -157,6 +170,12 @@
   .done .plate, .done .star { opacity: 1; }
   .done .cloche { transform: translate(18px, -26px) rotate(18deg); transform-origin: 136px 110px; }
 
+  /* Sprite plate: the svg plate group steps aside, the sprite plate sits in the ring and the cloche lifts. */
+  .sprite.done .plate { display: none; }
+  .served { position: absolute; left: 18%; right: 18%; top: 22%; height: 46%; pointer-events: none; }
+  .served :global(.sp-plate) { position: absolute; left: 0; bottom: 0; width: 100%; height: 75%; }
+  .served :global(.sp-cloche) { position: absolute; left: 8%; width: 84%; bottom: 8%; height: 62%; transform: translate(26%, -42%) rotate(16deg); transform-origin: 90% 100%; }
+
   .clock { font-family: var(--mono); font-size: 24px; fill: var(--ink); font-variant-numeric: tabular-nums; }
   .sub { font-size: 10.5px; fill: var(--muted); }
   .ringnote { font-size: 13px; color: var(--muted); margin-top: -4px; text-align: center; }
@@ -192,6 +211,9 @@
     .done .star { animation: pop 0.5s ease-out 0.7s both; transform-origin: 100px 98px; transform-box: fill-box; }
     .done .spark { animation: burst 0.9s ease-out 0.7s both; }
     .done .glow { animation: pulse 0.9s ease-out 0.4s 1; stroke: var(--ok); }
+    .served :global(.sp-plate) { animation: pop 0.45s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .served :global(.sp-cloche) { animation: lift 0.9s cubic-bezier(.3, 1.4, .5, 1) both; }
+    @keyframes lift { 0%, 35% { transform: none; } 100% { transform: translate(26%, -42%) rotate(16deg); } }
     @keyframes flick { to { transform: scaleY(1.25) scaleX(0.85); } }
     @keyframes flare { from { transform: scaleY(1.6); } to { transform: scaleY(2.1) scaleX(1.2); } }
     @keyframes rise { 0% { transform: translateY(4px); opacity: 0; } 40% { opacity: 0.6; } 100% { transform: translateY(-8px); opacity: 0; } }

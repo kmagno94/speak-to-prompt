@@ -12,7 +12,8 @@
 
 /* ---------- Paper (light, default when the phone is light) ---------- */
 :root,
-:root[data-theme="paper"] {
+:root[data-theme="paper"],
+[data-theme-preview="paper"] {
   --font-head: "Fredoka", system-ui, sans-serif;
   --font-body: "Nunito", system-ui, sans-serif;
   --bg: #F6F1E8;
@@ -37,7 +38,8 @@
 }
 
 /* ---------- Night desk (dark, default when the phone is dark) ---------- */
-:root[data-theme="night"] {
+:root[data-theme="night"],
+[data-theme-preview="night"] {
   --bg: #121A2B;
   --card: #1C2539;
   --card-edge: #0B1120;
@@ -65,23 +67,34 @@
 }
 
 /* ---------- Classic (homage to the original look) ----------
-   Values below are APPROXIMATE from screenshots. Before building, copy the exact
-   values from the current live CSS so Classic matches today's site precisely. */
-:root[data-theme="classic"] {
+   Exact values copied from the live CSS (main, v2.1.122, app/app.css dark mode), Build 2. The original
+   Bricolage and Atkinson fonts came from Google Fonts, which the rebrand no longer calls, so Classic
+   uses the phone's own font. */
+:root[data-theme="classic"],
+[data-theme-preview="classic"] {
   --font-head: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --bg: #121827;
-  --card: #1A2234;
-  --card-edge: #2A3550;
-  --ink: #F2F4F8;
-  --muted: #9BA3B5;
-  --coral: #E06C66;            /* waveform bars */
-  --classic-blue: #7E9BD6;     /* waveform lines */
-  --classic-step: #8AAEE6;     /* active step circle */
-  --classic-title: #F5E9DA;    /* JumblePal title */
-  --classic-cta: #E3A86B;      /* tan Build my prompt / Copy prompt */
-  --mic: #E06C66;
-  --tip-note: #F7ECE0;
+  --bg: #0F1724;
+  --card: #172236;
+  --card-edge: #2A3A55;
+  --ink: #EEF2F7;
+  --muted: #A9B4C4;
+  --coral: #F06A6E;            /* waveform bars (live --record) */
+  --coral-shadow: #A3332B;
+  --classic-blue: #7FB0EC;     /* waveform lines and links (live --accent) */
+  --classic-step: #7FB0EC;     /* active step circle (live --accent) */
+  --classic-title: #FAEDDF;    /* JumblePal title (live --brand) */
+  --classic-cta: #F0A35E;      /* tan Build my prompt / Copy prompt (live --spark) */
+  --mic: #F06A6E;
+  --chip-bg: #1F3557;          /* live --accent-soft */
+  --note: #FFF8E7;
+  --note-edge: #EADFC8;
+  --tip-note: #FAEDDF;         /* live --spark-soft */
+  --coffee: #7A4A2A;
+  --error-bg: #3A1F24;
+  --error-edge: #F08A80;
+  --radius-card: 20px;
+  --radius-row: 14px;
   --shadow-paper: none;
   --mascot: cameo;             /* Pal only surfs the waveform, then peeks over the main card */
 }
@@ -98,7 +111,8 @@
    still just a token block. --on-coral: text on a --coral fill (white in Paper, ink in Night desk,
    where white on the lighter coral would be too faint). --note-ink: text on the cream notes,
    which stay cream in every theme. */
-:root {
+:root,
+[data-theme-preview] {
   --surface: var(--card);
   --line: var(--card-edge);
   --rule: var(--card-edge);
@@ -125,8 +139,13 @@
   --warn: #6B4E00; --warn-soft: #FFF3C4;
   --halo-fill: #FFFFFF; --halo-edge: rgba(24, 33, 44, 0.14); --halo-drop: rgba(24, 33, 44, 0.2); --halo-glow: rgba(255, 255, 255, 0.9); --halo-scrim: rgba(24, 33, 44, 0.32);
   --dock-fade: color-mix(in srgb, var(--bg) 92%, transparent);
+  --cta: var(--coral);         /* Build my prompt, Copy prompt (tan in Classic) */
+  --on-cta: var(--on-coral);
+  --cta-shadow: var(--coral-shadow);
 }
-:root[data-theme="night"] {
+[data-theme-preview] { background: var(--bg); color: var(--ink); }
+:root[data-theme="night"],
+[data-theme-preview="night"] {
   --on-coral: #1F2A44;
   --danger: #F08A80; --ok: #8FD19E; --warn: #F3D77A; --warn-soft: #3A3210;
   --halo-fill: rgba(255, 255, 255, 0.07); --halo-edge: transparent; --halo-drop: rgba(0, 0, 0, 0.45); --halo-glow: rgba(255, 255, 255, 0.16); --halo-scrim: transparent;
@@ -139,4 +158,16 @@
     --halo-fill: rgba(255, 255, 255, 0.07); --halo-edge: transparent; --halo-drop: rgba(0, 0, 0, 0.45); --halo-glow: rgba(255, 255, 255, 0.16); --halo-scrim: transparent;
     color-scheme: dark;
   }
+}
+/* Classic extras: the live dark-mode values for the app's own colors (main, v2.1.122). */
+:root[data-theme="classic"],
+[data-theme-preview="classic"] {
+  --accent: var(--classic-blue); --accent-ink: #0D1620; --accent-soft: #1F3557;
+  --brand: var(--classic-title); --bubble: #24324A; --rule: #22324B;
+  --spark: var(--classic-cta); --spark-ink: #1E1308; --spark-soft: #FAEDDF; --spark-text: #9A4A14;
+  --on-coral: #1E1308;
+  --cta: var(--classic-cta); --on-cta: #1E1308; --cta-shadow: transparent;
+  --danger: #F08A80; --ok: #8FD19E; --warn: #F3D77A; --warn-soft: #3A3210;
+  --halo-fill: rgba(255, 255, 255, 0.07); --halo-edge: transparent; --halo-drop: rgba(0, 0, 0, 0.45); --halo-glow: rgba(255, 255, 255, 0.16); --halo-scrim: transparent;
+  color-scheme: dark;
 }

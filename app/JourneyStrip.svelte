@@ -74,5 +74,12 @@
   .done .dot { color: var(--ok); }
   .skip { border-style: dashed; }
   .skip .word, .skip .line { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+  /* Classic theme (v2.1.127): the original numbered circles. */
+  :global(:root[data-theme='classic']) li { rotate: none; grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 0; background: none; border: 0; box-shadow: none; }
+  :global(:root[data-theme='classic']) .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px; font-size: var(--fs-sm); background: var(--bg); color: var(--muted); border: 2px solid var(--card-edge); }
+  :global(:root[data-theme='classic']) .word { font-size: var(--fs-sm); }
+  :global(:root[data-theme='classic']) .now .dot { background: var(--classic-step); border-color: var(--classic-step); color: var(--accent-ink); font-size: var(--fs-sm); box-shadow: 0 0 0 5px var(--accent-soft); }
+  :global(:root[data-theme='classic']) .now .word, :global(:root[data-theme='classic']) .now .line { color: var(--ink); font-size: var(--fs-sm); }
+  :global(:root[data-theme='classic']) .now .line { font-size: var(--fs-xs); font-weight: 400; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

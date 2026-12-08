@@ -26,3 +26,29 @@ export function mascotFull() {
 export function calm() {
   try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
 }
+
+/* A Pal as a picture, for drawing on a canvas (the saved Glow-Up image). Same sprite drawing, wrapped
+   in its own little SVG file, made in the browser. */
+export function palImage(id) {
+  const inner = SPRITE.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' + viewBox(id) + '" width="240" height="' + Math.round(240 * ratio(id)) + '">' + inner + '<use href="#' + id + '" xlink:href="#' + id + '"/></svg>';
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+function ratio(id) { const b = viewBox(id).split(/\s+/).map(Number); return b[3] / b[2] || 1; }
+
+/* A theme's colors from tokens.css, read off a hidden preview element (the saved image is always Paper). */
+export function tokens(theme, names) {
+  const el = document.createElement('div');
+  el.setAttribute('data-theme-preview', theme);
+  el.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+  document.body.appendChild(el);
+  const cs = getComputedStyle(el), out = {};
+  for (const n of names) out[n] = cs.getPropertyValue('--' + n).trim();
+  el.remove();
+  return out;
+}
