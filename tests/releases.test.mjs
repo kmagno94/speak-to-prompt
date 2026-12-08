@@ -195,6 +195,28 @@ test('deploy: read-only by default, the build job (npm) gets read only, write ac
   assert.match(job('staging-site'), /workingDirectory: staging-site/, 'staging.jumblepal.com deploys from staging-site/');
 });
 
+/* Split tests (v2.1.136): the full suites run as shards with time limits, never one long step in build,
+   and nothing deploys before they pass. 12/08: the suite outgrew one 30-minute run, a shard hung after
+   its last check, and pick's quick output pointed at itself, so every staging push ran the full suite. */
+test('deploy: full suites run in time-limited shards, build runs only the QUICK set, every deploy waits for Tests passed', () => {
+  const yml = readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8');
+  const job = (name) => { const i = yml.indexOf('\n  ' + name + ':\n'); assert.ok(i >= 0, 'deploy.yml has a ' + name + ' job'); const rest = yml.slice(i + 1); const j = rest.search(/\n  [\w-]+:\n/); return j < 0 ? rest : rest.slice(0, j); };
+  assert.match(job('pick'), /quick: \$\{\{ steps\.src\.outputs\.quick \}\}/, "pick's quick output comes from its own step, not from itself");
+  for (const name of ['test-live', 'test-staging', 'full-staging']) {
+    const j = job(name);
+    assert.match(j, /timeout-minutes: (\d+)/, name + ' has a time limit');
+    assert.ok(Number(j.match(/timeout-minutes: (\d+)/)[1]) <= 30, name + ' fails within 30 minutes');
+    assert.match(j, /shard: \[1, 2, 3\]/, name + ' runs in 3 shards');
+    assert.match(j, /SHARD=\$\{\{ matrix\.shard \}\}\/3 npm test/, name + ' runs its own shard');
+  }
+  const build = job('build');
+  assert.match(build, /timeout-minutes: \d+/, 'build has a time limit');
+  for (const line of build.split('\n').filter((l) => /npm test/.test(l))) assert.match(line, /QUICK=1/, 'build runs only the QUICK set: ' + line.trim());
+  assert.match(job('tests-passed'), /if: always\(\)/, 'Tests passed runs even when a shard job is skipped, and checks the skip was meant');
+  assert.match(job('tests-passed'), /needs: \[pick, test-live, test-staging\]/);
+  for (const name of ['deploy', 'staging-site', 'worker']) assert.match(job(name), /needs: \[[^\]]*tests-passed[^\]]*\]/, name + ' waits for Tests passed');
+});
+
 test('test lab links (Test lab report 11/11, v2.1.39): a check that names a staging test link gets it as a link, once each, never #testlab or a backlog number', () => {
   assert.deepEqual(stepLinks('Open the staging link that ends in #flashbusy-slowtest, tap Normal.'), ['#flashbusy-slowtest']);
   assert.deepEqual(stepLinks('Open #flashbusy, then #slowtest, then #flashbusy again.'), ['#flashbusy', '#slowtest']);
