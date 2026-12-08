@@ -9819,6 +9819,39 @@ await check('hear it, glow-up and x-ray match mockup 10 (FIX 12/08): Hear it hea
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('staging switches: #chaos delays, busies or drops model calls without sending them, and the build still finishes (Crumple pass)', async () => {
+  if (process.env.APP_CHANNEL !== 'staging') return;
+  const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
+  const p = await page({ intake });
+  await p.goto(BASE + '#chaos'); await p.waitForTimeout(400);
+  expect(/Chaos test is on/.test(await p.evaluate(() => document.body.textContent)), 'switch note shows');
+  await withKey(p);
+  /* Every roll is fixed: a short wait, and the first two fates are busy */
+  await p.evaluate(() => { const q = [0.01, 0.1, 0.01, 0.1]; Math.random = () => (q.length ? q.shift() : 0.9) ; });
+  const said = []; p.on('console', (m) => { if (/^\[chaos\]/.test(m.text())) said.push(m.text()); });
+  await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 60000 });
+  expect(said.some((s) => /busy/.test(s)) && said.some((s) => /sent/.test(s)), 'chaos rolled busy and sent: ' + said.join(' | '));
+  expect(p.calls.length <= said.filter((s) => /sent$/.test(s)).length && p.calls.length < said.length, 'busy calls are never sent: ' + p.calls.length + ' vs ' + said.join(' | '));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('staging switches: #palog records where Pal hops and his moods, in a small panel and palLog() (Crumple pass)', async () => {
+  const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
+  const p = await page({ intake, intakeDelay: 4000 });
+  await p.goto(BASE + '#palog'); await p.waitForTimeout(600);
+  if (process.env.APP_CHANNEL !== 'staging') { expect(!(await p.$('#palog')) && !(await p.evaluate(() => window.palLog)), 'live has no recorder'); return; }
+  await withKey(p); await p.waitForTimeout(2500);   /* the first-visit Snap holds Pal for about 1.7s */
+  await p.fill('#thoughts', 'plan my roast week'); await p.waitForTimeout(600); await p.click('#build'); await served(p);
+  await p.waitForFunction(() => /stop {2}\S+ > result/.test(window.palLog()), null, { timeout: 15000 });
+  const log = await p.evaluate(() => window.palLog());
+  for (const w of ['stop  title > box', 'mood  pal-idle > pal-listen', '> kitchen', 'pal-done', 'landed']) expect(log.includes(w), 'log has ' + w + ':\n' + log);
+  expect(!/roast week/.test(log), 'none of your words are in it');
+  await p.click('#palog summary');
+  await p.waitForFunction(() => /pal-done/.test(document.querySelector('#palog pre').textContent), null, { timeout: 3000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 /* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */
 await within(browser.close(), 20000);
 try { browser.process?.()?.kill('SIGKILL'); } catch {}
