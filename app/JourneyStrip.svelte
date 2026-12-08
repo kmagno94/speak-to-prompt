@@ -67,9 +67,10 @@
   .dot { font-family: var(--font-head); font-weight: 700; font-size: var(--fs-md); color: var(--ink); }
   .word { font-family: var(--font-head); font-weight: 600; font-size: var(--fs-md); color: var(--ink); }
   .line { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
-  .now { background: var(--coral); border-color: var(--coral); box-shadow: 0 3px 0 var(--coral-shadow); }
-  .now .dot, .now .word { color: var(--on-coral); font-weight: 700; font-size: 19px; }
-  .now .line { color: var(--on-coral); font-weight: 700; }
+  /* v2.1.126 (Kevin 12/08): the current tab is the deeper coral, so white text, even the small line, clears 4.5:1 in every theme. */
+  .now { background: var(--coral-shadow); border-color: var(--coral-shadow); box-shadow: 0 3px 0 color-mix(in srgb, var(--coral-shadow) 70%, var(--ink)); }
+  .now .dot, .now .word { color: var(--on-dark); font-weight: 700; font-size: 19px; }
+  .now .line { color: var(--on-dark); font-weight: 700; }
   .done .dot { color: var(--ok); }
   .skip { border-style: dashed; }
   .skip .word, .skip .line { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }

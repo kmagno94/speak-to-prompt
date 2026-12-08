@@ -3515,6 +3515,8 @@ await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wor
   expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(31, 42, 68)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
   expect(light.build === 'rgb(232, 85, 62)' && light.buildInk === 'rgb(255, 255, 255)' && light.dock === 'rgb(232, 85, 62)', 'Build should be coral with white text: ' + JSON.stringify(light));
   expect(/Fredoka/.test(light.font) && /Nunito/.test(light.body) && light.mascot === 'full', 'Fredoka headings, Nunito body, full Pal: ' + JSON.stringify(light));
+  const tab = await p.$eval('.journey li[aria-current="step"]', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('.line')).color]);
+  expect(tab[0] === 'rgb(184, 64, 45)' && tab[1] === 'rgb(255, 255, 255)', 'current step tab: deeper coral with white text (v2.1.126): ' + tab.join(' | '));
   expect(light.soft === 'var(--tip-note)' || light.soft === '#fff4e2', 'tip note token: ' + light.soft);
   const pill = await p.$('.verpill[data-state="latest"]');
   if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(255, 244, 226)', 'Latest pill should be cream');
@@ -4724,8 +4726,10 @@ await check('crumple pal coffee break: tip note with Pal sipping coffee, Buy me 
   await p.exposeFunction('__opened', (u) => opened.push(u));
   await p.evaluate(() => { window.open = (u) => { window.__opened(u); return {}; }; });
   await p.click('#tipBannerFoot a.tipbtn');
-  expect(await p.isVisible('#tipBannerFoot svg use[href="#pal-cheers"]'), 'Pal raises his cup');
-  await p.waitForTimeout(1100);
+  expect(await p.isVisible('#tipBannerFoot svg use[href="#pal-cheers"]') && /Thank you! ☕/.test(await p.textContent('#tipBannerFoot')), 'Pal raises his cup and says thank you');
+  await p.waitForTimeout(1200);
+  expect(!opened.length, 'the thank-you plays for a while before Ko-fi opens');
+  await p.waitForTimeout(1700);
   expect(opened.length === 1 && opened[0] === 'https://tip.test/jumblepal', 'Ko-fi opens after the cheers: ' + opened.join(', '));
   expect(/Did you leave a tip\?/.test(await p.textContent('#tipBannerFoot')), 'the tip question still follows');
   await p.click('#moreOpts summary'); await p.check('#statsToggle');

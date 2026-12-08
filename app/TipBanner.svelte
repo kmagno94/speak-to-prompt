@@ -15,25 +15,29 @@
   import { symbolInner, viewBox, mascotFull, calm } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
   let { place = 'result' } = $props();
-  /* Pal's coffee break (v2.1.125): pal-coffee sips on the left (steam drifts slowly). A tap on Buy me a
-     coffee swaps to pal-cheers for about a second, then opens Ko-fi in a new tab. The coffee pose is
-     inlined from the sprite only so its steam can drift; same drawing. */
+  /* Pal's coffee break (v2.1.125, longer thank-you in v2.1.126): pal-coffee sips on the left (steam drifts
+     slowly). A tap on Buy me a coffee swaps to pal-cheers with the thank-you line for about 2.5 seconds (a thin
+     bar fills under the button), then Ko-fi opens in a new tab. Some phone browsers only open a tab right
+     after a tap; if one blocks the late tab, the button glows and the next tap opens Ko-fi straight away.
+     The coffee pose is inlined from the sprite only so its steam can drift; same drawing. */
   const COFFEE = symbolInner('pal-coffee');
+  const CHEER_MS = 2500;
   let cheers = $state(false);
-  let direct = false;   /* a browser that blocked the delayed tab: from then on the link just opens */
+  let direct = $state(false);
+  let timer = 0;
   function tip(e) {
     tipNudge.tapped();
-    if (e.defaultPrevented || direct || !mascotFull()) return;   /* a cameo theme: the link just opens */
+    if (e.defaultPrevented || direct || cheers || !mascotFull()) { if (cheers) e.preventDefault(); return; }   /* a cameo theme: the link just opens */
     e.preventDefault();
     const url = e.currentTarget.href;
     cheers = true;
-    /* under a second, so phone browsers still count it as your tap and open the tab */
-    setTimeout(() => {
+    timer = setTimeout(() => {
       const w = window.open(url, '_blank');
       if (w) { try { w.opener = null; } catch (err) {} } else direct = true;
-      setTimeout(() => { cheers = false; }, 400);
-    }, calm() ? 600 : 900);
+      cheers = false;
+    }, CHEER_MS);
   }
+  $effect(() => () => clearTimeout(timer));
   const id = { result: 'tipBanner', foot: 'tipBannerFoot', privacy: 'tipBannerPrivacy' }[place] || 'tipBanner';
 </script>
 
@@ -43,13 +47,15 @@
       {#if cheers}<PalIcon name="pal-cheers" size={84} cls="cheer" />{:else}<svg class="palicon coffee" viewBox={viewBox('pal-coffee')} width="84" height="84" focusable="false">{@html COFFEE}</svg>{/if}
     </div>
     <div class="tipcopy">
-    {#if tipNudge.thanked}
-      <p class="line thanks"><span>Thank you! ☕</span> <span>You keep JumblePal free.</span></p>
+    {#if tipNudge.thanked || cheers}
+      <p class="line thanks" role={cheers ? 'status' : undefined}><span>Thank you! ☕</span> <span>You keep JumblePal free.</span></p>
     {:else}
       <p class="line"><span>Prompt engineering is free here.</span> <span>Coffee is not.</span></p>
     {/if}
-    <a class="tipbtn" href={TIP_URL} target="_blank" rel="noopener" onclick={tip}>☕ Buy me a coffee</a>
-    {#if tipNudge.asking}
+    <a class="tipbtn" class:wait={cheers} class:glow={direct} href={TIP_URL} target="_blank" rel="noopener" onclick={tip} style="--cheer: {CHEER_MS}ms">☕ Buy me a coffee</a>
+    {#if cheers}
+      <span class="tipbar" aria-hidden="true"><i></i></span>
+    {:else if tipNudge.asking}
       <div class="ask" role="group" aria-label="Did you leave a tip?">
         <p class="small q">Did you leave a tip?</p>
         <div class="askrow">
@@ -79,6 +85,12 @@
   .tipbtn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: 999px; background: var(--coffee); color: var(--on-dark); font-weight: 700; font-size: 16px; text-decoration: none; }
   .tipbtn:hover { filter: brightness(1.08); }
   .tipbtn:focus-visible { outline: 3px solid var(--note-ink); outline-offset: 2px; }
+  .tipbtn { position: relative; }
+  .tipbtn.wait { opacity: 0.8; pointer-events: none; }
+  .tipbtn.glow { box-shadow: 0 0 0 3px var(--tip-note), 0 0 0 5px var(--coffee); }
+  .tipbar { display: block; width: 100%; max-width: 200px; height: 4px; border-radius: 999px; background: var(--note-edge); overflow: hidden; }
+  .tipbar i { display: block; height: 100%; width: 100%; background: var(--coffee); transform-origin: left center; animation: jp-fill var(--cheer, 2500ms) linear both; }
+  @keyframes jp-fill { from { transform: scaleX(0); } }
   .ask { display: grid; justify-items: start; gap: 8px; }
   .askrow { display: flex; flex-wrap: wrap; gap: 8px; }
   .askbtn { min-height: var(--tap); padding: 0 16px; border-radius: 999px; border: 1px solid var(--coffee); background: transparent; color: var(--note-ink); font-weight: 700; font-size: 15px; }
@@ -88,8 +100,9 @@
   @media (prefers-reduced-motion: no-preference) {
     .coffee :global(.steam) { animation: jp-steam 3.2s ease-in-out infinite; }
     @keyframes jp-steam { 0% { transform: translateY(2px); opacity: 0.35; } 50% { opacity: 1; } 100% { transform: translateY(-4px); opacity: 0.35; } }
-    .tipart :global(.cheer) { animation: jp-cheer 0.4s cubic-bezier(.34,1.56,.64,1); }
+    .tipart :global(.cheer) { animation: jp-cheer 0.4s cubic-bezier(.34,1.56,.64,1), jp-hop 0.8s ease-in-out 0.4s 2; }
     @keyframes jp-cheer { from { transform: scale(0.8) rotate(-6deg); } }
+    @keyframes jp-hop { 50% { transform: translateY(-6px) rotate(3deg); } }
   }
   @media (max-width: 379px) { .tipart, .tipart :global(svg) { width: 64px; height: 64px; } }
 </style>

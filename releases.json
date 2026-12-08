@@ -2,6 +2,29 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.126",
+      "date": "2026-12-08",
+      "title": "Crumple Pal touch-ups: a deeper coral step tab, and a longer thank-you before Ko-fi opens",
+      "items": [
+        "The step you're on (Speak, Answer, Copy) is filled with the deeper coral, so its white words, even the small line, are easy to read in light and dark.",
+        "Buy me a coffee: Pal cheers with Thank you! ☕ You keep JumblePal free. for about 2.5 seconds while a thin bar fills under the button, then Ko-fi opens in a new tab. If the phone's browser blocks that late tab, the button glows and the next tap opens Ko-fi right away."
+      ],
+      "checks": [
+        {
+          "say": "Look at the Speak, Answer, Copy tabs",
+          "see": "1 Speak is deep coral with white words"
+        },
+        {
+          "say": "Scroll to the bottom and tap ☕ Buy me a coffee",
+          "see": "Pal cheers, Thank you! ☕ You keep JumblePal free. shows and a thin bar fills, then Ko-fi opens in a new tab after about 2.5 seconds"
+        },
+        {
+          "say": "Come back to the tab",
+          "see": "The box asks Did you leave a tip?"
+        }
+      ]
+    },
+    {
       "version": "2.1.125",
       "date": "2026-12-08",
       "title": "Crumple Pal, Build 1: Pal hops along with you, a paper home screen, and Pal's coffee break",
