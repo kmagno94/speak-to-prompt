@@ -51,20 +51,28 @@ const QUICK = process.env.QUICK === '1';
 const SHARD = /^(\d+)\/(\d+)$/.exec(process.env.SHARD || '');
 if (process.env.SHARD && !(SHARD && +SHARD[1] >= 1 && +SHARD[1] <= +SHARD[2])) { console.log('SHARD must look like 2/3 (a shard from 1 to the total), got ' + process.env.SHARD); process.exit(1); }
 let skipped = 0, seen = 0;
+const CHECK_LIMIT = Number(process.env.CHECK_LIMIT || 300000); /* ms one check may take (5 minutes; most take seconds) */
 async function check(name, fn) {
   const slot = seen++;
   if (SHARD && slot % Number(SHARD[2]) !== Number(SHARD[1]) - 1) { skipped++; return; }
   if (ONLY && !ONLY.test(name)) { skipped++; return; }
   if (QUICK && !CORE.some((c) => name.startsWith(c))) { skipped++; return; }
-  try { await fn(); results.push(['PASS', name]); }
+  /* A check that never settles fails by name after CHECK_LIMIT instead of holding the whole run until
+     the runner cancels it with no results (12/08: v2.1.134's promote shard 3/3 sat silent for 30 minutes). */
+  let timer;
+  try { await Promise.race([fn(), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`still running after ${CHECK_LIMIT / 1000}s, stopped so the run can finish`)), CHECK_LIMIT); })]); results.push(['PASS', name]); }
   catch (e) { results.push(['FAIL', name, e.message]); }
+  finally { clearTimeout(timer); }
   /* Close every page the check opened, pass or fail. Left open, ~330 pages kept their timers and animations
-     running all run long, and the last checks of a full staging run timed out until the runner gave up (11/24 to 11/26). */
-  for (const c of browser.contexts()) await c.close().catch(() => {});
+     running all run long, and the last checks of a full staging run timed out until the runner gave up (11/24 to 11/26).
+     Each close gets 10 seconds, so a stuck page can't hang the run either. */
+  for (const c of browser.contexts()) await within(c.close(), 10000);
   /* PROGRESS=1: print each result as it lands (handy on a slow machine) */
   if (process.env.PROGRESS) console.log(results[results.length - 1].slice(0, 2).join('  ') + (results[results.length - 1][2] ? '  ' + results[results.length - 1][2] : ''));
 }
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
+/* Waits for a promise, but at most ms; never throws. Used for cleanup that must not hang the run. */
+function within(promise, ms) { let t; return Promise.race([Promise.resolve(promise).catch(() => {}), new Promise((r) => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); }
 
 /* Next step dock (#17): the ⋯ menu holds Open in, Quick version and New prompt. Opens it first when needed. */
 async function menuTap(p, sel) { if (!(await p.isVisible(sel))) await p.click('#dockMore'); await p.click(sel); }
@@ -9811,7 +9819,9 @@ await check('hear it, glow-up and x-ray match mockup 10 (FIX 12/08): Hear it hea
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await browser.close();
+/* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */
+await within(browser.close(), 20000);
+try { browser.process?.()?.kill('SIGKILL'); } catch {}
 server.kill();
 for (const r of results) console.log(r.join('  '));
 /* On GitHub Actions, each failure also becomes an annotation on the run page. */

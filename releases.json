@@ -6,7 +6,8 @@
       "date": "2026-12-08",
       "title": "The Promote check runs in 3 parallel shards, so the full suite fits its time limit again",
       "items": [
-        "Behind the scenes only, nothing changes in the app. The full suite had grown to about 38 minutes, past the Promote check's 30-minute limit, so the v2.1.134 promote timed out with every check still passing. The Promote check now splits the suite in 3, like the staging background tests, and passes only when all 3 parts pass."
+        "Behind the scenes only, nothing changes in the app. The full suite had grown to about 38 minutes, past the Promote check's 30-minute limit, so the v2.1.134 promote timed out with every check still passing. The Promote check now splits the suite in 3, like the staging background tests, and passes only when all 3 parts pass.",
+        "The tests can no longer hang silently. On the first sharded try, part 3 finished all 111 checks with none failing but never exited, so the runner cancelled it at 30 minutes. Now a check that runs past 5 minutes fails by name, closing pages and Chrome each get a short time limit, and CI prints each result as it lands, so a stall shows exactly where it is."
       ],
       "checks": [
         {
