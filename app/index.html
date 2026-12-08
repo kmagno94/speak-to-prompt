@@ -4,13 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JumblePal</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- The fonts never hold up the first screen: the sheet loads as "print", then main.js applies it when it arrives
-     (no inline onload, so the Content-Security-Policy can block every inline script).
-     Until then the words show in the phone's own font (display=swap). -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=JetBrains+Mono:wght@400&display=swap" media="print" id="fontSheet">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=JetBrains+Mono:wght@400&display=swap"></noscript>
+<!-- Fonts are self-hosted (tokens.css): no Google Fonts or other outside requests. -->
 </head>
 <body>
 <div id="app"></div>

@@ -201,8 +201,13 @@ export function startApp() {
       document.getElementById("usageReset").textContent = "(resets 3 AM Eastern)";
       renderUsage();
       var list = runs();
-      document.getElementById("testLogHead").textContent = "Run stats \u00b7 " + list.length + " run" + (list.length === 1 ? "" : "s") +
-        (fullLeft != null ? " \u00b7 ~" + fullLeft + " full prompts left today on Flash" : "");
+      /* v2.1.125: a "Run stats" title line, then the counts on a quieter second line. */
+      var head = document.getElementById("testLogHead");
+      head.textContent = "";
+      var ht = document.createElement("span"); ht.className = "title"; ht.textContent = "Run stats";
+      var hc = document.createElement("span"); hc.className = "counts";
+      hc.textContent = list.length + " run" + (list.length === 1 ? "" : "s") + (fullLeft != null ? " \u00b7 ~" + fullLeft + " full prompts left today on Flash" : "");
+      head.appendChild(ht); head.appendChild(hc);
       document.getElementById("testRuns").textContent = list.length ? list.slice().reverse().map(fmt).join("\n\n") : "No runs yet. Build a prompt and it will show up here.";
     }
     function setOn(v) {
@@ -898,7 +903,7 @@ export function startApp() {
   var ideasTry = document.getElementById("ideasTry");
   var ideasPause = document.getElementById("ideasPause");
   var ideasCalm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var ideasIdx = 0, ideasTimer = null, ideasIdle = null, ideasBack = null, ideasPaused = false, ideasScrollT = null;
+  var ideasIdx = 0, ideasLast = -1, ideasTimer = null, ideasIdle = null, ideasBack = null, ideasPaused = false, ideasScrollT = null;
   /* The deck plays in rounds: every round shows one Home life, one Money and time,
      and one classic line, in a fresh order, and never the same category twice in a
      row. Each pass through the deck is reshuffled, so it's different every time. */
@@ -941,6 +946,13 @@ export function startApp() {
     var it = DECK[ideasIdx];
     ideasCat.textContent = it[3] ? "\u{1F3A9} " + it[3] : (it[0] === "home" ? "\u{1F3E0} Home life" : "\u23F0 Money and time");
     ideasTry.setAttribute("aria-label", "Try this idea: " + it[2]);
+    /* Pal's crumpled notes (v2.1.125): a new note unfolds in, and Pal (lib/pal.js) glances at it. */
+    if (ideasLast !== -1 && ideasLast !== ideasIdx && !ideasEl.classList.contains("gone")) {
+      var note = ideasTrack.children[ideasIdx];
+      if (note && !ideasCalm) { note.classList.remove("unfold"); void note.offsetWidth; note.classList.add("unfold"); }
+      window.dispatchEvent(new CustomEvent("jp:idea", { detail: { emoji: it[1] } }));
+    }
+    ideasLast = ideasIdx;
   }
   /* Auto-advance jumps straight to the next idea behind a quick fade. iPhone Safari
      can ignore a smooth programmatic scroll inside a snapping strip, which left the
@@ -983,7 +995,7 @@ export function startApp() {
     /* Big and simple mode (AGT-36) has no idea strip, so the box keeps its own hint there. */
     if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active || document.documentElement.classList.contains("simple")) { ideasHide(); return; }
     var wasGone = ideasEl.classList.contains("gone");
-    ideasEl.classList.remove("gone");
+    ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
     if (wasGone || !ideasTimer) ideasStart();
   }
@@ -1029,7 +1041,7 @@ export function startApp() {
   ideasShowBtn.addEventListener("click", function () {
     clearTimeout(ideasBack);
     thoughts.blur();
-    ideasEl.classList.remove("gone");
+    ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
     ideasStart();
   });
@@ -1040,6 +1052,21 @@ export function startApp() {
     if (e.target.closest(".ideabox, input, textarea, select, label[for='thoughts']")) return;
     thoughts.blur();
   });
+  /* Swipe (v2.1.125): the note you push away scrunches up and tilts off as it goes, and the next one
+     unfolds as it comes in. Follows the finger; Reduce Motion keeps the plain slide. */
+  var crumpleRaf = 0;
+  ideasTrack.addEventListener("scroll", function () {
+    if (ideasCalm || crumpleRaf) return;
+    crumpleRaf = requestAnimationFrame(function () {
+      crumpleRaf = 0;
+      var w = ideasTrack.clientWidth || 1, at = ideasTrack.scrollLeft / w, kids = ideasTrack.children;
+      for (var k = Math.max(0, Math.floor(at) - 1); k <= Math.min(kids.length - 1, Math.ceil(at) + 1); k++) {
+        var d = k - at, a = Math.min(1, Math.abs(d));
+        kids[k].style.transform = a < 0.01 ? "" : d < 0 ? "scale(" + (1 - a * 0.45) + ") rotate(" + (-a * 22) + "deg)" : "scaleX(" + (1 - a * 0.4) + ")";
+        kids[k].style.opacity = a < 0.01 ? "" : String(1 - a * 0.7);
+      }
+    });
+  }, { passive: true });
   ideasTrack.addEventListener("scroll", function () {
     clearTimeout(ideasScrollT);
     ideasScrollT = setTimeout(function () {
@@ -1063,6 +1090,7 @@ export function startApp() {
     if (ideasPaused) { ideasStop(); clearTimeout(ideasIdle); } else ideasStart();
   });
   ideasTry.addEventListener("click", function () {
+    ideasEl.classList.add("flat");   /* the note flattens into the box (app.css), and Pal hops down to listen */
     thoughts.value = DECK[ideasIdx][2];
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
     notify("form");

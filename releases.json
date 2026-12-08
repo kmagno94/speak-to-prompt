@@ -2,6 +2,49 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.125",
+      "date": "2026-12-08",
+      "title": "Crumple Pal, Build 1: Pal hops along with you, a paper home screen, and Pal's coffee break",
+      "items": [
+        "Crumple Pal replaces the waveform next to the JumblePal title. He hops to the step you're on and perches on that card's top corner: Hey there by the title, Listening on the words box, Unjumbling on the questions and while the prompt is written, All smoothed out on your prompt, Uh oh on any error. His seat by the title stays saved, so the title never moves.",
+        "The Snap: once per visit the title letters spring into JumblePal (Pal in coral), then Pal pops out as a crumpled ball into his seat. Reduce Motion: no Snap, and Pal fades between stops instead of hopping.",
+        "New look from one set of theme colors (Paper in light, Night desk in dark) and self-hosted Fredoka and Nunito fonts, so the page no longer calls Google Fonts. New tab and home screen icons from Pal.",
+        "Home: the Speak, Answer, Copy steps are tilted paper tabs with the current one in coral. One big Talk it out, with Paste and File voice note as smaller chips under it.",
+        "The ideas are Pal's crumpled notes: cream paper with a Pal's pick sticker, the emoji big on the left. Swiping crumples the note away and the next one unfolds. Try this one flattens it into the box and Pal hops down to listen. When a new note unfolds, Pal peeks at it with a little emoji bubble.",
+        "Bottom: Unlock smarter prompts, More options and Run stats are paper cards with a round chevron, and Run stats shows the counts on a quieter second line. The tip box has Pal sipping coffee; Buy me a coffee makes him raise his cup for about a second, then opens Ko-fi in a new tab. Your privacy and Share JumblePal are pill chips. Build my prompt is a bold coral bar."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in a new tab",
+          "see": "The JumblePal letters snap into place with Pal in coral, then Pal pops into his seat next to the title. Reload: no Snap this visit."
+        },
+        {
+          "say": "Type one letter in the box",
+          "see": "Pal hops from the title down to the box's top right corner, wide eyed. The title doesn't move."
+        },
+        {
+          "say": "Build a prompt",
+          "see": "Pal hops to the questions card (thinking), then onto Your prompt, flat and happy"
+        },
+        {
+          "say": "Watch the ideas in an empty box for a few seconds",
+          "see": "Cream notes with Pal's pick; each new note unfolds in and Pal peeks at it with that note's emoji in a bubble"
+        },
+        {
+          "say": "Tap Try this one",
+          "see": "The note flattens into the box and Pal hops down to the box"
+        },
+        {
+          "say": "Scroll to the bottom and tap ☕ Buy me a coffee",
+          "see": "Pal raises his cup with a heart for about a second, then Ko-fi opens in a new tab"
+        },
+        {
+          "say": "Turn on dark mode on the phone",
+          "see": "Night desk: dark blue page, cream notes and tip box, coral Pal in the title"
+        }
+      ]
+    },
+    {
       "version": "2.1.124",
       "date": "2026-12-07",
       "title": "My context: Move to another device replaces Notes sync, and titles fill from your first line",

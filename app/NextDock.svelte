@@ -292,6 +292,12 @@
   /* JumblePal colors (v2.1.92): the dock's one next step is the orange spark, dark text on it.
      The lighter Copy prompt beside Rebuild (.alt) stays city blue. */
   .bar button.main:not(.alt) { background: var(--spark); border-color: var(--spark); color: var(--spark-ink); }
+  /* v2.1.125 (Crumple Pal rebrand): Build my prompt is a sticky full-width coral bar, white Fredoka (ink in
+     Night desk), a 5px coral shadow under it, and the page fades out behind it. */
+  .dock[data-moment='input']::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); height: calc(100% + 56px);
+    background: linear-gradient(to bottom, transparent, var(--dock-fade) 45%, var(--bg)); pointer-events: none; }
+  .dock[data-moment='input'] .bar { padding: 0 0 5px; background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .dock[data-moment='input'] .bar button.main { min-height: 56px; font-size: 20px; border-radius: var(--radius-row); background: var(--coral); border-color: var(--coral); color: var(--on-coral); box-shadow: 0 5px 0 var(--coral-shadow); }
   /* Every question answered (#1, idea mvu5bffsox6n): Write my prompt wears the Start here white
      halo, so the next tap is obvious. The ring itself never animates; it pops in once (transform
      only), and with Reduce Motion it just appears. */

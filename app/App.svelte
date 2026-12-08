@@ -74,6 +74,9 @@
   import DraftNote from './DraftNote.svelte';
   import { watchDraft } from './lib/draft.svelte.js';
   import { hasSpeech } from './lib/voice.js';
+  import PalSprite from './PalSprite.svelte';
+  import PalIcon from './PalIcon.svelte';
+  import { startPal, palState } from './lib/pal.js';
   let tutorial;
   let privacy, share, moveDev;
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
@@ -109,17 +112,20 @@
     window.addEventListener('hashchange', syncSimple);
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
+    const stopPal = startPal();   /* Crumple Pal (v2.1.125): hops to the active step */
+    if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
     /* Staging only: #cookdemo plays the prompt cooking preview (lib/cook.svelte.js). */
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 
 <div class="wrap">
+  <PalSprite />
   <SimpleBar />
   <InAppCard />
   <header>
@@ -133,25 +139,14 @@
       <!-- Home Screen web apps have no browser bar, so this is the refresh button too. -->
       <button type="button" class="verpill" id="versionPill" data-state="checking" aria-live="polite"><span class="ic" aria-hidden="true">↻</span><span id="versionText">Checking...</span></button>
     </div>
-    <!-- .intro groups the title, waveform and description, so Start here can halo them as one. -->
+    <!-- .intro groups the title, Pal's seat and description, so Start here can halo them as one. -->
     <div class="intro">
-    <h1>JumblePal</h1>
-    <svg class="wave sxh" viewBox="0 0 340 30" aria-hidden="true" focusable="false">
-      <g class="v">
-        <rect style="--i:0" x="0" y="11" width="4" height="8" rx="2"/><rect style="--i:1" x="8" y="6" width="4" height="18" rx="2"/>
-        <rect style="--i:2" x="16" y="2" width="4" height="26" rx="2"/><rect style="--i:3" x="24" y="8" width="4" height="14" rx="2"/>
-        <rect style="--i:4" x="32" y="4" width="4" height="22" rx="2"/><rect style="--i:5" x="40" y="10" width="4" height="10" rx="2"/>
-        <rect style="--i:6" x="48" y="5" width="4" height="20" rx="2"/><rect style="--i:7" x="56" y="1" width="4" height="28" rx="2"/>
-        <rect style="--i:8" x="64" y="7" width="4" height="16" rx="2"/><rect style="--i:9" x="72" y="11" width="4" height="8" rx="2"/>
-        <rect style="--i:10" x="80" y="9" width="4" height="12" rx="2"/><rect style="--i:11" x="88" y="12" width="4" height="6" rx="2"/>
-        <rect style="--i:12" x="96" y="13" width="4" height="4" rx="2"/>
-      </g>
-      <g class="t">
-        <rect style="--i:0" x="112" y="4" width="200" height="4" rx="2"/>
-        <rect style="--i:1" x="112" y="13" width="228" height="4" rx="2"/>
-        <rect style="--i:2" x="112" y="22" width="140" height="4" rx="2"/>
-      </g>
-    </svg>
+    <!-- Title row (v2.1.125): the JumblePal wordmark and Crumple Pal's seat. Pal (lib/pal.js) hops from here to
+         the active step; his seat stays reserved while he's away, so the title never shifts. -->
+    <div class="titlerow">
+      <h1 class="wordmark">{#each 'Jumble'.split('') as c, i}<span class="l" style="--i:{i}">{c}</span>{/each}<span class="palword">{#each 'Pal'.split('') as c, i}<span class="l" style="--i:{i + 6}">{c}</span>{/each}</span></h1>
+      <span class="palseat sxh" id="palSeat" aria-hidden="true"></span>
+    </div>
     <p class="lede sxh"><span>Every great answer starts with a good first step.</span> <span>Say what's on your mind, jumbled is fine, and shape it into the prompt that gets you going in any AI.</span></p>
     </div>
   </header>
@@ -165,6 +160,8 @@
     <div class="voice" id="voiceRow">
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
       <MicButton />
+      <!-- v2.1.125: Paste and File voice note sit as smaller chips on the line under Talk it out. -->
+      <span class="vbreak" aria-hidden="true"></span>
       <!-- The Voice Memos shortcut: the main way to talk where there's no speech-to-text, otherwise behind dev tools. -->
       <a class="btnlink sxh" class:away={shortcutAway} id="talkLink" href="shortcuts://run-shortcut?name=Speak%20to%20Prompt">{hasSpeech ? 'Voice Memos shortcut' : 'Talk it out'}</a>
       <button type="button" class="getlink nosc sxh" class:away={shortcutAway} id="noShortcut" onclick={noShortcut}>No shortcut?</button>
@@ -181,6 +178,8 @@
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
+          <!-- Pal's crumpled notes (v2.1.125): a coral "Pal's pick" sticker with a tiny winking Pal. -->
+          <span class="palpick" aria-hidden="true"><PalIcon name="pal-wink" size={18} />Pal's pick</span>
           <div class="ideas-top"><span>Swipe for ideas, or tap to type</span><button type="button" class="ideas-pause" id="ideasPause" aria-pressed="false">Pause</button></div>
           <div class="ideas-track" id="ideasTrack" aria-hidden="true"></div>
           <div class="ideas-bottom"><span id="ideasCat"></span><button type="button" class="ideas-try" id="ideasTry">Try this one</button></div>

@@ -17,43 +17,8 @@
      64px pill), so the page, the floating buttons and the Guide can sit above it. */
   --dock-lift: calc(80px + env(safe-area-inset-bottom, 0px));
   --tap: 44px;
-  /* JumblePal colors (v2.1.92): city blue leads, Ko-fi orange is the one spark per screen
-     (the main next-step button and the Latest pill), cream is the in-between, warm ground. */
-  --warn: #6b4e00; --warn-soft: #fff3c4;
-  --bg: #f6f3ee;
-  --bubble: #f6f3ee;   /* question bubbles; a shade lighter than the card in dark mode */
-  --surface: #ffffff;
-  --ink: #18212c;
-  --muted: #5a5f68;
-  --line: #e4ddd2;
-  --rule: #e2d8ca;
-  --accent: #1f4e8c;
-  --accent-ink: #ffffff;
-  --accent-soft: #e2eaf5;
-  --brand: #1f4e8c;          /* the JumblePal name and every underlined text link: city blue here, cream in dark */
-  --spark: #e3924b; --spark-ink: #1e1308;           /* Ko-fi orange, dark text on it */
-  --spark-soft: #faeddf; --spark-text: #9a4a14;     /* cream, and deep orange text on cream */
-  --halo-fill: #ffffff; --halo-edge: rgba(24,33,44,0.14); --halo-drop: rgba(24,33,44,0.2); --halo-glow: rgba(255,255,255,0.9); --halo-scrim: rgba(24,33,44,0.32);
-  --danger: #a3332b;
-  --ok: #2f6b3f;
-  --record: #d93a3f;
-  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
-  --body: "Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0f1724; --surface: #172236; --bubble: #24324a; --ink: #eef2f7; --muted: #a9b4c4;
-    --line: #2a3a55; --rule: #22324b; --accent: #7fb0ec; --accent-ink: #0d1620;
-    --accent-soft: #1f3557; --brand: #faeddf; --spark: #f0a35e; --spark-ink: #1e1308; --spark-soft: #faeddf; --spark-text: #9a4a14; --danger: #f08a80; --ok: #8fd19e; --record: #f06a6e; color-scheme: dark; --halo-fill: rgba(255,255,255,0.07); --halo-edge: transparent; --halo-drop: rgba(0,0,0,0.45); --halo-glow: rgba(255,255,255,0.16); --halo-scrim: transparent;
-    --warn: #f3d77a; --warn-soft: #3a3210;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0f1724; --surface: #172236; --bubble: #24324a; --ink: #eef2f7; --muted: #a9b4c4;
-  --line: #2a3a55; --rule: #22324b; --accent: #7fb0ec; --accent-ink: #0d1620;
-  --accent-soft: #1f3557; --brand: #faeddf; --spark: #f0a35e; --spark-ink: #1e1308; --spark-soft: #faeddf; --spark-text: #9a4a14; --danger: #f08a80; --ok: #8fd19e; --record: #f06a6e; color-scheme: dark; --halo-fill: rgba(255,255,255,0.07); --halo-edge: transparent; --halo-drop: rgba(0,0,0,0.45); --halo-glow: rgba(255,255,255,0.16); --halo-scrim: transparent;
-  --warn: #f3d77a; --warn-soft: #3a3210;
+  /* Colors and fonts (v2.1.125, Crumple Pal rebrand): all in tokens.css (Paper, Night desk). The old
+     names (--surface, --accent, --spark...) are mapped there, so every part follows the theme. */
 }
 @media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --dur-reveal: 0ms; --dur-scroll: 0ms; } }
 * { box-sizing: border-box; }
@@ -75,17 +40,10 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .sh-scrim { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: var(--halo-scrim); opacity: 0; transition: opacity 0.4s ease; }
 .sh-scrim.on { opacity: 1; }
 .sh-lift { position: relative; z-index: 41; }
-h1 { color: var(--brand); font-family: var(--display); font-size: clamp(36px, 10vw, 52px); line-height: 0.98; margin: 0; letter-spacing: -0.025em; text-wrap: balance; }
-/* The one signature: a voice waveform that settles into lines of text. */
-.wave { display: block; width: min(100%, 340px); height: 30px; margin: 2px 0 4px; position: relative; z-index: 1; }   /* stays crisp over the Start here halo */
-.wave .v rect { fill: var(--record); transform-box: fill-box; transform-origin: center; }
-.wave .t rect { fill: var(--accent); opacity: 0.85; }
-@media (prefers-reduced-motion: no-preference) {
-  .wave .v rect { animation: speak 0.9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 40ms); }
-  .wave .t rect { animation: settle 0.6s ease-out both; animation-delay: calc(700ms + var(--i) * 90ms); transform-box: fill-box; transform-origin: left center; }
-  @keyframes speak { from { transform: scaleY(0.1); } }
-  @keyframes settle { from { transform: scaleX(0); } }
-}
+/* Wordmark (v2.1.125): "Jumble" in ink, "Pal" in coral, Fredoka 700, with Crumple Pal's seat beside it. */
+h1 { color: var(--ink); font-family: var(--font-head); font-weight: 700; font-size: clamp(36px, 10vw, 52px); line-height: 0.98; margin: 0; letter-spacing: -0.02em; }
+h1 .palword { color: var(--coral); }
+h1 .l { display: inline-block; }
 /* The intro text gets room to breathe: each sentence on its own line, open line height,
    a touch of space after the waveform. Spacing only, no emojis (Build 1, #15). */
 .lede { margin: 6px 0 4px; color: var(--muted); max-width: 46ch; font-size: 17px; line-height: 1.65; letter-spacing: 0.005em; display: grid; gap: 10px; text-wrap: pretty; }
@@ -317,7 +275,7 @@ button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-
 .ts-check { background: var(--ok); } .tslegend .ts-check::before { background: var(--ok); }
 .tslegend span[class^="ts-"] { background: none; }
 /* Cooking (v2.1.19): the prompt card shows only its heading, the tracker, round banner, and messages until the prompt is ready. */
-#result.cooking > :not(#resultHead):not(#resultTrack):not(.msgbox):not(.round):not(.waitrow):not(#stayTip):not(#holdCard) { display: none !important; }
+#result.cooking > :not(#resultHead):not(#resultTrack):not(.pal):not(.msgbox):not(.round):not(.waitrow):not(#stayTip):not(#holdCard) { display: none !important; }
 .waitrow { display: grid; gap: var(--sp-2); }
 .holdcard { display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1.5px solid var(--line); background: var(--bg); }
 .holdcard p { margin: 0; font-size: var(--fs-sm); }
@@ -657,3 +615,99 @@ html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-
 /* Run log pass (AGT-251, staging dev tools only) */
 .runpass { display: block; font-weight: 700; margin-top: 8px; }
 #runPass { width: 100%; min-height: var(--tap); font-size: 16px; }
+
+/* ===================== Crumple Pal rebrand, Build 1 (v2.1.125) =====================
+   Colors and fonts all come from tokens.css. Parts: A Crumple Pal, B Home overhaul, C Bottom section. */
+
+/* ---- Part A: Crumple Pal (lib/pal.js) ---- */
+.titlerow { display: flex; align-items: center; gap: 12px; }
+.palseat { position: relative; flex: none; width: 64px; height: 64px; }
+.pal { position: relative; z-index: 6; display: block; width: 100%; height: 100%; pointer-events: none; }
+.pal svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pal.waiting { opacity: 0; }
+.palhost { position: relative; }
+/* Perched on a card's top-right corner, inside the card, so he scrolls with it. Kept to the corner
+   above the card's padding, so he never covers its words or buttons. */
+.pal.perched { position: absolute; top: -36px; right: 8px; width: 52px; height: 52px; }
+.msgbox > .pal.perched { top: -30px; right: 4px; width: 44px; height: 44px; }
+.palbubble { position: absolute; left: 50%; bottom: 88%; translate: -50% 0; min-width: 30px; padding: 1px 6px; border-radius: 999px; text-align: center;
+  font-size: 18px; line-height: 1.4; background: var(--card); border: 1.5px solid var(--card-edge); box-shadow: 0 2px 0 var(--card-edge);
+  opacity: 0; scale: 0.6; transition: opacity var(--dur) var(--ease), scale var(--dur) cubic-bezier(.34,1.56,.64,1); }
+.palbubble.pop { opacity: 1; scale: 1; }
+@media (prefers-reduced-motion: reduce) { .palbubble { scale: 1; } }
+/* The Snap: the title letters start scattered and spring into place (lib/pal.js sets each one's start). */
+@media (prefers-reduced-motion: no-preference) {
+  h1.snap .l { animation: jp-snap 0.95s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--i) * 40ms); }
+  @keyframes jp-snap { from { transform: translate(var(--sx, 0), var(--sy, 0)) rotate(var(--sr, 0)); opacity: 0; } 25% { opacity: 1; } }
+}
+/* Narrow screens: Pal shrinks to about 44px and never covers text or buttons. */
+@media (max-width: 379px) {
+  .palseat { width: 44px; height: 44px; }
+  .pal.perched { top: -30px; right: 6px; width: 44px; height: 44px; }
+}
+html.simple .pal { display: none; }
+
+/* ---- Part B: Home overhaul ---- */
+.lede span:first-child { font-family: var(--font-head); font-weight: 600; font-size: 19px; line-height: 1.35; }
+label, .card h2, .herolabel { font-family: var(--font-head); }
+.hero { border-radius: var(--radius-card); border: 1px solid var(--card-edge); box-shadow: var(--shadow-paper); padding: var(--sp-5) var(--sp-4) var(--sp-4); }
+.card { box-shadow: var(--shadow-paper); }
+/* One big Talk it out; Paste and File voice note become smaller chips on the line under it. */
+.hero .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vbreak { display: none; }
+.hero .voice:has(> .pastewrap:not([hidden]):not(.banner), > .filelink:not([hidden])) .vbreak { display: block; flex-basis: 100%; height: 0; }
+.hero .voice .pastewrap:not(.banner) { flex: 0 0 auto; }
+.pastewrap:not(.banner) button.pastebtn, .hero .filelink { flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 700;
+  background: var(--chip-bg); color: var(--ink); border: 1px solid var(--card-edge); text-decoration: none; display: inline-flex; align-items: center; }
+.hero .filelink:not([hidden]) { display: inline-flex; }
+.hero .filelink[hidden] { display: none; }
+
+/* Ideas become Pal's crumpled notes: cream paper, faint fold lines, a slight tilt, uneven corners. */
+.ideas { overflow: visible; padding: 12px 10px 10px; }
+.ideas .blob { display: none; }
+.ideas .panel {
+  color: var(--note-ink); background-color: var(--note); border: 1px solid var(--note-edge);
+  background-image: linear-gradient(118deg, transparent 0 46%, var(--note-fold) 46% 47%, transparent 47%), linear-gradient(28deg, transparent 0 62%, var(--note-fold) 62% 63%, transparent 63%), linear-gradient(to bottom, transparent, var(--note-fold));
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-radius: 16px 6px 18px 9px; rotate: -1.2deg; box-shadow: 0 4px 0 var(--note-edge);
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .ideas .panel { background-color: var(--note); } }
+@media (prefers-reduced-transparency: reduce) { .ideas .panel { background-color: var(--note); } }
+.ideas-top span, .ideas-bottom span { color: var(--note-muted); }
+.idea { color: var(--note-ink); }
+.idea b { font-size: 34px; padding-top: 2px; }
+.ideas .ideas-pause { color: var(--note-muted); }
+.ideas .ideas-try { background: var(--note-ink); color: var(--note); }
+/* "Pal's pick": a coral sticker on the note's top edge, with a tiny winking Pal. */
+.ideas .palpick { position: absolute; top: -11px; left: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 4px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--on-coral); background: var(--coral); box-shadow: 0 2px 0 var(--coral-shadow); }
+.ideas .palpick .palicon { background: var(--note); border-radius: 50%; }
+/* Swipe or auto-advance: the note crumples and tosses off, the next one unfolds in. */
+@media (prefers-reduced-motion: no-preference) {
+  .ideas-track { transition: opacity 0.16s ease, transform 0.16s ease; }
+  .ideas-track.swap { opacity: 0; transform: translateX(-24%) scale(0.55) rotate(-16deg); }
+  .idea.unfold { animation: jp-unfold 0.36s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left center; }
+  @keyframes jp-unfold { from { transform: perspective(500px) rotateY(-70deg) scaleX(0.6); opacity: 0; } }
+  /* Try this one: the note flattens down into the words box. */
+  .ideas.gone.flat .panel { transform: translateY(30%) scaleY(0.15); opacity: 0; transition: transform 0.22s ease-in, opacity 0.22s ease-in; }
+}
+
+/* ---- Part C: Bottom section ---- */
+details.key { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--radius-row); box-shadow: var(--shadow-paper); padding: var(--sp-3) var(--sp-4); }
+details.key[open] { background: var(--card); }
+details.key > summary { position: relative; padding-right: 48px; font-family: var(--font-head); }
+details.key > summary::after { content: ""; position: absolute; right: 0; top: 50%; width: 32px; height: 32px; margin: -16px 0 0; border: 0; border-radius: 50%; background: var(--chip-bg); transform: none; }
+details.key > summary::before { content: ""; position: absolute; z-index: 1; right: 11px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+  transform: translateY(-70%) rotate(45deg); transition: transform var(--dur) var(--ease); }
+details.key[open] > summary::before { transform: translateY(-25%) rotate(-135deg); }
+details.key[open] > summary::after { transform: none; }
+#testLogHead { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+#testLogHead .counts { font-family: var(--font-body); font-weight: 500; font-size: 14px; color: var(--muted); line-height: 1.35; }
+/* Your privacy and Share JumblePal: pill chips. */
+#footerLinks { gap: 8px; margin: 0 0 12px; }
+#footerLinks button.getlink { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--card-edge); background: var(--card); color: var(--ink); text-decoration: none; font-size: 14px; }
+footer { font-size: 13px; color: var(--muted); }
+/* Build my prompt: a bold coral bar, white Fredoka (ink in Night desk), with a coral shadow under it. */
+button.primary#build { background: var(--coral); border-color: var(--coral); color: var(--on-coral); font-family: var(--font-head); font-size: 20px; box-shadow: 0 5px 0 var(--coral-shadow); margin-bottom: 5px; }
+button.primary#build:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--coral-shadow); }

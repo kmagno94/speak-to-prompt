@@ -308,7 +308,7 @@
 
 {#if SR}
   <button type="button" class="mic" class:on id="micBtn" aria-pressed={on} onclick={toggle}>
-    <span class="dot" aria-hidden="true"></span>
+    <span class="dot" aria-hidden="true">{#if !on}<svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><rect x="8.5" y="3" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>{/if}</span>
     <span>{on ? 'Stop listening' : kbMode ? 'Keep talking ⌨️' : 'Talk it out'}</span>
   </button>
   {#if on || note}
@@ -327,27 +327,28 @@
 {/if}
 
 <style>
-  .mic { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 11px 20px 11px 12px; border-radius: 999px;
-    font: inherit; font-weight: 700; color: var(--ink); background: var(--surface); border: 1px solid var(--line); cursor: pointer;
-    box-shadow: 0 1px 0 var(--line), 0 8px 20px -16px rgba(20, 40, 70, 0.5); transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease); }
-  .mic:active { transform: scale(0.97); }
-  .mic:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .dot { width: 24px; height: 24px; border-radius: 50%; background: var(--record); box-shadow: 0 0 0 4px color-mix(in srgb, var(--record) 18%, transparent); position: relative; }
-  .dot::after { content: ""; position: absolute; left: 9px; top: 5px; width: 6px; height: 10px; border-radius: 3px; background: var(--surface); }
-  .mic.on { background: color-mix(in srgb, var(--record) 12%, var(--surface)); border-color: color-mix(in srgb, var(--record) 45%, var(--line)); }
-  .mic.on .dot { background: var(--record); animation: breathe 1.4s ease-in-out infinite; }
-  .mic.on .dot::after { left: 7px; top: 7px; width: 10px; height: 10px; border-radius: 2px; }
+  /* v2.1.125 (Crumple Pal rebrand): one big Talk it out in --mic with a mic icon. Listening: a light card with a breathing stop square. */
+  .mic { display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 12px 24px 12px 18px; border-radius: 999px;
+    font: inherit; font-family: var(--font-head); font-size: 19px; font-weight: 700; color: var(--on-dark); background: var(--mic); border: 1px solid var(--mic); cursor: pointer;
+    box-shadow: 0 4px 0 var(--coral-shadow); transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease); }
+  .mic:active { transform: translateY(2px) scale(0.98); }
+  .mic:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .dot { width: 22px; height: 22px; display: grid; place-items: center; position: relative; }
+  .dot svg { display: block; }
+  .mic.on { color: var(--ink); background: color-mix(in srgb, var(--mic) 12%, var(--card)); border-color: color-mix(in srgb, var(--mic) 45%, var(--card-edge)); box-shadow: 0 4px 0 var(--card-edge); }
+  .mic.on .dot { border-radius: 50%; background: var(--mic); animation: breathe 1.4s ease-in-out infinite; }
+  .mic.on .dot::after { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--card); }
   @keyframes breathe { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--record) 10%, transparent); } }
   @media (prefers-reduced-motion: reduce) { .mic.on .dot { animation: none; box-shadow: 0 0 0 6px color-mix(in srgb, var(--record) 25%, transparent); } }
   /* The floating Stop pill: red, centered, always on screen while the mic is on. */
   .micstop { position: fixed; left: 50%; translate: -50% 0; z-index: 37; display: inline-flex; align-items: center; gap: 10px;
     min-height: 52px; padding: 12px 20px 12px 14px; border-radius: 999px; border: 0; cursor: pointer;
-    font: inherit; font-weight: 800; color: #fff; background: var(--record);
+    font: inherit; font-weight: 800; color: var(--on-dark); background: var(--record);
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--record) 22%, transparent), 0 14px 30px -12px rgba(10, 20, 40, 0.6); }
   .micstop:active { scale: 0.97; }
   .micstop:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   .micstop > span { white-space: nowrap; }
-  .micstop .sq { width: 14px; height: 14px; border-radius: 3px; background: #fff; }
+  .micstop .sq { width: 14px; height: 14px; border-radius: 3px; background: var(--on-dark); }
   .micstop .time { font-variant-numeric: tabular-nums; font-weight: 600; opacity: 0.9; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.45); }
   @media (prefers-reduced-motion: no-preference) { .micstop { animation: stopglow 1.8s ease-in-out infinite; } }
   @keyframes stopglow { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--record) 12%, transparent), 0 14px 30px -12px rgba(10, 20, 40, 0.6); } }

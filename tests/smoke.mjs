@@ -38,7 +38,7 @@ const CORE = [
   'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
-  'messages: a blank Build', 'mode picker', 'chat questions:', 'journey strip:', 'finish line:',
+  'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
   'AI app links:', 'calm first screen (#29)', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
@@ -2873,16 +2873,16 @@ await check('faster first load: the Test lab, Your core, and the Mic log are fet
   }
 });
 
-await check('faster first load: a slow font sheet never holds up the first screen, and the fonts still apply when it arrives', async () => {
-  const p = await page(); let sent = false, release;
-  const held = new Promise((r) => { release = r; });
-  await p.route(/fonts\.googleapis\.com\/css2/, async (r) => { await held; sent = true; await r.fulfill({ status: 200, contentType: 'text/css', body: '@font-face{font-family:"Atkinson Hyperlegible";src:local("Arial")}' }); });
-  await p.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0, null, { timeout: 5000 });
-  expect(!sent && await p.isVisible('#thoughts'), 'the box shows while the font sheet is still on its way');
-  release();
-  await p.waitForFunction(() => document.querySelector('link[href*="fonts.googleapis.com/css2"]').media === 'all', null, { timeout: 5000 });
-  expect(/display=swap/.test(await p.getAttribute('link[href*="fonts.googleapis.com/css2"]', 'href')), 'font-display stays swap');
+await check('self-hosted fonts (v2.1.125): Fredoka and Nunito come from this site, nothing goes to Google Fonts or any other outside host', async () => {
+  const p = await page(); const outside = [];
+  p.on('request', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(BASE).origin && !/relay\.test|tip\.test|generativelanguage/.test(u.host)) outside.push(u.host); });
+  await p.goto(BASE); await p.waitForSelector('#thoughts');
+  await p.evaluate(() => document.fonts.ready);
+  const f = await p.evaluate(() => ({ head: document.fonts.check('700 20px Fredoka'), body: document.fonts.check('500 16px Nunito'), links: document.querySelectorAll('link[href*="fonts.g"]').length }));
+  expect(f.head && f.body && !f.links, 'fonts load from the site: ' + JSON.stringify(f));
+  expect(!outside.length, 'no outside requests: ' + outside.join(', '));
+  const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  if (csp) expect(!/fonts\.googleapis|gstatic/.test(csp) && /font-src 'self'/.test(csp), 'CSP allows only our own fonts: ' + csp);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3287,8 +3287,9 @@ await check('tip jar callout: its own cream box above the footer and at the end 
   expect(/nowhere else\. Your memory/.test(ftxt) && !/[a-z]\.[A-Z]/.test(ftxt), 'footer notes keep the space between sentences: ' + ftxt.slice(-160));
   const lines = await foot.$$eval('.line span', l => l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().top)]));
   expect(lines.length === 2 && lines[1][0] === 'Coffee is not.' && lines[1][1] > lines[0][1], 'Coffee is not. sits on its own line: ' + JSON.stringify(lines));
-  const mid = await foot.evaluate(el => { const b = el.getBoundingClientRect(), a = el.querySelector('a').getBoundingClientRect(); return Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2); });
-  expect(mid <= 2 && (await foot.evaluate(el => getComputedStyle(el).textAlign)) === 'center', 'the callout is centered: off by ' + mid + 'px');
+  /* v2.1.125: Pal's coffee break, Pal on the left and the words and button on the right (was centered). */
+  const side = await foot.evaluate(el => { const p = el.querySelector('.tipart').getBoundingClientRect(), a = el.querySelector('a').getBoundingClientRect(); return { pal: p.right, btn: a.left }; });
+  expect(side.pal <= side.btn, 'Pal sits left of the button: ' + JSON.stringify(side));
   expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no widget or third-party script');
   await p.click('#privacyFooter'); await p.waitForSelector('#privacyCard[open]');
   expect(await p.isVisible('#tipBannerPrivacy'), 'the privacy card ends with the same callout');
@@ -3347,7 +3348,7 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30t
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 390px phone without sideways scroll');
   await p.emulateMedia({ colorScheme: 'dark' });
   const c = await p.$eval('#tipBanner', el => { const b = el.querySelector('a'), l = el.querySelector('.line'); return [getComputedStyle(el).backgroundColor, getComputedStyle(l).color, getComputedStyle(b).backgroundColor, getComputedStyle(b).color]; });
-  expect(c[0] === 'rgb(250, 237, 223)' && c[1] !== c[0] && c[2] !== c[3], 'cream box with readable text and an orange button in dark mode: ' + c.join(' | '));
+  expect(c[0] === 'rgb(255, 244, 226)' && c[1] !== c[0] && c[2] !== c[3], 'cream tip note with readable text and a coffee button in dark mode: ' + c.join(' | '));
   await build('make a grocery list for tacos');
   expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'the 11th prompt: back to just the footer box');
   await setTip({ c: 29 });
@@ -3502,25 +3503,26 @@ await check('one relay address: no answer goes to the share sheet, never a secon
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('JumblePal colors: warm ground, city blue name, orange main buttons, cream pill; night blue and cream links in dark (v2.1.92)', async () => {
+await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wordmark with coral Pal, coral Build bar, cream pill', async () => {
   const p = await page();
   const look = () => p.evaluate(() => {
     const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'missing'; };
     const v = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase();
-    return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
-      dock: cs('#dockBuild', 'backgroundColor'), link: cs('#firstTime', 'color'), spark: v('--spark'), soft: v('--spark-soft'), sparkText: v('--spark-text'), warn: v('--warn-soft') };
+    return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), pal: cs('h1 .palword', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
+      dock: cs('#dockBuild', 'backgroundColor'), link: cs('#firstTime', 'color'), font: cs('h1', 'fontFamily'), body: cs('body', 'fontFamily'), soft: v('--spark-soft'), warn: v('--warn-soft'), mascot: v('--mascot') };
   });
   const light = await look();
-  expect(light.bg === 'rgb(246, 243, 238)' && light.h1 === 'rgb(31, 78, 140)' && light.link === 'rgb(31, 78, 140)', 'light ground and name wrong: ' + JSON.stringify(light));
-  expect(light.build === 'rgb(227, 146, 75)' && light.buildInk === 'rgb(30, 19, 8)' && light.dock === 'rgb(227, 146, 75)', 'main buttons should be orange with dark text: ' + JSON.stringify(light));
-  expect(light.soft === '#faeddf' && light.sparkText === '#9a4a14' && light.warn === '#fff3c4', 'pill and warning tokens wrong: ' + JSON.stringify(light));
+  expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(31, 42, 68)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
+  expect(light.build === 'rgb(232, 85, 62)' && light.buildInk === 'rgb(255, 255, 255)' && light.dock === 'rgb(232, 85, 62)', 'Build should be coral with white text: ' + JSON.stringify(light));
+  expect(/Fredoka/.test(light.font) && /Nunito/.test(light.body) && light.mascot === 'full', 'Fredoka headings, Nunito body, full Pal: ' + JSON.stringify(light));
+  expect(light.soft === 'var(--tip-note)' || light.soft === '#fff4e2', 'tip note token: ' + light.soft);
   const pill = await p.$('.verpill[data-state="latest"]');
-  if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(250, 237, 223)', 'Latest pill should be cream');
-  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(255, 244, 226)', 'Latest pill should be cream');
+  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'night'));
   const dark = await look();
-  expect(dark.bg === 'rgb(15, 23, 36)' && dark.h1 === 'rgb(250, 237, 223)' && dark.build === 'rgb(240, 163, 94)' && dark.warn === '#3a3210' && dark.link === 'rgb(250, 237, 223)', 'dark colors wrong: ' + JSON.stringify(dark));
+  expect(dark.bg === 'rgb(18, 26, 43)' && dark.h1 === 'rgb(251, 247, 241)' && dark.pal === 'rgb(240, 122, 102)' && dark.build === 'rgb(240, 122, 102)' && dark.buildInk === 'rgb(31, 42, 68)' && dark.link === 'rgb(251, 247, 241)', 'Night desk colors wrong: ' + JSON.stringify(dark));
   const head = await p.evaluate(() => [...document.querySelectorAll('meta[name=theme-color]')].map(m => m.content).join(' '));
-  expect(head === '#f6f3ee #0f1724', 'theme-color should follow the new grounds: ' + head);
+  expect(head === '#F6F1E8 #121A2B', 'theme-color should follow the new grounds: ' + head);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -4628,6 +4630,107 @@ await check('messages: a blank Build shows a friendly empty message with a next 
   await p.click('#notice-form button:has-text("Give me an idea")');
   expect((await p.inputValue('#thoughts')).length > 10, 'Give me an idea should fill the box');
   expect(!(await p.$('#notice-form')), 'the message should clear once there is text');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('crumple pal: hops from the title to the box, the questions, the prompt and an error, with the right mood; his seat keeps the title still', async () => {
+  const p = await page();
+  const pal = () => p.evaluate(() => window.__palState());
+  const host = () => p.evaluate(() => { const el = document.getElementById('pal'); return el && el.parentElement ? (el.parentElement.id || el.parentElement.className) : ''; });
+  const at = async (stop, mood) => { await p.waitForFunction(([s, m]) => { const x = window.__palState(); return x.stop === s && x.mood === m; }, [stop, mood], { timeout: 6000 }); };
+  await at('title', 'pal-idle');
+  expect((await host()) === 'palSeat', 'Pal starts in his seat: ' + await host());
+  const h1 = await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().left);
+  const seatW = await p.evaluate(() => document.getElementById('palSeat').getBoundingClientRect().width);
+  await p.focus('#thoughts'); await p.keyboard.type('memo');
+  await at('box', 'pal-listen');
+  expect(/ideabox/.test(await host()), 'Pal perches on the words box: ' + await host());
+  expect(await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().left) === h1 && await p.evaluate(() => document.getElementById('palSeat').getBoundingClientRect().width) === seatW, 'his empty seat keeps the title where it was');
+  await p.waitForTimeout(600);   /* let the hop land */
+  const r = await p.evaluate(() => { const a = document.getElementById('pal').getBoundingClientRect(), b = document.querySelector('.ideabox').getBoundingClientRect(); return { right: b.right - a.right, top: a.top - b.top, w: a.width }; });
+  expect(r.right >= 0 && r.right < 30 && r.top < 0 && r.w <= 56, 'on the box\'s top-right corner: ' + JSON.stringify(r));
+  await p.fill('#thoughts', ''); await p.dispatchEvent('#thoughts', 'input'); await p.evaluate(() => document.activeElement.blur());
+  await at('title', 'pal-idle');
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.fill('#thoughts', 'memo'); await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])');
+  await at('think', 'pal-think');
+  expect((await host()) === 'qa', 'Pal thinks on the questions card: ' + await host());
+  await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
+  await at('result', 'pal-done');
+  expect((await host()) === 'result', 'Pal lands on the prompt: ' + await host());
+  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.7-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
+  const e = await page({ fail: all(500) });
+  await withKey(e); await e.fill('#thoughts', 'plan a road trip'); await e.click('#build'); await done(e);
+  await e.waitForSelector('#notice-result.k-error, #notice-result');
+  if (await e.$('.msgbox.k-error')) {
+    await e.waitForFunction(() => window.__palState().stop === 'error' && window.__palState().mood === 'pal-oops', null, { timeout: 6000 });
+    expect(await e.evaluate(() => !!document.getElementById('pal').closest('.msgbox')), 'Pal goes to the error message');
+  }
+  expect(await p.evaluate(() => document.getElementById('pal').getAttribute('aria-hidden')) === 'true', 'Pal is decorative');
+  expect(!p.errors.length && !e.errors.length, 'page errors: ' + p.errors.concat(e.errors).join('; '));
+});
+
+await check('crumple pal: the Snap plays once per visit, never with Reduce Motion (Pal fades instead of hopping), and Pal is about 44px on narrow screens', async () => {
+  const p = await page();
+  await p.waitForTimeout(150);
+  expect(await p.evaluate(() => document.querySelector('h1').classList.contains('snap')), 'first open: the title letters snap in');
+  expect(await p.evaluate(() => document.querySelector('h1 .palword').textContent) === 'Pal' && (await p.textContent('h1')) === 'JumblePal', 'the title still reads JumblePal');
+  await p.waitForFunction(() => window.__palState().mood === 'pal-idle' && !document.querySelector('h1').classList.contains('snap'), null, { timeout: 4000 });
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(150);
+  expect(!(await p.evaluate(() => document.querySelector('h1').classList.contains('snap'))), 'a reload in the same visit: no Snap');
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-started', '1'); localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
+  const q = await ctx.newPage(); const errs = []; q.on('pageerror', (x) => errs.push(x.message)); await q.goto(BASE); await q.waitForSelector('#thoughts'); await q.waitForTimeout(150);
+  expect(!(await q.evaluate(() => document.querySelector('h1').classList.contains('snap'))), 'Reduce Motion: no Snap');
+  const size = await q.evaluate(() => document.getElementById('palSeat').getBoundingClientRect().width);
+  expect(size <= 46, 'narrow screen: Pal shrinks to about 44px, got ' + size);
+  await q.focus('#thoughts'); await q.keyboard.type('x');
+  await q.waitForFunction(() => window.__palState().stop === 'box', null, { timeout: 4000 });
+  const w = await q.evaluate(() => document.getElementById('pal').getBoundingClientRect().width);
+  expect(w <= 46, 'perched Pal is about 44px on a narrow screen, got ' + w);
+  expect(!errs.length, 'page errors: ' + errs.join('; '));
+  await ctx.close();
+});
+
+await check('crumple pal notes: cream notes with Pal\'s pick, each idea keeps its emoji, a new note makes title Pal peek with that emoji, Try this one sends Pal to the box', async () => {
+  const p = await page();
+  await p.waitForSelector('#ideas:not(.gone)');
+  expect(/Pal's pick/.test(await p.textContent('#ideasPanel .palpick')) && await p.isVisible('#ideasPanel .palpick svg use[href="#pal-wink"]'), 'Pal\'s pick sticker with a winking Pal');
+  expect(/Swipe for ideas, or tap to type/.test(await p.textContent('.ideas-top')), 'the hint keeps its words');
+  const bg = await p.$eval('#ideasPanel', (el) => getComputedStyle(el).backgroundColor);
+  expect(bg === 'rgb(255, 248, 231)', 'notes are cream paper: ' + bg);
+  expect(await p.$$eval('#ideasTrack .idea', (l) => l.every((d) => d.querySelector('b').textContent.trim().length > 0)), 'every note keeps its emoji');
+  await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 4000 });
+  await p.click('#ideasPause');   /* pause, then a tap on Pause again plays; drive one note forward by hand */
+  await p.evaluate(() => { const t = document.getElementById('ideasTrack'); t.scrollLeft = t.clientWidth; });
+  await p.waitForFunction(() => window.__palState().mood === 'pal-peek', null, { timeout: 3000 });
+  const emoji = await p.evaluate(() => document.querySelector('#pal .palbubble').textContent);
+  const shownEmoji = await p.evaluate(() => { const t = document.getElementById('ideasTrack'); return t.children[Math.round(t.scrollLeft / t.clientWidth)].querySelector('b').textContent; });
+  expect(emoji === shownEmoji, 'the bubble shows that note\'s emoji: ' + emoji + ' vs ' + shownEmoji);
+  await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 3000 });
+  await p.click('#ideasTry');
+  await p.waitForFunction(() => window.__palState().stop === 'box' && window.__palState().mood === 'pal-listen', null, { timeout: 4000 });
+  expect((await p.inputValue('#thoughts')).length > 10, 'the idea goes into the box');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('crumple pal coffee break: tip note with Pal sipping coffee, Buy me a coffee swaps to cheers then opens Ko-fi in a new tab; Run stats on two lines', async () => {
+  const p = await page();
+  await p.waitForSelector('#tipBannerFoot');
+  expect(await p.isVisible('#tipBannerFoot .coffee .steam'), 'Pal sips coffee, with steam');
+  expect(/Tips keep JumblePal free\./.test(await p.textContent('#tipBannerFoot')), 'tip line kept');
+  const opened = [];
+  await p.exposeFunction('__opened', (u) => opened.push(u));
+  await p.evaluate(() => { window.open = (u) => { window.__opened(u); return {}; }; });
+  await p.click('#tipBannerFoot a.tipbtn');
+  expect(await p.isVisible('#tipBannerFoot svg use[href="#pal-cheers"]'), 'Pal raises his cup');
+  await p.waitForTimeout(1100);
+  expect(opened.length === 1 && opened[0] === 'https://tip.test/jumblepal', 'Ko-fi opens after the cheers: ' + opened.join(', '));
+  expect(/Did you leave a tip\?/.test(await p.textContent('#tipBannerFoot')), 'the tip question still follows');
+  await p.click('#moreOpts summary'); await p.check('#statsToggle');
+  await p.waitForSelector('#testLog:not([hidden])');
+  expect((await p.textContent('#testLogHead .title')) === 'Run stats' && /runs?/.test(await p.textContent('#testLogHead .counts')), 'Run stats title line, then the counts: ' + await p.textContent('#testLogHead'));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -6644,7 +6747,7 @@ await check('start here: title and description pulse first, then it scrolls to T
   expect(!(await p.$('.sh-halo')) && !(await p.isVisible('#startHere')), 'step 0: the title entrance plays first, no halo yet');
   expect(!(await p.isVisible('#ideas .ideas-track')), 'ideas wait from the start');
   await p.waitForTimeout(1700);
-  expect(await p.$('.intro.sh-halo h1') && await p.$('.intro.sh-halo .lede') && await p.$('.intro.sh-halo .wave'), 'step 1: the title, waveform and description should wear one halo');
+  expect(await p.$('.intro.sh-halo h1') && await p.$('.intro.sh-halo .lede') && await p.$('.intro.sh-halo #palSeat'), 'step 1: the title, Pal and description should wear one halo');
   expect(await p.$('.sh-scrim.on') && await p.$('header.sh-lift'), 'step 1: the page dims around the title (spotlight)');
   const room = await p.$eval('.intro', el => parseFloat(getComputedStyle(el).paddingTop));
   expect(room >= 10, 'the halo panel needs room around the text, got ' + room + 'px');
@@ -8501,7 +8604,7 @@ await check('thumb targets: Options sliders and the More options checkbox rows t
 
 await check('big and simple mode (AGT-36): #simple hides everything but the title, mic, box, Build, questions, prompt and dock, in big sizes; Exit big mode brings it all back; a normal link is unchanged', async () => {
   const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
-  const HIDE = ['.lede', '.wave', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
+  const HIDE = ['.lede', '#palSeat', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
   const SHOW = ['h1', '#micBtn', '#thoughts', '#build'];
   /* normal link: nothing changes, and no Exit link */
   const n = await page({ calm: true });

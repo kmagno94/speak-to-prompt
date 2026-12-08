@@ -1,0 +1,142 @@
+/* JumblePal theme tokens (SPEC LOCKED 12/07)
+   Themes are COSMETIC ONLY: one code path, every feature runs in every theme.
+   A theme sets colors, fonts, the logo and how much of Pal shows. Nothing else.
+
+   Picking a theme:
+   - No saved choice: follow the phone (prefers-color-scheme) -> paper or night.
+   - Tapping a swatch card in More options saves data-theme on <html> (localStorage, wrapped in try/catch).
+   - Fonts are SELF-HOSTED woff2 files. No Google Fonts requests. */
+
+@font-face { font-family: "Fredoka"; src: url("/fonts/fredoka-variable.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
+@font-face { font-family: "Nunito";  src: url("/fonts/nunito-variable.woff2")  format("woff2"); font-weight: 500 700; font-display: swap; }
+
+/* ---------- Paper (light, default when the phone is light) ---------- */
+:root,
+:root[data-theme="paper"] {
+  --font-head: "Fredoka", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, sans-serif;
+  --bg: #F6F1E8;
+  --card: #FFFFFF;
+  --card-edge: #E4DDD2;        /* borders and the stacked-paper shadow */
+  --ink: #1F2A44;              /* main text, wordmark "Jumble" */
+  --muted: #5B6275;
+  --coral: #E8553E;            /* wordmark "Pal", active step tab, Build my prompt */
+  --coral-shadow: #B8402D;
+  --mic: #C8342A;              /* Talk it out */
+  --chip-bg: #F6F1E8;
+  --note: #FFF8E7;             /* idea notes */
+  --note-edge: #EADFC8;
+  --tip-note: #FFF4E2;         /* tip jar card */
+  --coffee: #7A4A2A;           /* Buy me a coffee button + "Tips keep JumblePal free." */
+  --error-bg: #FFF1EE;
+  --error-edge: #C8342A;
+  --radius-card: 26px;
+  --radius-row: 18px;
+  --shadow-paper: 0 6px 0 var(--card-edge);
+  --mascot: full;              /* read in JS: full | cameo */
+}
+
+/* ---------- Night desk (dark, default when the phone is dark) ---------- */
+:root[data-theme="night"] {
+  --bg: #121A2B;
+  --card: #1C2539;
+  --card-edge: #0B1120;
+  --ink: #FBF7F1;
+  --muted: #B7BDCC;
+  --coral: #F07A66;
+  --coral-shadow: #9E3423;
+  --mic: #D6402F;
+  --chip-bg: #253049;
+  --note: #FFF8E7;             /* notes stay cream in dark too, text on them uses #1F2A44 */
+  --note-edge: #EADFC8;
+  --tip-note: #FFF4E2;
+  --coffee: #7A4A2A;
+  --error-bg: #3A1F24;
+  --error-edge: #F07A66;
+  --shadow-paper: 0 6px 0 var(--card-edge);
+  --mascot: full;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #121A2B; --card: #1C2539; --card-edge: #0B1120; --ink: #FBF7F1; --muted: #B7BDCC;
+    --coral: #F07A66; --coral-shadow: #9E3423; --mic: #D6402F; --chip-bg: #253049;
+    --error-bg: #3A1F24; --error-edge: #F07A66; --shadow-paper: 0 6px 0 #0B1120;
+  }
+}
+
+/* ---------- Classic (homage to the original look) ----------
+   Values below are APPROXIMATE from screenshots. Before building, copy the exact
+   values from the current live CSS so Classic matches today's site precisely. */
+:root[data-theme="classic"] {
+  --font-head: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #121827;
+  --card: #1A2234;
+  --card-edge: #2A3550;
+  --ink: #F2F4F8;
+  --muted: #9BA3B5;
+  --coral: #E06C66;            /* waveform bars */
+  --classic-blue: #7E9BD6;     /* waveform lines */
+  --classic-step: #8AAEE6;     /* active step circle */
+  --classic-title: #F5E9DA;    /* JumblePal title */
+  --classic-cta: #E3A86B;      /* tan Build my prompt / Copy prompt */
+  --mic: #E06C66;
+  --tip-note: #F7ECE0;
+  --shadow-paper: none;
+  --mascot: cameo;             /* Pal only surfs the waveform, then peeks over the main card */
+}
+
+/* Reduced motion: no Snap, no hops (fade between stops), no steam drift, no Classic surf (just peek) */
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion: reduced; }
+}
+
+/* ---------- App extras (added in v2.1.125, Build 1) ----------
+   The locked tokens above stay as they came in the handoff. This block only maps the app's older
+   color names onto them, and holds the few app colors the tokens don't cover (success green,
+   warnings, the Start here halo), so every color still lives in this one file and a theme is
+   still just a token block. --on-coral: text on a --coral fill (white in Paper, ink in Night desk,
+   where white on the lighter coral would be too faint). --note-ink: text on the cream notes,
+   which stay cream in every theme. */
+:root {
+  --surface: var(--card);
+  --line: var(--card-edge);
+  --rule: var(--card-edge);
+  --bubble: var(--bg);
+  --accent: var(--ink);
+  --accent-ink: var(--card);
+  --accent-soft: var(--chip-bg);
+  --brand: var(--ink);
+  --spark: var(--coral);
+  --spark-ink: var(--on-coral);
+  --spark-soft: var(--tip-note);
+  --spark-text: var(--coffee);
+  --record: var(--mic);
+  --display: var(--font-head);
+  --body: var(--font-body);
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --on-coral: #FFFFFF;
+  --on-dark: #FFFFFF;          /* text on --mic and --coffee buttons */
+  --note-ink: #1F2A44;
+  --note-muted: #5B6275;
+  --note-fold: rgba(31, 42, 68, 0.06);
+  --danger: #A3332B;
+  --ok: #2F6B3F;
+  --warn: #6B4E00; --warn-soft: #FFF3C4;
+  --halo-fill: #FFFFFF; --halo-edge: rgba(24, 33, 44, 0.14); --halo-drop: rgba(24, 33, 44, 0.2); --halo-glow: rgba(255, 255, 255, 0.9); --halo-scrim: rgba(24, 33, 44, 0.32);
+  --dock-fade: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+:root[data-theme="night"] {
+  --on-coral: #1F2A44;
+  --danger: #F08A80; --ok: #8FD19E; --warn: #F3D77A; --warn-soft: #3A3210;
+  --halo-fill: rgba(255, 255, 255, 0.07); --halo-edge: transparent; --halo-drop: rgba(0, 0, 0, 0.45); --halo-glow: rgba(255, 255, 255, 0.16); --halo-scrim: transparent;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --on-coral: #1F2A44;
+    --danger: #F08A80; --ok: #8FD19E; --warn: #F3D77A; --warn-soft: #3A3210;
+    --halo-fill: rgba(255, 255, 255, 0.07); --halo-edge: transparent; --halo-drop: rgba(0, 0, 0, 0.45); --halo-glow: rgba(255, 255, 255, 0.16); --halo-scrim: transparent;
+    color-scheme: dark;
+  }
+}

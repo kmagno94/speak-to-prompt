@@ -183,6 +183,18 @@ With a key there is nothing to pick: Options says **Options · Auto**.
 
 No key: unchanged, the quick prompt to paste. Quick and Normal are gone for everyone, dev tools included (v2.1.44); only the smoke tests written before Auto keep the old picker through the `__manualModes` test hook (`page({ auto: true })` runs the real Auto). Staging: `#lowgrade` reads round 1 as 3.4 (What's thin), `#vlowgrade` as 1.6 (the stronger version).
 
+### Crumple Pal (v2.1.125, rebrand Build 1)
+
+JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The spec, art and words came in a locked handoff (12/07): every Pal is a symbol from `app/pal/crumple-pal-sprite.svg`, used as-is and never redrawn (inlined once by `PalSprite.svelte`, drawn with `PalIcon.svelte` or `<svg><use href="#pal-idle"/></svg>`).
+
+- **Themes are tokens.** Every color and font comes from `app/tokens.css` (Paper in light, Night desk in dark, following the phone). Its App extras block maps the older names (`--surface`, `--accent`, `--spark`...) onto the tokens, so components keep working and a new theme is only a token block. `--mascot` (`full` or `cameo`) says how much of Pal shows; in a cameo theme his hops and reactions quietly hide. Build 2 adds the Theme picker and Classic.
+- **Fonts are self-hosted**: Fredoka (headings) and Nunito (body), variable woff2 files in `app/public/fonts` (SIL Open Font License). No Google Fonts requests; the CSP allows only `font-src 'self'`.
+- **Pal travels** (`app/lib/pal.js`): from his seat by the title to the active step, perched on that card's top-right corner (title pal-idle, words box pal-listen, questions and writing pal-think, result pal-done, any error pal-oops). His seat stays reserved so the title never shifts. He reads the page from what's on screen, like the journey strip, so app.js has no Pal wiring beyond one `jp:idea` event.
+- **The Snap**: once per visit (`jp-snap`, sessionStorage) the title letters spring into place and Pal pops out as a crumpled ball. Reduce Motion: no Snap, Pal fades between stops, no steam drift, the emoji bubble fades.
+- **Pal's crumpled notes**: the idea strip is cream notes with a Pal's pick sticker. A swipe crumples the note away, the next unfolds, and title Pal peeks at it with that note's emoji. Try this one flattens it into the box.
+- **Coffee break**: the tip box shows pal-coffee; Buy me a coffee swaps to pal-cheers for about a second, then opens the tip link in a new tab.
+- Icons: `node scripts/make-icons.mjs` draws the home screen icons from pal-app and the tab icon from pal-tab.
+
 ### The journey (what the page looks like)
 
 - **Speak › Answer › Copy** at the top shows where you are: numbered, labeled, a check when done, and "Skipped in Quick" when there are no questions.
@@ -292,7 +304,7 @@ Voice Memos transcripts are made on the phone and need iOS 18 or later on an iPh
   | `app/lib/prompts.js` | What gets sent to Gemini, and the no-key quick version |
   | `app/lib/numcheck.js` | The number check: made-up or missing numbers, weekdays that don't match their dates or a made-up "today is" weekday, and the grade dock (shared by the page and the grader bench) |
   | `app/lib/ideas.js` | The idea strip's ideas |
-  | `app/app.css` | Styles and color tokens (light and dark). JumblePal colors (v2.1.92): city blue `--accent` leads, Ko-fi orange `--spark` on the main next-step button only (dark text), cream `--spark-soft` for the Latest pill, `--brand` for the name and every underlined text link (cream in dark), warm ground in light, night blue in dark. Icon: city blue with the orange spark (scripts/icon.svg) |
+  | `app/app.css` | Styles and color tokens (light and dark). JumblePal colors (v2.1.92): city blue `--accent` leads, Ko-fi orange `--spark` on the main next-step button only (dark text), cream `--spark-soft` for the Latest pill, `--brand` for the name and every underlined text link (cream in dark), warm ground in light, night blue in dark. Since v2.1.125 the colors and fonts live in `app/tokens.css` (see Crumple Pal) and the icons come from the Pal sprite |
   | `ideas-done.json` | Idea ids closed by fix commits (no idea text); the Ideas tab marks them fixed, copied into the build |
   | `releases.json`, `app/lib/releases.js`, `scripts/check-release.mjs` | Every staging build with its checks, the N/20 release limit, and the deploy's release check |
   | `usage.json` | Daily Gemini usage from AI Studio screenshots, copied into the build |
