@@ -26,6 +26,12 @@
 #   promote PR    promote-check.yml runs the full suite on what will go live, before the merge
 #   main push     the full suite on both lanes gates the deploy (same as roll back)
 #
+# Split tests (v2.1.136): every full run is 3 parallel shards per lane with a 30-minute limit each
+# (test-live, test-staging, full-staging), not one long step inside build. The suite outgrew one
+# run (about 38 minutes on 12/08), and the old main deploy ran it twice in a row with no time limit
+# (about 75 minutes, up to 6 hours if it hung). Build now only installs, runs the QUICK set on a
+# staging push, and builds; "Tests passed" holds every deploy job until the shards it needs are green.
+#
 # One-time setup: repo Settings > Pages > Source: "GitHub Actions", and Settings >
 # Environments > github-pages > Deployment branches: allow main AND staging.
 name: Test and deploy
@@ -62,7 +68,7 @@ jobs:
       live: ${{ steps.src.outputs.live }}
       live_ref: ${{ steps.src.outputs.live_ref }}
       test_live: ${{ steps.src.outputs.test_live }}
-      quick: ${{ needs.pick.outputs.quick }}
+      quick: ${{ steps.src.outputs.quick }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,6 +119,7 @@ jobs:
   build:
     needs: pick
     runs-on: ubuntu-latest
+    timeout-minutes: 20   # installs, the QUICK set and two builds take a few minutes; the full suites are in the shard jobs
     permissions:
       contents: read
     steps:
@@ -141,12 +148,7 @@ jobs:
       - name: Live lane, install
         working-directory: live
         run: npm ci
-      - name: Live lane, smoke tests (full)
-        if: needs.pick.outputs.test_live == 'true'
-        working-directory: live
-        run: |
-          npx playwright install --with-deps chromium || npx playwright install chromium
-          env -u GITHUB_SHA npm test
+      # Live's full suite runs in the test-live shards (v2.1.136), not here.
       # Release loop: releases.json matches package.json and staging is at most 20 builds
       # ahead of live (main's package.json). Skipped on a manual run, so a roll back is never blocked.
       - name: Staging lane, release check
@@ -157,13 +159,17 @@ jobs:
         run: |
           if [ -f scripts/check-release.mjs ]; then node scripts/check-release.mjs; else echo "No release check on this branch yet."; fi
       # Staging push: the QUICK core set gates the deploy (about a minute); the full suite runs
-      # in the background job below. Main push or roll back: the full suite gates the deploy.
-      - name: Staging lane, smoke tests (${{ needs.pick.outputs.quick == '1' && 'quick' || 'full' }})
+      # in the full-staging shards in the background. Main push or roll back: the test-staging
+      # shards run the full suite and gate the deploy (v2.1.136), so build only installs here.
+      - name: Staging lane, install
+        working-directory: stg
+        run: npm ci
+      - name: Staging lane, smoke tests (quick)
+        if: needs.pick.outputs.quick == '1'
         working-directory: stg
         run: |
-          npm ci
           npx playwright install --with-deps chromium || npx playwright install chromium
-          env -u GITHUB_SHA APP_CHANNEL=staging QUICK=${{ needs.pick.outputs.quick }} npm test
+          env -u GITHUB_SHA APP_CHANNEL=staging QUICK=1 npm test
 
       - name: Build live
         working-directory: live
@@ -194,6 +200,87 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  # The full suite on what goes live, before it deploys (v2.1.136): 3 parallel shards, each with a
+  # 30-minute limit. Skipped on a staging push when main's commit already passed its full run.
+  test-live:
+    name: Full tests (live) ${{ matrix.shard }}/3
+    needs: pick
+    if: needs.pick.outputs.test_live == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.pick.outputs.live_ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium || npx playwright install chromium
+      - run: env -u GITHUB_SHA PROGRESS=1 SHARD=${{ matrix.shard }}/3 npm test
+
+  # Main push, manual run or roll back: the full staging suite gates the deploy, in 3 shards
+  # (v2.1.136). A staging push uses the QUICK set in build plus full-staging below instead.
+  test-staging:
+    name: Full tests (staging) ${{ matrix.shard }}/3
+    needs: pick
+    if: needs.pick.outputs.quick != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: staging
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium || npx playwright install chromium
+      - run: env -u GITHUB_SHA PROGRESS=1 APP_CHANNEL=staging SHARD=${{ matrix.shard }}/3 npm test
+
+  # Every deploy job waits for this (v2.1.136). GitHub skips a job when any job upstream of it was
+  # skipped, even through this one, so deploy, staging-site, worker and tag each check the results
+  # they need in their own if: (!cancelled() plus success of build and Tests passed, or of deploy). always() so it runs even when a shard job is
+  # skipped, and then checks that each skip was meant: live is skipped only when pick said it
+  # needs no re-test, staging only on a staging push (where full-staging runs in the background).
+  tests-passed:
+    name: Tests passed
+    needs: [pick, test-live, test-staging]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every full suite this run needs is green
+        env:
+          PICK: ${{ needs.pick.result }}
+          LIVE: ${{ needs.test-live.result }}
+          STG: ${{ needs.test-staging.result }}
+          TEST_LIVE: ${{ needs.pick.outputs.test_live }}
+          QUICK: ${{ needs.pick.outputs.quick }}
+        run: |
+          ok=true
+          [ "$PICK" = "success" ] || { echo "::error title=Pick failed::pick ended with: $PICK"; ok=false; }
+          if [ "$LIVE" != "success" ] && ! { [ "$LIVE" = "skipped" ] && [ "$TEST_LIVE" != "true" ]; }; then echo "::error title=Live tests::Full tests (live) ended with: $LIVE"; ok=false; fi
+          if [ "$STG" != "success" ] && ! { [ "$STG" = "skipped" ] && [ "$QUICK" = "1" ]; }; then echo "::error title=Staging tests::Full tests (staging) ended with: $STG"; ok=false; fi
+          $ok || exit 1
+          echo "live: $LIVE, staging: $STG"
 
   # Staging push only: the full suite on the pushed staging commit, next to the quick deploy.
   # It never holds up the deploy, but a failure turns the run red so it's caught long before
@@ -230,8 +317,8 @@ jobs:
   # template) and CLOUDFLARE_ACCOUNT_ID. Without them it skips with a note, and
   # the Worker can still be pasted by hand.
   worker:
-    needs: [pick, build]
-    if: github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
+    needs: [pick, build, tests-passed]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests-passed.result == 'success' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main' }}
     runs-on: ubuntu-latest
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
@@ -255,8 +342,8 @@ jobs:
   # every push, next to the old /staging/ copy on Pages. Same Cloudflare secrets as the worker job;
   # without them it skips with a note. It never touches the report Worker or live.
   staging-site:
-    needs: build
-    if: github.event_name == 'push'
+    needs: [build, tests-passed]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests-passed.result == 'success' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
@@ -283,7 +370,8 @@ jobs:
           command: deploy
 
   deploy:
-    needs: build
+    needs: [build, tests-passed]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.tests-passed.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -303,7 +391,7 @@ jobs:
   tag:
     name: Tag live version
     needs: [pick, deploy]
-    if: github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main'
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && needs.pick.outputs.live == 'main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
