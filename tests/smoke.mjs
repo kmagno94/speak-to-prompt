@@ -8802,8 +8802,8 @@ await check('big and simple mode, one step per screen (v2.1.127): three dots and
   expect(await say(p) === 'Quick question!', 'ask: Quick question!');
   expect(await p.evaluate(() => document.querySelectorAll('.bigdots i.on').length === 1 && document.querySelectorAll('.bigdots i')[1].classList.contains('on')), 'the second dot is on');
   expect(!(await vis(p, '#form')) && !(await vis(p, '#qaTitle')) && !(await vis(p, '#qaSkip')), 'only the question shows');
-  const ans = await p.evaluate(() => [...document.querySelectorAll('#qaList .chips button:not(.skip):not(.pick)')].map((b) => b.getBoundingClientRect()));
-  expect(ans.length === 3 && ans.every((r) => r.height >= 68 && r.width >= 300), 'full-width answers 68px tall: ' + ans.map((r) => Math.round(r.width) + 'x' + Math.round(r.height)));
+  const ans = await p.evaluate(() => [...document.querySelectorAll('#qaList .chips button:not(.skip)')].map((b) => b.getBoundingClientRect()));
+  expect(ans.length === 4 && ans.every((r) => r.height >= 68 && r.width >= 300), 'full-width answers 68px tall: ' + ans.map((r) => Math.round(r.width) + 'x' + Math.round(r.height)));
   expect(await vis(p, '#qaList .chips .skip'), 'Skip is there');
   await p.click('#qaList .chips button');
   await p.waitForFunction(() => /What tone/.test([...document.querySelectorAll('#qaList .msg.ai')].filter((m) => m.getClientRects().length).map((m) => m.textContent).join('')), null, { timeout: 6000 });

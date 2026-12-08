@@ -787,7 +787,7 @@ html.simple[data-big='say'] #build { width: 100%; min-height: 68px; }
 html.simple[data-big='ask'] #form, html.simple[data-big='cook'] #form > :not(.tracker):not(#buildStatus), html.simple[data-big='done'] #form { display: none !important; }
 html.simple[data-big='ask'] #qa { border: 0; box-shadow: none; background: transparent; padding: 0; }
 html.simple #qa .eyebrow, html.simple #qa #qaTitle, html.simple #qa #qaNeed, html.simple #qa #qaGoalHint, html.simple #qa #qaPlan, html.simple #qa #qaSkip,
-html.simple #qa .brief, html.simple #qa .composer, html.simple #qaList .chips .pick { display: none !important; }
+html.simple #qa .brief, html.simple #qa .composer { display: none !important; }
 html.simple #qaList .msg { display: none; }
 html.simple #qaList .msg.ai:has(+ .chips), html.simple #qaList .msg.typing { display: block; }
 html.simple #qaList .msg.ai:has(+ .chips) p { font-family: var(--font-head); font-size: 30px; line-height: 1.2; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; margin: 0 0 18px; box-shadow: none; }
