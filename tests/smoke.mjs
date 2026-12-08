@@ -3791,6 +3791,7 @@ await check('first-run guide: follows a whole run (build, answer, copy) to the f
   await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
   await p.click('#build');
   await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  if (process.env.SHOTDIR) { await p.waitForTimeout(1200); await p.screenshot({ path: process.env.SHOTDIR + '/guide-ask.png' }); }
   await p.click('#qaList .chips button'); await p.click('#qaGo');
   await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
   expect(await p.evaluate(() => document.getElementById('copy').classList.contains('guide-target')), 'guide should point at Copy');
@@ -4685,8 +4686,9 @@ await check('crumple pal: hops from the title to the box, the questions, the pro
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
   await p.fill('#thoughts', 'memo'); await p.click('#build');
   await p.waitForSelector('#qa:not([hidden])');
-  await at('think', 'pal-think');
-  expect((await host()) === 'qa', 'Pal thinks on the questions card: ' + await host());
+  /* 12/08: the questions show inside the cooking screen, so Chef Pal stays by the pot while you answer */
+  await at('kitchen', 'pal-chef');
+  expect(await p.evaluate(() => !!document.getElementById('pal').closest('#cookScreen .stage')), 'Chef Pal stays by the pot during the questions: ' + await host());
   await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
   await at('result', 'pal-done');
   expect((await host()) === 'result', 'Pal lands on the prompt: ' + await host());
@@ -6081,7 +6083,7 @@ await check('next step dock: one main button per moment, the ⋯ menu, back to B
   await p.click('#dockMore');
   expect(await p.isVisible('#qaSkip') && await p.isVisible('#reset') && !(await p.isVisible('.openrow')), 'questions: Skip all in view and New prompt in the menu, no Open in');
   expect(/Skip all/.test(await p.textContent('#qaSkip')) && !!(await p.$('#qa #qaSkip')) && !(await p.$('#nextDock #qaSkip')), 'Skip all lives at the top of the card (#56), not on the dock or tucked in ⋯');
-  await p.click('h1'); await p.waitForTimeout(150);
+  await p.click((await p.$('#cookScreen')) ? '#cookCap' : 'h1'); await p.waitForTimeout(150);   /* the questions sit in the cooking screen (12/08) */
   expect(!(await p.isVisible('#dockMenu')), 'a tap outside should close the menu');
   await p.click('#qaGo'); await done(p);
   expect(await p.isVisible('#copy') && !(await p.isVisible('#qaGo')) && !(await p.isVisible('#build')), 'result: Copy prompt is the main button');

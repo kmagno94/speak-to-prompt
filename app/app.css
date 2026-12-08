@@ -567,6 +567,10 @@ body.dock-on:has(#ideaTab, #labTab) { padding-bottom: calc(var(--dock-lift) + 68
 body.dock-on:has(#ideaTab):has(#labTab) { padding-bottom: calc(var(--dock-lift) + 124px); }
 body:not(.dock-on):has(#ideaTab, #labTab) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 body.dock-on #guide { bottom: calc(var(--dock-lift) + 12px); }
+/* 12/08: the first-run guide stays readable on the cooking screen: above the Explore link while it cooks,
+   and at the top over the small pot while the questions fill the window. */
+html.cooking-screen #guide { z-index: 68; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+html.cooking-asking #guide { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
 /* While the 6 second Undo (#19) shows above the dock, the floating buttons sit above it too. */
 body.dock-on.undo-on #ideaTab { bottom: calc(var(--dock-lift) + 12px + 60px); }
 body.dock-on.undo-on #labTab { bottom: calc(var(--dock-lift) + 12px + 60px); }
