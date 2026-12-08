@@ -24,6 +24,9 @@ export const ui = $state({
   modePicked: !!mode0,      // the person chose a mode themselves (now or on an earlier visit), so it no longer follows the key
   simple: false,      // Big and simple mode (AGT-36): the #simple link or Preview it (this tab), or Keep it on (this phone). lib/simple.js
   simpleKept: false,  // v2.1.76: Keep it on was tapped, so big mode opens on every visit in this browser
+  bigTyping: false,
+  exploring: false,   // FIX 12/08: Explore the app while you wait was tapped, so the cooking screen steps aside (CookPot.svelte)
+  ready: false,       // FIX 12/08: a finished prompt is on screen (app.js setReady); the tip card waits for it   // v2.1.127: big mode's Type it was tapped, so the box shows (BigGuide.svelte)
   simplePreview: false, // v2.1.76: big mode came from More options > Preview it, so the bar offers Go back
   hasKey: false,      // a Gemini key is typed in or saved
   quickResult: false,      // the prompt on screen is the quick version (KeyNudge on the result card)
@@ -47,7 +50,8 @@ export const ui = $state({
   /* R4 Calm first screen (#29, v2.1.42). Starts closed on every load and is never saved. */
   hold: null,         // #56 under 2: the first prompt, kept on screen while a stronger one writes: { text, score }. Memory only
   openCompare: false, // #56: the Stronger version ready note's Compare opens the rounds table
-  optionsOpen: rowsOpen()    // the Options chip under the box is open (Mode, the sliders, My context)
+  optionsOpen: rowsOpen(),   // the Options chip under the box is open (Mode, the sliders)
+  contextOpen: rowsOpen()    // the My context chip next to it is open (v2.1.133: its own chip, so you can reach it while exploring)
 });
 
 /* kind: 'empty' | 'error' | 'warn' | 'success' | 'info'. actions: [{ label, act, primary }]

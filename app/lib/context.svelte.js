@@ -15,7 +15,8 @@
    Budget: picks should stay under BUDGET tokens. Past 100%, a build with a key runs one
    Flash-Lite squeeze (app.js) and keeps the shorter version here in memory only, for these
    exact picks: the saved pieces never change, and a reload or a new pick drops it. */
-import { merge, freeTitle } from './contextsync.js';
+import { freeTitle } from './overlap.js';
+import { stampAll } from './grab.js';
 
 const KEY = 'stp-context';
 const KEEP_KEY = 'stp-context-keep';
@@ -35,7 +36,7 @@ function readKeep() { try { return localStorage.getItem(KEEP_KEY) === '1' || !!l
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 class Context {
-  list = $state([]);       // [{ id, title, text }]
+  list = $state([]);       // [{ id, title, text, src: 'typed' | 'grab', at }] (stamps since v2.1.129)
   picked = $state([]);     // ids picked for the next prompt (memory only)
   open = $state(false);    // the My context editor
   keep = $state(false);    // Save in this browser (opt-in)
@@ -72,7 +73,14 @@ class Context {
     this.save();
   }
 
-  constructor() { this.keep = readKeep(); this.list = this.keep ? read() : []; }
+  /* Stamps (AGT-69, v2.1.129): every piece shows 📥 (grabbed from a chat) or ✏️ (typed) and
+     "updated MM/DD". Any save resets the date. Pieces saved before stamps get one on first load. */
+  constructor() {
+    this.keep = readKeep();
+    const { list, changed } = stampAll(this.keep ? read() : []);
+    this.list = list;
+    if (changed) this.save();
+  }
 
   save() { if (this.keep) write(this.list.filter((c) => c.title.trim() || c.text.trim())); }
   /* On: saves what's here now. Off: deletes what it saved; the pieces stay for this visit. */
@@ -84,17 +92,17 @@ class Context {
 
   /* A piece you just added picks itself for this prompt the moment it gets its first words
      (v2.1.38, idea mw9q183odo7y), so writing one doesn't end with hunting for its chip. Once
-     only: untick it and it stays unticked. Pieces from Bring in are never picked for you. */
+     only: untick it and it stays unticked. */
   fresh = [];
   add() {
-    const c = { id: newId(), title: '', text: '' };
+    const c = { id: newId(), title: '', text: '', src: 'typed', at: Date.now() };
     this.list = [c, ...this.list];   /* newest first, so the editor opens on it at the top */
     this.fresh.push(c.id);
     return c.id;
   }
   update(id, field, value) {
     const max = field === 'title' ? MAX_TITLE : MAX_TEXT;
-    this.list = this.list.map((c) => (c.id === id ? { ...c, [field]: String(value).slice(0, max) } : c));
+    this.list = this.list.map((c) => (c.id === id ? { ...c, [field]: String(value).slice(0, max), at: Date.now() } : c));
     if (field === 'text' && String(value).trim() && this.fresh.includes(id)) {
       this.fresh = this.fresh.filter((f) => f !== id);
       if (!this.picked.includes(id)) this.picked = [...this.picked, id];
@@ -119,21 +127,26 @@ class Context {
     if (gone.picked && !this.picked.includes(gone.piece.id)) this.picked = [...this.picked, gone.piece.id];
     this.save();
   }
-  /* Bring in pieces from another device (lib/contextsync.js). Saved only if Save in this browser is on.
-     New titles come in; a title that's already here with different words is NOT changed any more
-     (v2.1.37, #50): it comes back in r.conflicts for the overlap screen to settle. */
-  bringIn(incoming) {
-    const r = merge(this.list, incoming, newId);
-    this.list = r.list;
-    this.save();
-    return r;
-  }
   /* Save as context (#50): a finished piece goes in as a normal piece, newest first. */
-  addPiece(title, text) {
-    const c = { id: newId(), title: String(title || '').trim().slice(0, MAX_TITLE), text: String(text || '').slice(0, MAX_TEXT) };
+  addPiece(title, text, src = 'typed') {
+    const c = { id: newId(), title: String(title || '').trim().slice(0, MAX_TITLE), text: String(text || '').slice(0, MAX_TEXT), src: src === 'grab' ? 'grab' : 'typed', at: Date.now() };
     this.list = [c, ...this.list.filter((x) => x.title.trim() || x.text.trim())];
     this.save();
     return c.id;
+  }
+  /* A re-grab (AGT-69): new words in place, the title kept, stamped as grabbed today. Returns what
+     it replaced so the toast can offer Undo. */
+  regrab(id, text) {
+    const old = this.list.find((c) => c.id === id);
+    if (!old) return null;
+    this.list = this.list.map((c) => (c.id === id ? { ...c, text: String(text || '').slice(0, MAX_TEXT), src: 'grab', at: Date.now() } : c));
+    this.save();
+    return { id, text: old.text, src: old.src, at: old.at };
+  }
+  unregrab(was) {
+    if (!was) return;
+    this.list = this.list.map((c) => (c.id === was.id ? { ...c, text: was.text, src: was.src, at: was.at } : c));
+    this.save();
   }
   /* The overlap screen's three answers. Update replaces the old words; Keep both adds the new
      one under a free title; Skip changes nothing. Returns the id the new words ended up in. */

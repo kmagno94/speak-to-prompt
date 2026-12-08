@@ -4,6 +4,8 @@
    (see rotate.js). Categories never rotate, so they're always where you left them.
    "say" is how the answer is written into the starting text. */
 
+import { FOOD_ASK } from './food.js';
+
 export const EXTRA = { q: 'Anything else I should know? Type it, or tap That\'s it.', say: 'Also', choices: ['That\'s it'], end: true };
 
 export const CATEGORIES = [
@@ -86,6 +88,17 @@ export const CATEGORIES = [
     questions: [
       { q: 'What grade are they in?', say: 'Grade', choices: ['Kindergarten to 2nd', '3rd to 5th', 'Middle school', 'High school'] },
       { q: 'Which subject?', say: 'Subject', all: true, choices: ['Math', 'Reading', 'Writing', 'Science', 'Social studies'] } ] },
+  /* 🍜 Find food (#103): not in the Not sure where to start? grid (door: 'food'). The Find food card in the
+     Quick go row under the box asks these as taps (lib/food.js) and hands them over with starter.useAs.
+     Its own link is #start=eat, since #start=food is the Food and cooking category (AGT-9). */
+  { id: 'eat', door: 'food', emoji: '\u{1F35C}', label: 'Find food', phrase: 'finding somewhere to eat',
+    ask: FOOD_ASK,
+    questions: [
+      { q: 'Dine in, takeout, or delivery?', say: 'How', choices: ['Dine in', 'Takeout', 'Delivery'] },
+      { q: 'What are you craving?', say: 'Craving', choices: ['Pizza', 'Asian', 'Mexican', 'Burgers', 'Healthy', 'Surprise me'] },
+      { q: 'What\'s the budget?', say: 'Budget', choices: ['$', '$$', '$$$'] },
+      { q: 'Any vibe?', say: 'Vibe', choices: ['Quick bite', 'Date night', 'Family', 'Late night'] },
+      { q: 'Where?', say: 'Where', choices: ['Near me'] } ] },
   /* DEVELOPMENT ONLY: prompts for improving Speak to Prompt itself, with the app's
      background built in. Remove before shipping, along with "Your core". */
   /* Spread in only on dev builds (AGT-251): the live build leaves this whole entry out. */

@@ -89,7 +89,7 @@ export function tidy(k, v) {
   const x = parse(v);
   if (k === 'stp-context') {
     if (!Array.isArray(x)) return null;
-    const list = x.filter(isObj).slice(0, 200).map((c) => ({ id: str(c.id, 40) || 'm' + Math.random().toString(36).slice(2, 8), title: str(c.title, 60), text: str(c.text, 6000) }));
+    const list = x.filter(isObj).slice(0, 200).map((c) => ({ id: str(c.id, 40) || 'm' + Math.random().toString(36).slice(2, 8), title: str(c.title, 60), text: str(c.text, 6000), ...(c.src === 'grab' || c.src === 'typed' ? { src: c.src } : {}), ...(Number(c.at) > 0 && Number(c.at) < 4e12 ? { at: Math.floor(Number(c.at)) } : {}) }));
     return JSON.stringify(list);
   }
   if (k === 'stp-ideas') {

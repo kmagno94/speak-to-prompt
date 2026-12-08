@@ -1,6 +1,7 @@
 <script>
   /* Options (#29 Calm first screen, v2.1.42): on first load the page shows the words box and
-     Build my prompt. Mode, the four sliders and My context sit behind this one chip, which
+     Build my prompt. Mode and the four sliders sit behind this chip (My context has its own chip
+     next to it since v2.1.133), which
      always says the mode you are in (Options · Quick), since that is the one setting that
      changes how long Build takes. Tapping it opens them inline right under it, and Build my
      prompt moves down with them. My context sits at the top of the panel (v2.1.48) so you
@@ -16,17 +17,23 @@
   import { tick } from 'svelte';
   import { ms } from './lib/motion.js';
 
+  import { cook } from './lib/cook.svelte.js';
   const mode = $derived(ui.mode === 'auto' ? 'Auto' : ui.mode === 'quick' ? 'Quick' : 'Normal');
-  /* The My context editor can be opened from elsewhere (Save as context, Bring in): it lives in here, so open up. */
-  $effect(() => { if (context.open) ui.optionsOpen = true; });
+  /* v2.1.133: My context has its own chip next to Options, saying how many pieces are on, so it is never
+     buried and stays one tap away while you explore during a cook. The editor can be opened from elsewhere
+     (Save as context): it lives in the My context panel, so open that. */
+  const ctxSaid = $derived(context.chosen.length ? context.chosen.length + ' on' : 'None');
+  const cooking = $derived(ui.exploring && !!cook.place && !cook.done);
+  $effect(() => { if (context.open) ui.contextOpen = true; });
 
-  /* Snap to My context (v2.1.48, idea mwmew9f943qi): when Options opens and the My context
+  /* Snap to My context (v2.1.48, idea mwmew9f943qi): when My context opens and the My context
      chips land below the screen, the page scrolls so the chip sits near the top and every
      context chip is in view, ready to tap. Nothing moves when they already fit. */
   let chipEl = $state();
-  async function toggle() {
-    ui.optionsOpen = !ui.optionsOpen;
-    if (!ui.optionsOpen) return;
+  function toggle() { ui.optionsOpen = !ui.optionsOpen; }
+  async function toggleCtx() {
+    ui.contextOpen = !ui.contextOpen;
+    if (!ui.contextOpen) return;
     await tick();
     const row = document.getElementById('contextRow');
     if (!row || !chipEl) return;
@@ -42,14 +49,23 @@
   }
 </script>
 
-<button type="button" class="optchip" id="optionsChip" aria-expanded={ui.optionsOpen} aria-controls="optionsPanel" bind:this={chipEl}
-        onclick={toggle}>
-  <span aria-hidden="true">⚙️</span> Options · <b id="optionsMode">{mode}</b><i class="chev" aria-hidden="true">▾</i>
-</button>
+<div class="optrow">
+  <button type="button" class="optchip" id="contextChip" aria-expanded={ui.contextOpen} aria-controls="contextPanel" bind:this={chipEl}
+          onclick={toggleCtx}>
+    <span aria-hidden="true">📎</span> Context · <b id="contextSaid">{ctxSaid}</b><i class="chev" aria-hidden="true">▾</i>
+  </button>
+  <button type="button" class="optchip" id="optionsChip" aria-expanded={ui.optionsOpen} aria-controls="optionsPanel"
+          onclick={toggle}>
+    <span aria-hidden="true">⚙️</span> Options · <b id="optionsMode">{mode}</b><i class="chev" aria-hidden="true">▾</i>
+  </button>
+</div>
+
+<div class="optpanel" id="contextPanel" hidden={!ui.contextOpen}>
+  {#if cooking}<p class="ctxnext" id="contextNext">Changes go into your next prompt.</p>{/if}
+  <ContextRow />
+</div>
 
 <div class="optpanel" id="optionsPanel" hidden={!ui.optionsOpen}>
-  <!-- My context goes first (v2.1.48, idea mwmew9f943qi), so its chips are on screen the moment Options opens. -->
-  <ContextRow />
   <ModePicker />
   <div class="tune" id="optionsTune">
     <div class="tunehead">
@@ -69,13 +85,19 @@
 </div>
 
 <style>
+  /* v2.1.133: filled cream like the Find food chip, dark text, coral while open: clearly tappable, still quieter than Build my prompt. */
+  .optrow { grid-column: 1 / -1; display: flex; gap: 8px; min-width: 0; max-width: 420px; }
   .optchip {
-    grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 6px;
-    min-height: var(--tap, 44px); padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
-    color: var(--muted); background: transparent; border: 1px solid var(--line);
+    flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    min-height: var(--tap, 44px); padding: 8px 10px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap;
+    color: var(--ink); background: var(--accent-soft); border: 1px solid transparent;
   }
   .optchip b { color: var(--ink); font-weight: 700; }
-  .optchip[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+  .optchip[aria-expanded='true'] { border-color: var(--coral, var(--accent)); color: var(--coral, var(--accent)); }
+  .optchip[aria-expanded='true'] b { color: inherit; }
+  .optchip:active { transform: scale(0.97); }
+  @media (max-width: 380px) { .optchip { font-size: 13px; padding: 8px 6px; gap: 3px; } }
+  .ctxnext { margin: 0; font-size: 13px; color: var(--muted); }
   .chev { font-style: normal; font-size: 12px; transition: transform 0.18s ease; }
   .optchip[aria-expanded='true'] .chev { transform: rotate(180deg); }
   .optpanel { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; animation: optin 0.18s ease; }

@@ -1,0 +1,214 @@
+/* Crumple Pal, the traveling mascot (v2.1.125, Crumple Pal rebrand, Build 1 Part A).
+
+   One Pal on the page. He starts in his seat next to the JumblePal title and hops (an arc, under
+   450ms) to whatever step is active, perching on that card's top-right corner. He lives inside the
+   card he perches on, so he scrolls and moves with it. His seat by the title stays reserved while
+   he's away, so the title never shifts.
+
+     Title          pal-idle    page open, or the box is empty
+     Words box      pal-listen  first keystroke, or Talk it out
+     Questions      pal-think   while you answer, and while the prompt is written
+     Result         pal-done    the prompt is ready
+     Any error      pal-oops    an error message is showing
+
+   Like JourneyStrip.svelte, he reads where the page is from what's on screen, so app.js needs no
+   extra wiring. Every Pal moment asks the theme first (lib/sprite.js mascotFull): in a "cameo"
+   theme his hops and reactions quietly hide and everything else still runs. Reduce Motion: no
+   Snap, and he fades between stops instead of hopping. Decorative only (aria-hidden). */
+import { viewBox, mascotFull, calm, symbolInner } from './sprite.js';
+
+const HOP_MS = 420;
+const SNAP_KEY = 'jp-snap';
+let pal, bubble, seat, stop = 'title', mood = 'pal-idle', moving = null, reacting = 0, intro = false, micGrace = 0;
+/* The Big Crumple (Build 2 Part D): when the cooking ring finishes, Pal stays in the kitchen for the
+   Plated! beat before he hops onto the prompt. */
+const PLATED_MS = 1500;
+let platedUntil = 0, sawKitchen = false;
+
+const $ = (id) => document.getElementById(id);
+const shown = (el) => !!el && !el.hidden && !el.closest('[hidden]') && el.getClientRects().length > 0;
+
+function setMood(name) {
+  if (name === mood) return;
+  mood = name;
+  const svg = pal.querySelector('svg');
+  svg.setAttribute('viewBox', viewBox(name));
+  /* Chef Pal is drawn inline (same sprite drawing) so his music notes (.pal-note) can float one at a time. */
+  svg.innerHTML = name === 'pal-chef' ? symbolInner(name) : '<use href="#' + name + '"/>';
+  svg.querySelectorAll('.pal-note').forEach((n, i) => n.style.setProperty('--n', i));
+  pal.dataset.mood = name;
+}
+
+/* Where the page is right now: [stop, host element, mood]. */
+function where() {
+  const thoughts = $('thoughts');
+  const err = [...document.querySelectorAll('.msgbox.k-error')].find(shown) || (shown($('buildStatus')) && $('buildStatus').classList.contains('bad') && $('buildStatus').textContent.trim() ? $('buildStatus') : null);
+  if (err) return ['error', err, 'pal-oops'];
+  const qa = $('qa'), result = $('result');
+  const ready = shown(result) && !!$('madeBy')?.textContent.trim() && !result.classList.contains('cooking');
+  /* In the kitchen: Chef Pal beside the existing cooking ring while it simmers, then Plated! for a beat. */
+  const cookEl = [...document.querySelectorAll('.cook')].find(shown);
+  const stage = cookEl && cookEl.querySelector('.stage');
+  /* 12/08 (mockup 09 step 3, both modes): the questions show inside the cooking screen, with Pal asking next to the
+     "Quick question!" bubble. */
+  const askHost = cookEl && cookEl.querySelector('.askpal');
+  if (askHost) { sawKitchen = true; platedUntil = 0; return ['ask', askHost, 'pal-ask']; }
+  if (cookEl && stage && !cookEl.classList.contains('done') && !shown(qa)) { sawKitchen = true; platedUntil = 0; return ['kitchen', stage, 'pal-chef']; }
+  if (cookEl && stage && cookEl.classList.contains('done') && sawKitchen) {
+    if (!platedUntil) { platedUntil = Date.now() + PLATED_MS; setTimeout(check, PLATED_MS + 30); }
+    if (Date.now() < platedUntil) return ['plated', stage, 'pal-chef-cheer'];
+  }
+  if (!cookEl) sawKitchen = false;
+  const writing = shown($('buildTrack')) || shown($('resultTrack'));
+  const big = document.documentElement.classList.contains('simple');
+  if (!ready && (writing || shown(qa))) return ['think', shown(qa) ? qa : shown($('resultTrack')) ? result : $('buildTrack'), big && shown(qa) ? 'pal-ask' : 'pal-think'];
+  /* Hear it (FIX 12/08, mockup 10): he perches on the prompt card being read and talks along. */
+  if (ready) return ['result', shown($('hearWrap')) ? $('hearWrap') : result, 'pal-done'];
+  const listening = thoughts && (thoughts.value.trim() || thoughts.dataset.listening || Date.now() < micGrace || (big && document.documentElement.dataset.big === 'say'));
+  if (listening) return ['box', thoughts.closest('.ideabox') || thoughts, 'pal-listen'];
+  return ['title', seat, 'pal-idle'];
+}
+
+/* Arc hop from where he is to the new host (FLIP: measure, move, measure, animate the difference). */
+function hopTo(host, next) {
+  if (moving) { moving.cancel(); moving = null; }
+  const from = pal.getBoundingClientRect();
+  host.classList.add('palhost');
+  host.appendChild(pal);
+  pal.classList.toggle('perched', host !== seat);
+  const to = pal.getBoundingClientRect();
+  const dx = from.left - to.left, dy = from.top - to.top;
+  setMood(next);
+  if (!pal.animate || (!dx && !dy) || from.width === 0) return;
+  if (calm()) {
+    moving = pal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    return;
+  }
+  const lift = Math.min(90, 36 + Math.hypot(dx, dy) * 0.18);
+  const sx = from.width / (to.width || 1);
+  moving = pal.animate([
+    { transform: `translate(${dx}px, ${dy}px) scale(${sx})` },
+    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - lift}px) scale(${(sx + 1) / 2}) rotate(-8deg)`, offset: 0.5 },
+    { transform: 'translate(0, 0) scale(1)' }
+  ], { duration: HOP_MS, easing: 'cubic-bezier(.3,.7,.4,1)' });
+  moving.onfinish = () => { moving = null; };
+}
+
+let raf = 0;
+function check() {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    if (!pal || intro) return;
+    const full = mascotFull();   /* big mode too (v2.1.127): he guides each step there */
+    pal.hidden = !full;
+    if (!full) return;
+    const [next, host, face] = where();
+    if (!host) return;
+    if (pal.parentElement !== host) {
+      if (next === 'result' && (stop === 'plated' || stop === 'kitchen')) unfold();
+      stop = next; hopTo(host, face); return;
+    }
+    stop = next;
+    if (!reacting) setMood(face);
+  });
+}
+
+/* Unfold (Part D.6): the folded note opens flat into the prompt card. The card itself ends straight. */
+function unfold() {
+  const out = $('output');
+  if (!out || calm() || !mascotFull()) return;
+  out.classList.remove('unfold'); void out.offsetWidth; out.classList.add('unfold');
+  setTimeout(() => out.classList.remove('unfold'), 900);
+}
+
+/* Hear it (Part F): while the prompt is read aloud, Pal on the prompt talks along, pal-talk and pal-idle
+   about four times a second. Reduce Motion: he just holds pal-talk. */
+let talkIv = 0;
+function onTalk(e) {
+  clearInterval(talkIv); talkIv = 0;
+  if (!pal) return;
+  if (!(e.detail && e.detail.on) || !mascotFull()) { if (reacting === -1) reacting = 0; check(); return; }
+  if (stop !== 'result') return;
+  reacting = -1;
+  setMood('pal-talk');
+  if (calm()) return;
+  let open = true;
+  talkIv = setInterval(() => { if (stop !== 'result') { clearInterval(talkIv); reacting = 0; return; } open = !open; setMood(open ? 'pal-talk' : 'pal-idle'); }, 250);
+}
+
+/* Pal reacts to the idea notes (Part B): a new note unfolds while he's at the title, so he peeks at
+   it with wide eyes and a little bubble with that note's emoji pops over him for about a second. */
+function onIdea(e) {
+  if (!pal || intro || stop !== 'title' || !mascotFull() || pal.hidden) return;
+  const emoji = e.detail && e.detail.emoji;
+  if (!emoji) return;
+  clearTimeout(reacting);
+  setMood('pal-peek');
+  bubble.textContent = emoji;
+  bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
+  reacting = setTimeout(() => { reacting = 0; bubble.classList.remove('pop'); if (stop === 'title') setMood('pal-idle'); check(); }, 1000);
+}
+
+/* The Snap (Part A.4): the title letters start scattered and spring into JumblePal (about 0.95s,
+   40ms apart), then Pal pops out of the title as a crumpled ball into his seat. Once per visit. */
+function snap() {
+  const h1 = document.querySelector('h1.wordmark');
+  let seen = false;
+  try { seen = !!sessionStorage.getItem(SNAP_KEY); sessionStorage.setItem(SNAP_KEY, '1'); } catch (e) { seen = true; }
+  if (seen || calm() || !h1 || !mascotFull() || document.documentElement.classList.contains('simple')) return;
+  intro = true;
+  const letters = [...h1.querySelectorAll('.l')];
+  for (const l of letters) {
+    l.style.setProperty('--sx', Math.round(Math.random() * 120 - 60) + 'px');
+    l.style.setProperty('--sy', Math.round(Math.random() * 80 - 50) + 'px');
+    l.style.setProperty('--sr', Math.round(Math.random() * 120 - 60) + 'deg');
+  }
+  h1.classList.add('snap');
+  setMood('pal-ball');
+  pal.classList.add('waiting');
+  const total = 950 + (letters.length - 1) * 40;
+  setTimeout(() => {
+    h1.classList.remove('snap');
+    pal.classList.remove('waiting');
+    const h = h1.getBoundingClientRect(), s = pal.getBoundingClientRect();
+    const dx = h.left + h.width * 0.55 - s.left, dy = h.top + h.height * 0.5 - s.top;
+    const done = () => { intro = false; setMood('pal-idle'); check(); };
+    if (!pal.animate) return done();
+    pal.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(0.2) rotate(-180deg)`, opacity: 0 },
+      { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - 40}px) scale(0.7) rotate(-60deg)`, opacity: 1, offset: 0.55 },
+      { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 }
+    ], { duration: 440, easing: 'cubic-bezier(.34,1.56,.64,1)' }).onfinish = done;
+  }, total);
+}
+
+export function startPal() {
+  seat = $('palSeat');
+  if (!seat || pal) return () => {};
+  pal = document.createElement('div');
+  pal.className = 'pal';
+  pal.id = 'pal';
+  pal.dataset.mood = mood;
+  pal.setAttribute('aria-hidden', 'true');
+  pal.innerHTML = '<svg viewBox="' + viewBox(mood) + '" focusable="false"><use href="#' + mood + '"/></svg><span class="palbubble"></span>';
+  bubble = pal.querySelector('.palbubble');
+  seat.appendChild(pal);
+  snap();
+  const mo = new MutationObserver(check);
+  mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-listening'] });
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-big', 'data-theme'] });   /* big mode steps */
+  const thoughts = $('thoughts');
+  const onMic = (e) => { if (e.target.closest && e.target.closest('#micBtn')) { micGrace = Date.now() + 1500; check(); setTimeout(check, 1600); } };
+  thoughts && thoughts.addEventListener('input', check);
+  document.addEventListener('click', onMic, true);
+  window.addEventListener('jp:idea', onIdea);
+  window.addEventListener('resize', check);
+  window.addEventListener('jp:theme', check);
+  window.addEventListener('jp:talk', onTalk);
+  check();
+  return () => { mo.disconnect(); document.removeEventListener('click', onMic, true); window.removeEventListener('jp:idea', onIdea); window.removeEventListener('resize', check); window.removeEventListener('jp:theme', check); window.removeEventListener('jp:talk', onTalk); clearInterval(talkIv); };
+}
+
+/* For tests and the Test lab: where Pal is and how he looks. */
+export function palState() { return { stop, mood, hidden: !pal || pal.hidden }; }

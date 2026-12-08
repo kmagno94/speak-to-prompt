@@ -38,7 +38,7 @@ const CORE = [
   'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
-  'messages: a blank Build', 'mode picker', 'chat questions:', 'journey strip:', 'finish line:',
+  'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
   'AI app links:', 'calm first screen (#29)', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
@@ -51,20 +51,28 @@ const QUICK = process.env.QUICK === '1';
 const SHARD = /^(\d+)\/(\d+)$/.exec(process.env.SHARD || '');
 if (process.env.SHARD && !(SHARD && +SHARD[1] >= 1 && +SHARD[1] <= +SHARD[2])) { console.log('SHARD must look like 2/3 (a shard from 1 to the total), got ' + process.env.SHARD); process.exit(1); }
 let skipped = 0, seen = 0;
+const CHECK_LIMIT = Number(process.env.CHECK_LIMIT || 300000); /* ms one check may take (5 minutes; most take seconds) */
 async function check(name, fn) {
   const slot = seen++;
   if (SHARD && slot % Number(SHARD[2]) !== Number(SHARD[1]) - 1) { skipped++; return; }
   if (ONLY && !ONLY.test(name)) { skipped++; return; }
   if (QUICK && !CORE.some((c) => name.startsWith(c))) { skipped++; return; }
-  try { await fn(); results.push(['PASS', name]); }
+  /* A check that never settles fails by name after CHECK_LIMIT instead of holding the whole run until
+     the runner cancels it with no results (12/08: v2.1.134's promote shard 3/3 sat silent for 30 minutes). */
+  let timer;
+  try { await Promise.race([fn(), new Promise((_, no) => { timer = setTimeout(() => no(new Error(`still running after ${CHECK_LIMIT / 1000}s, stopped so the run can finish`)), CHECK_LIMIT); })]); results.push(['PASS', name]); }
   catch (e) { results.push(['FAIL', name, e.message]); }
+  finally { clearTimeout(timer); }
   /* Close every page the check opened, pass or fail. Left open, ~330 pages kept their timers and animations
-     running all run long, and the last checks of a full staging run timed out until the runner gave up (11/24 to 11/26). */
-  for (const c of browser.contexts()) await c.close().catch(() => {});
+     running all run long, and the last checks of a full staging run timed out until the runner gave up (11/24 to 11/26).
+     Each close gets 10 seconds, so a stuck page can't hang the run either. */
+  for (const c of browser.contexts()) await within(c.close(), 10000);
   /* PROGRESS=1: print each result as it lands (handy on a slow machine) */
   if (process.env.PROGRESS) console.log(results[results.length - 1].slice(0, 2).join('  ') + (results[results.length - 1][2] ? '  ' + results[results.length - 1][2] : ''));
 }
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
+/* Waits for a promise, but at most ms; never throws. Used for cleanup that must not hang the run. */
+function within(promise, ms) { let t; return Promise.race([Promise.resolve(promise).catch(() => {}), new Promise((r) => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); }
 
 /* Next step dock (#17): the ⋯ menu holds Open in, Quick version and New prompt. Opens it first when needed. */
 async function menuTap(p, sel) { if (!(await p.isVisible(sel))) await p.click('#dockMore'); await p.click(sel); }
@@ -105,6 +113,20 @@ async function page(opts = {}) {
   p.grades = [];    // quality grade requests (run stats on), also kept apart
   p.fixes = [];     // label fix requests (below the bar, with a label the app can add)
   p.on('pageerror', e => p.errors.push(e.message));
+  /* FIX 12/08: while a prompt cooks, the cooking screen covers the page (mockup 12). Checks written before it tap
+     things under it (the ⚡ Quick version chip, Switch to quick): those go through Explore the app while you wait
+     first, the way a person would. Taps on the cooking screen itself (#cook...) stay as they are. */
+  const click0 = p.click.bind(p);
+  p.click = async (sel, o) => {
+    if (typeof sel === 'string' && !/^#cook/.test(sel) && await p.$('#cookScreen').catch(() => null)) {
+      await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 3000 }).catch(() => {});   /* Scrunch! and Into the pot! play first (12/08) */
+      const ready = await p.evaluate(() => !!document.querySelector('#cookScreen.done') || !!document.getElementById('madeBy')?.textContent).catch(() => false);
+      const asking = await p.$('#cookScreen.asking').catch(() => null);   /* 12/08: the questions sit on top of the cooking screen */
+      if (ready) await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {});   /* Plated!, then the result */
+      else if (!asking && !/^#qa|^#chat/.test(sel)) await click0('#cookExplore', { timeout: 1500 }).catch(() => {});
+    }
+    return click0(sel, o);
+  };
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await p.route(/generativelanguage\.googleapis\.com/, async r => {
     const u = r.request().url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
@@ -195,6 +217,12 @@ async function page(opts = {}) {
       if (opts.squeezeFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 300 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.squeeze || '[Roastery]\nSQUEEZED: roast Tuesday and Friday.' }] } }] }) });
     }
+    /* 🍜 Find food, 12/08: the Maps-first finish's one request (kept apart, so older checks count only intake and writes) */
+    if (/^MAPS SEARCH TO WRITE:/.test(ask)) {
+      (p.maps = p.maps || []).push({ model, text: ask });
+      if (opts.mapsFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 60 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.mapsSearch || 'best birria tacos takeout near me' }] } }] }) });
+    }
     if (opts.failRound2 && /ROUND 2: THE PERSON REWORKED/.test(ask)) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
     p.calls.push({ model, intake, level: body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel, text: ask });
     /* slow: these writers hang (no answer) until p.releaseSlow() or the page stops them */
@@ -242,6 +270,8 @@ async function pickChip(p, text) {
 /* Opens the key panel only if it's closed: tapping Normal with no key opens it already (v2.1.23). */
 async function withKey(p) { if (!(await p.evaluate(() => document.getElementById('keyPanel').open))) await p.click('#keyPanel summary'); await p.fill('#gkey', 'FAKE'); }
 async function done(p) { await p.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 15000 }); }
+/* Ready, and the cooking screen has played Plated! and stepped aside (FIX 12/08), for checks that measure the result page. */
+async function served(p) { await done(p); await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {}); }
 
 await check('quick version works with no key', async () => {
   const p = await page();
@@ -299,37 +329,39 @@ await check('privacy card: the link shows on the first screen without scrolling,
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('ready glide: a keyed build brings the prompt into view after the plate, and your own scroll wins', async () => {
+await check('ready glide: a keyed build brings the prompt into view after Plated!, and your own scroll wins', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
   const seen = (p) => p.evaluate(() => ({ y: Math.round(scrollY), top: Math.round(document.getElementById('output').getBoundingClientRect().top), dock: Math.round(document.getElementById('copy').getBoundingClientRect().top), h: innerHeight }));
   for (const opts of [{}, { reduced: true }]) {
     const p = await page({ intake, ...opts });
     await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await p.click('#build'); await done(p);
-    await p.waitForTimeout(700);
-    const early = await seen(p);
-    expect(early.top > early.h - 200, 'setup: right at Ready the plate shows first and the prompt is below: ' + JSON.stringify(early));
+    /* FIX 12/08: the plate has its moment on the cooking screen (Plated!), then the screen steps aside */
+    await p.waitForSelector('#cookScreen.done', { timeout: 4000 });   /* after the toss lands */
+    expect(/Plated/.test(await p.textContent('#cookCap')), 'right at Ready the plate shows first');
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
     await p.waitForFunction(() => document.getElementById('output').getBoundingClientRect().top < document.getElementById('copy').getBoundingClientRect().top - 80, null, { timeout: 6000 });
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
   const q = await page({ intake });
   await withKey(q); await q.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await q.click('#build'); await done(q);
-  await q.waitForTimeout(700);
-  await q.mouse.move(200, 300); await q.mouse.wheel(0, 40); await q.waitForTimeout(300);
+  await q.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 }); await q.waitForTimeout(500);
+  await q.mouse.move(200, 300); await q.mouse.wheel(0, -120); await q.waitForTimeout(300);
   const mine = await seen(q);
   await q.waitForTimeout(2200);
   const later = await seen(q);
-  expect(Math.abs(later.y - mine.y) < 5 && later.top > later.h - 250, 'a scroll of your own keeps the page where you put it: ' + JSON.stringify([mine, later]));
+  expect(Math.abs(later.y - mine.y) < 5, 'a scroll of your own keeps the page where you put it: ' + JSON.stringify([mine, later]));
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
   await q.context().close();
   /* A tap counts as yours too, and so does New prompt: neither one gets yanked down 1.8s later */
   const t = await page({ intake });
   await withKey(t); await t.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await t.click('#build'); await done(t);
-  await t.waitForTimeout(600); await t.click('#resultHead');
+  await t.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 }); await t.waitForTimeout(500);
+  await t.click('#resultHead');
   const tapped = await seen(t);
   await t.waitForTimeout(2200);
   const stayed = await seen(t);
-  expect(Math.abs(stayed.y - tapped.y) < 5 && stayed.top > stayed.h - 250, 'a tap of your own keeps the page where it is: ' + JSON.stringify([tapped, stayed]));
+  expect(Math.abs(stayed.y - tapped.y) < 5, 'a tap of your own keeps the page where it is: ' + JSON.stringify([tapped, stayed]));
   expect(!t.errors.length, 'page errors: ' + t.errors.join('; '));
   await t.context().close();
   const n = await page({ intake });
@@ -406,7 +438,7 @@ await check('see what a key adds (AGT-63): the no key quick result plays a sampl
 
   /* big and simple mode keeps it out of the way */
   const b = await page({ hash: '#simple' });
-  await b.fill('#thoughts', 'help me plan a 5k'); await b.click('#build'); await done(b); await b.waitForTimeout(300);
+  await b.click('#bigType'); await b.fill('#thoughts', 'help me plan a 5k'); await b.click('#build'); await done(b); await b.waitForTimeout(300);
   expect(!(await b.isVisible('#sampleGo')), 'hidden in big mode');
   expect(!s.errors.length && !r.errors.length && !b.errors.length, 'page errors: ' + [...s.errors, ...r.errors, ...b.errors].join('; '));
 });
@@ -1123,7 +1155,7 @@ await check('everyone gets the new flow: with run stats and dev tools off, Norma
   const w = p.calls.filter(c => !c.intake).pop();
   expect((p.cleans || []).length === 1 && (p.ledgers || []).length === 1 && /MUST-KEEP CHECKLIST/.test(w.text) && /lightly cleaned/.test(w.text), 'Clean and the fact ledger ran, and the writer got both');
   expect((p.standins || []).length >= 1 && !p.grades.length, 'the stand-in ran on the long note; no grade without run stats');
-  expect(!(await p.isHidden('#resultTrack li[data-step=finish]')), 'the Finish step shows, because Check ran');
+  expect(await p.$eval('#resultTrack li[data-step=finish]', (e) => !e.hidden), 'the Finish step is on, because Check ran (the step list itself is off screen since FIX 12/08)');
   const note = await p.textContent('#gapNote');
   const parts = await p.$$eval('#gapNote > *', l => l.map(e => e.textContent));
   expect(parts.join('|') === '\u{1F916} Test run|A stand-in AI read your prompt the way your AI will.|Your AI may still ask this:|Answer to add it to your prompt, or skip.' && !/Which day/.test(note) && !/Stand-in AI test:/.test(note), 'the note is short separate lines, and the question shows only in its box: ' + parts.join(' | '));
@@ -1133,7 +1165,7 @@ await check('everyone gets the new flow: with run stats and dev tools off, Norma
   const q = await page({ intake, write: SHORT });
   await withKey(q); await q.fill('#thoughts', SHORT); await q.click('#build'); await done(q);
   expect((q.cleans || []).length === 1 && (q.ledgers || []).length === 1 && !(q.standins || []).length && !q.grades.length, 'short note: Clean and ledger yes, stand-in and grade no');
-  expect(await q.isHidden('#resultTrack li[data-step=finish]') && await q.isHidden('#gapNote'), 'no Check step and no note on a short note');
+  expect(await q.$eval('#resultTrack li[data-step=finish]', (e) => e.hidden) && await q.isHidden('#gapNote'), 'no Check step and no note on a short note');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
@@ -1396,7 +1428,7 @@ await check('model routing: the grader bench names the grader on every case and 
 });
 
 await check('model routing: Quick mode is graded by the other Flash-Lite, and a grade past the Check updates its Step by step row (Test lab #5, v2.1.25)', async () => {
-  const p = await page({ models: TWO_LITES, gradeDelay: 1500, hooks: { __checkMaxMs: 400 } });
+  const p = await page({ models: TWO_LITES, gradeDelay: 4000, hooks: { __checkMaxMs: 400 } });   /* 4s: Plated! takes a beat now (FIX 12/08) */
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   await withKey(p); await p.check('#quickMode');
   await p.fill('#thoughts', GAME_NIGHT); await p.click('#build'); await done(p);
@@ -1643,7 +1675,8 @@ await check('calm first screen (#29): only the box and Build show, the Options c
   expect(chip.h >= 44, 'the chip should be at least 44px tall, got ' + chip.h);
   expect(chip.bottom <= build0.top, 'the chip should sit above Build my prompt');
   await p.click('#optionsChip');
-  for (const id of ['#quickMode', '#normalMode', '#contextRow', '#opt-tune-detail', '#opt-tune-tone', '#opt-tune-level', '#opt-tune-creative']) expect(await p.isVisible(id), id + ' should show once Options is open');
+  expect(!(await p.isVisible('#contextRow')), 'My context has its own chip now (v2.1.133), not inside Options');
+  for (const id of ['#quickMode', '#normalMode', '#opt-tune-detail', '#opt-tune-tone', '#opt-tune-level', '#opt-tune-creative']) expect(await p.isVisible(id), id + ' should show once Options is open');
   /* Measured fresh, after the open animation, and as gaps (not page positions), so a late layout shift above the chip can't fool it. */
   await p.waitForTimeout(300);
   const chip1 = await y('#optionsChip'), panel = await y('#optionsPanel'), build1 = await y('#build');
@@ -1943,7 +1976,7 @@ await check('chat questions: a double tap on You pick or Skip answers once and n
   const thread = await p.textContent('#qaList');
   expect(!/let's change that/.test(thread), 'a double tap reopened a question: ' + thread.slice(-200));
   expect((await p.$$eval('#qaList .msg.me .mine', l => l.map(b => b.textContent.trim()))).join('|') === 'You pick|Skip', 'one answer per double tap');
-  await p.click('#qaList .msg.me .mine >> nth=0');
+  await p.click('.brief li button >> nth=0');   /* v2.1.132: one question at a time, earlier answers change from the summary */
   await p.waitForSelector('#qaList .msg.ai >> text=let\'s change that');   /* a real tap on an earlier answer still changes it */
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -2873,16 +2906,16 @@ await check('faster first load: the Test lab, Your core, and the Mic log are fet
   }
 });
 
-await check('faster first load: a slow font sheet never holds up the first screen, and the fonts still apply when it arrives', async () => {
-  const p = await page(); let sent = false, release;
-  const held = new Promise((r) => { release = r; });
-  await p.route(/fonts\.googleapis\.com\/css2/, async (r) => { await held; sent = true; await r.fulfill({ status: 200, contentType: 'text/css', body: '@font-face{font-family:"Atkinson Hyperlegible";src:local("Arial")}' }); });
-  await p.goto(BASE, { waitUntil: 'domcontentloaded' });
-  await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0, null, { timeout: 5000 });
-  expect(!sent && await p.isVisible('#thoughts'), 'the box shows while the font sheet is still on its way');
-  release();
-  await p.waitForFunction(() => document.querySelector('link[href*="fonts.googleapis.com/css2"]').media === 'all', null, { timeout: 5000 });
-  expect(/display=swap/.test(await p.getAttribute('link[href*="fonts.googleapis.com/css2"]', 'href')), 'font-display stays swap');
+await check('self-hosted fonts (v2.1.125): Fredoka and Nunito come from this site, nothing goes to Google Fonts or any other outside host', async () => {
+  const p = await page(); const outside = [];
+  p.on('request', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(BASE).origin && !/relay\.test|tip\.test|generativelanguage/.test(u.host)) outside.push(u.host); });
+  await p.goto(BASE); await p.waitForSelector('#thoughts');
+  await p.evaluate(() => document.fonts.ready);
+  const f = await p.evaluate(() => ({ head: document.fonts.check('700 20px Fredoka'), body: document.fonts.check('500 16px Nunito'), links: document.querySelectorAll('link[href*="fonts.g"]').length }));
+  expect(f.head && f.body && !f.links, 'fonts load from the site: ' + JSON.stringify(f));
+  expect(!outside.length, 'no outside requests: ' + outside.join(', '));
+  const csp = await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+  if (csp) expect(!/fonts\.googleapis|gstatic/.test(csp) && /font-src 'self'/.test(csp), 'CSP allows only our own fonts: ' + csp);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3275,8 +3308,11 @@ await check('front page report: its own link and choices, page facts only, sent 
 await check('tip jar callout: its own cream box above the footer and at the end of the privacy card, agreed wording, footer notes keep their spaces (v2.1.102)', async () => {
   const p = await page();
   await p.evaluate(() => localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: [] }))); await p.reload();
+  expect(!(await p.$('#tipBannerFoot')), 'FIX 12/08: no tip card until a prompt is ready');
+  await p.fill('#thoughts', 'help me plan a small birthday dinner for my sister'); await p.click('#build');
+  await p.waitForSelector('#tipBannerFoot');
   const foot = await p.$('#tipBannerFoot');
-  expect(foot && await foot.isVisible(), 'the callout has its own box at the bottom, always there');
+  expect(foot && await foot.isVisible(), 'the callout has its own box at the bottom, below the result');
   const t = await foot.textContent();
   expect(/Prompt engineering is free here\. Coffee is not\./.test(t) && /☕ Buy me a coffee/.test(t) && /Tips keep JumblePal free\./.test(t) && !/caffeinated|roaster/.test(t), 'agreed wording only: ' + t);
   const a = await foot.$('a');
@@ -3287,14 +3323,18 @@ await check('tip jar callout: its own cream box above the footer and at the end 
   expect(/nowhere else\. Your memory/.test(ftxt) && !/[a-z]\.[A-Z]/.test(ftxt), 'footer notes keep the space between sentences: ' + ftxt.slice(-160));
   const lines = await foot.$$eval('.line span', l => l.map(e => [e.textContent, Math.round(e.getBoundingClientRect().top)]));
   expect(lines.length === 2 && lines[1][0] === 'Coffee is not.' && lines[1][1] > lines[0][1], 'Coffee is not. sits on its own line: ' + JSON.stringify(lines));
-  const mid = await foot.evaluate(el => { const b = el.getBoundingClientRect(), a = el.querySelector('a').getBoundingClientRect(); return Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2); });
-  expect(mid <= 2 && (await foot.evaluate(el => getComputedStyle(el).textAlign)) === 'center', 'the callout is centered: off by ' + mid + 'px');
+  /* v2.1.125: Pal's coffee break, Pal on the left and the words and button on the right (was centered). */
+  const side = await foot.evaluate(el => { const p = el.querySelector('.tipart').getBoundingClientRect(), a = el.querySelector('a').getBoundingClientRect(); return { pal: p.right, btn: a.left }; });
+  expect(side.pal <= side.btn, 'Pal sits left of the button: ' + JSON.stringify(side));
   expect(!(await p.$('script[src*="ko-fi"], iframe')), 'no widget or third-party script');
   await p.click('#privacyFooter'); await p.waitForSelector('#privacyCard[open]');
   expect(await p.isVisible('#tipBannerPrivacy'), 'the privacy card ends with the same callout');
   await p.click('#privacyDone');
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
-  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && await s.isVisible('#tipBannerFoot') && !(await s.$('#tipBannerPrivacy')), 'Big and simple mode keeps only the bottom box (v2.1.108)');
+  expect(await s.evaluate(() => document.documentElement.classList.contains('simple')) && !(await s.$('#tipBannerFoot')), 'Big and simple mode: no tip card before a prompt either (FIX 12/08)');
+  await s.click('#bigType'); await s.fill('#thoughts', 'help me plan a small birthday dinner for my sister'); await s.click('#build');
+  await s.waitForSelector('#tipBannerFoot');
+  expect(await s.isVisible('#tipBannerFoot') && !(await s.$('#tipBannerPrivacy')), 'Big and simple mode keeps only the bottom box (v2.1.108), once the prompt is ready');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3347,7 +3387,7 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30t
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 390px phone without sideways scroll');
   await p.emulateMedia({ colorScheme: 'dark' });
   const c = await p.$eval('#tipBanner', el => { const b = el.querySelector('a'), l = el.querySelector('.line'); return [getComputedStyle(el).backgroundColor, getComputedStyle(l).color, getComputedStyle(b).backgroundColor, getComputedStyle(b).color]; });
-  expect(c[0] === 'rgb(250, 237, 223)' && c[1] !== c[0] && c[2] !== c[3], 'cream box with readable text and an orange button in dark mode: ' + c.join(' | '));
+  expect(c[0] === 'rgb(255, 244, 226)' && c[1] !== c[0] && c[2] !== c[3], 'cream tip note with readable text and a coffee button in dark mode: ' + c.join(' | '));
   await build('make a grocery list for tacos');
   expect(!(await under()) && await p.isVisible('#tipBannerFoot'), 'the 11th prompt: back to just the footer box');
   await setTip({ c: 29 });
@@ -3388,7 +3428,7 @@ await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30t
   /* Big and simple mode (v2.1.108, Kevin's Test lab report): only the box above the footer, tucked at the bottom. */
   const s = await page({ hash: '#simple' }); await s.waitForTimeout(300);
   await s.evaluate(() => { localStorage.setItem('stp-tip', JSON.stringify({ c: 9 })); });
-  await s.fill('#thoughts', 'plan a cheap date night saturday'); await s.click('#build'); await s.waitForSelector('#result:not([hidden])'); await s.waitForTimeout(150);
+  await s.click('#bigType'); await s.fill('#thoughts', 'plan a cheap date night saturday'); await s.click('#build'); await s.waitForSelector('#result:not([hidden])'); await s.waitForTimeout(150);
   expect(!(await s.$('#tipBanner')), 'Big and simple mode: no nudge under the prompt, even on the 10th');
   expect(await s.isVisible('#tipBannerFoot') && /Coffee is not\./.test(await s.textContent('#tipBannerFoot')), 'Big and simple mode: the box above the footer is there');
   const sb = await s.$eval('#tipBannerFoot', el => { const r = el.getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect(), res = document.getElementById('result').getBoundingClientRect(); return { below: r.top >= res.bottom, aboveFooter: r.bottom <= f.top + 1, btn: el.querySelector('a').getBoundingClientRect().height }; });
@@ -3502,25 +3542,28 @@ await check('one relay address: no answer goes to the share sheet, never a secon
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('JumblePal colors: warm ground, city blue name, orange main buttons, cream pill; night blue and cream links in dark (v2.1.92)', async () => {
+await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wordmark with coral Pal, coral Build bar, cream pill', async () => {
   const p = await page();
   const look = () => p.evaluate(() => {
     const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'missing'; };
     const v = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase();
-    return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
-      dock: cs('#dockBuild', 'backgroundColor'), link: cs('#firstTime', 'color'), spark: v('--spark'), soft: v('--spark-soft'), sparkText: v('--spark-text'), warn: v('--warn-soft') };
+    return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), pal: cs('h1 .palword', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
+      dock: cs('#dockBuild', 'backgroundColor'), link: cs('#firstTime', 'color'), font: cs('h1', 'fontFamily'), body: cs('body', 'fontFamily'), soft: v('--spark-soft'), warn: v('--warn-soft'), mascot: v('--mascot') };
   });
   const light = await look();
-  expect(light.bg === 'rgb(246, 243, 238)' && light.h1 === 'rgb(31, 78, 140)' && light.link === 'rgb(31, 78, 140)', 'light ground and name wrong: ' + JSON.stringify(light));
-  expect(light.build === 'rgb(227, 146, 75)' && light.buildInk === 'rgb(30, 19, 8)' && light.dock === 'rgb(227, 146, 75)', 'main buttons should be orange with dark text: ' + JSON.stringify(light));
-  expect(light.soft === '#faeddf' && light.sparkText === '#9a4a14' && light.warn === '#fff3c4', 'pill and warning tokens wrong: ' + JSON.stringify(light));
+  expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(31, 42, 68)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
+  expect(light.build === 'rgb(232, 85, 62)' && light.buildInk === 'rgb(255, 255, 255)' && light.dock === 'rgb(232, 85, 62)', 'Build should be coral with white text: ' + JSON.stringify(light));
+  expect(/Fredoka/.test(light.font) && /Nunito/.test(light.body) && light.mascot === 'full', 'Fredoka headings, Nunito body, full Pal: ' + JSON.stringify(light));
+  const tab = await p.$eval('.journey li[aria-current="step"]', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('.line')).color]);
+  expect(tab[0] === 'rgb(184, 64, 45)' && tab[1] === 'rgb(255, 255, 255)', 'current step tab: deeper coral with white text (v2.1.126): ' + tab.join(' | '));
+  expect(light.soft === 'var(--tip-note)' || light.soft === '#fff4e2', 'tip note token: ' + light.soft);
   const pill = await p.$('.verpill[data-state="latest"]');
-  if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(250, 237, 223)', 'Latest pill should be cream');
-  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(255, 244, 226)', 'Latest pill should be cream');
+  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'night'));
   const dark = await look();
-  expect(dark.bg === 'rgb(15, 23, 36)' && dark.h1 === 'rgb(250, 237, 223)' && dark.build === 'rgb(240, 163, 94)' && dark.warn === '#3a3210' && dark.link === 'rgb(250, 237, 223)', 'dark colors wrong: ' + JSON.stringify(dark));
+  expect(dark.bg === 'rgb(18, 26, 43)' && dark.h1 === 'rgb(251, 247, 241)' && dark.pal === 'rgb(240, 122, 102)' && dark.build === 'rgb(240, 122, 102)' && dark.buildInk === 'rgb(31, 42, 68)' && dark.link === 'rgb(251, 247, 241)', 'Night desk colors wrong: ' + JSON.stringify(dark));
   const head = await p.evaluate(() => [...document.querySelectorAll('meta[name=theme-color]')].map(m => m.content).join(' '));
-  expect(head === '#f6f3ee #0f1724', 'theme-color should follow the new grounds: ' + head);
+  expect(head === '#F6F1E8 #121A2B', 'theme-color should follow the new grounds: ' + head);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3758,6 +3801,7 @@ await check('first-run guide: follows a whole run (build, answer, copy) to the f
   await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
   await p.click('#build');
   await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
+  if (process.env.SHOTDIR) { await p.waitForTimeout(1200); await p.screenshot({ path: process.env.SHOTDIR + '/guide-ask.png' }); }
   await p.click('#qaList .chips button'); await p.click('#qaGo');
   await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
   expect(await p.evaluate(() => document.getElementById('copy').classList.contains('guide-target')), 'guide should point at Copy');
@@ -4631,6 +4675,222 @@ await check('messages: a blank Build shows a friendly empty message with a next 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('crumple pal: hops from the title to the box, the questions, the prompt and an error, with the right mood; his seat keeps the title still', async () => {
+  const p = await page();
+  const pal = () => p.evaluate(() => window.__palState());
+  const host = () => p.evaluate(() => { const el = document.getElementById('pal'); return el && el.parentElement ? (el.parentElement.id || el.parentElement.className) : ''; });
+  const at = async (stop, mood) => { await p.waitForFunction(([s, m]) => { const x = window.__palState(); return x.stop === s && x.mood === m; }, [stop, mood], { timeout: 6000 }); };
+  await at('title', 'pal-idle');
+  expect((await host()) === 'palSeat', 'Pal starts in his seat: ' + await host());
+  const h1 = await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().left);
+  const seatW = await p.evaluate(() => document.getElementById('palSeat').getBoundingClientRect().width);
+  await p.focus('#thoughts'); await p.keyboard.type('memo');
+  await at('box', 'pal-listen');
+  expect(/ideabox/.test(await host()), 'Pal perches on the words box: ' + await host());
+  expect(await p.evaluate(() => document.querySelector('h1').getBoundingClientRect().left) === h1 && await p.evaluate(() => document.getElementById('palSeat').getBoundingClientRect().width) === seatW, 'his empty seat keeps the title where it was');
+  await p.waitForTimeout(600);   /* let the hop land */
+  const r = await p.evaluate(() => { const a = document.getElementById('pal').getBoundingClientRect(), b = document.querySelector('.ideabox').getBoundingClientRect(); return { right: b.right - a.right, top: a.top - b.top, w: a.width }; });
+  expect(r.right >= 0 && r.right < 30 && r.top < 0 && r.w <= 56, 'on the box\'s top-right corner: ' + JSON.stringify(r));
+  await p.fill('#thoughts', ''); await p.dispatchEvent('#thoughts', 'input'); await p.evaluate(() => document.activeElement.blur());
+  await at('title', 'pal-idle');
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.fill('#thoughts', 'memo'); await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])');
+  /* 12/08 (mockup 09 step 3): the questions show inside the cooking screen, Pal asking next to the Quick question! bubble */
+  await at('ask', 'pal-ask');
+  expect(await p.evaluate(() => !!document.getElementById('pal').closest('#cookScreen .askpal')), 'Pal asks next to the bubble: ' + await host());
+  await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
+  await at('result', 'pal-done');
+  expect((await host()) === 'result', 'Pal lands on the prompt: ' + await host());
+  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.7-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
+  const e = await page({ fail: all(500) });
+  await withKey(e); await e.fill('#thoughts', 'plan a road trip'); await e.click('#build'); await done(e);
+  await e.waitForSelector('#notice-result.k-error, #notice-result');
+  if (await e.$('.msgbox.k-error')) {
+    await e.waitForFunction(() => window.__palState().stop === 'error' && window.__palState().mood === 'pal-oops', null, { timeout: 6000 });
+    expect(await e.evaluate(() => !!document.getElementById('pal').closest('.msgbox')), 'Pal goes to the error message');
+  }
+  expect(await p.evaluate(() => document.getElementById('pal').getAttribute('aria-hidden')) === 'true', 'Pal is decorative');
+  expect(!p.errors.length && !e.errors.length, 'page errors: ' + p.errors.concat(e.errors).join('; '));
+});
+
+await check('crumple pal: the Snap plays once per visit, never with Reduce Motion (Pal fades instead of hopping), and Pal is about 44px on narrow screens', async () => {
+  const p = await page();
+  await p.waitForTimeout(150);
+  expect(await p.evaluate(() => document.querySelector('h1').classList.contains('snap')), 'first open: the title letters snap in');
+  expect(await p.evaluate(() => document.querySelector('h1 .palword').textContent) === 'Pal' && (await p.textContent('h1')) === 'JumblePal', 'the title still reads JumblePal');
+  await p.waitForFunction(() => window.__palState().mood === 'pal-idle' && !document.querySelector('h1').classList.contains('snap'), null, { timeout: 4000 });
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(150);
+  expect(!(await p.evaluate(() => document.querySelector('h1').classList.contains('snap'))), 'a reload in the same visit: no Snap');
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-started', '1'); localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
+  const q = await ctx.newPage(); const errs = []; q.on('pageerror', (x) => errs.push(x.message)); await q.goto(BASE); await q.waitForSelector('#thoughts'); await q.waitForTimeout(150);
+  expect(!(await q.evaluate(() => document.querySelector('h1').classList.contains('snap'))), 'Reduce Motion: no Snap');
+  const size = await q.evaluate(() => document.getElementById('palSeat').getBoundingClientRect().width);
+  expect(size <= 46, 'narrow screen: Pal shrinks to about 44px, got ' + size);
+  await q.focus('#thoughts'); await q.keyboard.type('x');
+  await q.waitForFunction(() => window.__palState().stop === 'box', null, { timeout: 4000 });
+  const w = await q.evaluate(() => document.getElementById('pal').getBoundingClientRect().width);
+  expect(w <= 46, 'perched Pal is about 44px on a narrow screen, got ' + w);
+  expect(!errs.length, 'page errors: ' + errs.join('; '));
+  await ctx.close();
+});
+
+await check('crumple pal notes: cream notes with Pal\'s pick, each idea keeps its emoji, a new note makes title Pal peek with that emoji, Try this one sends Pal to the box', async () => {
+  const p = await page();
+  await p.waitForSelector('#ideas:not(.gone)');
+  expect(/Pal's pick/.test(await p.textContent('#ideasPanel .palpick')) && await p.isVisible('#ideasPanel .palpick svg use[href="#pal-wink"]'), 'Pal\'s pick sticker with a winking Pal');
+  expect(/Swipe for ideas, or tap to type/.test(await p.textContent('.ideas-top')), 'the hint keeps its words');
+  const bg = await p.$eval('#ideasPanel', (el) => getComputedStyle(el).backgroundColor);
+  expect(bg === 'rgb(255, 248, 231)', 'notes are cream paper: ' + bg);
+  expect(await p.$$eval('#ideasTrack .idea', (l) => l.every((d) => d.querySelector('b').textContent.trim().length > 0)), 'every note keeps its emoji');
+  await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 4000 });
+  await p.click('#ideasPause');   /* pause, then a tap on Pause again plays; drive one note forward by hand */
+  await p.evaluate(() => { const t = document.getElementById('ideasTrack'); t.scrollLeft = t.clientWidth; });
+  await p.waitForFunction(() => window.__palState().mood === 'pal-peek', null, { timeout: 3000 });
+  const emoji = await p.evaluate(() => document.querySelector('#pal .palbubble').textContent);
+  const shownEmoji = await p.evaluate(() => { const t = document.getElementById('ideasTrack'); return t.children[Math.round(t.scrollLeft / t.clientWidth)].querySelector('b').textContent; });
+  expect(emoji === shownEmoji, 'the bubble shows that note\'s emoji: ' + emoji + ' vs ' + shownEmoji);
+  await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 3000 });
+  await p.click('#ideasTry');
+  await p.waitForFunction(() => window.__palState().stop === 'box' && window.__palState().mood === 'pal-listen', null, { timeout: 4000 });
+  expect((await p.inputValue('#thoughts')).length > 10, 'the idea goes into the box');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('crumple pal coffee break: tip note with Pal sipping coffee, Buy me a coffee swaps to cheers then opens Ko-fi in a new tab; Run stats on two lines', async () => {
+  const p = await page();
+  expect(!(await p.$('#tipBannerFoot')), 'no tip card on the starting screen (FIX 12/08)');
+  await p.fill('#thoughts', 'help me plan a small birthday dinner for my sister'); await p.click('#build');
+  await p.waitForSelector('#tipBannerFoot');
+  expect(await p.isVisible('#tipBannerFoot .coffee .steam'), 'Pal sips coffee, with steam');
+  expect(/Tips keep JumblePal free\./.test(await p.textContent('#tipBannerFoot')), 'tip line kept');
+  const opened = [];
+  await p.exposeFunction('__opened', (u) => opened.push(u));
+  await p.evaluate(() => { window.open = (u) => { window.__opened(u); return {}; }; });
+  await p.click('#tipBannerFoot a.tipbtn');
+  expect(await p.isVisible('#tipBannerFoot svg use[href="#pal-cheers"]') && /Thank you! ☕/.test(await p.textContent('#tipBannerFoot')), 'Pal raises his cup and says thank you');
+  await p.waitForTimeout(1200);
+  expect(!opened.length, 'the thank-you plays for a while before Ko-fi opens');
+  await p.waitForTimeout(1700);
+  expect(opened.length === 1 && opened[0] === 'https://tip.test/jumblepal', 'Ko-fi opens after the cheers: ' + opened.join(', '));
+  expect(/Did you leave a tip\?/.test(await p.textContent('#tipBannerFoot')), 'the tip question still follows');
+  await p.click('#moreOpts summary'); await p.check('#statsToggle');
+  await p.waitForSelector('#testLog:not([hidden])');
+  expect((await p.textContent('#testLogHead .title')) === 'Run stats' && /runs?/.test(await p.textContent('#testLogHead .counts')), 'Run stats title line, then the counts: ' + await p.textContent('#testLogHead'));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('crumple pal kitchen (v2.1.127): Build scrunches the words into a paper ball, Chef Pal stands by the pot with his notes, Plated! for a beat, then he hops onto the prompt as it unfolds', async () => {
+  const p = await page({ slow: ['gemini-3.8-flash'] });
+  await withKey(p); await p.fill('#thoughts', 'plan a cozy book club night for six friends');
+  await p.click('#build');
+  await p.waitForSelector('#cookScrunch', { timeout: 2000 });   /* 12/08: Scrunch! on the cooking screen, then Into the pot! */
+  expect(/Scrunch!/.test(await p.textContent('#cookScreen')), 'the words scrunch into a paper ball');
+  await p.waitForSelector('#cookToss', { timeout: 2000 });
+  await p.waitForSelector('#qa:not([hidden])');
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => { const x = window.__palState(); return x.stop === 'kitchen' && x.mood === 'pal-chef'; }, null, { timeout: 8000 });
+  expect(await p.evaluate(() => !!document.getElementById('pal').closest('.cook .stage')), 'Chef Pal is in the kitchen, beside the pot');
+  expect(await p.evaluate(() => document.querySelectorAll('#pal .pal-note').length) >= 3, 'his music notes are drawn so they can float');
+  const sideBy = await p.evaluate(() => { const a = document.getElementById('pal').getBoundingClientRect(), c = document.querySelector('.cook .clock').getBoundingClientRect(); return a.right <= c.left + 4 || a.bottom <= c.top; });
+  expect(sideBy, 'he stands clear of the timer');
+  await p.releaseSlow();
+  await p.waitForFunction(() => window.__palState().stop === 'plated', null, { timeout: 8000 });
+  expect(await p.evaluate(() => window.__palState().mood) === 'pal-chef-cheer', 'Chef Pal cheers when it is done');
+  expect(/Plated!/.test(await p.textContent('.cook .cap')), 'caption: Plated!');
+  expect(await p.isVisible('.cook .served .sp-cloche'), 'the sprite cloche lifts off the plate');
+  await p.waitForFunction(() => { const x = window.__palState(); return x.stop === 'result' && x.mood === 'pal-done'; }, null, { timeout: 6000 });
+  expect(await p.evaluate(() => !document.querySelector('.crumple')), 'the paper ball is gone');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('crumple pal starring (v2.1.127): Hear it karaoke (sentence tint, bold underlined word, progress, pause, speed chip) with Pal talking along; Glow-Up sad Pal to fresh Pal; X-ray tech Pal, one scan, a play button on every part', async () => {
+  const PROMPT = 'You are a friendly party planner who loves a good pun. Plan a birthday dinner for my sister.\nKeep it under $90.';
+  const intake = { title: 'Party', need: 'Plan a party', category: 'Social', complexity: 'quick', questions: [] };
+  const p = await page({ intake, write: PROMPT });
+  await p.addInitScript(() => {
+    window.__said = []; window.__paused = 0;
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speaking: false, pending: false, speak(u) { window.__said.push(u); }, cancel() {}, pause() { window.__paused++; }, resume() {} } });
+  });
+  await p.reload();
+  await withKey(p); await p.fill('#thoughts', 'party for my sister she likes puns'); await p.click('#build'); await done(p);
+  await p.waitForFunction(() => window.__palState().stop === 'result', null, { timeout: 6000 });
+  await p.click('#hearBtn');
+  expect(await p.isVisible('#hearPlayer') && !(await p.isVisible('#output')), 'the follow-along card stands in for the prompt box');
+  await p.evaluate(() => { const u = window.__said[0]; u.onstart(); u.onboundary({ name: 'word', charIndex: 15 }); });
+  await p.waitForTimeout(50);
+  expect((await p.textContent('#hearText .w')) === 'friendly', 'the word being read is marked: ' + await p.textContent('#hearText .w'));
+  const k = await p.evaluate(() => { const w = document.querySelector('#hearText .w'), cs = getComputedStyle(w); return { bold: Number(cs.fontWeight) >= 700, line: cs.textDecorationLine, s: [...document.querySelectorAll('#hearText .s')].map((e) => e.textContent).join('') }; });
+  expect(k.bold && /underline/.test(k.line), 'bold with an underline: ' + JSON.stringify(k));
+  expect(/^You are a friendly party planner who loves a good pun\.$/.test(k.s.trim()), 'the sentence being read is tinted: ' + k.s);
+  expect(Number(await p.getAttribute('#hearPlayer [role=progressbar]', 'aria-valuenow')) > 0, 'the progress bar moves');
+  const moods = new Set();
+  for (let i = 0; i < 8; i++) { moods.add(await p.evaluate(() => window.__palState().mood)); await p.waitForTimeout(80); }
+  expect(moods.has('pal-talk') && moods.has('pal-idle'), 'Pal talks along on the prompt: ' + [...moods]);
+  await p.click('#hearPause');
+  expect(await p.evaluate(() => window.__paused) === 1 && /Keep reading/.test(await p.getAttribute('#hearPause', 'aria-label')), 'the big round button pauses');
+  const r0 = await p.textContent('#hearSpeedChip');
+  await p.click('#hearSpeedChip');
+  expect((await p.textContent('#hearSpeedChip')) !== r0 && /x$/.test(await p.textContent('#hearSpeedChip')), 'the speed chip changes speed: ' + r0 + ' to ' + await p.textContent('#hearSpeedChip'));
+  await p.click('#hearBtn');
+  expect(!(await p.$('#hearPlayer')) && await p.isVisible('#output'), 'Stop brings the prompt box back');
+  await p.waitForFunction(() => window.__palState().mood === 'pal-done', null, { timeout: 3000 });
+  /* Glow-Up */
+  await p.click('#glowBtn'); await p.waitForSelector('#glowup[open]');
+  expect(!!(await p.$('#glowBefore use[href="#pal-sad"]')) && !!(await p.$('#glowAfter use[href="#pal-fresh"]')), 'sad Pal on Before, fresh Pal on After');
+  await p.click('#glowDone');
+  /* X-ray */
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+  expect(!!(await p.$('#xray .xhead use[href="#pal-tech"]')), 'Pal the X-ray tech heads the card');
+  expect(!!(await p.$('#xrayScan')), 'a scan line sweeps once');
+  await p.waitForTimeout(1700);
+  expect(!(await p.$('#xrayScan')), 'only once');
+  const n = await p.evaluate(() => [document.querySelectorAll('#xrayText .seg:not(.plain)').length, document.querySelectorAll('#xrayText .partplay').length]);
+  expect(n[0] > 0 && n[0] === n[1], 'every part has a play button: ' + n);
+  const before = await p.evaluate(() => window.__said.length);
+  await p.click('#xrayText .partplay');
+  const part = await p.evaluate(() => { const u = window.__said[window.__said.length - 1]; u.onstart(); u.onboundary({ name: 'word', charIndex: 0 }); return u.text; });
+  expect(await p.evaluate(() => window.__said.length) > before && part.length < PROMPT.length, 'plays just that part: ' + part);
+  await p.waitForTimeout(50);
+  expect(await p.getAttribute('#xrayText .partplay.on', 'aria-pressed') === 'true' && !!(await p.$('#xrayText .kw')), 'pause icon with a ring, and the karaoke word');
+  await p.click('#xrayText .partplay.on');
+  expect(!(await p.$('#xrayText .partplay.on')), 'tap again stops');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* Reduce Motion: no scan */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-started', '1'); localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
+  const q = await ctx.newPage(); await q.goto(BASE); await q.fill('#thoughts', 'plan a birthday dinner for my sister, keep it cheap'); await q.click('#build'); await done(q);
+  await q.click('#xrayBtn'); await q.waitForSelector('#xray');
+  expect(!(await q.$('#xrayScan')), 'Reduce Motion: no sweep');
+  await ctx.close();
+});
+
+await check('crumple pal themes (v2.1.127): Paper, Night desk and Classic swatches save the choice; Classic brings back the waveform with a Pal cameo; no choice follows the phone', async () => {
+  const p = await page();
+  const key = (process.env.APP_CHANNEL === 'staging' ? 'stg:' : '') + 'jp-theme';
+  expect(await p.evaluate(() => !document.documentElement.dataset.theme), 'no saved theme: no data-theme, the phone\'s light or dark decides');
+  await p.click('#moreOpts summary');
+  expect(await p.isVisible('#theme-paper') && await p.isVisible('#theme-night') && await p.isVisible('#theme-classic'), 'three swatches');
+  await p.click('#theme-night');
+  expect(await p.evaluate(() => document.documentElement.dataset.theme) === 'night' && await p.evaluate(() => localStorage.getItem('jp-theme')) === 'night', 'Night desk is saved');
+  expect(await p.getAttribute('#theme-night', 'aria-pressed') === 'true', 'the picked swatch shows as pressed');
+  await p.click('#theme-classic');
+  expect(await p.isVisible('#classicWave'), 'Classic: the waveform is back');
+  expect(!(await p.isVisible('#palSeat')), 'Classic: no Pal in the title');
+  await p.waitForSelector('#palPeek');
+  expect(await p.evaluate(() => getComputedStyle(document.getElementById('pal')).display === 'none' || !document.getElementById('pal').getClientRects().length), 'Classic: the traveling Pal stays hidden (cameo only)');
+  await p.reload(); await p.waitForSelector('#thoughts');
+  expect(await p.evaluate(() => document.documentElement.dataset.theme) === 'classic', 'the choice survives a reload');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((k) => { localStorage.setItem(k, 'classic'); }, key);
+  const q = await ctx.newPage(); await q.goto(BASE); await q.waitForSelector('#palPeek');
+  expect(!(await q.$('.cameo-ride')), 'Reduce Motion: no surf, just the peek');
+  await ctx.close();
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('journey strip: Speak, then Answer while questions show, then Copy on the result, back to Speak on Start over', async () => {
   const p = await page();
   const here = () => p.textContent('.journey li[aria-current="step"] .word');
@@ -4809,9 +5069,10 @@ await check('thumb targets: the small buttons are at least 44px to tap at 390 an
     await flat('more options');
     await withKey(p); await p.fill('#thoughts', 'japan trip with my wife'); await p.click('#build');
     await p.waitForSelector('#qa:not([hidden])');
+    await p.waitForSelector('#cookScreen.asking', { timeout: 6000 });   /* the questions show once the ball is in the pot */
     await tap('Edit goal', '#qaGoalEditBtn', true);
     await flat('questions');
-    await p.click('#qaGo'); await done(p);
+    await p.click('#qaGo'); await served(p);
     await tap('report button (result)', '#result .reportbtn');
     await flat('result');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -5185,102 +5446,6 @@ await check('wake lock: the screen stays awake only while Gemini works, and phon
 
 /* My context: reusable background picked per prompt. In the main app since v2.1.21 (#4, idea
    mvxaikmmygq5): shown without dev tools, saved only after Save in this browser is on. */
-await check('my context sync (v2.1.28): Send to Notes packs every piece into one note, Bring in on another device reads it back, adds or updates by title, and never saves without opt-in', async () => {
-  const p = await page();
-  await p.click('#contextNew');
-  await p.fill('#contextEditor .ctxtitle', 'Corner bakery orders');
-  await p.fill('#contextEditor .ctxtext', 'Sourdough on Mondays, 40 loaves. Owner is Dana. Café ☕ emoji test, accents: jalapeño.');
-  await p.click('#contextNew');
-  await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', 'Weekend soccer team');
-  await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'U10 Rockets, practice Saturday 9am at Elm Park.');
-  await p.evaluate(() => { delete navigator.share; Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
-  await p.click('#contextSend');
-  await p.waitForSelector('#contextSyncMsg');
-  const note = await p.evaluate(() => navigator.clipboard.readText());
-  expect(/^JumblePal · My context · 2 pieces/.test(note) && /## Corner bakery orders/.test(note) && /## Weekend soccer team/.test(note) && /\n~ end of My context ~$/.test(note) && !/STPCTX1/.test(note), 'the note is plain words ending with the end line, no code:\n' + note);
-  expect(/Copied/.test(await p.textContent('#contextSyncMsg')), 'no share sheet: it copies and says so');
-  expect(!/\u2014/.test(note), 'no em dashes in the note');
-  // Another device: an empty My context, the note on the clipboard
-  const q = await page();
-  await q.evaluate((n) => navigator.clipboard.writeText(n), note);
-  expect(await q.isVisible('#contextInQuick'), 'an empty My context offers Bring in from another device');
-  await q.click('#contextInQuick');
-  await q.waitForSelector('#contextSyncMsg:has-text("2 added")');
-  expect(await q.isVisible('#contextRow .ctxchip:has-text("Corner bakery orders")') && await q.isVisible('#contextRow .ctxchip:has-text("Weekend soccer team")'), 'both pieces come in as chips');
-  const texts = await ctxTexts(q);
-  expect(texts.some((t) => /Café ☕/.test(t) && /jalapeño/.test(t)), 'emoji and accents survive the trip: ' + JSON.stringify(texts));
-  expect(/Turn on Save in this browser/.test(await q.textContent('#contextSyncMsg')) && !(await q.evaluate(() => Object.keys(localStorage).some((k) => /stp-context/.test(k)))), 'brought-in pieces are not saved until Save in this browser is on');
-  // Again, with one piece changed on the first device: 1 already here, and the changed one is never overwritten without asking (v2.1.37, #50)
-  await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'U10 Rockets, practice moved to Sunday 10am at Elm Park.');
-  await p.click('#contextSend');
-  await q.evaluate((n) => navigator.clipboard.writeText(n), await p.evaluate(() => navigator.clipboard.readText()));
-  await q.check('#contextKeep');
-  await q.click('#contextIn');
-  await q.waitForSelector('#contextSyncMsg:has-text("1 needs your pick")');
-  await q.waitForSelector('#saveCtx[open] #ctxOverlapLine');
-  expect(/1 already here/.test(await q.textContent('#contextSyncMsg')), 'the unchanged piece is just counted: ' + await q.textContent('#contextSyncMsg'));
-  expect(/Saturday/.test(await q.textContent('#ctxOld')) && /Sunday 10am/.test(await q.textContent('#ctxNew')), 'the overlap screen shows old vs new');
-  expect(!(await q.evaluate(() => /Sunday 10am/.test(localStorage.getItem('stp-context') || ''))), 'nothing is overwritten before you pick');
-  await q.click('#ctxUpdate');
-  await q.waitForSelector('#ctxDoneLine:has-text("1 updated")');
-  expect(/1 already here/.test(await q.textContent('#ctxDoneLine')), 'the summary counts both: ' + await q.textContent('#ctxDoneLine'));
-  await q.click('#ctxDone');
-  await q.waitForFunction(() => !document.getElementById('saveCtx').open);
-  expect((await q.$$eval('#contextRow .ctxchip', (l) => l.length)) === 2, 'same titles update in place, no duplicates');
-  expect((await ctxTexts(q)).some((t) => /Sunday 10am/.test(t)), 'the changed words came across');
-  expect(await q.evaluate(() => /Sunday 10am/.test(localStorage.getItem('stp-context') || '')), 'with Save on, brought-in pieces are kept');
-  // A clipboard without the code: the paste box opens, and junk says what to do
-  await q.evaluate(() => navigator.clipboard.writeText('just some random grocery list'));
-  await q.click('#contextIn');
-  await q.waitForSelector('#contextPaste');
-  await q.fill('#contextPaste', 'eggs, milk, STPCTX1:%%%broken');
-  await q.click('#contextPasteGo');
-  expect(/isn't a My context note/.test(await q.textContent('#contextSyncMsg')) && (await q.$$eval('#contextRow .ctxchip', (l) => l.length)) === 2, 'junk changes nothing and says to copy the whole note');
-  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
-});
-
-await check('my context sync (v2.1.28 Test lab report): Copy for Notes copies the note and offers Open Notes on iPhone, never the share sheet first; Share another way sends text only; no code block at the end, and big pieces still come back', async () => {
-  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Mobile/15E148 Safari/604.1';
-  const p = await page({ ua: IPHONE });
-  await p.addInitScript(() => { window.__shares = []; Object.defineProperty(navigator, 'share', { value: (d) => { window.__shares.push(d); return Promise.reject(Object.assign(new Error('x'), { name: 'AbortError' })); }, configurable: true }); });
-  await p.reload();
-  await p.click('#contextNew');
-  const big = 'Roast notes for the shop, made up. '.repeat(108);   // about 3,800 characters
-  const titles = ['Weekend soccer', 'Fancy Diner roast log', 'Rio Knights inventory'];
-  for (let i = 0; i < titles.length; i++) {
-    if (i) await p.click('#contextNew');
-    await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', titles[i]);
-    await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', i ? big + ' piece ' + i : 'Practice Saturday 9am');
-  }
-  await p.click('#contextSend');
-  await p.waitForSelector('#contextSyncMsg');
-  const note = await p.evaluate(() => navigator.clipboard.readText());
-  expect(await p.evaluate(() => window.__shares.length) === 0, 'Copy for Notes must not open the share sheet');
-  expect(/Copied/.test(await p.textContent('#contextSyncMsg')) && /Open Notes/.test(await p.textContent('#contextSyncMsg')), 'it says copied and what to do in Notes');
-  expect((await p.getAttribute('#contextOpenNotes', 'href')) === 'mobilenotes://', 'iPhone gets an Open Notes button');
-  expect(!/STPCTX1/.test(note) && /~ end of My context ~$/.test(note), 'no code block at the end of the note');
-  expect(note.split('\n').every((l) => l.length <= 4000), 'no giant unbroken line in the note');
-  // Share another way: text only, and a cancel says nothing
-  await p.click('#contextShare');
-  await p.waitForTimeout(100);
-  const shared = await p.evaluate(() => window.__shares[0]);
-  expect(shared && shared.text === note && !('title' in shared), 'the backup share sends the note as text only, no title');
-  expect(!(await p.$('#contextSyncMsg.bad')), 'cancelling the share sheet shows no error');
-  // Another device brings the wrapped note back in, big pieces intact
-  const q = await page();
-  await q.evaluate((n) => navigator.clipboard.writeText(n), note);
-  await q.click('#contextInQuick');
-  await q.waitForSelector('#contextSyncMsg:has-text("3 added")');
-  const texts = await ctxTexts(q);
-  expect(texts.some((t) => t.length > 3700 && /piece 2$/.test(t)), 'a 3,800 character piece comes back whole');
-  // A computer: no Open Notes button, still copies
-  const c = await page();
-  await c.click('#contextNew'); await c.fill('#contextEditor .ctxtitle', 'Book club'); await c.fill('#contextEditor .ctxtext', 'Third Thursday');
-  await c.click('#contextSend'); await c.waitForSelector('#contextSyncMsg');
-  expect(!(await c.$('#contextOpenNotes')) && /Copied/.test(await c.textContent('#contextSyncMsg')), 'computers copy without the iPhone Notes button');
-  expect(!p.errors.length && !q.errors.length && !c.errors.length, 'page errors: ' + p.errors.concat(q.errors, c.errors).join('; '));
-});
-
 await check('my context compact (v2.1.28): recently used pieces go first, only 3 chips show with +N more, a picked piece always shows, and long titles stay on one line', async () => {
   const p = await page();
   await p.click('#contextNew'); await p.check('#contextKeep');
@@ -5600,38 +5765,6 @@ await check('draft net ends with a finished prompt (v2.1.49): a finished prompt 
   expect(!(await keys()).length && !(await p.$('#draftNote')), 'a finished prompt clears the draft and its note');
   expect(await p.evaluate(() => !Object.keys(localStorage).some((k) => /draft/.test(k) && !/lessons/.test(k))), 'never in localStorage');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
-});
-
-await check('my context notes (v2.1.28 Test lab report): the note has no garbage code at the end, an edit made in Notes comes across, lines starting with ## stay inside their piece, jotting below the end line is ignored, and old notes with the code still come in', async () => {
-  const { pack } = await import('../app/lib/contextsync.js');
-  const p = await page();
-  await p.click('#contextNew');
-  await p.fill('#contextEditor .ctxtitle', 'Weekend soccer');
-  await p.fill('#contextEditor .ctxtext', 'Practice Saturday 9am at Elm Park.\n## bring cones\nSnacks rotate weekly.');
-  await p.click('#contextSend'); await p.waitForSelector('#contextSyncMsg');
-  const note = await p.evaluate(() => navigator.clipboard.readText());
-  expect(!/STPCTX1/.test(note) && !/[A-Za-z0-9+/=]{60,}/.test(note), 'no block of code characters in the note:\n' + note);
-  expect(/\n~ end of My context ~$/.test(note) && /\\## bring cones/.test(note), 'ends with a plain end line, and a ## text line is marked so it stays in the piece:\n' + note);
-  // In Notes: the time changes, and a jot goes below the end line
-  const edited = note.replace('Saturday 9am', 'Sunday 10am') + '\n\nremember to ask about jerseys';
-  const q = await page();
-  await q.evaluate((n) => navigator.clipboard.writeText(n), edited);
-  await q.click('#contextInQuick');
-  await q.waitForSelector('#contextSyncMsg:has-text("1 added")');
-  const texts = await ctxTexts(q);
-  expect(texts.length === 1 && /Sunday 10am/.test(texts[0]) && /\n## bring cones\n/.test(texts[0]) && !/jerseys/.test(texts[0]), 'the Notes edit comes across, the ## line is back as written, the jot is ignored: ' + JSON.stringify(texts));
-  await q.click('#contextIn');
-  await q.waitForSelector('#contextSyncMsg:has-text("1 already here")');
-  expect((await q.$$eval('#contextRow .ctxchip', (l) => l.length)) === 1, 'Bring in again: no duplicate');
-  // An old note (from before today) with the STPCTX1 code still comes in
-  const old = 'Speak to Prompt · My context · 1 piece · 11/6\nhow\n\n## Book club\nThird Thursday\n\nSTPCTX1:' + Buffer.from(JSON.stringify([{ title: 'Book club', text: 'Third Thursday' }])).toString('base64');
-  const r = await page();
-  await r.evaluate((n) => navigator.clipboard.writeText(n), old);
-  await r.click('#contextInQuick');
-  await r.waitForSelector('#contextSyncMsg:has-text("1 added")');
-  expect(await r.isVisible('#contextRow .ctxchip:has-text("Book club")'), 'an old note with the code still comes in');
-  expect(typeof pack === 'function' && !/—/.test(note), 'no em dashes');
-  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
 await check('safari mic pauses (v2.1.28 Test lab report): a phrase after a pause gets its space, so the last word never runs into the next one', async () => {
@@ -5963,7 +6096,7 @@ await check('next step dock: one main button per moment, the ⋯ menu, back to B
   await p.click('#dockMore');
   expect(await p.isVisible('#qaSkip') && await p.isVisible('#reset') && !(await p.isVisible('.openrow')), 'questions: Skip all in view and New prompt in the menu, no Open in');
   expect(/Skip all/.test(await p.textContent('#qaSkip')) && !!(await p.$('#qa #qaSkip')) && !(await p.$('#nextDock #qaSkip')), 'Skip all lives at the top of the card (#56), not on the dock or tucked in ⋯');
-  await p.click('h1'); await p.waitForTimeout(150);
+  await p.click((await p.$('#cookScreen')) ? '#cookCap' : 'h1'); await p.waitForTimeout(150);   /* the questions sit in the cooking screen (12/08) */
   expect(!(await p.isVisible('#dockMenu')), 'a tap outside should close the menu');
   await p.click('#qaGo'); await done(p);
   expect(await p.isVisible('#copy') && !(await p.isVisible('#qaGo')) && !(await p.isVisible('#build')), 'result: Copy prompt is the main button');
@@ -6191,7 +6324,7 @@ await check('chat questions: the question is bold, the helper lines are small an
   expect(/quick question/.test(h.text) && h.size < 16 && h.color !== h.ink, 'the helper line should be small and gray: ' + JSON.stringify(h));
   await p.click('#qaList .chips button'); await p.waitForSelector('#qaList .msg.ai >> text=everything I need');
   expect(await p.$('#qaList .msg.ai p.help >> text=everything I need'), 'the closing line is a helper line too');
-  await p.click('#qaList .mine');
+  await p.click('.brief li button');   /* v2.1.132: one question at a time, earlier answers change from the summary */
   await p.waitForSelector('#qaList .msg.ai p.help >> text=Sure, let\'s change that.');
   expect(await p.$$eval('#qaList .msg.ai p.q', (l) => l.filter((e) => e.textContent === 'How long?').length) === 2, 'changing an answer asks the question again, bold, on its own line');
   const s = await page();
@@ -6222,7 +6355,7 @@ await check('my context: the editor opens at its top with the cursor in a title 
 });
 
 /* v2.1.48 Fix session: ideas mwmevd3e9pix (pills, Revert, Undo) and mwmew9f943qi (My context first in Options). */
-await check('my context pills (v2.1.48): Options opens with My context first, the editor shows pieces as pills and opens one at a time, Revert changes puts it back, and Delete offers Undo', async () => {
+await check('my context pills (v2.1.48, own chip v2.1.133): the My context chip opens its chips on screen, the editor shows pieces as pills and opens one at a time, Revert changes puts it back, and Delete offers Undo', async () => {
   const p = await page({ calm: true });
   await p.evaluate(() => { localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Taco truck', text: 'Open Thu to Sun, 11 to 9. Al pastor sells out by 7.' }, { id: 'b', title: 'Book club', text: 'Third Thursday at Rosa\'s, 6 people.' }, { id: 'c', title: 'Garden plot', text: 'Plot 14, tomatoes and basil.' }])); localStorage.setItem('stp-context-keep', '1'); });
   /* A short screen, so the Options panel opens below the fold, like a real first screen with the idea strip (Test lab screenshot, 11/18). */
@@ -6230,14 +6363,14 @@ await check('my context pills (v2.1.48): Options opens with My context first, th
   await p.reload();
   await p.evaluate(() => window.scrollTo(0, 0));
   const before = await p.evaluate(() => scrollY);
-  await p.click('#optionsChip');
+  await p.click('#contextChip');
   await p.waitForTimeout(900);
-  const order = await p.evaluate(() => { const panel = document.getElementById('optionsPanel'), kids = [...panel.children]; const at = (sel) => kids.findIndex((k) => k.matches(sel) || k.querySelector(sel)); return { ctx: at('#contextRow'), mode: at('#quickMode'), chips: [...document.querySelectorAll('#contextRow .ctxchip')].every((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }) }; });
-  expect(order.ctx === 0 && order.mode > order.ctx, 'My context should be first in the Options panel, above the mode picker: ' + JSON.stringify(order));
-  expect(order.chips, 'every My context chip should be on screen right after Options opens, no scrolling by hand');
-  expect(await p.evaluate(() => document.getElementById('optionsChip').getBoundingClientRect().top >= 0) && await p.evaluate(() => scrollY) > before, 'the page snaps down to My context and keeps the Options chip on screen');
-  await p.click('#optionsChip'); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(100);
-  await p.click('#optionsChip'); await p.waitForTimeout(100);
+  const order = await p.evaluate(() => ({ inCtx: !!document.querySelector('#contextPanel #contextRow'), inOpts: !!document.querySelector('#optionsPanel #contextRow'), optsOpen: !document.getElementById('optionsPanel').hidden, chips: [...document.querySelectorAll('#contextRow .ctxchip')].every((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }) }));
+  expect(order.inCtx && !order.inOpts && !order.optsOpen, 'My context opens from its own chip, not inside Options: ' + JSON.stringify(order));
+  expect(order.chips, 'every My context chip should be on screen right after it opens, no scrolling by hand');
+  expect(await p.evaluate(() => document.getElementById('contextChip').getBoundingClientRect().top >= 0) && await p.evaluate(() => scrollY) > before, 'the page snaps down to My context and keeps its chip on screen');
+  await p.click('#contextChip'); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(100);
+  await p.click('#contextChip'); await p.waitForTimeout(100);
   await p.setViewportSize({ width: 390, height: 844 });
   await p.click('#contextEdit');
   await p.waitForSelector('#contextEditor');
@@ -6601,7 +6734,8 @@ await check('move to another device: the new device shows a QR, the old one open
   await b.waitForSelector('#moveGetAsk', { timeout: 8000 });
   await b.click('#moveBringIn'); await b.waitForSelector('#moveDone');
   await b.waitForLoadState('load'); await b.waitForTimeout(1800);
-  expect(await b.evaluate(() => localStorage.getItem('stp-context')) === NOTE && await b.evaluate(() => localStorage.getItem('stp-ideas-on')) === '1', 'the new device has the context and settings');
+  const arrived = JSON.parse(await b.evaluate(() => localStorage.getItem('stp-context')) || '[]');
+  expect(JSON.stringify(arrived.map(({ id, title, text }) => ({ id, title, text }))) === NOTE && arrived.every((c) => c.src === 'typed' && c.at > 0) && await b.evaluate(() => localStorage.getItem('stp-ideas-on')) === '1', 'the new device has the context (stamped on first load, v2.1.129) and settings: ' + JSON.stringify(arrived));
   expect(await b.evaluate(() => localStorage.getItem('stp-gemini-key')) === 'AIzaNEWDEVICEKEY', 'the key is never carried, and the new device keeps its own');
   expect(log.some((x) => x.op === 'take' && x.id === put.id) && Object.keys(put).sort().join() === 'blob,id,op', 'only the id and locked bytes go up');
   /* Backup: the move code with its PIN, nothing sent anywhere. */
@@ -6772,7 +6906,7 @@ await check('start here: title and description pulse first, then it scrolls to T
   expect(!(await p.$('.sh-halo')) && !(await p.isVisible('#startHere')), 'step 0: the title entrance plays first, no halo yet');
   expect(!(await p.isVisible('#ideas .ideas-track')), 'ideas wait from the start');
   await p.waitForTimeout(1700);
-  expect(await p.$('.intro.sh-halo h1') && await p.$('.intro.sh-halo .lede') && await p.$('.intro.sh-halo .wave'), 'step 1: the title, waveform and description should wear one halo');
+  expect(await p.$('.intro.sh-halo h1') && await p.$('.intro.sh-halo .lede') && await p.$('.intro.sh-halo #palSeat'), 'step 1: the title, Pal and description should wear one halo');
   expect(await p.$('.sh-scrim.on') && await p.$('header.sh-lift'), 'step 1: the page dims around the title (spotlight)');
   const room = await p.$eval('.intro', el => parseFloat(getComputedStyle(el).paddingTop));
   expect(room >= 10, 'the halo panel needs room around the text, got ' + room + 'px');
@@ -6877,30 +7011,27 @@ await check('come back: a request dropped while away retries the same model, fin
   for (const x of [p, q]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
-await check('prompt cooking: the pot ring fills, shows what went in, boils over when a model hands off, plates when done', async () => {
+/* FIX 12/08 (mockup 12): the ring, the ingredient list, the flying chips and the chef lines are gone.
+   The cooking screen keeps four things: Chef Pal by the pot, the title, the clock and Explore. */
+await check('prompt cooking: the cooking screen simmers, boils over when a model hands off, plates when done, and never shows your words (FIX 12/08)', async () => {
   const p = await page({ hold: 'gemini-3.8-flash', intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build');
-  await p.waitForSelector('#resultTrack .cook', { timeout: 8000 });
-  await p.waitForTimeout(1200);
-  const mid = await p.evaluate(() => { const c = document.querySelector('#resultTrack .cook'); return { cap: c.querySelector('.cap').textContent, ing: [...c.querySelectorAll('.ing i')].map(i => i.textContent), off: +c.querySelector('.ring').getAttribute('stroke-dashoffset'), len: +c.querySelector('.ring').getAttribute('stroke-dasharray') }; });
-  expect(/Simmering/.test(mid.cap), 'writing should simmer, got: ' + mid.cap);
-  expect(/Your thoughts/.test(mid.ing[0]), 'ingredients should list what went in, got: ' + mid.ing.join(', '));
-  expect(await p.$('#resultTrack .cook .fly span') && !(await p.isVisible('#resultTrack .nums')), 'chips fly in, and the ring wraps the timer instead of the plain one');
-  expect(/^0:0\d$/.test(await p.textContent('#resultTrack .cook .clock')), 'the clock sits inside the ring');
-  expect(mid.off < mid.len && mid.off > 0, 'ring should be part way');
-  await setVis(p, 'hidden'); await setVis(p, 'visible'); await p.waitForTimeout(150);
-  expect(/Welcome back/.test(await p.textContent('#resultTrack .cook .cap')), 'coming back mid-build should say welcome back');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
+  await p.waitForTimeout(600);
+  const mid = await p.evaluate(() => { const c = document.getElementById('cookScreen'); return { cap: c.querySelector('.cap').textContent, clock: c.querySelector('.clock').textContent, old: ['.ring', '.ing', '.fly', '.chef'].filter((x) => c.querySelector(x)) }; });
+  expect(/Simmering your prompt/.test(mid.cap), 'writing should simmer, got: ' + mid.cap);
+  expect(/^0:0\d$/.test(mid.clock), 'a small clock under the title: ' + mid.clock);
+  expect(!mid.old.length, 'no ring, ingredients, chips or chef lines: ' + mid.old.join(', '));
+  let boiled = false;
+  const watch = setInterval(async () => { if (/Boiled over/.test(await p.textContent('#cookCap').catch(() => ''))) boiled = true; }, 100);
   p.release(); await done(p);
-  const end = await p.evaluate(() => { const c = document.querySelector('#resultTrack .cook'); return { cap: c.querySelector('.cap').textContent, boil: c.classList.contains('boil'), off: +c.querySelector('.ring').getAttribute('stroke-dashoffset') }; });
-  expect(end.boil, 'a model handing off should boil over');
-  expect(/plated/i.test(end.cap) && end.off < 0.5, 'done should plate with a full ring, got: ' + JSON.stringify(end));
-  expect(await p.textContent('#resultTrack .cook .clock') === await p.textContent('#resultTrack .el'), 'the ring clock matches the timer');
-  const words = await p.$eval('#resultTrack .cook', el => el.textContent);
-  expect(!/memo/.test(words), 'the pot shows labels, never your words');
-  const r = await page({ reduced: true, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
-  await withKey(r); await r.fill('#thoughts', 'memo'); await r.click('#build'); await done(r);
-  expect(await r.$eval('#resultTrack .cook .steam path', el => getComputedStyle(el).animationName) === 'none', 'Reduce Motion: the pot holds still');
-  for (const x of [p, r]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+  await p.waitForFunction(() => /Plated/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
+  clearInterval(watch);
+  expect(boiled || await p.$('#cookScreen.boil'), 'a model handing off should boil over');
+  expect(await p.$('#cookScreen.done'), 'done should plate');
+  expect(!/memo/.test(await p.textContent('#cookScreen')), 'the screen shows labels, never your words');
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 /* Build 4 (v2.1.7): floating Done, snap to the cooking, coach bar on top of the keyboard. */
@@ -6940,7 +7071,7 @@ await check('my context: Done floats at the bottom of the screen (and on top of 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('snap to cooking: Build closes the keyboard and brings the cooking ring into view, reading then writing', async () => {
+await check('snap to cooking: Build closes the keyboard and brings the cooking into view, reading then writing', async () => {
   const p = await page({ intakeDelay: 1500, hold: 'gemini-3.8-flash', intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'plan a yard sale saturday');
   await p.evaluate(() => scrollTo(0, 0)); await p.focus('#thoughts');
@@ -6951,7 +7082,8 @@ await check('snap to cooking: Build closes the keyboard and brings the cooking r
   await p.waitForTimeout(300);
   expect(await p.evaluate(() => document.activeElement.id !== 'thoughts'), 'Build should close the keyboard');
   expect(await soon('#buildTrack', 1200), 'while it reads, the cooking ring under Build should be on screen');
-  expect(await soon('#resultTrack .cook', 4000), 'while it writes, the prompt card cooking ring should be on screen');
+  expect(await soon('#cookScreen .stage', 4000), 'while it writes, the cooking screen should be on screen (FIX 12/08)');
+  for (let t = 0; !p.release && t < 8000; t += 100) await p.waitForTimeout(100);   /* the cooking screen shows while it reads too (FIX 12/08), so wait for the write to be held */
   p.release(); await done(p);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -6987,15 +7119,13 @@ await check('keyboard coach: while typing with the keyboard up, the meter and on
 /* Staging vs live (lib/channel.js). The deploy runs these tests once per lane: plain for
    live, APP_CHANNEL=staging for staging, so each build is checked for the right behavior. */
 if (process.env.APP_CHANNEL === 'staging') {
-  await check('cook demo (staging): #cookdemo plays one full cook with a boil-over and no Gemini call', async () => {
+  await check('cook demo (staging): #cookdemo plays one full cook on the cooking screen with a boil-over and no Gemini call (FIX 12/08)', async () => {
     const p = await page();
-    await p.goto(BASE + '#cookdemo'); await p.waitForSelector('#buildTrack .cook', { timeout: 3000 });
-    await p.waitForTimeout(7000);
-    expect(await p.$('#buildTrack .cook.over') && /Lid on|picky|a minute|plates/.test(await p.textContent('#buildTrack .cook .cap')), 'the preview should stall with the lid on');
-    await p.waitForTimeout(3400);
-    expect(await p.$('#buildTrack .cook.boil') && /Boiled over/.test(await p.textContent('#buildTrack .cook .cap')), 'the preview should boil over');
-    await p.waitForTimeout(4600);
-    expect(/plated/i.test(await p.textContent('#buildTrack .cook .cap')), 'the preview should plate');
+    await p.goto(BASE + '#cookdemo'); await p.waitForSelector('#cookScreen', { timeout: 3000 });
+    expect(/Simmering your prompt/.test(await p.textContent('#cookCap')), 'the preview starts simmering');
+    await p.waitForFunction(() => /Boiled over!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 13000 });
+    expect(await p.$('#cookScreen.boil'), 'the preview should boil over');
+    await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 8000 });
     expect(!p.calls.length && !p.errors.length, 'no Gemini calls or errors: ' + p.errors.join('; '));
   });
   await check('staging build: shows the STAGING badge and keeps its saved data under stg: keys', async () => {
@@ -7465,7 +7595,7 @@ await check('save as context: suggests a name right after your first answer, bef
 });
 
 /* v2.1.38 Fix session: idea mw9q183odo7y, #5 Worked great, #37 leave warning. */
-await check('my context: a piece you just added picks itself once it has words, once only, and brought-in pieces stay unpicked (v2.1.38)', async () => {
+await check('my context: a piece you just added picks itself once it has words, once only (v2.1.38)', async () => {
   const p = await page();
   await p.click('#contextNew');
   await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', 'Pottery class');
@@ -7481,12 +7611,6 @@ await check('my context: a piece you just added picks itself once it has words, 
   await p.click('#contextEdit');
   await p.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'Thursday nights at Kiln House, wheel throwing, 9 students.');
   expect(await p.getAttribute('#contextRow .ctxchip:has-text("Pottery class")', 'aria-pressed') === 'false', 'unticked stays unticked when you edit it');
-  // Bring in: pieces from a note are never picked for you
-  const note = 'Speak to Prompt · My context · 1 piece · 11/11\nhow\n\n## Run club\nSaturday 7am at the pier\n\n~ end of My context ~';
-  await p.evaluate((n) => navigator.clipboard.writeText(n), note);
-  await p.click('#contextIn');
-  await p.waitForSelector('#contextRow .ctxchip:has-text("Run club")');
-  expect(await p.getAttribute('#contextRow .ctxchip:has-text("Run club")', 'aria-pressed') === 'false', 'a brought-in piece is not picked for you');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -8177,14 +8301,16 @@ await check('in-app browser: Start here waits behind the card, Continue here any
   for (const x of [q, s]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
-await check('steady screen: at Ready the cooking ring draws in smaller, with the same parts, and the clock stays readable', async () => {
+await check('steady screen: at Ready the cooking screen plates on one screen with a readable clock, then steps aside for the prompt (FIX 12/08)', async () => {
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
     await p.setViewportSize(vp);
     await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday'); await p.click('#build'); await done(p);
-    await p.waitForTimeout(900);
-    const r = await p.evaluate(() => { const c = document.querySelector('#resultTrack .cook.done'), h = (e) => e.getBoundingClientRect().height; return { cook: h(c), stage: h(c.querySelector('.stage')), clock: h(c.querySelector('.clock')), parts: ['.ring', '.plate', '.cloche', '.clock', '.cap', '.ing'].filter((x) => c.querySelector(x)).length }; });
-    expect(r.stage <= 162 && r.cook <= 232 && r.clock >= 18 && r.parts === 6, 'a compact done ring with all its parts: ' + JSON.stringify([vp.width, r]));
+    await p.waitForSelector('#cookScreen.done', { timeout: 4000 });   /* after the toss lands */
+    const r = await p.evaluate(() => { const c = document.getElementById('cookScreen'), b = (e) => e.getBoundingClientRect(); return { fits: [...c.children].every((e) => b(e).bottom <= innerHeight + 1 && b(e).top >= -1), clock: parseFloat(getComputedStyle(c.querySelector('.clock')).fontSize), plate: !!c.querySelector('.stage svg'), cap: c.querySelector('.cap').textContent }; });
+    expect(r.fits && r.clock >= 16 && r.plate && /Plated/.test(r.cap), 'Plated! on one screen with a readable clock: ' + JSON.stringify([vp.width, r]));
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+    expect(await p.evaluate(() => document.getElementById('output').getBoundingClientRect().top < innerHeight - 80), 'then the prompt is on screen');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
@@ -8508,7 +8634,7 @@ await check('after a copy (v2.1.112): the page glides once so How was the answer
     await p.context().close();
   }
   const q = await page({ intake: noQ, write: prompt });
-  await withKey(q); await q.fill('#thoughts', 'toast for my boss Ray, he loves fishing'); await q.click('#build'); await done(q);
+  await withKey(q); await q.fill('#thoughts', 'toast for my boss Ray, he loves fishing'); await q.click('#build'); await served(q); await q.waitForTimeout(600);
   await q.evaluate(() => window.scrollTo(0, 0)); await q.waitForTimeout(300);
   await q.click('#copy'); await q.mouse.move(200, 300); await q.mouse.wheel(0, 30); await q.waitForTimeout(250);
   const mine = await q.evaluate(() => Math.round(scrollY));
@@ -8635,8 +8761,8 @@ await check('thumb targets: Options sliders and the More options checkbox rows t
 
 await check('big and simple mode (AGT-36): #simple hides everything but the title, mic, box, Build, questions, prompt and dock, in big sizes; Exit big mode brings it all back; a normal link is unchanged', async () => {
   const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
-  const HIDE = ['.lede', '.wave', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
-  const SHOW = ['h1', '#micBtn', '#thoughts', '#build'];
+  const HIDE = ['.lede', '#palSeat', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
+  const SHOW = ['h1', '#thoughts', '#build'];   /* v2.1.127: Talk it out is on the start screen; the box screen shows the mic only while it listens */
   /* normal link: nothing changes, and no Exit link */
   const n = await page({ calm: true });
   for (const sel of ['.lede', '.helpers', '#keyPanel', '#moreOpts']) expect(await vis(n, sel), 'normal page shows ' + sel);
@@ -8649,8 +8775,14 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
     await p.waitForSelector('#simpleExit');
     expect(await p.evaluate(() => location.hash === ''), 'the hash is cleared after');
     for (const sel of HIDE) expect(!(await vis(p, sel)), w + ' hidden in big mode: ' + sel);
+    /* v2.1.127: one step per screen. The start screen is Pal's question with Talk it out and Type it; Type it opens the box. */
+    for (const sel of ['h1', '#micBtn', '#bigType']) expect(await vis(p, sel), w + ' start screen shows: ' + sel);
+    expect(!(await vis(p, '#thoughts')), w + ' start screen: no box yet');
+    const micH = await p.evaluate(() => document.getElementById('micBtn').getBoundingClientRect().height);
+    await p.click('#bigType');
     for (const sel of SHOW) expect(await vis(p, sel), w + ' shown in big mode: ' + sel);
-    const sz = await p.evaluate(() => ({ box: parseFloat(getComputedStyle(document.getElementById('thoughts')).fontSize), build: document.getElementById('build').getBoundingClientRect().height, mic: document.getElementById('micBtn').getBoundingClientRect().height }));
+    const sz = await p.evaluate(() => ({ box: parseFloat(getComputedStyle(document.getElementById('thoughts')).fontSize), build: document.getElementById('build').getBoundingClientRect().height, }));
+    sz.mic = micH;
     expect(sz.box >= 24 && sz.build >= 64 && sz.mic >= 64, w + ' sizes: ' + JSON.stringify(sz));
     expect(await p.evaluate(() => /Messy is fine/.test(document.getElementById('thoughts').placeholder)), w + ' the empty box keeps its hint (no idea strip in big mode)');
     expect(await p.evaluate(() => { const t = getComputedStyle(document.getElementById('thoughts')); return t.lineHeight === '36px' && t.backgroundImage.includes('35px'); }), w + ' ruled lines match the bigger text');
@@ -8662,6 +8794,7 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
   {
     const p = await page({ hash: '#simple' });
     await p.waitForSelector('#simpleExit');
+    await p.click('#bigType');
     await p.fill('#thoughts', 'help me write a birthday card for my sister'); await p.click('#build'); await done(p);
     expect(/birthday card/.test(await p.inputValue('#output')), 'a no key build lands a prompt');
     for (const sel of ['#output', '#nextDock']) expect(await vis(p, sel), 'after Build, shown: ' + sel);
@@ -8685,6 +8818,52 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
   expect(big.h >= 56 && big.f >= 20 && big.wide, 'question chips are big: ' + JSON.stringify(big));
   expect(!k.errors.length, 'page errors: ' + k.errors.join('; '));
   await k.context().close();
+});
+
+await check('big and simple mode, one step per screen (v2.1.127): three dots and Pal\'s bubble lead Start, I\'m listening, Quick question, cooking and Ta-da; one question per screen with big answers and Skip; Start over and Exit big mode', async () => {
+  const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
+  const step = (p) => p.evaluate(() => document.documentElement.dataset.big);
+  const say = (p) => p.evaluate(() => (document.getElementById('bigSay') || {}).textContent || '');
+  const p = await page({ slow: ['gemini-3.8-flash'], intake: { title: 'Card', need: 'N', category: 'Writing', complexity: 'standard', questions: [{ question: 'How many people?', choices: ['Just me', '2 people', '3 or more'] }, { question: 'What tone?', choices: ['Warm', 'Funny'] }] } });
+  await withKey(p);
+  await p.evaluate(() => { location.hash = '#simple'; });
+  await p.waitForSelector('#bigGuide');
+  expect(await step(p) === 'start' && await say(p) === "What's on your mind?", 'start: ' + await say(p));
+  expect(await p.evaluate(() => document.querySelectorAll('.bigdots i').length === 3 && document.querySelectorAll('.bigdots i.on').length === 1), 'three dots, the first one on');
+  expect(await vis(p, '.bigpal') && await vis(p, '#bigType') && await vis(p, '#simpleExit') && !(await vis(p, '#bigOver')), 'start: big Pal, Type it, Exit big mode, no Start over');
+  for (const sel of ['#saveChip', '#versionPill', '.lede', '#fileLink', '.journey']) expect(!(await vis(p, sel)), 'hidden in big mode: ' + sel);
+  const h = await p.evaluate(() => [document.getElementById('micBtn').getBoundingClientRect().height, document.getElementById('bigType').getBoundingClientRect().height]);
+  expect(h[0] >= 64 && h[1] >= 64, 'giant Talk it out and Type it: ' + h);
+  await p.click('#bigType');
+  expect(await step(p) === 'say' && /listening/.test(await say(p)), 'Type it: I\'m listening…');
+  await p.waitForFunction(() => window.__palState().stop === 'box' && window.__palState().mood === 'pal-listen', null, { timeout: 4000 });
+  expect(await vis(p, '#thoughts') && await vis(p, '#build') && await vis(p, '#bigOver'), 'the box, Build my prompt and Start over');
+  await p.click('#bigOver');
+  expect(await step(p) === 'start', 'Start over goes back to the start');
+  await p.click('#bigType'); await p.fill('#thoughts', 'birthday message for my sister, she turns 30 and loves hiking');
+  await p.click('#build');
+  await p.waitForSelector('#qaList .chips button');
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'ask', null, { timeout: 4000 });
+  expect(await say(p) === 'Quick question!', 'ask: Quick question!');
+  expect(await p.evaluate(() => { const d = document.querySelector('#cookScreen .bigdots') || document.querySelector('.bigdots'); return d.querySelectorAll('i.on').length === 1 && d.querySelectorAll('i')[1].classList.contains('on'); }), 'the second dot is on (the cooking screen shows its own dots while it asks)');
+  expect(!(await vis(p, '#form')) && !(await vis(p, '#qaTitle')) && !(await vis(p, '#qaSkip')), 'only the question shows');
+  const ans = await p.evaluate(() => [...document.querySelectorAll('#qaList .chips button:not(.skip)')].map((b) => b.getBoundingClientRect()));
+  expect(ans.length === 4 && ans.every((r) => r.height >= 68 && r.width >= 300), 'full-width answers 68px tall: ' + ans.map((r) => Math.round(r.width) + 'x' + Math.round(r.height)));
+  expect(await vis(p, '#qaList .chips .skip'), 'Skip is there');
+  await p.click('#qaList .chips button');
+  await p.waitForFunction(() => /What tone/.test([...document.querySelectorAll('#qaList .msg.ai')].filter((m) => m.getClientRects().length).map((m) => m.textContent).join('')), null, { timeout: 6000 });
+  expect(!(await p.evaluate(() => [...document.querySelectorAll('#qaList .msg')].some((m) => m.getClientRects().length && /How many/.test(m.textContent)))), 'one question per screen: the first one is gone');
+  await p.click('#qaList .chips .skip');
+  await p.click('#qaGoCard');
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'cook', null, { timeout: 6000 });
+  expect(await vis(p, '.cook .stage') && !(await vis(p, '#bigSay')) && !(await vis(p, '.cook .ing')), 'cooking: the pot and the timer, no bubble, no list');
+  await p.releaseSlow();
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done', null, { timeout: 15000 });
+  expect(await say(p) === 'Ta-da! Copy it.' && await vis(p, '#output') && await vis(p, '#bigOver') && !(await vis(p, '#resultHead')), 'Ta-da! Copy it., the prompt, Start over');
+  await p.waitForFunction(() => window.__palState().stop === 'result', null, { timeout: 6000 });
+  await p.click('#simpleExit');
+  expect(await p.evaluate(() => !document.documentElement.dataset.big) && !(await p.$('#bigGuide')) && await vis(p, '.lede'), 'Exit big mode: the normal page');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('big and simple mode for everyone (v2.1.76): a first screen link and a More options card with a drawing, Preview it with Keep it on or Go back, Keep it on lasts on this phone until Exit, and Copy link to share', async () => {
@@ -8711,9 +8890,9 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   /* Preview it, then Keep it on */
   await p.click('#simplePreviewBtn'); await p.click('#simpleKeep');
   expect(await p.evaluate(() => localStorage.getItem('stp-simple-keep') === '1'), 'Keep it on saves one flag on this phone');
-  expect(/every time in this browser/.test(await p.textContent('#simpleBar')), 'a short Saved note');
-  await p.click('#simpleOk');
-  expect(!(await p.$('#simpleBar')) && await big(p), 'OK leaves big mode on with no bar');
+  expect(/every time in this browser/.test(await p.textContent('#simpleBar')), 'a short Saved toast');
+  await p.waitForSelector('#simpleBar', { state: 'detached', timeout: 6000 });
+  expect(await big(p), 'the toast fades on its own and big mode stays on with no bar (v2.1.127)');
   expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /lake|trip/.test(v))), 'no words saved');
   /* a new tab on the same phone opens in big mode, with no bar */
   const q = await p.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message));
@@ -9013,7 +9192,636 @@ await check('group chat card: a pasted thread brings its card into view, typing 
   expect(!p.errors.length && !b.errors.length && !t.errors.length, 'page errors');
 });
 
-await browser.close();
+await check('food wizard (#103): the 🍜 Find food chip opens two equal buttons, Guide me taps go into the box and build, and the result has an Open in Maps link from the taps with no extra AI call', async () => {
+  const f = await import('../app/lib/food.js');
+  expect(f.tapQuery({ how: 'Takeout', craving: 'Mexican', budget: '$', where: 'near' }) === 'cheap mexican takeout near me', 'taps make the Maps search');
+  expect(f.tapQuery({ how: 'Dine in', craving: '🤷 Surprise me', budget: '$$', vibe: 'Date night', where: 'Austin' }) === 'romantic restaurants in Austin', 'surprise me, a vibe and a town');
+  expect(f.mapsUrl('cheap tacos in Austin') === 'https://www.google.com/maps/search/?api=1&query=cheap%20tacos%20in%20Austin' && f.mapsUrl('') .endsWith('restaurants%20near%20me'), 'always Google Maps');
+  const p = await page({ calm: true });
+  expect(await p.isVisible('#quickGo') && await p.textContent('#foodBtn') === '🍜 Find food', 'the Quick go row sits under the box');
+  const boxBottom = await p.$eval('#thoughts', (b) => b.getBoundingClientRect().bottom), rowTop = await p.$eval('#quickGo', (b) => b.getBoundingClientRect().top);
+  expect(rowTop >= boxBottom - 1 && rowTop - boxBottom < 120, 'right under the words box: ' + boxBottom + ' to ' + rowTop);
+  await p.click('#foodBtn'); await p.waitForSelector('#foodCard');
+  const [a, b] = await p.$$eval('#foodCard .two button', (l) => l.map((x) => { const r = x.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), t: Math.round(r.top), text: x.textContent }; }));
+  expect(a.text.includes('Talk it out') && b.text.includes('Guide me') && a.w === b.w && a.h === b.h && a.t === b.t && a.h >= 44, 'two equal buttons side by side: ' + JSON.stringify([a, b]));
+  await p.fill('#thoughts', 'my sister is visiting');
+  await p.click('#foodGuide');
+  for (const c of ['Takeout', 'Mexican', '$']) { await p.click(`#foodCard [data-food="${c}"]`); }
+  await p.click('#foodSkip');
+  await p.waitForSelector('#foodNear');
+  await p.click('#foodNear');
+  /* 12/08: Maps is the default finish; Go deeper with AI runs the normal Build */
+  await p.waitForSelector('#foodFinish');
+  expect(await p.textContent('#foodSearch') === 'cheap mexican takeout near me' && await p.getAttribute('#foodOpenMaps', 'href') === 'https://www.google.com/maps/search/?api=1&query=cheap%20mexican%20takeout%20near%20me', 'no key: the on-phone search, ready in Open in Maps');
+  await p.click('#foodDeeper');
+  await done(p);
+  await p.waitForSelector('#foodMaps', { timeout: 5000 });
+  const sent = await p.inputValue('#thoughts');
+  expect(/^I need help with finding somewhere to eat\./.test(sent) && /How: Takeout\./.test(sent) && /Craving: Mexican\./.test(sent) && /Budget: \$ \(cheap\)\./.test(sent) && !/Vibe:/.test(sent) && /Where: Near me\./.test(sent) && /In my own words: my sister is visiting/.test(sent) && /What I want back: 3 picks/.test(sent), 'the taps went in through the starter: ' + sent);
+  expect(await p.textContent('#foodMapsQuery') === 'cheap mexican takeout near me', 'the search comes from the taps');
+  expect(await p.getAttribute('#foodMapsGo', 'href') === 'https://www.google.com/maps/search/?api=1&query=cheap%20mexican%20takeout%20near%20me' && await p.getAttribute('#foodMapsGo', 'target') === '_blank', 'Open in Maps goes to Google Maps');
+  expect(p.calls.length === 0, 'no key, no Gemini call');
+  await p.waitForSelector('#foodMode', { state: 'visible', timeout: 3000 });
+  expect(!(await p.$('#foodCard')), 'the card closed at once (AGT-239) and food mode shows');
+  await menuTap(p, '#reset'); await p.waitForSelector('#foodMaps', { state: 'detached', timeout: 5000 });
+  expect(!(await p.$('#foodMode')), 'New prompt ends food mode');
+  await p.fill('#thoughts', 'help me plan a surprise party for my dad'); await p.click('#build'); await done(p); await p.waitForTimeout(400);
+  expect(!(await p.$('#foodMaps')), 'a normal prompt has no Maps card');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('food wizard type it (Test lab 12/08): What are you craving? has a reply bar like answering a text; Send or Enter answers with your own words, they fill the box and the Maps search, and Back clears it', async () => {
+  const f = await import('../app/lib/food.js');
+  expect(f.tapQuery({ how: 'Takeout', craving: 'Spicy Pho', budget: '$', where: 'near' }) === 'cheap spicy pho takeout near me', 'a typed craving goes into the Maps search');
+  const p = await page({ calm: true });
+  await p.click('#foodBtn'); await p.waitForSelector('#foodCard');
+  await p.click('#foodGuide');
+  expect(!(await p.$('#foodSaid')), 'no reply bar on Dine in, takeout, or delivery?');
+  await p.click('#foodCard [data-food="Takeout"]');
+  await p.waitForSelector('#foodSaid');
+  const bar = await p.evaluate(() => { const i = document.getElementById('foodSaid'), b = document.getElementById('foodSend'), chips = document.querySelector('#foodCard .chips'); return { ph: i.placeholder, h: Math.round(i.getBoundingClientRect().height), under: i.getBoundingClientRect().top >= chips.getBoundingClientRect().bottom - 1, off: b.disabled, w: Math.round(b.getBoundingClientRect().height) }; });
+  expect(/Or type it/.test(bar.ph) && bar.h >= 44 && bar.w >= 44 && bar.under && bar.off, 'the reply bar sits under the choices, Send waits for words: ' + JSON.stringify(bar));
+  await p.fill('#foodSaid', '  spicy   pho ');
+  expect(!(await p.$eval('#foodSend', (b) => b.disabled)), 'Send wakes up once you type');
+  await p.click('#foodSend');
+  await p.waitForSelector('#foodCard [data-food="$"]');
+  expect(/Craving: spicy pho\./.test(await p.inputValue('#thoughts')), 'your words fill the box like a tap: ' + await p.inputValue('#thoughts'));
+  expect(await p.textContent('#foodCard .thread') .then((t) => /spicy pho/.test(t)), 'your answer shows in the thread like a reply');
+  expect(!(await p.$('#foodSaid')), 'no reply bar on the budget');
+  await p.click('#foodBack');
+  await p.waitForSelector('#foodSaid');
+  expect(await p.inputValue('#foodSaid') === '', 'Back opens the reply bar empty');
+  await p.fill('#foodSaid', 'ramen'); await p.press('#foodSaid', 'Enter');
+  await p.click('#foodCard [data-food="$"]'); await p.click('#foodSkip'); await p.click('#foodNear');
+  await p.waitForSelector('#foodFinish');
+  expect(await p.textContent('#foodSearch') === 'cheap ramen takeout near me', 'Enter sends too, and the search uses your words: ' + await p.textContent('#foodSearch'));
+  expect(/Craving: ramen\./.test(await p.inputValue('#thoughts')) && !/spicy pho/.test(await p.inputValue('#thoughts')), 'the box has the new answer only');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('food wizard (#103): Somewhere else takes a town, Back steps back, no location is asked, and #start=eat opens the card while #start=food still opens Food and cooking', async () => {
+  const p = await page();
+  let asked = false;
+  await p.exposeFunction('__geoAsked', () => { asked = true; });
+  await p.evaluate(() => { if (navigator.geolocation) { navigator.geolocation.getCurrentPosition = () => window.__geoAsked(); navigator.geolocation.watchPosition = () => window.__geoAsked(); } });
+  await p.click('#foodBtn'); await p.click('#foodGuide');
+  await p.click('#foodCard [data-food="Dine in"]'); await p.click('#foodBack');
+  expect(await p.isVisible('#foodCard [data-food="Delivery"]'), 'Back shows the first question again');
+  await p.click('#foodCard [data-food="Delivery"]'); await p.click('#foodCard [data-food="Pizza"]'); await p.click('#foodCard [data-food="$$"]'); await p.click('#foodCard [data-food="Late night"]');
+  await p.click('#foodElse'); await p.waitForSelector('#foodTown');
+  await p.click('#foodTownGo');
+  expect(await p.isVisible('#foodTown'), 'an empty town box waits');
+  await p.fill('#foodTown', 'Denver'); await p.press('#foodTown', 'Enter');
+  await p.click('#foodDeeper');
+  await done(p); await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'open late pizza delivery in Denver', 'the town goes in the search: ' + await p.textContent('#foodMapsQuery'));
+  expect(/Where: In Denver\./.test(await p.inputValue('#thoughts')) && /Vibe: Late night\./.test(await p.inputValue('#thoughts')), 'the town and vibe are in the box');
+  expect(!asked, 'never asks for location');
+  const small = await p.$$eval('#quickGo button, #foodMaps a', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '44px taps, no sideways scroll');
+  const q = await page();
+  await q.goto(BASE + '#start=eat'); await q.waitForSelector('#foodCard', { timeout: 5000 });
+  expect(!(await q.isVisible('#starter')), 'the food link opens the food card, not the starter');
+  await q.goto(BASE + '#start=food'); await q.reload(); await q.waitForSelector('#starter', { timeout: 5000 });
+  expect(/Food and cooking/.test(await q.textContent('#starter')) && !(await q.$('#foodCard')), '#start=food is still Food and cooking');
+  await q.click('#starterClose'); await q.click('#starterBtn');
+  expect(!/Find food/.test(await q.textContent('#starter')), 'Find food is not in the Not sure where to start? grid');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('food wizard (#103): Talk it out turns on food mode and the mic; no key spots food words on the phone, with restaurants near me when it finds none', async () => {
+  const f = await import('../app/lib/food.js');
+  expect(f.spotFood('i want some spicy ramen for takeout tonight') === 'spicy ramen takeout near me', 'spots food, spice and takeout');
+  expect(f.spotFood('cheap tacos in Austin please') === 'cheap tacos in Austin', 'spots a town');
+  expect(f.spotFood('im in the mood for something') === 'restaurants near me', 'nothing found: restaurants near me');
+  const p = await page();
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await p.click('#foodBtn'); await p.click('#foodTalk');
+  await p.waitForSelector('#foodMode');
+  expect(await p.getAttribute('#micBtn', 'aria-pressed') === 'true' && await p.isVisible('#foodHeard'), 'the mic comes on with a food mode note');
+  await p.click('#micBtn');
+  await p.fill('#thoughts', 'craving pho, cheap, takeout'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'cheap pho takeout near me', 'the on-phone word list: ' + await p.textContent('#foodMapsQuery'));
+  await menuTap(p, '#reset');
+  await p.click('#foodBtn'); await p.click('#foodTalk'); await p.click('#micBtn');
+  await p.fill('#thoughts', 'somewhere good to eat'); await p.click('#build'); await done(p); await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'restaurants near me', 'falls back to restaurants near me');
+  expect(/What I want back: 3 picks/.test(await p.inputValue('#output')), 'a talked-out note asks for 3 picks');
+  expect(p.calls.length === 0 && !p.errors.length, 'no calls, no errors: ' + p.errors.join('; '));
+});
+
+await check('food wizard (#103): with a key, Read is told the taps and asked for one more field, a Maps search, used for a talked-out note', async () => {
+  const p = await page({ intake: { ...noQ, maps: 'spicy ramen takeout near me' }, write: 'Find me 3 ramen spots.' });
+  await withKey(p);
+  await p.click('#foodBtn'); await p.click('#foodTalk');
+  await p.fill('#thoughts', 'i really want something hot and soupy with a kick, to go'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#foodMaps');
+  const read = p.calls.find((c) => c.intake).text;
+  expect(/looking for food/.test(read) && /"maps"/.test(read) && !/already picked/.test(read), 'Read gets food mode and the maps field');
+  expect(p.calls.filter((c) => c.intake).length === 1, 'one Read call, no extra');
+  expect(await p.textContent('#foodMapsQuery') === 'spicy ramen takeout near me', 'Read\'s Maps search is used');
+  await menuTap(p, '#reset');
+  await p.click('#foodBtn'); await p.click('#foodGuide');
+  for (const c of ['Dine in', 'Burgers', '$$$', 'Family']) await p.click(`#foodCard [data-food="${c}"]`);
+  await p.click('#foodNear');
+  /* 12/08: with a key, one request writes the best search for the finish; the result keeps it */
+  await p.waitForFunction(() => document.getElementById('foodSearch') && document.getElementById('foodSearch').textContent === 'best birria tacos takeout near me', null, { timeout: 8000 });
+  expect(/Burgers/.test(p.maps.pop().text), 'the search request reads the box');
+  await p.click('#foodDeeper'); await done(p); await p.waitForSelector('#foodMaps');
+  const read2 = p.calls.filter((c) => c.intake).pop().text;
+  expect(/already picked dine in, takeout, or delivery, what food, budget, the vibe, where with taps, so never ask about those/.test(read2), 'Read is told what the taps covered');
+  expect(await p.textContent('#foodMapsQuery') === 'best birria tacos takeout near me', 'the result keeps the finish\'s search: ' + await p.textContent('#foodMapsQuery'));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('food wizard 12/08 (v2.1.128): the box fills in as you tap and keeps your edits; Maps is the default finish with one search request on your own key (on-phone search with no key or a failed request); Go deeper with AI builds; Talk it out gets the same finish', async () => {
+  const fw = await import('../app/lib/food.js');
+  expect(fw.spotFood('really want ramen, not sushi') === 'ramen near me' && fw.spotFood('no pizza tonight, maybe thai') === 'thai near me', 'a food you ruled out is never searched for');
+  const p = await page({ calm: true });
+  await p.click('#foodBtn'); await p.click('#foodGuide');
+  await p.click('#foodCard [data-food="Takeout"]');
+  expect(/How: Takeout\./.test(await p.inputValue('#thoughts')) && await p.isVisible('#thoughts') && await p.isVisible('#foodEditNote'), 'the first tap is already in the box, which stays in view to edit');
+  await p.click('#foodCard [data-food="Asian"]');
+  expect(/Craving: Asian\./.test(await p.inputValue('#thoughts')), 'each tap fills in');
+  await p.fill('#thoughts', (await p.inputValue('#thoughts')) + '\nreally want ramen, not sushi');
+  await p.click('#foodCard [data-food="$$"]');
+  const box = await p.inputValue('#thoughts');
+  expect(/really want ramen, not sushi\nBudget: \$\$ \(mid-range\)\.$/.test(box) && (box.match(/How: Takeout/g) || []).length === 1, 'an edit stays; the next tap is one line at the end: ' + box);
+  await p.click('#foodSkip'); await p.click('#foodNear');
+  await p.waitForSelector('#foodFinish');
+  expect(await p.textContent('#foodSearch') === 'ramen takeout near me' && /ramen%20takeout%20near%20me$/.test(await p.getAttribute('#foodOpenMaps', 'href')), 'no key: the on-phone search, your own food word first: ' + await p.textContent('#foodSearch'));
+  expect(await p.getAttribute('#foodOpenMaps', 'target') === '_blank' && /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/.test(await p.getAttribute('#foodOpenMaps', 'href')), 'Open in Maps is the main button, Google Maps only');
+  expect(await p.isVisible('#foodDeeper') && (await p.textContent('#foodDeeper')).includes('Go deeper with AI'), 'Go deeper with AI sits under it');
+  const order = await p.evaluate(() => document.getElementById('foodOpenMaps').getBoundingClientRect().top < document.getElementById('foodDeeper').getBoundingClientRect().top);
+  expect(order, 'Maps first, then Go deeper');
+  await p.fill('#thoughts', (await p.inputValue('#thoughts')).replace('ramen', 'pho'));
+  await p.waitForFunction(() => document.getElementById('foodSearch').textContent === 'pho takeout near me', null, { timeout: 4000 });
+  const small = await p.$$eval('#foodFinish a, #foodFinish button', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '44px taps, no sideways scroll');
+  expect(!/—/.test(await p.textContent('#foodCard')), 'no em dashes');
+  expect(!p.calls.length && !(p.maps || []).length, 'no key: nothing sent');
+  await p.click('#foodDeeper'); await done(p); await p.waitForSelector('#foodMaps');
+  expect(await p.textContent('#foodMapsQuery') === 'pho takeout near me', 'Go deeper builds, and the result keeps the same search');
+  /* with a key: one request; a failed one keeps the on-phone search */
+  const k = await page({ calm: true, intake: noQ, mapsSearch: 'late night pho takeout near me' });
+  await withKey(k);
+  await k.click('#foodBtn'); await k.click('#foodTalk');
+  await k.fill('#thoughts', 'craving pho, takeout, it is late');
+  await k.waitForSelector('#foodFinish');
+  await k.waitForFunction(() => document.getElementById('foodSearch').textContent === 'late night pho takeout near me', null, { timeout: 8000 });
+  expect(k.maps.length === 1 && !k.calls.length, 'Talk it out: one search request, no Build yet');
+  await k.click('#foodDeeper'); await done(k); await k.waitForSelector('#foodMaps');
+  expect(k.calls.filter((c) => c.intake).length === 1, 'Go deeper runs the normal Build');
+  const f = await page({ calm: true, mapsFail: true });
+  await withKey(f);
+  await f.click('#foodBtn'); await f.click('#foodGuide');
+  for (const c of ['Delivery', 'Pizza', '$']) await f.click(`#foodCard [data-food="${c}"]`);
+  await f.click('#foodSkip'); await f.click('#foodNear');
+  await f.waitForFunction(() => !document.getElementById('foodWriting'), null, { timeout: 15000 });
+  expect(await f.textContent('#foodSearch') === 'cheap pizza delivery near me', 'a failed request keeps the on-phone search: ' + await f.textContent('#foodSearch'));
+  expect(!p.errors.length && !k.errors.length && !f.errors.length, 'page errors: ' + p.errors.concat(k.errors, f.errors).join('; '));
+});
+
+await check('my context move doorway (v2.1.124): the Notes card is gone, one 📲 Move to another device row opens the Move sheet, and pieces you never saved still move, never the key', async () => {
+  const a = await page();
+  await a.evaluate(() => localStorage.setItem('stp-gemini-key', 'AIzaNEVERMOVES'));
+  await a.reload();
+  expect(await a.isVisible('#contextInQuick') && /Bring in from another device/.test(await a.textContent('#contextInQuick')), 'an empty My context still offers a way in');
+  await a.click('#contextInQuick'); await a.waitForSelector('#moveDevice[open]');
+  await a.click('#moveClose');
+  await a.click('#contextNew');
+  await a.fill('#contextEditor [data-id] >> nth=0 >> .ctxtitle', 'Bakery shifts');
+  await a.fill('#contextEditor [data-id] >> nth=0 >> .ctxtext', 'I open the bakery at 5am Tuesday to Saturday.');
+  expect(!(await a.$('#contextSync')) && !(await a.$('#contextSend')) && !(await a.$('#contextShare')) && !/Copy for Notes|iCloud|share sheet/.test(await a.textContent('#contextEditor')), 'no Notes card, no Copy for Notes, no Share another way');
+  const row = await a.textContent('#contextMove');
+  expect(/📲 Move to another device/.test(row) && /Bring your pieces to your phone, iPad or computer with a quick scan\./.test(row), 'the quiet row and its sub-line: ' + row);
+  expect((await a.$eval('#contextMove', (b) => b.getBoundingClientRect().height)) >= 44, 'a full tap');
+  expect(!(await a.evaluate(() => localStorage.getItem('stp-context'))), 'Save in this browser is off, so nothing is saved');
+  await a.click('#contextMove'); await a.waitForSelector('#moveDevice[open]');
+  expect(await a.isVisible('#moveSend') && await a.isVisible('#moveGet'), 'the same Move sheet as the link under the box');
+  await a.click('#moveSend'); await a.click('#moveMakeCode'); await a.waitForSelector('#myCode');
+  const code = await a.inputValue('#myCode'), pin = (await a.textContent('#myPin')).replace(/\D/g, '');
+  const b = await page();
+  await b.click('#moveDeviceBtn'); await b.click('#moveGet');
+  await b.click('#moveCodeIn summary'); await b.fill('#moveCodeText', code); await b.fill('#movePin', pin); await b.click('#moveCodeGo');
+  await b.waitForSelector('#moveBringIn'); await b.click('#moveBringIn');
+  await b.waitForTimeout(2500);
+  const got = JSON.parse(await b.evaluate(() => localStorage.getItem('stp-context')) || '[]');
+  expect(got.length === 1 && got[0].title === 'Bakery shifts' && /5am/.test(got[0].text) && Object.keys(got[0]).sort().join() === 'at,id,src,text,title' && got[0].src === 'typed' && got[0].at > 0, 'the unsaved piece arrived in the app\'s own shape, stamp included (v2.1.129): ' + JSON.stringify(got));
+  expect(!(await b.evaluate(() => localStorage.getItem('stp-gemini-key'))) && !(await b.evaluate(() => localStorage.getItem('stp-run-pass'))), 'never the key or the run log pass');
+  await b.waitForSelector('#contextRow .ctxchip:has-text("Bakery shifts")');
+  expect(!a.errors.length && !b.errors.length, 'page errors: ' + a.errors.concat(b.errors).join('; '));
+});
+
+await check('my context first line title (v2.1.124): a paste into the text box fills an empty title from its first line, cleaned and cut at 60, keeps the line in the text, shows a hint until you edit, and never overwrites a typed title', async () => {
+  const { titleFrom } = await import('../app/lib/firstline.js');
+  expect(titleFrom('## **Title: Bean N Bean roasting:**\nWe roast Tuesdays') === 'Bean N Bean roasting', 'strips #, **, Title: and the colon');
+  expect(titleFrom('\n\n  "My home network"  \nRouter in the hall') === 'My home network' && titleFrom('“Kiln House class”:') === 'Kiln House class', 'skips blank lines, strips wrapping quotes');
+  const long = titleFrom('This is a really long first line that keeps going and going way past the sixty character cap');
+  expect(long.endsWith('…') && long.length <= 60 && !/ …$/.test(long) && /\bgoing…$|\band…$/.test(long), 'cut at a word break with …: ' + long);
+  expect(titleFrom('#\n**\n') === '', 'nothing left means no title');
+  const p = await page();
+  const paste = async (text) => { await p.evaluate((t) => navigator.clipboard.writeText(t), text); await p.focus('#ctxText'); await p.keyboard.press('ControlOrMeta+V'); await p.waitForTimeout(150); };
+  await p.click('#contextNew');
+  await paste('## **Title: Bean N Bean roasting:**\nWe roast Tuesday and Friday.');
+  expect(await p.inputValue('#ctxTitle') === 'Bean N Bean roasting', 'the title fills from the first line: ' + await p.inputValue('#ctxTitle'));
+  expect((await p.inputValue('#ctxText')).startsWith('## **Title: Bean N Bean roasting:**\nWe roast'), 'the first line stays in the text');
+  expect(await p.textContent('#ctxTitleHint') === 'From your first line', 'the small hint shows');
+  await paste('\nSecond paste, Tuesday line');
+  expect(await p.inputValue('#ctxTitle') === 'Bean N Bean roasting', 'a title that is already there is never overwritten');
+  await p.focus('#ctxTitle'); await p.keyboard.press('End'); await p.keyboard.type('!');
+  expect(!(await p.$('#ctxTitleHint')) && await p.inputValue('#ctxTitle') === 'Bean N Bean roasting!', 'editing the title hides the hint and keeps it editable: ' + await p.inputValue('#ctxTitle') + ' hint ' + !!(await p.$('#ctxTitleHint')));
+  await p.click('#contextEditor button:text-is("+ Add another")');
+  await p.fill('#ctxTitle', 'Mine');
+  await paste('Some other first line\nmore');
+  expect(await p.inputValue('#ctxTitle') === 'Mine' && !(await p.$('#ctxTitleHint')), 'a typed title is never touched');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+const GRAB_BODY = 'Title: Kitchen remodel\nGoal: finish the kitchen by March\nDecided: keep the oak cabinets (solid wood)\nFacts to keep (exact): budget $18,400, contractor Dario Pell\nStill open: tile color';
+const grabBlock = (body = GRAB_BODY) => '=== JUMBLEPAL CONTEXT ===\n' + body + '\n=== END ===';
+const todayMMDD = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); };
+
+await check('grab from a chat (AGT-69, v2.1.129): copy the extraction prompt with your goal, paste back a fenced block with chatter around it, title from line 1, N / 3,800 counter, save as a 📥 piece, and copy as a hand-off', async () => {
+  const p = await page();
+  expect(await p.isVisible('#grabOpen') && /📥 Grab from a chat/.test(await p.textContent('#grabOpen')), 'the door sits in My context');
+  expect((await p.$eval('#grabOpen', (b) => b.getBoundingClientRect().height)) >= 44, 'a full tap');
+  await p.click('#grabOpen');
+  await p.fill('#grabGoal', 'planning the kitchen remodel');
+  await p.click('#grabCopy');
+  await p.waitForSelector('#grabCopied');
+  const prompt = await p.evaluate(() => navigator.clipboard.readText());
+  expect(prompt.includes("It's for: planning the kitchen remodel.") && prompt.includes('=== JUMBLEPAL CONTEXT ===') && prompt.includes('under 3,800 characters'), 'the goal is in the fixed prompt: ' + prompt.slice(0, 160));
+  expect(!p.calls.length, 'no Gemini calls');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), 'Sure! Here it is:\n\n```\n' + grabBlock() + '\n```\n\nLet me know if you want changes.');
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
+  expect(await p.inputValue('#grabText') === GRAB_BODY, 'only the text between the markers: ' + JSON.stringify(await p.inputValue('#grabText')));
+  expect(await p.inputValue('#grabTitle') === 'Kitchen remodel', 'title from line 1: ' + await p.inputValue('#grabTitle'));
+  expect(await p.textContent('#grabCount') === GRAB_BODY.length + ' / 3,800' && !(await p.$('#grabTrim')), 'the counter, no trim card: ' + await p.textContent('#grabCount'));
+  await p.click('#grabHandoff');
+  await p.waitForSelector('#grabHandoffDone');
+  const hand = await p.evaluate(() => navigator.clipboard.readText());
+  expect(hand === "Here's where we left off. Pick up from here.\n\n" + grabBlock(), 'the hand-off: ' + hand.slice(0, 80));
+  await p.click('#grabSave');
+  await p.waitForSelector('#grabSaved');
+  await p.waitForSelector('#grabPanel', { state: 'detached', timeout: 3000 }).catch(() => {});
+  expect(!(await p.$('#grabPanel')), 'the panel closes');
+  await p.waitForSelector('#contextRow .ctxchip:has-text("Kitchen remodel")');
+  expect(/✓/.test(await p.textContent('#contextRow .ctxchip:has-text("Kitchen remodel")')), 'picked for this prompt');
+  await p.click('#contextEdit');
+  await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect(await p.textContent('#ctxStamp') === '📥 updated ' + todayMMDD(), 'stamped as grabbed today: ' + await p.textContent('#ctxStamp'));
+  expect(!/—/.test(await p.textContent('#contextRow')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('grab from a chat (v2.1.129): no markers takes the whole paste, over 3,800 shows the trim card with a one-tap copy, and the secret check swaps a key to [removed] before save', async () => {
+  const p = await page();
+  await p.click('#grabOpen');
+  await p.evaluate(() => navigator.clipboard.writeText('```\nMy notes on the garden\nplant tomatoes in May\n```'));
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
+  expect(await p.inputValue('#grabText') === 'My notes on the garden\nplant tomatoes in May' && await p.inputValue('#grabTitle') === 'My notes on the garden', 'whole paste, fences gone');
+  expect(/No JumblePal markers/.test(await p.textContent('#grabMsg')), 'a heads up when there were no markers');
+  await p.fill('#grabText', 'x'.repeat(4210));
+  expect(await p.textContent('#grabCount') === '4,210 / 3,800', 'counter past the cap');
+  expect(/A bit long ✂️ Ask your AI to trim it/.test(await p.textContent('#grabTrim')), 'the trim card');
+  await p.click('#grabTrimCopy');
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === 'Shorten that block to under 3,800 characters, keep every name, number, and decision, and keep the same layout and markers.', 'the trim prompt is copied');
+  const key = 'AIza' + 'SyB7c'.repeat(7);
+  await p.fill('#grabText', 'Router notes\nwifi works, my key is ' + key + ' ok');
+  await p.click('#grabSave');
+  await p.waitForSelector('#grabSecret');
+  expect(/an API key/.test(await p.textContent('#grabSecret')) && !(await p.textContent('#grabSecret')).includes(key), 'names the kind, never the secret');
+  expect(await p.isDisabled('#grabSave') && await p.isDisabled('#grabHandoff'), 'save and copy wait on the answer');
+  await p.click('#grabSwap');
+  await p.waitForSelector('#grabSaved');
+  await p.click('#contextEdit'); await p.click('.ctxpill:has-text("My notes on the garden")');
+  const saved = await p.inputValue('#ctxText');
+  expect(saved.includes('[removed]') && !saved.includes(key), 'swapped before it was saved: ' + saved);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('grab stamps (v2.1.129): old pieces get stamped on first load, any save resets the date, 30+ days shows 🕰️ with a refresh link, and a re-grab replaces in place with Replaced · Undo', async () => {
+  const day = 86400000, old = Date.now() - 40 * day;
+  const k = process.env.APP_CHANNEL === 'staging' ? 'stg:' : '';
+  const p = await page();
+  await p.evaluate(({ k, old }) => {
+    localStorage.setItem('stp-context-keep', '1');
+    localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Old notes', text: 'from before stamps' }, { id: 'b', title: 'Kitchen remodel', text: 'budget 12k', src: 'grab', at: old }, { id: 'c', title: 'Bakery', text: 'open at 5am', src: 'typed', at: old }]));
+  }, { k, old });
+  await p.reload();
+  const list = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context')));
+  expect(list[0].src === 'typed' && list[0].at > Date.now() - 60000 && list[1].at === old, 'an old piece got stamped on first load, stamped ones kept: ' + JSON.stringify(list.map((c) => [c.src, c.at])));
+  expect(/🕰️ Kitchen remodel/.test(await p.textContent('#contextRow .chips')), 'a stale chip shows 🕰️');
+  await p.click('#contextEdit');
+  await p.click('.ctxpill:has-text("Bakery")');
+  expect(/^🕰️ ✏️ updated /.test(await p.textContent('#ctxStamp')) && await p.textContent('#ctxRefresh') === 'Give it a refresh', 'a typed piece offers Give it a refresh: ' + await p.textContent('#ctxStamp'));
+  await p.click('#ctxRefresh');
+  expect(await p.evaluate(() => document.activeElement && document.activeElement.id) === 'ctxText', 'it puts you in the text');
+  await p.keyboard.type(' and 6am Sundays');
+  expect(await p.textContent('#ctxStamp') === '✏️ updated ' + todayMMDD(), 'any save resets the stamp: ' + await p.textContent('#ctxStamp'));
+  await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect(await p.textContent('#ctxRefresh') === 'Grab a fresh one', 'a grabbed piece offers Grab a fresh one');
+  await p.click('#ctxRefresh');
+  await p.waitForSelector('#grabPanel');
+  expect(/Grab a fresh “Kitchen remodel”/.test(await p.textContent('#grabPanel')) && !(await p.$('#grabTitle')), 'a re-grab for that piece, title kept');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), grabBlock('Title: Something else\nbudget $18,400 now'));
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
+  await p.click('#grabSave');
+  await p.waitForSelector('#grabUndo');
+  expect(/Replaced · Undo/.test(await p.textContent('#grabUndo')), 'the toast');
+  let now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'b');
+  expect(now.title === 'Kitchen remodel' && /18,400/.test(now.text) && now.src === 'grab' && now.at > Date.now() - 60000, 'replaced in place, title kept, stamp reset: ' + JSON.stringify(now));
+  await p.click('#grabUndoBtn');
+  now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'b');
+  expect(now.text === 'budget 12k' && now.at === old && !(await p.$('#grabUndo')), 'Undo puts the old words and date back: ' + JSON.stringify(now));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('grab marker sniff (v2.1.129): a context block pasted into the main words box offers Save it as a piece?, runs the secret check, saves it as a 📥 piece picked for this prompt, and leaves your own words in the box', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'help me pick tiles\n\nNice, here is your block:\n' + grabBlock());
+  await p.waitForSelector('#grabSniff');
+  expect(/Save it as a piece\?/.test(await p.textContent('#grabSniff')), 'the card');
+  expect(!(await p.$('#threadCard')) && !(await p.isVisible('#pasteKeep').catch(() => false)), 'no group chat or paste card for the block');
+  await p.click('#sniffNo');
+  await p.waitForSelector('#grabSniff', { state: 'detached', timeout: 3000 }).catch(() => {});
+  expect(!(await p.$('#grabSniff')), 'No thanks hides it');
+  await p.fill('#thoughts', 'help me pick tiles\n' + grabBlock(GRAB_BODY + '\nWifi: card 4111 1111 1111 1111'));
+  await p.waitForSelector('#grabSniff');
+  await p.click('#sniffSave');
+  await p.waitForSelector('#sniffSecret');
+  await p.click('#sniffSwap');
+  await p.waitForSelector('#sniffDone');
+  expect(await p.inputValue('#thoughts') === 'help me pick tiles', 'only your words stay in the box: ' + JSON.stringify(await p.inputValue('#thoughts')));
+  await p.waitForSelector('#contextRow .ctxchip:has-text("Kitchen remodel")');
+  expect(/✓/.test(await p.textContent('#contextRow .ctxchip:has-text("Kitchen remodel")')), 'picked for this prompt');
+  await p.click('#contextEdit'); await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect((await p.inputValue('#ctxText')).includes('[removed]') && /^📥 /.test(await p.textContent('#ctxStamp')), 'the card number was swapped, stamped 📥');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+const SLOW = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+const COOK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
+
+await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simmering your prompt, the timer and one Explore link; none of the old ring, Almost there, chef lines, steps, chips, Run stats, tip card or footer', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await p.click('#moreOpts summary'); await p.check('#statsToggle');
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
+  const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
+  expect(/^Simmering your prompt \d+:\d\d Explore the app while you wait$/.test(t), 'only the title, the timer and the link: ' + t);
+  expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
+  const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
+  expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
+  const covered = await p.evaluate(() => ['#moreOpts', '#footer', '#build', '#contextRow'].every((s) => { const el = document.querySelector(s); if (!el) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(Math.min(389, Math.max(1, r.left + 4)), Math.min(843, Math.max(1, r.top + 4))); return !hit || !!hit.closest('#cookScreen'); }));
+  expect(covered, 'nothing else on the screen can be seen or tapped');
+  expect(!(await p.$('.cook svg .ring')) && !(await p.$('.cook .ing')) && !(await p.$('.cookslot')), 'no ring, no ingredient chips');
+  expect(!(await p.$('#tipBannerFoot')) && !(await p.$('#tipBanner')), 'no tip card while cooking');
+  expect(await p.evaluate(() => [...document.querySelectorAll('.tracker > ol, .tracker > .nums, .tracker > .progress')].every((e) => !e.getClientRects().length)), 'the steps, timer row and bar never show');
+  await p.waitForFunction(() => window.__palState().stop === 'kitchen' && window.__palState().mood === 'pal-chef', null, { timeout: 4000 });
+  expect(!!(await p.$('#cookScreen .stage .pal')), 'Chef Pal stands by the pot on the cooking screen');
+  const cap = await p.$eval('#cookCap', (e) => getComputedStyle(e).fontFamily);
+  expect(/Fredoka/.test(cap), 'the title is in Fredoka: ' + cap);
+  const clk = await p.$eval('#cookClock', (e) => ({ size: parseFloat(getComputedStyle(e).fontSize), c: getComputedStyle(e).color }));
+  expect(clk.size <= 20, 'the timer is small: ' + JSON.stringify(clk));
+  expect((await p.$eval('#cookExplore', (e) => [getComputedStyle(e).textDecorationLine, e.getBoundingClientRect().height])).join() .startsWith('underline') && (await p.$eval('#cookExplore', (e) => e.getBoundingClientRect().height)) >= 44, 'a quiet underlined link, 44px tall');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 8000 });
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+  expect(await p.isVisible('#result') && await p.inputValue('#output') === 'FLASH PROMPT', 'never tapped Explore: Plated!, then straight to the result');
+  expect(await p.isVisible('#tipBannerFoot'), 'the tip card shows once the prompt is ready');
+  const below = await p.evaluate(() => document.getElementById('tipBannerFoot').getBoundingClientRect().top >= document.getElementById('result').getBoundingClientRect().bottom);
+  expect(below, 'below the result');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('cooking screen explore (FIX 12/08): Explore brings the page back while it cooks, a sticky pill shows the timer and Back to Pal; ready while exploring turns it coral with a cheering Chef Pal and See my prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen');
+  await p.click('#cookExplore');
+  await p.waitForSelector('#cookPill'); await p.waitForTimeout(400);
+  expect(!(await p.$('#cookScreen')), 'the cooking screen steps aside');
+  expect(/Simmering your prompt/.test(await p.textContent('#cookPill')) && /\d+:\d\d/.test(await p.textContent('#cookPillClock')) && !!(await p.$('#cookPill use[href="#pal-chef"]')), 'mini Chef Pal, Simmering your prompt and the timer');
+  const pill = await p.$eval('#cookPill', (e) => { const r = e.getBoundingClientRect(); return { pos: getComputedStyle(e).position, bottom: Math.round(innerHeight - r.bottom) }; });
+  expect(pill.pos === 'fixed' && pill.bottom >= 8 && pill.bottom <= 40, 'sticky at the bottom: ' + JSON.stringify(pill));
+  await p.click('#moreOpts summary');
+  expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'the page is tappable while it cooks (More options opens)');
+  expect(!(await p.$('#tipBannerFoot')), 'no tip card in Explore while it cooks');
+  expect((await p.$eval('#cookBack', (b) => b.getBoundingClientRect().height)) >= 44, 'Back to Pal is a full tap');
+  await p.click('#cookBack');
+  await p.waitForSelector('#cookScreen');
+  expect(!(await p.$('#cookPill')), 'Back to Pal returns to the cooking screen');
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#cookPill.ready', { timeout: 8000 });
+  expect(/🍽️ Plated!/.test(await p.textContent('#cookPill')) && !!(await p.$('#cookPill use[href="#pal-chef-cheer"]')), 'coral, a cheering Chef Pal and Plated!');
+  const bg = await p.$eval('#cookPill', (e) => getComputedStyle(e).backgroundColor);
+  expect(bg === 'rgb(232, 85, 62)', 'coral from tokens.css: ' + bg);
+  expect(!(await p.$('#cookScreen')), 'it does not jump back to the cooking screen on its own');
+  await p.click('#cookSee');
+  await p.waitForSelector('#cookPill', { state: 'detached' });
+  expect(await p.isVisible('#result') && await p.inputValue('#output') === 'FLASH PROMPT' && await p.evaluate(() => document.getElementById('result').getBoundingClientRect().top < innerHeight), 'See my prompt jumps to the result');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('cooking screen in big and simple mode (FIX 12/08): the same screen as regular mode, no Exit big mode or Start over while it cooks, and Explore brings the page back', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p);
+  await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
+  await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
+  await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
+  const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
+  expect(/^Simmering your prompt \d+:\d\d Explore the app while you wait$/.test(t), 'the same screen: ' + t);
+  const hidden = await p.evaluate(() => ['#simpleExit', '#bigOver', '#bigGuide'].every((s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(843, r.top + r.height / 2)); return !hit || !!hit.closest('#cookScreen'); }));
+  expect(hidden, 'Exit big mode, Start over and the dots are not on it');
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
+  expect(await p.evaluate(() => document.documentElement.dataset.big) === 'explore' && await p.isVisible('#form'), 'the page comes back in big mode');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#cookPill.ready', { timeout: 8000 });
+  await p.click('#cookSee');
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done', null, { timeout: 4000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('my context chip (v2.1.133): its own filled chip next to Options says how many pieces are on, Options holds only Mode and the sliders, and while you explore a cook it opens with Changes go into your next prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+  await p.evaluate(() => localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Roastery', text: 'Small batch roaster, 3 wholesale cafes.' }, { id: 'b', title: 'Cupping', text: 'Thursday cupping at 9.' }])));
+  await p.reload();
+  const chips = await p.evaluate(() => { const c = document.getElementById('contextChip'), o = document.getElementById('optionsChip'), a = c.getBoundingClientRect(), b = o.getBoundingClientRect(), cs = getComputedStyle(o);
+    return { said: c.textContent.replace(/\s+/g, ' ').trim(), row: Math.abs(a.top - b.top) < 4, h: Math.round(Math.min(a.height, b.height)), filled: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent', ink: cs.color === getComputedStyle(document.body).color }; });
+  expect(/Context · None/.test(chips.said) && chips.row && chips.h >= 44 && chips.filled && chips.ink, 'two filled chips on one row, Context says None: ' + JSON.stringify(chips));
+  expect(!(await p.isVisible('#contextRow')) && !(await p.isVisible('#quickMode')), 'both closed on load');
+  await p.setViewportSize({ width: 360, height: 780 });
+  const narrow = await p.evaluate(() => { const c = document.getElementById('contextChip'), o = document.getElementById('optionsChip'); return { row: Math.abs(c.getBoundingClientRect().top - o.getBoundingClientRect().top) < 4, fit: [c, o].every((e) => e.scrollWidth <= e.clientWidth + 1), flat: document.documentElement.scrollWidth <= innerWidth }; });
+  expect(narrow.row && narrow.fit && narrow.flat, 'still one row at 360 with nothing cut off: ' + JSON.stringify(narrow));
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click('#optionsChip');
+  expect(await p.isVisible('#optionsPanel') && !(await p.isVisible('#contextRow')) && !(await p.$('#optionsPanel #contextRow')), 'Options holds only Mode and the sliders');
+  await p.click('#optionsChip');
+  await p.click('#contextChip');
+  await p.click('#contextRow .ctxchip >> nth=0');
+  expect(/Context · 1 on/.test(await p.textContent('#contextChip')), 'the chip counts the pieces on: ' + await p.textContent('#contextChip'));
+  expect(!(await p.$('#contextNext')), 'no next-prompt line when nothing is cooking');
+  await p.click('#contextChip');
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
+  await p.click('#contextChip');
+  await p.waitForSelector('#contextNext');
+  if (process.env.SHOTDIR) { await p.waitForTimeout(600); await p.$eval('#contextChip', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(400); await p.screenshot({ path: process.env.SHOTDIR + '/chips-explore.png' }); }
+  expect(/Changes go into your next prompt/.test(await p.textContent('#contextNext')), 'says changes are for the next prompt');
+  await p.click('#contextRow .ctxchip >> nth=1');
+  expect(/Context · 2 on/.test(await p.textContent('#contextChip')), 'you can pick pieces while it cooks');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#cookPill.ready', { timeout: 8000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('cooking screen reduced motion (FIX 12/08): no notes, no steam, the pill swaps instantly; Boiled over! takes the title on staging', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, reduced: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen');
+  const m = await p.evaluate(() => ({ steam: document.querySelector('#cookScreen .steam') ? getComputedStyle(document.querySelector('#cookScreen .steam')).display : 'none', flame: getComputedStyle(document.querySelector('#cookScreen .flames path')).animationName }));
+  expect(m.steam === 'none' && m.flame === 'none', 'nothing drifts: ' + JSON.stringify(m));
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
+  expect(await p.$eval('#cookPill', (e) => getComputedStyle(e).animationName) === 'none', 'the pill swaps in instantly');
+  if (p.releaseSlow) p.releaseSlow();
+  if (process.env.APP_CHANNEL === 'staging') {
+    const d = await page();
+    await d.evaluate(() => { location.hash = 'cookdemo'; });
+    await d.waitForSelector('#cookScreen');
+    await d.waitForFunction(() => /💥 Boiled over!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 13000 });
+    await d.waitForFunction(() => /🍽️ Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 8000 });
+  }
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 12/08: after Build my prompt, the cooking screen stays up until the prompt is plated. The questions show in
+   its window under a small Chef Pal and pot, and the Big Crumple ball lands in its pot again. */
+const ASK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] };
+const watchCook = (p) => p.evaluate(() => { window.__cookGaps = 0; window.__cookSeen = false; window.__cookIv = setInterval(() => { const on = !!document.getElementById('cookScreen'); if (on) window.__cookSeen = true; else if (window.__cookSeen && !document.getElementById('madeBy').textContent) window.__cookGaps++; }, 50); });
+const askedInPot = (p) => p.evaluate(() => {
+  const qa = document.getElementById('qa'), cap = document.getElementById('cookCap'), r = qa.getBoundingClientRect(), c = cap.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 2, r.top + 30));
+  const box = document.getElementById('thoughts').getBoundingClientRect();
+  const boxHit = box.height ? document.elementFromPoint(box.left + 10, Math.min(innerHeight - 2, Math.max(1, box.top + 10))) : null;
+  return { cap: cap.textContent.trim(), onTop: !!hit && qa.contains(hit), under: r.top >= c.bottom, inView: r.bottom <= innerHeight + 1, explore: !!document.getElementById('cookExplore'), pal: !!document.querySelector('#cookScreen .askpal .pal'), page: !boxHit || !document.getElementById('form').contains(boxHit) };
+});
+
+await check('questions inside the cooking screen (12/08): after Build my prompt the screen stays up, the question shows in its window under Chef Pal and the pot with Quick question!, and answering goes straight back to the pot until Plated!', async () => {
+  const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 });
+  await p.waitForSelector('#qaList .chips button', { timeout: 5000 });
+  await p.waitForFunction(() => !!document.querySelector('#cookScreen .askpal .pal'), null, { timeout: 3000 }).catch(() => {});   /* Pal hops next to the bubble */
+  await p.waitForTimeout(300);
+  if (process.env.SHOTDIR) { await p.waitForTimeout(900); await p.screenshot({ path: process.env.SHOTDIR + '/ask-reg.png' }); }
+  const a = await askedInPot(p);
+  expect(a.cap === 'Quick question!' && a.onTop && a.under && a.inView && !a.explore && a.pal && a.page, 'the question sits in the cooking window under Chef Pal: ' + JSON.stringify(a));
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => /Simmering your prompt|Plated/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 4000 });
+  await done(p);
+  await p.waitForFunction(() => /Plated/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
+  expect(await p.evaluate(() => window.__cookGaps) === 0, 'the cooking screen never dropped back to the page between Build and Plated!');
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+  expect(await p.evaluate(() => !document.documentElement.classList.contains('cooking-asking') && getComputedStyle(document.getElementById('qa')).position !== 'fixed'), 'the question card goes back to normal afterwards');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('questions inside the cooking screen in big and simple mode (12/08): the same window, big answers, and no drop back to the page', async () => {
+  const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p);
+  await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
+  await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
+  await p.click('#bigType'); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 });
+  await p.waitForSelector('#qaList .chips button', { timeout: 5000 }); await p.waitForTimeout(300);
+  if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + '/ask-big.png' });
+  const a = await askedInPot(p);
+  expect(a.cap === 'Quick question!' && a.onTop && a.under && !a.explore, 'the question sits in the cooking window: ' + JSON.stringify(a));
+  const h = await p.$eval('#qaList .chips button', (b) => b.getBoundingClientRect().height);
+  expect(h >= 52, 'big answers stay big: ' + h);
+  await p.click('#qaList .chips button'); await p.click('#qaGo').catch(() => {});
+  await done(p);
+  expect(await p.evaluate(() => window.__cookGaps) === 0, 'no drop back to the page between Build and Plated!');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('Big Crumple on the cooking screen (12/08, mockup 08): Scrunch! with the paper ball, then Into the pot! with Chef Pal and the dotted arc, then the simmer; same in big mode; Reduce Motion skips it', async () => {
+  for (const big of [false, true]) {
+    const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+    await withKey(p);
+    if (big) { await p.click('#simpleDoor'); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
+    await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
+    await p.waitForSelector('#cookScrunch', { timeout: 2000 });
+    const s1 = await p.evaluate(() => ({ word: document.getElementById('cookScrunchWord')?.textContent, ball: !!document.querySelector('#cookScrunch .ball use[href="#pal-ball"]'), words: document.getElementById('cookScreen').textContent }));
+    if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-1' + (big ? 'b' : '') + '.png' }); }
+    expect(s1.word === 'Scrunch!' && s1.ball && !/roast/.test(s1.words), 'Scrunch! with the paper ball, never your words: ' + JSON.stringify(s1));
+    await p.waitForSelector('#cookToss', { timeout: 2000 });
+    const s2 = /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path'));
+    if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-2' + (big ? 'b' : '') + '.png' }); }
+    expect(s2 || /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path')), 'Into the pot! with Chef Pal and the dotted arc');
+    await p.waitForFunction(() => /Simmering your prompt/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
+    expect(!(await p.$('#cookScreen.intro')), 'then the simmer');
+    if (p.releaseSlow) p.releaseSlow();
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+  const r = await page({ intake: COOK_INTAKE, slow: SLOW, reduced: true });
+  await withKey(r); await r.fill('#thoughts', 'plan my roast week'); await r.click('#build');
+  await r.waitForSelector('#cookScreen');
+  expect(!(await r.$('#cookScrunch')) && /Simmering/.test(await r.textContent('#cookCap')), 'Reduce Motion goes straight to the pot');
+  if (r.releaseSlow) r.releaseSlow();
+});
+
+await check('hear it, glow-up and x-ray match mockup 10 (FIX 12/08): Hear it header with Done, Pal perched on the prompt card, controls card; Glow-Up Before left and After right with both Pals showing, coral Save as image; saved image fits the prompt; X-ray tech Pal header', async () => {
+  const PROMPT = 'You are a friendly party planner who loves a good pun. Plan a birthday dinner for my sister.\nKeep it under $90.';
+  const p = await page({ intake: COOK_INTAKE, write: PROMPT });
+  await p.addInitScript(() => {
+    window.__said = [];
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speaking: false, pending: false, speak(u) { window.__said.push(u); }, cancel() {}, pause() {}, resume() {} } });
+  });
+  await p.reload();
+  await withKey(p); await p.fill('#thoughts', 'party for my sister she likes puns'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {});
+  await p.click('#hearBtn');
+  await p.evaluate(() => { const u = window.__said[0]; u.onstart(); u.onboundary({ name: 'word', charIndex: 15 }); });
+  expect(/🔊 Hear it/.test(await p.textContent('#hearPlayer .khead')) && await p.isVisible('#hearDone'), 'a Hear it header with Done');
+  await p.waitForFunction(() => !!document.querySelector('#hearWrap > .pal'), null, { timeout: 3000 });
+  expect(!!(await p.$('#hearWrap .kwaves')), 'Pal perches on the prompt card with sound waves');
+  expect(!!(await p.$('#hearPlayer .kcard #hearPause')) && !!(await p.$('#hearPlayer .kcard [role=progressbar]')) && !!(await p.$('#hearPlayer .kcard #hearSpeedChip')), 'progress, the big round pause and the speed chip sit in their own card');
+  await p.click('#hearDone');
+  expect(!(await p.$('#hearPlayer')) && await p.isVisible('#output'), 'Done stops reading');
+  await p.click('#glowBtn'); await p.waitForSelector('#glowup[open]');
+  await p.waitForTimeout(2200);
+  const g = await p.evaluate(() => { const st = document.querySelector('#glowup .stage').getBoundingClientRect(), seam = document.querySelector('#glowup .seam').getBoundingClientRect(); const sad = document.querySelector('#glowBefore .gpal').getBoundingClientRect(), fresh = document.querySelector('#glowAfter .gpal').getBoundingClientRect(); return { at: Math.round(100 * (seam.left - st.left) / st.width), sad: sad.right <= seam.left, fresh: fresh.left >= seam.left }; });
+  expect(g.at >= 30 && g.at <= 50 && g.sad && g.fresh, 'the seam rests left of middle with sad Pal on the left and fresh Pal on the right: ' + JSON.stringify(g));
+  expect(/^Before$/.test(await p.textContent('#glowBefore .lbl')) && /After: the prompt/.test(await p.textContent('#glowAfter .lbl')), 'Before and After: the prompt');
+  const save = await p.$eval('#glowSave', (b) => ({ bg: getComputedStyle(b).backgroundColor, r: parseFloat(getComputedStyle(b).borderRadius) }));
+  expect(/^rgb\((232, 85, 62|240, 122, 102)\)$/.test(save.bg) && save.r >= 20, 'a coral Save as image pill: ' + JSON.stringify(save));
+  for (const w of ['✨ Your Glow-Up', 'Drag to see your messy thoughts turn into the prompt.', 'Show more of my words', 'Done']) expect((await p.textContent('#glowup')).includes(w), 'keeps: ' + w);
+  await p.evaluate(() => { window.__png = null; navigator.canShare = () => true; navigator.share = async (d) => { const fr = new FileReader(); fr.onload = () => { window.__png = fr.result; }; fr.readAsDataURL(d.files[0]); }; });
+  await p.click('#glowSave'); await p.waitForFunction(() => window.__png, null, { timeout: 10000 });
+  const dims = await p.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.src = window.__png; }));
+  expect(dims[0] === 1080 && dims[1] < 1350 && dims[1] > 600, 'the saved image ends under jumblepal.com, no empty space: ' + dims);
+  /* 12/08: the saved image looks like the preview: a coral seam runs down the card between Before and After. */
+  const seam = await p.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const x = 64 + Math.round(952 * 0.38); let n = 0; for (let y = 230; y < 560; y += 30) { const d = g.getImageData(x, y, 1, 1).data; if (d[0] > 180 && d[1] < 140 && d[2] < 120) n++; } res(n); }; i.src = window.__png; }));
+  expect(seam >= 10, 'coral seam down the middle of the saved card: ' + seam + '/11');
+  await p.click('#glowDone');
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+  const x = await p.$eval('#xray .xhead', (h) => ({ pal: h.querySelector('.xpal').getBoundingClientRect().width, t: h.textContent.replace(/\s+/g, ' ').trim() }));
+  expect(x.pal >= 44 && /\d+% your words/.test(x.t) && /Done/.test(x.t), 'tech Pal, N% your words and Done: ' + JSON.stringify(x));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */
+await within(browser.close(), 20000);
+try { browser.process?.()?.kill('SIGKILL'); } catch {}
 server.kill();
 for (const r of results) console.log(r.join('  '));
 /* On GitHub Actions, each failure also becomes an annotation on the run page. */

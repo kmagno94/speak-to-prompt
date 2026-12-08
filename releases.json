@@ -2,6 +2,432 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.135",
+      "date": "2026-12-08",
+      "title": "The Promote check runs in 3 parallel shards, so the full suite fits its time limit again",
+      "items": [
+        "Behind the scenes only, nothing changes in the app. The full suite had grown to about 38 minutes, past the Promote check's 30-minute limit, so the v2.1.134 promote timed out with every check still passing. The Promote check now splits the suite in 3, like the staging background tests, and passes only when all 3 parts pass.",
+        "The tests can no longer hang silently. On the first sharded try, part 3 finished all 111 checks with none failing but never exited, so the runner cancelled it at 30 minutes. Now a check that runs past 5 minutes fails by name, closing pages and Chrome each get a short time limit, and CI prints each result as it lands, so a stall shows exactly where it is."
+      ],
+      "checks": [
+        {
+          "say": "After the promote merges, open the live site and check the version pill",
+          "see": "It shows v2.1.135"
+        }
+      ]
+    },
+    {
+      "version": "2.1.134",
+      "date": "2026-12-08",
+      "title": "Find food: type what you're craving in a reply bar, like answering a text",
+      "items": [
+        "In 🍜 Find food, Guide me, What are you craving? now has a reply bar under the choices. Type anything (pho, tacos al pastor, something spicy) and tap Send or press Enter: it counts as your answer, fills the box, and goes into the Maps search. No need to edit the box by hand."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🍜 Find food, Guide me, Takeout, then type spicy pho in the bar under the choices and tap Send",
+          "see": "spicy pho shows as your reply, the box says Craving: spicy pho., and the budget question comes next"
+        },
+        {
+          "say": "Tap $, Skip, and 📍 Near me",
+          "see": "Find it on the map searching for cheap spicy pho takeout near me"
+        }
+      ]
+    },
+    {
+      "version": "2.1.133",
+      "date": "2026-12-08",
+      "title": "My context gets its own chip next to Options, both chips are easier to spot, and you can change your context while you explore during a cook",
+      "items": [
+        "Under the box, 📎 Context and ⚙️ Options now sit side by side as two filled chips. Context says how many pieces are on (None, 1 on, 2 on), so you can see what goes into your prompt without opening it.",
+        "Tap Context to pick pieces, add a new one or grab one from a chat. Options now holds only the mode and the sliders.",
+        "Tap Explore the app while you wait and Context is right there to change. A small line says the changes go into your next prompt, since the one cooking already has its context.",
+        "Each chip turns coral while it is open."
+      ],
+      "checks": [
+        {
+          "say": "Look under the words box",
+          "see": "Two filled chips on one row: 📎 Context · None and ⚙️ Options · Auto"
+        },
+        {
+          "say": "Tap Context and pick a piece",
+          "see": "Your context chips open under it, and the chip says Context · 1 on"
+        },
+        {
+          "say": "Tap Options",
+          "see": "Only the mode and Fine-tune it, no context"
+        },
+        {
+          "say": "Build, tap Explore the app while you wait, then tap Context",
+          "see": "Changes go into your next prompt, and you can pick or edit pieces while it cooks"
+        }
+      ]
+    },
+    {
+      "version": "2.1.132",
+      "date": "2026-12-08",
+      "title": "The cooking screen follows the Big Crumple and big mode mockups: Scrunch!, Into the pot!, one question at a time with Quick question!, and Plated! on top",
+      "items": [
+        "Tap Build my prompt and the cooking screen opens on the Big Crumple: your words scrunch into a paper ball with Scrunch!, then Chef Pal tosses it along a dotted arc with Into the pot!, then it simmers.",
+        "When Pal has a question, the cooking screen shows Pal with a Quick question! bubble, the question in big letters, and big full-width answers, one question at a time, in both modes. Regular mode keeps the answer box, Skip all questions and your goal under the answers.",
+        "Plated! sits on top in coral, over the plate and Pal, before your prompt unfolds. Big and simple mode shows the three step dots on the cooking screen too.",
+        "Reduce Motion skips the scrunch and toss and goes straight to the pot."
+      ],
+      "checks": [
+        {
+          "say": "Type a thought and tap Build my prompt",
+          "see": "Scrunch! with your paper ball, then Into the pot! with Chef Pal tossing it along a dotted arc, then Simmering your prompt"
+        },
+        {
+          "say": "Build something that gets a question",
+          "see": "Pal with Quick question!, the question in big letters, big answer buttons, then the answer box, Skip all questions and your goal under them"
+        },
+        {
+          "say": "Answer and tap Write my prompt",
+          "see": "Back to the pot, then Plated! in coral on top and your prompt unfolding"
+        },
+        {
+          "say": "Do the same in Big and simple mode",
+          "see": "The same screens with the three step dots on top, and only the big answers and Skip on the question screen"
+        }
+      ]
+    },
+    {
+      "version": "2.1.131",
+      "date": "2026-12-08",
+      "title": "The cooking stays on one screen: your words scrunch into the pot again, and the questions show inside the cooking window",
+      "items": [
+        "Tap Build my prompt and your words scrunch into a paper ball that lands in the pot on the cooking screen again (it was hiding behind the new screen).",
+        "Once you tap Build my prompt, the cooking screen stays up until your prompt is plated. When Pal has questions, Chef Pal and the pot move up top with Quick question!, and the questions show right under them in the same window, in both modes.",
+        "Write my prompt stays at the bottom while you answer, and answering goes straight back to the pot. If you were exploring the app, the questions bring you back to the cooking screen."
+      ],
+      "checks": [
+        {
+          "say": "Type a thought and tap Build my prompt with your key",
+          "see": "Your words scrunch into a paper ball that arcs into the pot on the cooking screen"
+        },
+        {
+          "say": "Build something that gets a question",
+          "see": "The cooking screen stays up: Chef Pal next to a smaller pot, Quick question!, and the question card right under it, with Write my prompt at the bottom. The page behind never shows"
+        },
+        {
+          "say": "Answer it and tap Write my prompt",
+          "see": "Straight back to the big pot and Simmering your prompt, then 🍽️ Plated! and your prompt"
+        },
+        {
+          "say": "Do the same in Big and simple mode",
+          "see": "The same cooking window with Quick question! and the big answer buttons under it"
+        }
+      ]
+    },
+    {
+      "version": "2.1.130",
+      "date": "2026-12-08",
+      "title": "The streamlined cooking screen from the locked mockups, Explore the app while you wait, the tip card only after a prompt, and Hear it, Glow-Up and X-ray matched to the mockups",
+      "items": [
+        "While a prompt cooks, the screen shows only Chef Pal by the pot with his notes floating up, Simmering your prompt, a small timer, and one quiet link: Explore the app while you wait. Same screen in Big and simple mode. The old ring, Almost there, the rotating chef lines, the steps, the chips, Run stats, the tip card and the footer are gone from it.",
+        "💥 Boiled over! and 🍽️ Plated! still show on the cooking screen at those moments, then it goes straight to your prompt.",
+        "Explore the app while you wait brings the page back while it keeps cooking, with a small pill at the bottom: mini Chef Pal, Simmering your prompt, the timer and Back to Pal. When it's ready the pill turns coral with a cheering Chef Pal, 🍽️ Plated! and See my prompt.",
+        "The tip card only shows after a prompt is ready, below it. Never on the starting screen or while it cooks, in both modes.",
+        "Hear it has a 🔊 Hear it header with Done, Pal perched on the prompt card talking with little sound waves, and the progress bar, big pause button and speed chip in their own card.",
+        "Glow-Up shows Before on the left with sad Pal and After: the prompt on the right with fresh Pal, the coral handle resting a little left of middle, and a coral Save as image pill. The saved image now looks like the preview: Before with sad Pal on the left, the coral seam and handle, After with fresh Pal on the right, word counts and your-words %, ending right under jumblepal.com.",
+        "X-ray has a bigger tech Pal header, and in the dark themes each sentence's color is deepened so the words stay readable."
+      ],
+      "checks": [
+        {
+          "say": "Type a thought and tap Build my prompt with your key",
+          "see": "A clean cooking screen: Chef Pal by the pot, Simmering your prompt, a small timer, and Explore the app while you wait at the bottom. Nothing else"
+        },
+        {
+          "say": "Wait for it to finish without tapping anything",
+          "see": "🍽️ Plated! for a beat, then your prompt, with the tip card below it"
+        },
+        {
+          "say": "Build again and tap Explore the app while you wait",
+          "see": "The normal page comes back, and a dark pill at the bottom with mini Chef Pal, the timer and Back to Pal"
+        },
+        {
+          "say": "Open More options while it cooks, then tap Back to Pal",
+          "see": "More options opens; Back to Pal returns to the cooking screen"
+        },
+        {
+          "say": "Explore again and wait for it to finish",
+          "see": "The pill turns coral: cheering Chef Pal, 🍽️ Plated! and See my prompt, which jumps to your prompt"
+        },
+        {
+          "say": "Turn on Big and simple mode and build",
+          "see": "The same cooking screen, no Exit big mode or Start over on it"
+        },
+        {
+          "say": "Tap Hear it on a finished prompt",
+          "see": "🔊 Hear it with Done, Pal on the prompt card talking with sound waves, and the controls in their own card"
+        },
+        {
+          "say": "Tap Glow-Up, then Save as image",
+          "see": "Sad Pal and Before on the left, fresh Pal and After on the right, a coral Save as image; the saved image has the same split card with the coral seam and ends right under jumblepal.com"
+        },
+        {
+          "say": "Tap X-ray in Night desk",
+          "see": "Tech Pal in the header, a scan line once, readable darker colors, and a play button on every part"
+        }
+      ]
+    },
+    {
+      "version": "2.1.129",
+      "date": "2026-12-08",
+      "title": "Grab context from a chat: copy a prompt into your AI chat, paste its block back into My context, with stamps, a length check and a secret check",
+      "items": [
+        "📥 Grab from a chat in My context: add what it's for (optional), tap 📋 Copy prompt to extract, paste it into the AI chat you've been using, then copy the block it writes back. No AI calls from JumblePal, so it works the same with or without a key.",
+        "📥 Paste context reads the clipboard, drops code fences and any chatter around the block, and fills the title from its first line.",
+        "A counter shows N / 3,800. Past that, a card says A bit long ✂️ Ask your AI to trim it, with a one-tap copy of the trim prompt.",
+        "Save it to My context, or 🔄 Copy as hand-off to start a brand new chat right where the old one left off.",
+        "Every piece now shows 📥 (grabbed) or ✏️ (typed) and updated MM/DD. Any save resets the date, older pieces get stamped the first time you open the app, and 📲 Move brings the stamps along.",
+        "After 30 days a piece shows 🕰️ with Grab a fresh one or Give it a refresh. A fresh grab replaces the words in place, keeps the title, and shows Replaced · Undo.",
+        "Before a save or copy, keys, long random tokens and card numbers are flagged, with a one-tap swap to [removed]. A context block pasted into the main box gets a Save it as a piece? card."
+      ],
+      "checks": [
+        {
+          "say": "Open My context and tap 📥 Grab from a chat, type what it's for, then tap 📋 Copy prompt to extract",
+          "see": "Copied! and a prompt on your clipboard with your goal in it and the === JUMBLEPAL CONTEXT === markers"
+        },
+        {
+          "say": "Paste that into a long ChatGPT, Claude or Gemini chat, copy the block it writes, come back and tap 📥 Paste context",
+          "see": "Just the block's text, the title filled from its first line, and a counter like 1,240 / 3,800"
+        },
+        {
+          "say": "Type past 3,800 characters in the box",
+          "see": "A bit long ✂️ Ask your AI to trim it, and a button that copies the trim prompt"
+        },
+        {
+          "say": "Tap 🔄 Copy as hand-off for a fresh chat",
+          "see": "Copied, and the clipboard starts with Here's where we left off. Pick up from here."
+        },
+        {
+          "say": "Tap Save to My context, then Edit and open the new piece",
+          "see": "A picked chip with the title, and 📥 updated with today's date"
+        },
+        {
+          "say": "Put a fake key like AIza followed by letters in the box and tap Save",
+          "see": "A card naming an API key (never the key itself) with Swap to [removed] and Keep as is"
+        },
+        {
+          "say": "Paste a whole JUMBLEPAL CONTEXT block into the main words box",
+          "see": "Save it as a piece? card; Save takes the block out of the box and adds it as a picked piece",
+          "paste": "help me plan the tile shopping trip\n\n=== JUMBLEPAL CONTEXT ===\nTitle: Kitchen remodel\nGoal: finish the kitchen by March\nDecided: keep the oak cabinets (solid wood, saves $3k)\nFacts to keep (exact): budget $18,400, contractor Dario Pell\nStill open: tile color\n=== END ==="
+        }
+      ]
+    },
+    {
+      "version": "2.1.128",
+      "date": "2026-12-08",
+      "title": "Find food, Maps first: the box fills as you tap, one request writes the best Maps search, and Go deeper with AI is optional",
+      "items": [
+        "Guide me fills the words box above as you tap, so you can see your answers and type into it anytime. Once you change the box yourself, your edits stay and new taps add a line at the end.",
+        "The last tap ends on a finish card: Searches for: with the search, a big 🗺️ Open in Maps button (Google Maps), and under it an optional ✨ Go deeper with AI that builds the normal prompt with 3 picks and why, without asking again what the taps covered.",
+        "With a key, one quick request writes the best Google Maps search from your taps and words. Without a key, the phone builds the search from food and place words, falling back to restaurants near me. If the request fails, the phone search stays.",
+        "Talk it out ends the same way once you stop talking: the search, Open in Maps, and Go deeper with AI.",
+        "A food you rule out (not sushi, no pizza) is never searched for."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🍜 Find food, then Guide me, and tap Takeout",
+          "see": "The words box above fills in with your answer right away"
+        },
+        {
+          "say": "Type something into the box, then tap the next answer",
+          "see": "Your typing stays and the new answer is added as a line at the end"
+        },
+        {
+          "say": "Finish the taps with no key, after saying ramen in the box",
+          "see": "Searches for: ramen takeout near me, with a big 🗺️ Open in Maps button"
+        },
+        {
+          "say": "Tap 🗺️ Open in Maps",
+          "see": "Google Maps opens in a new tab searching that same text"
+        },
+        {
+          "say": "Go back and tap ✨ Go deeper with AI",
+          "see": "The normal build runs without asking again what you tapped, and the result keeps the same Maps search"
+        },
+        {
+          "say": "With a key, talk it out about late night pho and stop",
+          "see": "Writing the best search… then a short Maps search, Open in Maps, and Go deeper with AI"
+        }
+      ]
+    },
+    {
+      "version": "2.1.127",
+      "date": "2026-12-08",
+      "title": "Crumple Pal round 2: the Big Crumple with Chef Pal, big mode one step per screen, Hear it karaoke, Glow-Up and X-ray with Pal, and themes",
+      "items": [
+        "The Big Crumple: tap Build my prompt and your words scrunch into a paper ball that lands in the pot. Chef Pal stands by the pot humming (his notes float up one at a time), cheers at 🍽️ Plated! while the cloche lifts, then hops onto your prompt as it unfolds.",
+        "Big and simple mode is one step per screen: three dots up top and Pal's bubble say what to do. What's on your mind? with Talk it out and Type it, I'm listening… with the box, Quick question! with one question and big answers, then just Chef Pal and the pot, then Ta-da! Copy it. Start over is always one tap away. The Saved note is now a small toast that fades.",
+        "Hear it reads in karaoke mode: the sentence being read is tinted, the word is bold and underlined, with a progress bar, a big pause button and a speed chip. Pal talks along on the prompt.",
+        "Glow-Up: sad, crumpled Pal on Before and fresh, flat Pal on After. The saved image puts your prompt front and center with ✨ My Glow-Up, word counts and jumblepal.com.",
+        "X-ray: Pal the X-ray tech heads it, a scan line sweeps the prompt once, and every part has a small play button to hear just that part.",
+        "Themes in More options: Paper, Night desk and Classic. Classic brings back the original navy look and waveform logo, and Pal only makes a cameo (he surfs the waveform, then peeks over the card). No pick follows the phone's light or dark."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy thought and tap Build my prompt",
+          "see": "Your words scrunch into a paper ball that flies into the pot"
+        },
+        {
+          "say": "Watch the pot while it cooks",
+          "see": "Chef Pal stands by the pot with little music notes, then cheers at 🍽️ Plated! and hops onto the prompt"
+        },
+        {
+          "say": "Tap 🔊 Hear it",
+          "see": "The prompt reads along: tinted sentence, bold underlined word, pause button and speed chip, and Pal's mouth moves"
+        },
+        {
+          "say": "Tap 🩻 X-ray, then a part's play button",
+          "see": "Pal in goggles at the top, a scan line sweeps once, and just that part is read"
+        },
+        {
+          "say": "More options, Theme, tap Classic",
+          "see": "The navy look and waveform come back, and a tiny Pal surfs it then peeks over the card"
+        },
+        {
+          "say": "Open the big mode link (staging link plus #simple)",
+          "see": "What's on your mind? with Pal, Talk it out and Type it, three dots on top"
+        }
+      ]
+    },
+    {
+      "version": "2.1.126",
+      "date": "2026-12-08",
+      "title": "Crumple Pal touch-ups: a deeper coral step tab, and a longer thank-you before Ko-fi opens",
+      "items": [
+        "The step you're on (Speak, Answer, Copy) is filled with the deeper coral, so its white words, even the small line, are easy to read in light and dark.",
+        "Buy me a coffee: Pal cheers with Thank you! ☕ You keep JumblePal free. for about 2.5 seconds while a thin bar fills under the button, then Ko-fi opens in a new tab. If the phone's browser blocks that late tab, the button glows and the next tap opens Ko-fi right away."
+      ],
+      "checks": [
+        {
+          "say": "Look at the Speak, Answer, Copy tabs",
+          "see": "1 Speak is deep coral with white words"
+        },
+        {
+          "say": "Scroll to the bottom and tap ☕ Buy me a coffee",
+          "see": "Pal cheers, Thank you! ☕ You keep JumblePal free. shows and a thin bar fills, then Ko-fi opens in a new tab after about 2.5 seconds"
+        },
+        {
+          "say": "Come back to the tab",
+          "see": "The box asks Did you leave a tip?"
+        }
+      ]
+    },
+    {
+      "version": "2.1.125",
+      "date": "2026-12-08",
+      "title": "Crumple Pal, Build 1: Pal hops along with you, a paper home screen, and Pal's coffee break",
+      "items": [
+        "Crumple Pal replaces the waveform next to the JumblePal title. He hops to the step you're on and perches on that card's top corner: Hey there by the title, Listening on the words box, Unjumbling on the questions and while the prompt is written, All smoothed out on your prompt, Uh oh on any error. His seat by the title stays saved, so the title never moves.",
+        "The Snap: once per visit the title letters spring into JumblePal (Pal in coral), then Pal pops out as a crumpled ball into his seat. Reduce Motion: no Snap, and Pal fades between stops instead of hopping.",
+        "New look from one set of theme colors (Paper in light, Night desk in dark) and self-hosted Fredoka and Nunito fonts, so the page no longer calls Google Fonts. New tab and home screen icons from Pal.",
+        "Home: the Speak, Answer, Copy steps are tilted paper tabs with the current one in coral. One big Talk it out, with Paste and File voice note as smaller chips under it.",
+        "The ideas are Pal's crumpled notes: cream paper with a Pal's pick sticker, the emoji big on the left. Swiping crumples the note away and the next one unfolds. Try this one flattens it into the box and Pal hops down to listen. When a new note unfolds, Pal peeks at it with a little emoji bubble.",
+        "Bottom: Unlock smarter prompts, More options and Run stats are paper cards with a round chevron, and Run stats shows the counts on a quieter second line. The tip box has Pal sipping coffee; Buy me a coffee makes him raise his cup for about a second, then opens Ko-fi in a new tab. Your privacy and Share JumblePal are pill chips. Build my prompt is a bold coral bar."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in a new tab",
+          "see": "The JumblePal letters snap into place with Pal in coral, then Pal pops into his seat next to the title. Reload: no Snap this visit."
+        },
+        {
+          "say": "Type one letter in the box",
+          "see": "Pal hops from the title down to the box's top right corner, wide eyed. The title doesn't move."
+        },
+        {
+          "say": "Build a prompt",
+          "see": "Pal hops to the questions card (thinking), then onto Your prompt, flat and happy"
+        },
+        {
+          "say": "Watch the ideas in an empty box for a few seconds",
+          "see": "Cream notes with Pal's pick; each new note unfolds in and Pal peeks at it with that note's emoji in a bubble"
+        },
+        {
+          "say": "Tap Try this one",
+          "see": "The note flattens into the box and Pal hops down to the box"
+        },
+        {
+          "say": "Scroll to the bottom and tap ☕ Buy me a coffee",
+          "see": "Pal raises his cup with a heart for about a second, then Ko-fi opens in a new tab"
+        },
+        {
+          "say": "Turn on dark mode on the phone",
+          "see": "Night desk: dark blue page, cream notes and tip box, coral Pal in the title"
+        }
+      ]
+    },
+    {
+      "version": "2.1.124",
+      "date": "2026-12-07",
+      "title": "My context: Move to another device replaces Notes sync, and titles fill from your first line",
+      "items": [
+        "The On all your devices card is gone from the My context editor (Copy for Notes, Bring in, Share another way, and the share sheet error).",
+        "In its place, one quiet row: 📲 Move to another device, Bring your pieces to your phone, iPad or computer with a quick scan. It opens the same Move sheet as the link under the box.",
+        "Your pieces go along even if Save in this browser is off, and arrive in the app's own shape. Never your Gemini key or the run log pass.",
+        "Paste into a piece's text box while the title is empty and the title fills from the first line, cleaned of #, **, Title:, quotes and a trailing colon, and cut with … past about 60 characters. The line stays in the text, a typed title is never touched, and From your first line shows until you edit it."
+      ],
+      "checks": [
+        {
+          "say": "Open Options, then My context, then + Add context you can reuse",
+          "see": "No On all your devices card. Under Save in this browser: 📲 Move to another device, with Bring your pieces to your phone, iPad or computer with a quick scan."
+        },
+        {
+          "say": "Tap 📲 Move to another device",
+          "see": "The same Move sheet as 📲 Move to another device under the box"
+        },
+        {
+          "say": "Copy a few lines that start with ## My title:, then paste them into an empty piece's text box",
+          "see": "The title fills with My title, the ## line is still in the text, and From your first line shows under the title"
+        },
+        {
+          "say": "Type one letter in the title",
+          "see": "The hint goes away and your letter stays"
+        },
+        {
+          "say": "On a piece you already titled, paste more text",
+          "see": "The title doesn't change"
+        }
+      ]
+    },
+    {
+      "version": "2.1.123",
+      "date": "2026-12-07",
+      "title": "🍜 Find food: a Quick go chip with Talk it out or Guide me, and Open in Maps",
+      "items": [
+        "A slim Quick go row right under the words box holds one chip, 🍜 Find food. Its card opens with two equal buttons: 🎤 Talk it out and 👆 Guide me.",
+        "Guide me asks a few taps: Dine in, Takeout or Delivery, what you're craving (Pizza, Asian, Mexican, Burgers, Healthy, 🤷 Surprise me), the budget ($, $$, $$$), an optional vibe, and Where (📍 Near me, or Somewhere else with a town box). The last tap puts the answers in the box and builds the normal way, and with a key the questions step is told what the taps already covered so it doesn't ask again.",
+        "Talk it out turns on food mode and the mic, so you say it your way and tap Build my prompt.",
+        "A prompt built in food mode shows 🗺️ Open in Maps under it: a Google Maps search from your taps (like cheap mexican takeout near me). With a key and Talk it out, the same Read call writes the search; with no key the phone spots food and place words, or uses restaurants near me.",
+        "JumblePal never asks for your location: Near me goes into the search and Google works out where you are. No extra AI call, nothing saved. New prompt, or ✕ on the Food mode pill, ends food mode. #start=eat opens the card."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com and look right under the words box",
+          "see": "A Quick go row with one 🍜 Find food chip"
+        },
+        {
+          "say": "Tap 🍜 Find food",
+          "see": "A Find food card with two equal buttons side by side: 🎤 Talk it out and 👆 Guide me"
+        },
+        {
+          "say": "Tap Guide me, then Takeout, Mexican, $, Skip, and 📍 Near me",
+          "see": "The card closes, the box fills with your picks, and it builds right away. Under the prompt: 🗺️ Find it on the map, searching for cheap mexican takeout near me"
+        },
+        {
+          "say": "Tap 🗺️ Open in Maps",
+          "see": "Google Maps opens a search for cheap mexican takeout near me, and JumblePal never asked for your location"
+        },
+        {
+          "say": "Tap New prompt, then 🍜 Find food, Talk it out, and say you want spicy ramen to go",
+          "see": "The mic comes on and a Food mode pill shows. After Build, Open in Maps searches for something like spicy ramen takeout near me"
+        }
+      ]
+    },
+    {
       "version": "2.1.122",
       "date": "2026-12-07",
       "title": "Promotes merge themselves when green, and a by-hand deploy brings the Worker too",

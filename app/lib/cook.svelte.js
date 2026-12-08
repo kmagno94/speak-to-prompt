@@ -9,13 +9,14 @@
    - ingredients: plain labels that fly into the pot (Your thoughts, Your answers, ...)
    - switches: a model stalled or ran out and another took over (the boil-over)
    - back: when you came back to the page mid-build (#4: "welcome back")
-   - done: plated */
-export const cook = $state({ place: null, stage: 'read', pct: 0, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients: [], switches: 0, back: 0, done: false, run: 0 });
+   - done: plated
+   - asking: the questions are up between Read and Write; the cooking screen keeps them in its window (12/08) */
+export const cook = $state({ place: null, stage: 'read', pct: 0, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients: [], switches: 0, back: 0, done: false, run: 0, asking: false });
 
 export function cookStart(place, stage, ingredients) {
-  Object.assign(cook, { place, stage, pct: 2, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients, switches: 0, back: 0, done: false, run: cook.run + 1 });
+  Object.assign(cook, { place, stage, pct: 2, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients, switches: 0, back: 0, done: false, run: cook.run + 1, asking: false });
 }
-export function cookStop() { cook.place = null; }
+export function cookStop() { cook.place = null; cook.asking = false; }
 
 /* Copy the tracker's timer text into the ring. */
 export function cookClock(track) {

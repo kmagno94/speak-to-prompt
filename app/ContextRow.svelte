@@ -8,8 +8,21 @@
   import { ms } from './lib/motion.js';
   import { context, BUDGET, CAP } from './lib/context.svelte.js';
   import { ui } from './lib/ui.svelte.js';
-  import { pack, unpack } from './lib/contextsync.js';
+  import { titleFrom } from './lib/firstline.js';
   import { savectx } from './lib/savectx.svelte.js';
+  import GrabChat from './GrabChat.svelte';
+  import { stampText, stale } from './lib/grab.js';
+
+  /* 📥 Grab from a chat (AGT-69, v2.1.129): the door sits with the chips; the panel opens under them.
+     Each piece's stamp (📥 or ✏️, updated MM/DD) shows in its open box; past 30 days 🕰️ adds a
+     refresh link: Grab a fresh one (grabbed) or Give it a refresh (typed, puts you in the text). */
+  let grab = $state();
+  let now = $state(Date.now());
+  function refresh(c) {
+    if (c.src === 'grab') { grab?.start(c.id); return; }
+    const box = editor?.querySelector('#ctxText');
+    box?.focus(); box?.setSelectionRange?.(box.value.length, box.value.length);
+  }
 
   const n = (x) => x.toLocaleString('en-US');
   /* The budget chip: size and % of the 1,500 token budget. Past 100% with a key it says a
@@ -49,7 +62,7 @@
   const cur = $derived(context.list.find((c) => c.id === focus) || null);
   const changed = $derived(!!(cur && snap && snap.id === cur.id && (snap.title !== cur.title || snap.text !== cur.text)));
   function show(id) {
-    armed = '';
+    armed = ''; now = Date.now();
     const c = context.list.find((x) => x.id === id);
     focus = c ? c.id : '';
     snap = c ? { id: c.id, title: c.title, text: c.text } : null;
@@ -130,58 +143,21 @@
       if (r.bottom > bottom) window.scrollBy({ top: Math.min(r.bottom - bottom, r.top - top), behavior: behavior() });
     }, ms(1) ? 350 : 0);
   }
-  /* On all your devices (v2.1.28, lib/contextsync.js): Copy for Notes copies the pieces as one note,
-     then (iPhone/iPad) an Open Notes button opens Apple Notes to paste it into a new note; iCloud syncs it.
-     It used to hand the note to the share sheet, but Notes' share sheet popped up and closed on it
-     (Test lab report, 11/7), so copying is the main way and Share another way is the backup.
-     Bring in reads a copied note from the clipboard, or from a paste box if the browser won't.
-     The note is plain words now, no code at the end (v2.1.28 Test lab report), and an edit made in Notes comes across. */
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
-  const appleTouch = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
-  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
-  let syncMsg = $state(''), syncBad = $state(false), pasteOpen = $state(false), pasteText = $state(''), copiedNote = $state(false);
-  const say = (m, bad = false) => { syncMsg = m; syncBad = bad; };
-  const ready = () => context.list.filter((c) => c.title.trim() || c.text.trim());
-  async function sendOut() {
-    const pieces = ready();
-    copiedNote = false;
-    if (!pieces.length) return say('Add a piece first, then send it.', true);
-    const text = pack(pieces);
-    try {
-      await navigator.clipboard.writeText(text);
-      copiedNote = true;
-      return say(appleTouch
-        ? 'Copied. Tap Open Notes, start a new note (✏️), and paste. iCloud puts it on your iPad and Mac.'
-        : 'Copied. Paste it into a new note in Apple Notes and iCloud puts it on your other devices.');
-    } catch (e) {}
-    if (canShare) return shareOut();
-    say('This browser won\'t copy. Try Safari.', true);
-  }
-  /* The backup: the share sheet, text only (the first line is the title anyway). */
-  async function shareOut() {
-    const pieces = ready();
-    if (!pieces.length) return say('Add a piece first, then send it.', true);
-    try { await navigator.share({ text: pack(pieces) }); say('Sent.'); }
-    catch (e) { if (!(e && e.name === 'AbortError')) say('The share sheet didn\'t work here. Use Copy for Notes instead.', true); }
-  }
-  function take(text) {
-    const pieces = unpack(text);
-    if (!pieces) return say('That isn\'t a My context note. In Notes, copy the whole note, from the first line to ~ end of My context ~, then tap Bring in.', true);
-    if (!pieces.length) return say('That note has no pieces in it.', true);
-    const r = context.bringIn(pieces);
-    pasteOpen = false; pasteText = '';
-    /* v2.1.37 (#50): a title that's already here with different words is never overwritten
-       without asking. Those open the overlap screen (old vs new: Update, Keep both, Skip). */
-    const clash = r.conflicts.length;
-    const bits = [r.added && r.added + ' added', r.same && r.same + ' already here', clash && clash + (clash === 1 ? ' needs your pick' : ' need your pick')].filter(Boolean).join(', ');
-    say('Brought in: ' + bits + '.' + (context.keep ? '' : ' Turn on Save in this browser to keep them after you close the tab.'));
-    if (clash) savectx.review(r.conflicts, r);
-  }
-  async function bringIn() {
-    if (!context.open) await openAt('');
-    try { const t = await navigator.clipboard.readText(); if (t && unpack(t)) return take(t); } catch (e) {}
-    pasteOpen = true;
-    say('Paste the note here, then tap Bring in.');
+  /* 📲 Move to another device (v2.1.124) replaced the Notes card (Copy for Notes, Bring in, Share another
+     way): the row opens the same Move sheet as the quiet link under the box (MoveDevice.svelte listens
+     for stp-move-open). The move carries your pieces, saved or not, rebuilt in the app's shapes on arrival. */
+  const openMove = () => window.dispatchEvent(new Event('stp-move-open'));
+
+  /* A title from the first line (v2.1.124): pasting into the text box while the title is empty fills it
+     with the paste's first line, cleaned up (lib/firstline.js). A typed title is never touched, the line
+     stays in the text, and a small hint shows until you edit the title. Memory only. */
+  let fromLine = $state('');   // the piece whose title came from its first line
+  function pasteTitle(e) {
+    if (!cur || cur.title.trim()) return;
+    const t = titleFrom(e.clipboardData?.getData('text/plain') || '');
+    if (!t) return;
+    context.update(cur.id, 'title', t);
+    fromLine = cur.id;
   }
   /* While the editor is open, the floating 💡 Ideas and 🧪 Test lab buttons tuck away so they
      don't sit on top of the floating Done bar (Test lab, v2.1.7). */
@@ -200,16 +176,18 @@
   </div>
   <div class="chips" role="group" aria-label="Context to add to this prompt">
     {#each shown as c (c.id)}
-      <button type="button" class="ctxchip" class:overcap={context.overCap.includes(c.id)} aria-pressed={context.picked.includes(c.id)} title={(c.title.trim() || 'Untitled') + (context.overCap.includes(c.id) ? ` · over the ${n(CAP)} character cap` : '')} onclick={() => context.toggle(c.id)}>{context.picked.includes(c.id) ? '✓ ' : ''}{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
+      <button type="button" class="ctxchip" class:overcap={context.overCap.includes(c.id)} aria-pressed={context.picked.includes(c.id)} title={(c.title.trim() || 'Untitled') + (context.overCap.includes(c.id) ? ` · over the ${n(CAP)} character cap` : '')} onclick={() => context.toggle(c.id)}>{context.picked.includes(c.id) ? '✓ ' : ''}{stale(c, now) ? '🕰️ ' : ''}{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
     {/each}
     {#if hidden > 0}
       <button type="button" class="ctxmore" id="contextMore" aria-expanded="false" onclick={() => (showAll = true)}>+{hidden} more</button>
     {:else if showAll && context.ordered.length > TOP}
       <button type="button" class="ctxmore" id="contextLess" aria-expanded="true" onclick={() => (showAll = false)}>Show less</button>
     {/if}
+    <button type="button" class="ctxnew" id="grabOpen" onclick={() => grab?.start('')}>📥 Grab from a chat</button>
     <button type="button" class="ctxnew" id="contextNew" onclick={addNew}>+ {context.usable.length ? 'New' : 'Add context you can reuse'}</button>
-    {#if !context.usable.length}<button type="button" class="link ctxin" id="contextInQuick" onclick={bringIn}>📥 Bring in from another device</button>{/if}
+    {#if !context.usable.length}<button type="button" class="link ctxin" id="contextInQuick" onclick={openMove}>📲 Bring in from another device</button>{/if}
   </div>
+  <GrabChat bind:this={grab} />
 
   {#if context.open}
     <div class="ctxeditor" id="contextEditor" bind:this={editor} transition:slide={{ duration: ms(220) }}>
@@ -218,13 +196,15 @@
           <p class="pillhead" id="contextPillHead">{cur ? 'Your pieces' : 'Tap a piece to edit or delete it'}</p>
           <div class="pills" role="group" aria-labelledby="contextPillHead">
             {#each context.list as c (c.id)}
-              <button type="button" class="ctxpill" data-pill={c.id} class:overcap={context.overCap.includes(c.id)} aria-pressed={focus === c.id} onclick={() => pickPill(c.id)}>{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
+              <button type="button" class="ctxpill" data-pill={c.id} class:overcap={context.overCap.includes(c.id)} aria-pressed={focus === c.id} onclick={() => pickPill(c.id)}>{stale(c, now) ? '🕰️ ' : ''}{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
               {#if cur && cur.id === c.id}
               <div class="ctxitem" data-id={cur.id}>
                 <label class="sr" for="ctxTitle">Title</label>
-                <input id="ctxTitle" class="ctxtitle" maxlength="60" placeholder="Title, like Bean N Bean roasting" value={cur.title} onfocus={keepInView} oninput={(e) => context.update(cur.id, 'title', e.currentTarget.value)}>
+                <input id="ctxTitle" class="ctxtitle" maxlength="60" placeholder="Title, like Bean N Bean roasting" value={cur.title} onfocus={keepInView} oninput={(e) => { fromLine = ''; context.update(cur.id, 'title', e.currentTarget.value); }}>
+                {#if fromLine === cur.id}<p class="fromline" id="ctxTitleHint">From your first line</p>{/if}
+                <p class="stamp" id="ctxStamp">{stampText(cur, now)}{#if stale(cur, now)} · <button type="button" class="link" id="ctxRefresh" onclick={() => refresh(cur)}>{cur.src === 'grab' ? 'Grab a fresh one' : 'Give it a refresh'}</button>{/if}</p>
                 <label class="sr" for="ctxText">Context</label>
-                <textarea id="ctxText" class="ctxtext" class:overcap={len(cur) > CAP} rows="6" maxlength="6000" aria-describedby="ctxSize" placeholder="Everything the AI should know about this. Messy is fine." value={cur.text} onfocus={keepInView} oninput={(e) => context.update(cur.id, 'text', e.currentTarget.value)}></textarea>
+                <textarea id="ctxText" class="ctxtext" class:overcap={len(cur) > CAP} rows="6" maxlength="6000" aria-describedby="ctxSize" placeholder="Everything the AI should know about this. Messy is fine." value={cur.text} onfocus={keepInView} onpaste={pasteTitle} oninput={(e) => context.update(cur.id, 'text', e.currentTarget.value)}></textarea>
                 <p class="size" class:overcap={len(cur) > CAP} id="ctxSize" aria-live="polite">{#if len(cur) > CAP}⚠️ Over the {n(CAP)} character cap by {n(len(cur) - CAP)}. Trim it so the AI gets the parts that matter.{:else}{n(len(cur))} / {n(CAP)} characters{/if}</p>
                 <div class="itemacts">
                   <button type="button" class="link back" id="contextBack" onclick={back}>← All pieces</button>
@@ -244,22 +224,7 @@
         <input type="checkbox" id="contextKeep" checked={context.keep} onchange={(e) => context.setKeep(e.currentTarget.checked)}>
         <span><b>Save in this browser</b><small>{context.keep ? 'Saved in this browser only, never sent anywhere except inside prompts you build. Turn off to delete them from this browser.' : 'Off: these pieces go away when you close or refresh. Turn on to keep them on this browser only.'}</small></span>
       </label>
-      <div class="sync" id="contextSync">
-        <b>📲 On all your devices</b>
-        <small>Copy for Notes, paste it into a new note, and iCloud puts it on your iPad and Mac. There, copy the note and tap Bring in. Only goes where you put it.</small>
-        <div class="syncbtns">
-          <button type="button" id="contextSend" onclick={sendOut}>📋 Copy for Notes</button>
-          <button type="button" id="contextIn" onclick={bringIn}>📥 Bring in</button>
-        </div>
-        {#if copiedNote && appleTouch}<a class="opennotes" id="contextOpenNotes" href="mobilenotes://">📝 Open Notes</a>{/if}
-        {#if canShare}<button type="button" class="link sharealt" id="contextShare" onclick={shareOut}>Share another way</button>{/if}
-        {#if pasteOpen}
-          <label class="sr" for="contextPaste">Paste the note</label>
-          <textarea id="contextPaste" class="ctxtext" rows="4" placeholder="Paste the whole note from Notes here" bind:value={pasteText}></textarea>
-          <button type="button" class="primary" id="contextPasteGo" onclick={() => take(pasteText)}>Bring in</button>
-        {/if}
-        {#if syncMsg}<p class="syncmsg" class:bad={syncBad} id="contextSyncMsg" role="status">{syncMsg}</p>{/if}
-      </div>
+      <button type="button" class="moverow" id="contextMove" onclick={openMove}>📲 Move to another device<small>Bring your pieces to your phone, iPad or computer with a quick scan.</small></button>
       <button type="button" class="guided" id="contextGuided" onclick={() => savectx.start('editor', '', '')}>🧱 Build one with questions<small>Answer a few questions and it writes the piece for you</small></button>
       <p class="hint">Tap a chip above to use that piece for this prompt: the facts this request needs get worked into the prompt, nothing tacked on. Keep each piece under {n(CAP)} characters.</p>
       <!-- Floats at the bottom of the screen (on top of the keyboard) while the editor is open. -->
@@ -328,16 +293,11 @@
   .ctxin { min-height: var(--tap); font-size: var(--fs-sm); }
   .guided { display: grid; gap: 2px; justify-items: start; text-align: left; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: none; border-radius: var(--r-md); }
   .guided small { font-weight: 500; font-size: var(--fs-xs); color: var(--muted); }
-  .sync { display: grid; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); border: 1px solid var(--line); }
-  .sync small { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
-  .sync, .syncbtns > * { min-width: 0; }
-  .syncbtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
-  .syncbtns button { min-height: 44px; padding-inline: var(--sp-2); }
-  .opennotes { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--sp-2); border-radius: 999px; font-weight: 700; text-decoration: none;
-    color: var(--ink); background: var(--accent-soft); border: 1px solid var(--line); }
-  .opennotes:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .sharealt { display: block; margin-top: var(--sp-2); min-height: 36px; font-size: 14px; }
-  .syncmsg { margin: 0; font-size: var(--fs-xs); color: var(--accent); font-weight: 600; }
-  .syncmsg.bad { color: var(--warn); }
+  /* The Move doorway: one quiet row, lighter than Build one with questions. */
+  .moverow { display: grid; gap: 2px; justify-items: start; text-align: left; min-height: var(--tap); padding: var(--sp-2) var(--sp-3); font-weight: 700; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: var(--r-sm); }
+  .moverow small { font-weight: 500; font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
+  .stamp { margin: -4px 0 0; font-size: var(--fs-xs); color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .stamp .link { min-height: 40px; font-weight: 700; font-size: var(--fs-xs); }
+  .fromline { margin: -4px 0 0; font-size: var(--fs-xs); color: var(--muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

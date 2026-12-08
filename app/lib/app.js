@@ -1,3 +1,5 @@
+import { food } from './food.svelte.js';
+import { withFoodRead, mapsSearchPrompt } from './food.js';
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
@@ -199,8 +201,13 @@ export function startApp() {
       document.getElementById("usageReset").textContent = "(resets 3 AM Eastern)";
       renderUsage();
       var list = runs();
-      document.getElementById("testLogHead").textContent = "Run stats \u00b7 " + list.length + " run" + (list.length === 1 ? "" : "s") +
-        (fullLeft != null ? " \u00b7 ~" + fullLeft + " full prompts left today on Flash" : "");
+      /* v2.1.125: a "Run stats" title line, then the counts on a quieter second line. */
+      var head = document.getElementById("testLogHead");
+      head.textContent = "";
+      var ht = document.createElement("span"); ht.className = "title"; ht.textContent = "Run stats";
+      var hc = document.createElement("span"); hc.className = "counts";
+      hc.textContent = list.length + " run" + (list.length === 1 ? "" : "s") + (fullLeft != null ? " \u00b7 ~" + fullLeft + " full prompts left today on Flash" : "");
+      head.appendChild(ht); head.appendChild(hc);
       document.getElementById("testRuns").textContent = list.length ? list.slice().reverse().map(fmt).join("\n\n") : "No runs yet. Build a prompt and it will show up here.";
     }
     function setOn(v) {
@@ -360,7 +367,8 @@ export function startApp() {
     /* #29 (v2.1.42): the sliders sit in Options under the box now, so they shape any build. Each one
        off the middle goes in as one plain line with your words (the same line a starting point
        carries). In the middle they add nothing, so the words are sent as typed. */
-    var sent = starter.withTune(raw);
+    var sent = food.withFood(starter.withTune(raw));   /* #103: food mode asks for picks */
+    food.newBuild();
     if (ui.round && ui.round.stage === "edit" && rounds.length && key) { roundNext(sent); return; }   /* Rework: the next round */
     if (ui.round || rounds.length || reworkDraft) clearRounds();
     rememberUsed(raw);
@@ -385,6 +393,7 @@ export function startApp() {
   function setReady(ready) {
     /* v2.1.49: a finished prompt ends the draft safety net (lib/draft.svelte.js drops the saved words). */
     if (ready) document.dispatchEvent(new Event("stp:ready"));
+    ui.ready = !!ready;
     document.getElementById("resultHead").textContent = ready ? "Your prompt is ready" : "Writing your prompt...";
     /* Cooking (v2.1.19): until the prompt is ready, the card shows only the heading, the
        tracker, and messages. The prompt comes up once Write, Polish, and Check are done. */
@@ -442,7 +451,7 @@ export function startApp() {
   function retryBuild() {
     notify("result");
     var r = session && session.retryWrite;
-    if (r && !busy && ui.hasKey && starter.withTune(thoughts.value.trim()) === session.raw && currentMode() === r.mode) {
+    if (r && !busy && ui.hasKey && food.withFood(starter.withTune(thoughts.value.trim())) === session.raw && currentMode() === r.mode) {
       window.dispatchEvent(new Event("stp-build-start"));   /* same as a Build tap: calls off the full-version countdown */
       ui.switched = false;
       delete session.writeError;
@@ -653,6 +662,7 @@ export function startApp() {
     if (usedPrints.length > 5) usedPrints = usedPrints.slice(-5);
   }
   function startOver() {
+    food.clear();   /* #103: New prompt ends food mode */
     memory.suggestions = [];
     pastedPrint = ""; pendingPaste = null;
     xray.clear(); myNote.clear();
@@ -894,7 +904,7 @@ export function startApp() {
   var ideasTry = document.getElementById("ideasTry");
   var ideasPause = document.getElementById("ideasPause");
   var ideasCalm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var ideasIdx = 0, ideasTimer = null, ideasIdle = null, ideasBack = null, ideasPaused = false, ideasScrollT = null;
+  var ideasIdx = 0, ideasLast = -1, ideasTimer = null, ideasIdle = null, ideasBack = null, ideasPaused = false, ideasScrollT = null;
   /* The deck plays in rounds: every round shows one Home life, one Money and time,
      and one classic line, in a fresh order, and never the same category twice in a
      row. Each pass through the deck is reshuffled, so it's different every time. */
@@ -937,6 +947,13 @@ export function startApp() {
     var it = DECK[ideasIdx];
     ideasCat.textContent = it[3] ? "\u{1F3A9} " + it[3] : (it[0] === "home" ? "\u{1F3E0} Home life" : "\u23F0 Money and time");
     ideasTry.setAttribute("aria-label", "Try this idea: " + it[2]);
+    /* Pal's crumpled notes (v2.1.125): a new note unfolds in, and Pal (lib/pal.js) glances at it. */
+    if (ideasLast !== -1 && ideasLast !== ideasIdx && !ideasEl.classList.contains("gone")) {
+      var note = ideasTrack.children[ideasIdx];
+      if (note && !ideasCalm) { note.classList.remove("unfold"); void note.offsetWidth; note.classList.add("unfold"); }
+      window.dispatchEvent(new CustomEvent("jp:idea", { detail: { emoji: it[1] } }));
+    }
+    ideasLast = ideasIdx;
   }
   /* Auto-advance jumps straight to the next idea behind a quick fade. iPhone Safari
      can ignore a smooth programmatic scroll inside a snapping strip, which left the
@@ -979,7 +996,7 @@ export function startApp() {
     /* Big and simple mode (AGT-36) has no idea strip, so the box keeps its own hint there. */
     if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active || document.documentElement.classList.contains("simple")) { ideasHide(); return; }
     var wasGone = ideasEl.classList.contains("gone");
-    ideasEl.classList.remove("gone");
+    ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
     if (wasGone || !ideasTimer) ideasStart();
   }
@@ -1025,7 +1042,7 @@ export function startApp() {
   ideasShowBtn.addEventListener("click", function () {
     clearTimeout(ideasBack);
     thoughts.blur();
-    ideasEl.classList.remove("gone");
+    ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
     ideasStart();
   });
@@ -1036,6 +1053,21 @@ export function startApp() {
     if (e.target.closest(".ideabox, input, textarea, select, label[for='thoughts']")) return;
     thoughts.blur();
   });
+  /* Swipe (v2.1.125): the note you push away scrunches up and tilts off as it goes, and the next one
+     unfolds as it comes in. Follows the finger; Reduce Motion keeps the plain slide. */
+  var crumpleRaf = 0;
+  ideasTrack.addEventListener("scroll", function () {
+    if (ideasCalm || crumpleRaf) return;
+    crumpleRaf = requestAnimationFrame(function () {
+      crumpleRaf = 0;
+      var w = ideasTrack.clientWidth || 1, at = ideasTrack.scrollLeft / w, kids = ideasTrack.children;
+      for (var k = Math.max(0, Math.floor(at) - 1); k <= Math.min(kids.length - 1, Math.ceil(at) + 1); k++) {
+        var d = k - at, a = Math.min(1, Math.abs(d));
+        kids[k].style.transform = a < 0.01 ? "" : d < 0 ? "scale(" + (1 - a * 0.45) + ") rotate(" + (-a * 22) + "deg)" : "scaleX(" + (1 - a * 0.4) + ")";
+        kids[k].style.opacity = a < 0.01 ? "" : String(1 - a * 0.7);
+      }
+    });
+  }, { passive: true });
   ideasTrack.addEventListener("scroll", function () {
     clearTimeout(ideasScrollT);
     ideasScrollT = setTimeout(function () {
@@ -1059,6 +1091,7 @@ export function startApp() {
     if (ideasPaused) { ideasStop(); clearTimeout(ideasIdle); } else ideasStart();
   });
   ideasTry.addEventListener("click", function () {
+    ideasEl.classList.add("flat");   /* the note flattens into the box (app.css), and Pal hops down to listen */
     thoughts.value = DECK[ideasIdx][2];
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
     notify("form");
@@ -2516,6 +2549,7 @@ export function startApp() {
       memUse: Array.isArray(data.use_memory) ? data.use_memory : [],
       memRemember: (Array.isArray(data.remember) ? data.remember : []).map(function (x) { return String(x || "").trim(); }).filter(Boolean).slice(0, 2),
       /* Save as context (#50): background worth keeping, spotted by this same call. */
+      maps: String(data.maps || "").slice(0, 120),   /* #103: food mode only */
       candidate: (function (c) { return c && typeof c === "object" && String(c.title || "").trim() ? { title: String(c.title), why: String(c.why || "") } : null; })(data.context_candidate),
       questions: qs.slice(0, 5).map(function (q) {
         return {
@@ -2643,6 +2677,18 @@ export function startApp() {
     ]).then(function () { clearTimeout(timer); if (session === mine) refreshClean(); });
   }
 
+  /* 🍜 Find food, 12/08 adjustment (#103): Maps is the default finish. One small request, on your
+     own key, writes the best Google Maps search from what's in the box. No key, a slow answer or
+     any error: '' back, and the card keeps the on-phone search (lib/food.js). Nothing is saved. */
+  food.searcher = function (text) {
+    var key = gemini.key || gkey.value.trim();
+    if (!key || !String(text || "").trim()) return Promise.resolve("");
+    var ready = gemini.plan && gemini.key === key ? Promise.resolve() : verifyKey(key);
+    return ready.then(function () {
+      return askGemini(mapsSearchPrompt(text), false, gemini.plan.intake, "quick", null, 12000);
+    }).then(function (r) { return String((r && r.text) || "").split("\n")[0]; }).catch(function () { return ""; });
+  };
+
   function geminiFlow(raw, key) {
     session = { raw: raw, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
     forceAsk = false;
@@ -2661,6 +2707,7 @@ export function startApp() {
     snapTo(document.getElementById("buildTrack"));
     var base = core.dev ? withStackHint(ANALYZE, STACK) : ANALYZE;
     if (memory.active) base = withMemory(base, memory.numbered());   /* memory */
+    if (food.active) base = withFoodRead(base, food.covered());   /* #103: don't re-ask the taps; one more field, a Maps search */
     base = withCandidate(base);   /* #50: the same Read call also spots background worth saving, no extra call */
     memory.suggestions = [];
     var intakeText = "";
@@ -2693,6 +2740,7 @@ export function startApp() {
       session.complexity = intake.complexity;
       session.category = intake.category;
       session.need = intake.need;
+      if (intake.maps) food.setRead(intake.maps);   /* #103: the Open in Maps search for a talked-out food note */
       savectx.setCandidate(intake.candidate);   /* #50: the nudge shows under the tracker while it writes, or under the result */
       session.readSecs = (Date.now() - session.t0) / 1000;   /* the Write clock picks up from here */
       setBusy(false);
@@ -2790,6 +2838,7 @@ export function startApp() {
   function renderQuestions(intake) {
     chat.start(intake, "Your prompt: " + planText(intake.complexity, gemini.plan.write[0]));
     qaStatus.textContent = "";
+    cook.asking = true;   /* 12/08: the questions show inside the cooking screen (CookPot.svelte), so the cooking never stops */
     qa.hidden = false;
     qa.scrollIntoView({ behavior: "smooth", block: "start" });
     doneAway("questions");

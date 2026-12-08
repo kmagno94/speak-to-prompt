@@ -2,16 +2,18 @@
 import { showStagingBadge } from './lib/channel.js';
 // fresh.js next: a #fresh link (staging and test builds) clears the first-visit flags before anything reads them.
 import './lib/fresh.js';
+import { applyTheme } from './lib/theme.js';
 import { mount } from 'svelte';
+import './tokens.css';
 import './app.css';
 import App from './App.svelte';
 import { addManifest } from './lib/install.js';
 
-/* The font sheet loads as "print" so it never holds up the first screen; switch it on once
-   it's in (index.html). Done here, not in an inline onload, so the CSP can stay strict. */
-const fontSheet = document.getElementById('fontSheet');
-if (fontSheet) { if (fontSheet.sheet) fontSheet.media = 'all'; else fontSheet.addEventListener('load', () => { fontSheet.media = 'all'; }); }
+/* Fonts (v2.1.125): Fredoka and Nunito are self-hosted woff2 files (tokens.css, app/public/fonts),
+   with font-display: swap, so nothing goes to Google Fonts and the first screen never waits on them. */
 
+/* The saved theme (Paper, Night desk, Classic) goes on before the first paint (lib/theme.js). */
+applyTheme();
 showStagingBadge();
 /* Staging's own address (v2.1.116): Move my staging data. Staging builds only; the live build drops it. */
 if (__CHANNEL__ === 'staging') import('./lib/move.js').then((m) => m.showMove()).catch(() => {});

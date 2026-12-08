@@ -34,7 +34,7 @@ function versionJson() {
 }
 
 /* Home screen icon and name (AGT-7): the head tags and manifest.webmanifest for this channel, so
-   staging and live install as two different apps. Icons: scripts/make-icons.mjs.
+   staging and live install as two different apps. Icons: scripts/make-icons.mjs (Crumple Pal: pal-app for the home screen, pal-tab for the browser tab).
    The manifest's own link is added by app/lib/install.js, which skips iPhones and iPads. */
 const APP_NAME = CHANNEL === 'staging' ? 'JP Staging' : 'JumblePal';
 function homeScreenApp() {
@@ -42,7 +42,7 @@ function homeScreenApp() {
   const icon = (size) => `icons/${CHANNEL}-${size}.png`;
   const manifest = {
     name: APP_NAME, short_name: APP_NAME, start_url: './', scope: './', display: 'standalone',
-    theme_color: '#f6f3ee', background_color: '#f6f3ee',
+    theme_color: '#F6F1E8', background_color: '#F6F1E8',
     icons: [
       { src: icon('192'), sizes: '192x192', type: 'image/png' },
       { src: icon('512'), sizes: '512x512', type: 'image/png' },
@@ -55,12 +55,12 @@ function homeScreenApp() {
     transformIndexHtml() {
       const tag = (tag, attrs) => ({ tag, attrs, injectTo: 'head' });
       return [
-        tag('link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: base + icon('192') }),
+        tag('link', { rel: 'icon', type: 'image/png', sizes: '192x192', href: base + icon('tab-192') }),
         tag('link', { rel: 'apple-touch-icon', href: base + icon('apple-180') }),
         tag('meta', { name: 'apple-mobile-web-app-title', content: APP_NAME }),
-        /* the page's own background (app.css --bg), light and dark */
-        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f6f3ee' }),
-        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0f1724' })
+        /* the page's own background (tokens.css --bg), Paper and Night desk */
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#F6F1E8' }),
+        tag('meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#121A2B' })
       ];
     },
     writeBundle(opts) { writeFileSync(path.join(opts.dir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n'); }
@@ -70,7 +70,7 @@ function homeScreenApp() {
 /* Content-Security-Policy (security pass 12/04), built pages only (the dev server needs
    its own inline scripts). The page may only run its own scripts, and may only talk to
    itself, Google's Gemini API (straight from the phone with the person's own key), and the
-   report relay (from .env). Fonts come from Google Fonts. Styles allow inline because Svelte
+   report relay (from .env). Fonts are self-hosted (v2.1.125). Styles allow inline because Svelte
    sets style attributes. GitHub Pages can't send headers, so frame-ancestors can't be set here. */
 function csp(...relays) {
   const origin = (r) => { try { return r ? new URL(r).origin : ''; } catch (e) { return ''; } };
@@ -78,8 +78,8 @@ function csp(...relays) {
   const rules = [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: blob:",
     "connect-src 'self' https://generativelanguage.googleapis.com" + (relayOrigin ? ' ' + relayOrigin : ''),
     "manifest-src 'self'",

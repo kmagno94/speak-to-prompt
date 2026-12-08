@@ -4,6 +4,7 @@
   import { onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
   import { looksLikeChat, tidyChat } from './lib/thread.js';
+  import { hasMarkers } from './lib/grab.js';
   import { ms } from './lib/motion.js';
 
   let text = $state('');
@@ -13,7 +14,7 @@
   let box;
   let card = $state();
 
-  const found = $derived(looksLikeChat(text));
+  const found = $derived(!hasMarkers(text) && looksLikeChat(text));   /* a JumblePal context block gets GrabSniff */
   const key = $derived(found ? found.chat[0].name + ':' + found.chat[0].msg : null);
   const show = $derived(found && key !== dismissed);
   const tidied = $derived(done && text === done.after);

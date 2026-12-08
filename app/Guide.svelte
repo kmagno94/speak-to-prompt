@@ -14,7 +14,8 @@
   let lastTarget = null;
 
   const el = (id) => document.getElementById(id);
-  function visible(el) { return !!el && !el.hidden && el.offsetParent !== null; }
+  /* getClientRects, not offsetParent: the question card is position: fixed inside the cooking screen (12/08). */
+  function visible(el) { return !!el && !el.hidden && el.getClientRects().length > 0; }
 
   /* v2.1.121 (Kevin 12/7: "wait a couple seconds and then go to the last card ... so it doesn't hang"):
      the finished prompt is the end of the walk. A couple of seconds on Tap Copy prompt, then 🎉 That's it,

@@ -86,6 +86,18 @@ class StarterSession {
     return out;
   }
 
+  /* Another door into the same engine (🍜 Find food, #103): its own taps, already answered, go into
+     the box the way a finished starting point does (your words kept under it, sliders added),
+     without opening this card. answers: one per question, null or '' for none. */
+  useAs(cat, answers, box) {
+    clearTimeout(this.#timer);
+    this.#hold();
+    this.open = false; this.ideas = false;
+    this.cat = cat; this.pasted = ''; this.#used = false;
+    this.answers = this.questions.map((q, i) => answers[i] ?? null);
+    return this.use(box);
+  }
+
   /* mine: your own words from the box. kept: the paste, under its label ("The letter:"). */
   #parts(box) {
     const had = String(box || '').trim();

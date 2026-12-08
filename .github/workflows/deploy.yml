@@ -220,7 +220,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium || npx playwright install chromium
-      - run: env -u GITHUB_SHA APP_CHANNEL=staging SHARD=${{ matrix.shard }}/3 npm test
+      - run: env -u GITHUB_SHA PROGRESS=1 APP_CHANNEL=staging SHARD=${{ matrix.shard }}/3 npm test
 
   # The Cloudflare Worker (worker/report-relay.js), only after the tests pass, and only
   # from main (a push, or Run workflow on main with live_tag empty or main), so staging work never

@@ -1,7 +1,6 @@
 <script>
   /* Save as context, the sheet (#50, v2.1.37, SPEC LOCKED 11/08): the guided interview, the
-     finished piece, and the overlap screen (old vs new with Update, Keep both, Skip), which
-     Bring in uses too. All the thinking lives in lib/savectx.svelte.js; this only draws it.
+     finished piece, and the overlap screen (old vs new with Update, Keep both, Skip). All the thinking lives in lib/savectx.svelte.js; this only draws it.
      One question at a time, no cap, and Save what we have is always on screen. Nothing is
      saved until Save, and then only the way every My context piece is: in this tab, and on
      this browser only when Save in this browser is on. */
@@ -33,10 +32,7 @@
   const working = $derived(savectx.stage === 'thinking' || savectx.stage === 'ironing');
   const keys = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); savectx.reply(false); } };
   const doneLine = $derived.by(() => {
-    const t = savectx.tally;
-    if (savectx.from !== 'bringin') return t.updated ? 'Updated your piece with the new words.' : 'Saved to My context.';
-    const bits = [t.added && t.added + ' added', t.updated && t.updated + ' updated', t.both && t.both + ' kept as a second piece', t.skipped && t.skipped + ' left as it was', t.same && t.same + ' already here'].filter(Boolean);
-    return 'Brought in: ' + bits.join(', ') + '.';
+    return savectx.tally.updated ? 'Updated your piece with the new words.' : 'Saved to My context.';
   });
 </script>
 
@@ -97,8 +93,7 @@
 
       {:else if savectx.stage === 'overlap' && savectx.conflict}
         <p class="intro" id="ctxOverlapLine">
-          {#if savectx.from === 'bringin'}“{savectx.conflict.title}” is already here with different words{savectx.conflicts.length > 1 ? ` (${savectx.at + 1} of ${savectx.conflicts.length})` : ''}. Nothing has been changed. Pick what to keep.
-          {:else}This looks a lot like “{savectx.conflict.title}”, which you already saved. Nothing has been changed. Pick what to keep.{/if}
+          This looks a lot like “{savectx.conflict.title}”, which you already saved. Nothing has been changed. Pick what to keep.
         </p>
         <div class="versus">
           <div class="side"><span class="tag">Already here</span><pre id="ctxOld">{savectx.conflict.old.trim()}</pre></div>
@@ -112,9 +107,7 @@
 
       {:else if savectx.stage === 'done'}
         <p class="ok" id="ctxDoneLine" role="status">✓ {doneLine}</p>
-        {#if savectx.from !== 'bringin'}
-          <p class="intro">{savectx.pickedNow ? 'It is picked for your next prompt.' : 'It will be picked for your next prompt when you tap New prompt.'} Find it any time under My context.</p>
-        {/if}
+        <p class="intro">{savectx.pickedNow ? 'It is picked for your next prompt.' : 'It will be picked for your next prompt when you tap New prompt.'} Find it any time under My context.</p>
         <!-- The same Save in this browser switch as the My context editor: pieces only stay on the phone when it's on. -->
         <label class="keepsw" for="ctxKeepHere">
           <input type="checkbox" id="ctxKeepHere" checked={context.keep} onchange={(e) => context.setKeep(e.currentTarget.checked)}>

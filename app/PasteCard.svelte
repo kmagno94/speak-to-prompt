@@ -5,6 +5,7 @@
   import { slide } from 'svelte/transition';
   import { groundedVersion, holds, labeled, longPaste, wordCount } from './lib/pasted.js';
   import { looksLikeChat } from './lib/thread.js';
+  import { hasMarkers } from './lib/grab.js';
   import { ms } from './lib/motion.js';
 
   let text = $state('');
@@ -15,7 +16,7 @@
   let box;
 
   /* A group chat gets its own card (ThreadCard), so only one of the two ever shows. */
-  const show = $derived(pasted !== dismissed && holds(text, pasted) && !labeled(text) && !looksLikeChat(text));
+  const show = $derived(pasted !== dismissed && holds(text, pasted) && !labeled(text) && !looksLikeChat(text) && !hasMarkers(text));   /* a JumblePal context block gets GrabSniff instead */
   const fenced = $derived(done && text === done.after);
 
   onMount(() => {

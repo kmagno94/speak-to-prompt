@@ -6,6 +6,24 @@
   import { xray } from './lib/xray.svelte.js';
   import { analyze, pieces, whyText } from './lib/xray.js';
   import { ms } from './lib/motion.js';
+  import { canSpeak, speak, hush, wordsOf } from './lib/speak.js';
+  import { calm } from './lib/sprite.js';
+  import PalIcon from './PalIcon.svelte';
+
+  /* Crumple Pal (Build 2 Part F, mockup 10): Pal the X-ray tech heads the card, a scan line sweeps down
+     the prompt once when X-ray opens (not with Reduce Motion), and every part has a small play button
+     that reads just that part, with the same karaoke underline as Hear it. */
+  let playing = $state(-1), at = $state(0), sweep = $state(false);
+  let ctl = null;
+  function stopPart() { if (ctl) { ctl.stop(); ctl = null; } playing = -1; }
+  function playPart(i, text) {
+    if (playing === i) { stopPart(); return; }
+    stopPart();
+    at = 0;
+    ctl = speak(text, { onAt: (n) => { at = n; }, onEnd: () => { ctl = null; playing = -1; }, onStuck: () => { ctl = null; playing = -1; }, onError: () => { ctl = null; playing = -1; } });
+    if (ctl) playing = i;
+  }
+  const said = $derived(playing >= 0 && r ? wordsOf(r.segments[playing].text).parts : []);
 
   /* The X-ray button (with Hear it and Glow-Up) lives in XrayBar.svelte, right above this.
      It sets xray.show; the X-ray itself opens here, in the prompt's place. */
@@ -13,7 +31,15 @@
   let picked = $state(-1);      // tapped part of the prompt
   let source = $state(-1);      // tapped sentence of yours
 
-  $effect(() => { xray.run; picked = -1; source = -1; });
+  $effect(() => { xray.run; picked = -1; source = -1; stopPart(); });
+  /* The scan sweeps once each time X-ray opens; closing it stops a part that is playing. */
+  $effect(() => {
+    if (!on) { stopPart(); return; }
+    if (calm()) return;
+    sweep = true;
+    const t = setTimeout(() => { sweep = false; }, 1500);
+    return () => clearTimeout(t);
+  });
 
   /* X-ray takes the prompt box's place while it's open. */
   $effect(() => { const out = document.getElementById('output'); if (out) out.style.display = on ? 'none' : ''; });
@@ -47,7 +73,7 @@
   <div class="xray" id="xray" transition:slide={{ duration: ms(200) }}>
     <!-- Follows you down a long X-ray, so Done is always one tap away. -->
     <div class="xhead">
-      <span class="xt">🩻 <b>{r.pct}%</b> your words</span>
+      <span class="xt"><span class="xpal" aria-hidden="true"><PalIcon name="pal-tech" size={48} /></span><b>{r.pct}%</b> your words</span>
       <button type="button" id="xrayBtn" class="xbtn" aria-pressed="true" onclick={close}>Done</button>
     </div>
     <p class="sum" id="xraySummary">
@@ -58,15 +84,17 @@
     <p class="hint">Each color and number matches one of your sentences in the key at the bottom. Tap anything to see where it came from.</p>
 
     <div class="xtext" id="xrayText">
+      {#if sweep}<i class="scan" id="xrayScan" aria-hidden="true"></i>{/if}
       {#each r.segments as s, i}
         {#if s.kind === 'plain'}
           <span class="seg plain">{#each pieces(s) as p}{#if p.stray}<span class="stray">{p.t}</span>{:else}{p.t}{/if}{/each}</span>{' '}
         {:else}
-          <button type="button" class="seg {s.kind} c{s.color ?? 0}" class:on={picked === i} class:dim={source >= 0 && s.src !== source}
+          <span class="part" class:hasplay={canSpeak}><button type="button" class="seg {s.kind} c{s.color ?? 0}" class:on={picked === i} class:dim={source >= 0 && s.src !== source}
                   data-kind={s.kind} data-src={s.src ?? ''} onclick={() => tapSeg(i)}
                   aria-label="{s.kind === 'from' ? 'From your sentence ' + num(s.src) : s.kind === 'core' ? (s.text.includes('MY CONTEXT') ? 'Your context' : 'Your core') : 'Added to help: ' + s.why}: {s.text}">
-            {#if s.kind === 'from'}<i class="num c{s.color}" aria-hidden="true">{num(s.src)}</i>{/if}{#if s.kind === 'added'}<small class="tag">{s.why}</small>{/if}{#each pieces(s) as p}{#if p.stray}<span class="stray" title="A number you never said">{p.t}</span>{:else if p.hit}<u>{p.t}</u>{:else}{p.t}{/if}{/each}
-          </button>{' '}
+            {#if s.kind === 'from'}<i class="num c{s.color}" aria-hidden="true">{num(s.src)}</i>{/if}{#if s.kind === 'added'}<small class="tag">{s.why}</small>{/if}{#if playing === i}{#each said as w}{#if w.word}<span class:kw={at >= w.f && at < w.f + w.len}>{w.s}</span>{:else}{w.s}{/if}{/each}{:else}{#each pieces(s) as p}{#if p.stray}<span class="stray" title="A number you never said">{p.t}</span>{:else if p.hit}<u>{p.t}</u>{:else}{p.t}{/if}{/each}{/if}
+          </button>{#if canSpeak}<button type="button" class="partplay" class:on={playing === i} data-part={i} onclick={() => playPart(i, s.text)} aria-pressed={playing === i}
+                  aria-label={playing === i ? 'Stop reading this part' : 'Hear just this part'}>{#if playing === i}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.5" /><rect x="13.5" y="5" width="4" height="14" rx="1.5" /></svg>{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>{/if}</button>{/if}</span>{' '}
         {/if}
       {/each}
     </div>
@@ -135,6 +163,8 @@
     .xray { --x0: #5a4718; --x1: #24492b; --x2: #263f63; --x3: #5a2a42; --x4: #3d3060; --x5: #1f4a49; }
   }
   /* Sticky inside the card: it rides along while you scroll the X-ray and leaves with it. */
+  .xt { font-family: var(--font-head); font-size: 19px; }
+  .xt b { font-size: 20px; }
   .xhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     margin: -14px -14px 0; padding: 10px 14px; border-radius: 14px 14px 0 0; background: color-mix(in srgb, var(--surface) 92%, transparent);
     -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
@@ -143,9 +173,28 @@
   .hint { margin: 0; font-size: 13px; color: var(--muted); }
   .sum { margin: 0; font-size: 15px; line-height: 1.45; }
   .warn { color: var(--danger, #b3261e); font-weight: 600; }
-  .xtext { font-size: 16px; line-height: 1.85; padding: 2px; }
+  .xtext { position: relative; font-size: 16px; line-height: 1.85; padding: 2px; }
+  .xt { display: inline-flex; align-items: center; gap: 8px; }
+  .xpal { display: inline-block; width: 48px; height: 48px; flex: none; }
+  .xpal :global(svg) { width: 100%; height: 100%; display: block; overflow: visible; }
+  /* The scan: one glowing line down the prompt when X-ray opens. */
+  .scan { position: absolute; left: -8px; right: -8px; top: 0; height: 3px; border-radius: 3px; pointer-events: none; z-index: 1;
+    background: var(--coral); box-shadow: 0 0 12px 3px color-mix(in srgb, var(--coral) 55%, transparent); animation: xscan 1.4s ease-in-out both; }
+  @keyframes xscan { 0% { top: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .scan { display: none; } }
+  /* Every part's small play button. While it plays: a pause icon with a soft ring, and the karaoke word. */
+  .part { position: relative; display: block; margin: 6px 0; }
+  .part > .seg { display: block; width: 100%; }
+  .part.hasplay > .seg { padding-right: 40px; }
+  .partplay { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; margin: 0; border-radius: 50%;
+    border: 0; background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 25%, transparent); }
+  .partplay::before { content: ''; position: absolute; inset: -7px; }   /* a 44px tap area */
+  .partplay svg { width: 14px; height: 14px; fill: currentColor; }
+  .partplay.on { background: var(--coral); color: var(--on-coral); box-shadow: 0 0 0 5px color-mix(in srgb, var(--coral) 28%, transparent); }
+  .kw { font-weight: 800; text-decoration: underline 3px var(--coral); text-underline-offset: 4px; }
   .seg { display: inline; font: inherit; line-height: inherit; text-align: left; min-height: 0; padding: 2px 4px; margin: 0; border-radius: 6px; border: 1.5px solid transparent; background: none; color: var(--ink); box-decoration-break: clone; -webkit-box-decoration-break: clone; cursor: pointer; }
-  .seg.from { background: var(--xc); }
+  /* Night desk (mockup 10): each sentence's color, deepened toward the card so light words stay readable. */
+  .seg.from { background: color-mix(in srgb, var(--xc) var(--xmix, 100%), var(--card)); }
   .seg.added { border: 1.5px dashed var(--muted); color: var(--muted); }
   .seg.core { background: var(--line); color: var(--muted); font-size: 14px; white-space: pre-wrap; }
   .seg.plain { padding: 2px 0; cursor: default; }
@@ -158,7 +207,7 @@
   .why { padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
   .why p { margin: 0 0 6px; font-size: 14px; } .why p:last-child { margin-bottom: 0; }
   .wl { font-weight: 700; }
-  .quote { padding: 6px 10px; border-radius: 8px; background: var(--xc); font-size: 15px !important; }
+  .quote { padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--xc) var(--xmix, 100%), var(--card)); font-size: 15px !important; }
   .wn { color: var(--muted); }
   .full summary { cursor: pointer; }
   .full[open] summary { margin-bottom: 8px; }
@@ -178,7 +227,7 @@
   .kl { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 2px; }
   .kchip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px 4px 4px; border-radius: 999px; font-size: 13px;
     border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); max-width: 190px; }
-  .kchip b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 999px; background: var(--xc); font-size: 12px; }
+  .kchip b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 999px; background: color-mix(in srgb, var(--xc) var(--xmix, 100%), var(--card)); font-size: 12px; }
   .kchip .kt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
   .kchip.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .kchip.dropped { border-color: var(--danger, #b3261e); }

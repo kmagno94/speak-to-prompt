@@ -39,7 +39,7 @@
   const stepState = (s, i) => (s.key === 'answer' && skipAnswer ? 'skip' : i < at ? 'done' : i === at ? 'now' : 'next');
 </script>
 
-<nav class="journey" aria-label="Your progress" style="--p: {at / 2}">
+<nav class="journey" aria-label="Your progress">
   <ol>
     {#each steps as s, i (s.key)}
       {@const st = stepState(s, i)}
@@ -53,26 +53,33 @@
 </nav>
 
 <style>
+  /* v2.1.125 (Crumple Pal rebrand): three slightly tilted paper tabs; the step you're on is filled coral. */
   .journey { position: relative; }
-  ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
-  /* The trail: a dashed path between the stops, inked in as you go. */
-  ol::before, ol::after { content: ''; position: absolute; top: 15px; left: calc(100% / 6); right: calc(100% / 6); height: 2px; }
-  ol::before { background: repeating-linear-gradient(to right, var(--line) 0 6px, transparent 6px 11px); }
-  ol::after { background: var(--accent); transform-origin: left center; transform: scaleX(var(--p)); transition: transform var(--dur-slow) var(--ease); }
-  li { position: relative; z-index: 1; display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
-  .dot {
-    width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px;
-    font-weight: 800; font-size: var(--fs-sm); background: var(--bg); color: var(--muted); border: 2px solid var(--line);
-    transition: transform var(--dur) var(--ease);
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+  li {
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 5px; row-gap: 1px; min-width: 0;
+    padding: 10px 10px 11px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-edge); box-shadow: 0 3px 0 var(--card-edge);
+    transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
   }
-  .word { font-family: var(--display); font-weight: 600; font-size: var(--fs-sm); color: var(--muted); }
-  .line { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
-  .now .dot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); transform: scale(1.08); box-shadow: 0 0 0 5px var(--accent-soft); }
-  .now .word { color: var(--ink); font-weight: 700; }
-  .now .line { color: var(--ink); }
-  .done .dot { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-  .done .word { color: var(--ink); }
-  .skip .dot { border-style: dashed; }
+  li:nth-child(1) { rotate: -2deg; }
+  li:nth-child(2) { rotate: 1deg; }
+  li:nth-child(3) { rotate: -1deg; }
+  .dot { font-family: var(--font-head); font-weight: 700; font-size: var(--fs-md); color: var(--ink); }
+  .word { font-family: var(--font-head); font-weight: 600; font-size: var(--fs-md); color: var(--ink); }
+  .line { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+  /* v2.1.126 (Kevin 12/08): the current tab is the deeper coral, so white text, even the small line, clears 4.5:1 in every theme. */
+  .now { background: var(--coral-shadow); border-color: var(--coral-shadow); box-shadow: 0 3px 0 color-mix(in srgb, var(--coral-shadow) 70%, var(--ink)); }
+  .now .dot, .now .word { color: var(--on-dark); font-weight: 700; font-size: 19px; }
+  .now .line { color: var(--on-dark); font-weight: 700; }
+  .done .dot { color: var(--ok); }
+  .skip { border-style: dashed; }
   .skip .word, .skip .line { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+  /* Classic theme (v2.1.127): the original numbered circles. */
+  :global(:root[data-theme='classic']) li { rotate: none; grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 0; background: none; border: 0; box-shadow: none; }
+  :global(:root[data-theme='classic']) .dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px; font-size: var(--fs-sm); background: var(--bg); color: var(--muted); border: 2px solid var(--card-edge); }
+  :global(:root[data-theme='classic']) .word { font-size: var(--fs-sm); }
+  :global(:root[data-theme='classic']) .now .dot { background: var(--classic-step); border-color: var(--classic-step); color: var(--accent-ink); font-size: var(--fs-sm); box-shadow: 0 0 0 5px var(--accent-soft); }
+  :global(:root[data-theme='classic']) .now .word, :global(:root[data-theme='classic']) .now .line { color: var(--ink); font-size: var(--fs-sm); }
+  :global(:root[data-theme='classic']) .now .line { font-size: var(--fs-xs); font-weight: 400; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
