@@ -133,8 +133,8 @@
   });
 </script>
 
+<PalSprite />
 <div class="wrap">
-  <PalSprite />
   <SimpleBar />
   <InAppCard />
   <header>
