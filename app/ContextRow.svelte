@@ -10,6 +10,19 @@
   import { ui } from './lib/ui.svelte.js';
   import { titleFrom } from './lib/firstline.js';
   import { savectx } from './lib/savectx.svelte.js';
+  import GrabChat from './GrabChat.svelte';
+  import { stampText, stale } from './lib/grab.js';
+
+  /* 📥 Grab from a chat (AGT-69, v2.1.129): the door sits with the chips; the panel opens under them.
+     Each piece's stamp (📥 or ✏️, updated MM/DD) shows in its open box; past 30 days 🕰️ adds a
+     refresh link: Grab a fresh one (grabbed) or Give it a refresh (typed, puts you in the text). */
+  let grab = $state();
+  let now = $state(Date.now());
+  function refresh(c) {
+    if (c.src === 'grab') { grab?.start(c.id); return; }
+    const box = editor?.querySelector('#ctxText');
+    box?.focus(); box?.setSelectionRange?.(box.value.length, box.value.length);
+  }
 
   const n = (x) => x.toLocaleString('en-US');
   /* The budget chip: size and % of the 1,500 token budget. Past 100% with a key it says a
@@ -49,7 +62,7 @@
   const cur = $derived(context.list.find((c) => c.id === focus) || null);
   const changed = $derived(!!(cur && snap && snap.id === cur.id && (snap.title !== cur.title || snap.text !== cur.text)));
   function show(id) {
-    armed = '';
+    armed = ''; now = Date.now();
     const c = context.list.find((x) => x.id === id);
     focus = c ? c.id : '';
     snap = c ? { id: c.id, title: c.title, text: c.text } : null;
@@ -163,16 +176,18 @@
   </div>
   <div class="chips" role="group" aria-label="Context to add to this prompt">
     {#each shown as c (c.id)}
-      <button type="button" class="ctxchip" class:overcap={context.overCap.includes(c.id)} aria-pressed={context.picked.includes(c.id)} title={(c.title.trim() || 'Untitled') + (context.overCap.includes(c.id) ? ` · over the ${n(CAP)} character cap` : '')} onclick={() => context.toggle(c.id)}>{context.picked.includes(c.id) ? '✓ ' : ''}{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
+      <button type="button" class="ctxchip" class:overcap={context.overCap.includes(c.id)} aria-pressed={context.picked.includes(c.id)} title={(c.title.trim() || 'Untitled') + (context.overCap.includes(c.id) ? ` · over the ${n(CAP)} character cap` : '')} onclick={() => context.toggle(c.id)}>{context.picked.includes(c.id) ? '✓ ' : ''}{stale(c, now) ? '🕰️ ' : ''}{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
     {/each}
     {#if hidden > 0}
       <button type="button" class="ctxmore" id="contextMore" aria-expanded="false" onclick={() => (showAll = true)}>+{hidden} more</button>
     {:else if showAll && context.ordered.length > TOP}
       <button type="button" class="ctxmore" id="contextLess" aria-expanded="true" onclick={() => (showAll = false)}>Show less</button>
     {/if}
+    <button type="button" class="ctxnew" id="grabOpen" onclick={() => grab?.start('')}>📥 Grab from a chat</button>
     <button type="button" class="ctxnew" id="contextNew" onclick={addNew}>+ {context.usable.length ? 'New' : 'Add context you can reuse'}</button>
     {#if !context.usable.length}<button type="button" class="link ctxin" id="contextInQuick" onclick={openMove}>📲 Bring in from another device</button>{/if}
   </div>
+  <GrabChat bind:this={grab} />
 
   {#if context.open}
     <div class="ctxeditor" id="contextEditor" bind:this={editor} transition:slide={{ duration: ms(220) }}>
@@ -181,12 +196,13 @@
           <p class="pillhead" id="contextPillHead">{cur ? 'Your pieces' : 'Tap a piece to edit or delete it'}</p>
           <div class="pills" role="group" aria-labelledby="contextPillHead">
             {#each context.list as c (c.id)}
-              <button type="button" class="ctxpill" data-pill={c.id} class:overcap={context.overCap.includes(c.id)} aria-pressed={focus === c.id} onclick={() => pickPill(c.id)}>{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
+              <button type="button" class="ctxpill" data-pill={c.id} class:overcap={context.overCap.includes(c.id)} aria-pressed={focus === c.id} onclick={() => pickPill(c.id)}>{stale(c, now) ? '🕰️ ' : ''}{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
               {#if cur && cur.id === c.id}
               <div class="ctxitem" data-id={cur.id}>
                 <label class="sr" for="ctxTitle">Title</label>
                 <input id="ctxTitle" class="ctxtitle" maxlength="60" placeholder="Title, like Bean N Bean roasting" value={cur.title} onfocus={keepInView} oninput={(e) => { fromLine = ''; context.update(cur.id, 'title', e.currentTarget.value); }}>
                 {#if fromLine === cur.id}<p class="fromline" id="ctxTitleHint">From your first line</p>{/if}
+                <p class="stamp" id="ctxStamp">{stampText(cur, now)}{#if stale(cur, now)} · <button type="button" class="link" id="ctxRefresh" onclick={() => refresh(cur)}>{cur.src === 'grab' ? 'Grab a fresh one' : 'Give it a refresh'}</button>{/if}</p>
                 <label class="sr" for="ctxText">Context</label>
                 <textarea id="ctxText" class="ctxtext" class:overcap={len(cur) > CAP} rows="6" maxlength="6000" aria-describedby="ctxSize" placeholder="Everything the AI should know about this. Messy is fine." value={cur.text} onfocus={keepInView} onpaste={pasteTitle} oninput={(e) => context.update(cur.id, 'text', e.currentTarget.value)}></textarea>
                 <p class="size" class:overcap={len(cur) > CAP} id="ctxSize" aria-live="polite">{#if len(cur) > CAP}⚠️ Over the {n(CAP)} character cap by {n(len(cur) - CAP)}. Trim it so the AI gets the parts that matter.{:else}{n(len(cur))} / {n(CAP)} characters{/if}</p>
@@ -280,6 +296,8 @@
   /* The Move doorway: one quiet row, lighter than Build one with questions. */
   .moverow { display: grid; gap: 2px; justify-items: start; text-align: left; min-height: var(--tap); padding: var(--sp-2) var(--sp-3); font-weight: 700; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: var(--r-sm); }
   .moverow small { font-weight: 500; font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
+  .stamp { margin: -4px 0 0; font-size: var(--fs-xs); color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .stamp .link { min-height: 40px; font-weight: 700; font-size: var(--fs-xs); }
   .fromline { margin: -4px 0 0; font-size: var(--fs-xs); color: var(--muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

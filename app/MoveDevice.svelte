@@ -31,7 +31,7 @@
      memory only, so they're added from the page. Same shape as a saved list; accept() rebuilds them on arrival. */
   const store = () => {
     const items = collect((k) => localStorage.getItem(k), IS_STAGING);
-    const live = context.list.filter((c) => c.title.trim() || c.text.trim()).map((c) => ({ id: c.id, title: c.title, text: c.text }));
+    const live = context.list.filter((c) => c.title.trim() || c.text.trim()).map((c) => ({ id: c.id, title: c.title, text: c.text, src: c.src, at: c.at }));
     if (!items['stp-context'] && live.length) items['stp-context'] = JSON.stringify(live);
     return items;
   };

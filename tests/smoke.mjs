@@ -6694,7 +6694,8 @@ await check('move to another device: the new device shows a QR, the old one open
   await b.waitForSelector('#moveGetAsk', { timeout: 8000 });
   await b.click('#moveBringIn'); await b.waitForSelector('#moveDone');
   await b.waitForLoadState('load'); await b.waitForTimeout(1800);
-  expect(await b.evaluate(() => localStorage.getItem('stp-context')) === NOTE && await b.evaluate(() => localStorage.getItem('stp-ideas-on')) === '1', 'the new device has the context and settings');
+  const arrived = JSON.parse(await b.evaluate(() => localStorage.getItem('stp-context')) || '[]');
+  expect(JSON.stringify(arrived.map(({ id, title, text }) => ({ id, title, text }))) === NOTE && arrived.every((c) => c.src === 'typed' && c.at > 0) && await b.evaluate(() => localStorage.getItem('stp-ideas-on')) === '1', 'the new device has the context (stamped on first load, v2.1.129) and settings: ' + JSON.stringify(arrived));
   expect(await b.evaluate(() => localStorage.getItem('stp-gemini-key')) === 'AIzaNEWDEVICEKEY', 'the key is never carried, and the new device keeps its own');
   expect(log.some((x) => x.op === 'take' && x.id === put.id) && Object.keys(put).sort().join() === 'blob,id,op', 'only the id and locked bytes go up');
   /* Backup: the move code with its PIN, nothing sent anywhere. */
@@ -9340,7 +9341,7 @@ await check('my context move doorway (v2.1.124): the Notes card is gone, one �
   await b.waitForSelector('#moveBringIn'); await b.click('#moveBringIn');
   await b.waitForTimeout(2500);
   const got = JSON.parse(await b.evaluate(() => localStorage.getItem('stp-context')) || '[]');
-  expect(got.length === 1 && got[0].title === 'Bakery shifts' && /5am/.test(got[0].text) && Object.keys(got[0]).sort().join() === 'id,text,title', 'the unsaved piece arrived in the app\'s own shape: ' + JSON.stringify(got));
+  expect(got.length === 1 && got[0].title === 'Bakery shifts' && /5am/.test(got[0].text) && Object.keys(got[0]).sort().join() === 'at,id,src,text,title' && got[0].src === 'typed' && got[0].at > 0, 'the unsaved piece arrived in the app\'s own shape, stamp included (v2.1.129): ' + JSON.stringify(got));
   expect(!(await b.evaluate(() => localStorage.getItem('stp-gemini-key'))) && !(await b.evaluate(() => localStorage.getItem('stp-run-pass'))), 'never the key or the run log pass');
   await b.waitForSelector('#contextRow .ctxchip:has-text("Bakery shifts")');
   expect(!a.errors.length && !b.errors.length, 'page errors: ' + a.errors.concat(b.errors).join('; '));
@@ -9368,6 +9369,129 @@ await check('my context first line title (v2.1.124): a paste into the text box f
   await p.fill('#ctxTitle', 'Mine');
   await paste('Some other first line\nmore');
   expect(await p.inputValue('#ctxTitle') === 'Mine' && !(await p.$('#ctxTitleHint')), 'a typed title is never touched');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+const GRAB_BODY = 'Title: Kitchen remodel\nGoal: finish the kitchen by March\nDecided: keep the oak cabinets (solid wood)\nFacts to keep (exact): budget $18,400, contractor Dario Pell\nStill open: tile color';
+const grabBlock = (body = GRAB_BODY) => '=== JUMBLEPAL CONTEXT ===\n' + body + '\n=== END ===';
+const todayMMDD = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); };
+
+await check('grab from a chat (AGT-69, v2.1.129): copy the extraction prompt with your goal, paste back a fenced block with chatter around it, title from line 1, N / 3,800 counter, save as a 📥 piece, and copy as a hand-off', async () => {
+  const p = await page();
+  expect(await p.isVisible('#grabOpen') && /📥 Grab from a chat/.test(await p.textContent('#grabOpen')), 'the door sits in My context');
+  expect((await p.$eval('#grabOpen', (b) => b.getBoundingClientRect().height)) >= 44, 'a full tap');
+  await p.click('#grabOpen');
+  await p.fill('#grabGoal', 'planning the kitchen remodel');
+  await p.click('#grabCopy');
+  await p.waitForSelector('#grabCopied');
+  const prompt = await p.evaluate(() => navigator.clipboard.readText());
+  expect(prompt.includes("It's for: planning the kitchen remodel.") && prompt.includes('=== JUMBLEPAL CONTEXT ===') && prompt.includes('under 3,800 characters'), 'the goal is in the fixed prompt: ' + prompt.slice(0, 160));
+  expect(!p.calls.length, 'no Gemini calls');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), 'Sure! Here it is:\n\n```\n' + grabBlock() + '\n```\n\nLet me know if you want changes.');
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
+  expect(await p.inputValue('#grabText') === GRAB_BODY, 'only the text between the markers: ' + JSON.stringify(await p.inputValue('#grabText')));
+  expect(await p.inputValue('#grabTitle') === 'Kitchen remodel', 'title from line 1: ' + await p.inputValue('#grabTitle'));
+  expect(await p.textContent('#grabCount') === GRAB_BODY.length + ' / 3,800' && !(await p.$('#grabTrim')), 'the counter, no trim card: ' + await p.textContent('#grabCount'));
+  await p.click('#grabHandoff');
+  await p.waitForSelector('#grabHandoffDone');
+  const hand = await p.evaluate(() => navigator.clipboard.readText());
+  expect(hand === "Here's where we left off. Pick up from here.\n\n" + grabBlock(), 'the hand-off: ' + hand.slice(0, 80));
+  await p.click('#grabSave');
+  await p.waitForSelector('#grabSaved');
+  await p.waitForSelector('#grabPanel', { state: 'detached', timeout: 3000 }).catch(() => {});
+  expect(!(await p.$('#grabPanel')), 'the panel closes');
+  await p.waitForSelector('#contextRow .ctxchip:has-text("Kitchen remodel")');
+  expect(/✓/.test(await p.textContent('#contextRow .ctxchip:has-text("Kitchen remodel")')), 'picked for this prompt');
+  await p.click('#contextEdit');
+  await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect(await p.textContent('#ctxStamp') === '📥 updated ' + todayMMDD(), 'stamped as grabbed today: ' + await p.textContent('#ctxStamp'));
+  expect(!/—/.test(await p.textContent('#contextRow')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('grab from a chat (v2.1.129): no markers takes the whole paste, over 3,800 shows the trim card with a one-tap copy, and the secret check swaps a key to [removed] before save', async () => {
+  const p = await page();
+  await p.click('#grabOpen');
+  await p.evaluate(() => navigator.clipboard.writeText('```\nMy notes on the garden\nplant tomatoes in May\n```'));
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
+  expect(await p.inputValue('#grabText') === 'My notes on the garden\nplant tomatoes in May' && await p.inputValue('#grabTitle') === 'My notes on the garden', 'whole paste, fences gone');
+  expect(/No JumblePal markers/.test(await p.textContent('#grabMsg')), 'a heads up when there were no markers');
+  await p.fill('#grabText', 'x'.repeat(4210));
+  expect(await p.textContent('#grabCount') === '4,210 / 3,800', 'counter past the cap');
+  expect(/A bit long ✂️ Ask your AI to trim it/.test(await p.textContent('#grabTrim')), 'the trim card');
+  await p.click('#grabTrimCopy');
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === 'Shorten that block to under 3,800 characters, keep every name, number, and decision, and keep the same layout and markers.', 'the trim prompt is copied');
+  const key = 'AIza' + 'SyB7c'.repeat(7);
+  await p.fill('#grabText', 'Router notes\nwifi works, my key is ' + key + ' ok');
+  await p.click('#grabSave');
+  await p.waitForSelector('#grabSecret');
+  expect(/an API key/.test(await p.textContent('#grabSecret')) && !(await p.textContent('#grabSecret')).includes(key), 'names the kind, never the secret');
+  expect(await p.isDisabled('#grabSave') && await p.isDisabled('#grabHandoff'), 'save and copy wait on the answer');
+  await p.click('#grabSwap');
+  await p.waitForSelector('#grabSaved');
+  await p.click('#contextEdit'); await p.click('.ctxpill:has-text("My notes on the garden")');
+  const saved = await p.inputValue('#ctxText');
+  expect(saved.includes('[removed]') && !saved.includes(key), 'swapped before it was saved: ' + saved);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('grab stamps (v2.1.129): old pieces get stamped on first load, any save resets the date, 30+ days shows 🕰️ with a refresh link, and a re-grab replaces in place with Replaced · Undo', async () => {
+  const day = 86400000, old = Date.now() - 40 * day;
+  const k = process.env.APP_CHANNEL === 'staging' ? 'stg:' : '';
+  const p = await page();
+  await p.evaluate(({ k, old }) => {
+    localStorage.setItem('stp-context-keep', '1');
+    localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Old notes', text: 'from before stamps' }, { id: 'b', title: 'Kitchen remodel', text: 'budget 12k', src: 'grab', at: old }, { id: 'c', title: 'Bakery', text: 'open at 5am', src: 'typed', at: old }]));
+  }, { k, old });
+  await p.reload();
+  const list = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context')));
+  expect(list[0].src === 'typed' && list[0].at > Date.now() - 60000 && list[1].at === old, 'an old piece got stamped on first load, stamped ones kept: ' + JSON.stringify(list.map((c) => [c.src, c.at])));
+  expect(/🕰️ Kitchen remodel/.test(await p.textContent('#contextRow .chips')), 'a stale chip shows 🕰️');
+  await p.click('#contextEdit');
+  await p.click('.ctxpill:has-text("Bakery")');
+  expect(/^🕰️ ✏️ updated /.test(await p.textContent('#ctxStamp')) && await p.textContent('#ctxRefresh') === 'Give it a refresh', 'a typed piece offers Give it a refresh: ' + await p.textContent('#ctxStamp'));
+  await p.click('#ctxRefresh');
+  expect(await p.evaluate(() => document.activeElement && document.activeElement.id) === 'ctxText', 'it puts you in the text');
+  await p.keyboard.type(' and 6am Sundays');
+  expect(await p.textContent('#ctxStamp') === '✏️ updated ' + todayMMDD(), 'any save resets the stamp: ' + await p.textContent('#ctxStamp'));
+  await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect(await p.textContent('#ctxRefresh') === 'Grab a fresh one', 'a grabbed piece offers Grab a fresh one');
+  await p.click('#ctxRefresh');
+  await p.waitForSelector('#grabPanel');
+  expect(/Grab a fresh “Kitchen remodel”/.test(await p.textContent('#grabPanel')) && !(await p.$('#grabTitle')), 'a re-grab for that piece, title kept');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), grabBlock('Title: Something else\nbudget $18,400 now'));
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
+  await p.click('#grabSave');
+  await p.waitForSelector('#grabUndo');
+  expect(/Replaced · Undo/.test(await p.textContent('#grabUndo')), 'the toast');
+  let now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'b');
+  expect(now.title === 'Kitchen remodel' && /18,400/.test(now.text) && now.src === 'grab' && now.at > Date.now() - 60000, 'replaced in place, title kept, stamp reset: ' + JSON.stringify(now));
+  await p.click('#grabUndoBtn');
+  now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'b');
+  expect(now.text === 'budget 12k' && now.at === old && !(await p.$('#grabUndo')), 'Undo puts the old words and date back: ' + JSON.stringify(now));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('grab marker sniff (v2.1.129): a context block pasted into the main words box offers Save it as a piece?, runs the secret check, saves it as a 📥 piece picked for this prompt, and leaves your own words in the box', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'help me pick tiles\n\nNice, here is your block:\n' + grabBlock());
+  await p.waitForSelector('#grabSniff');
+  expect(/Save it as a piece\?/.test(await p.textContent('#grabSniff')), 'the card');
+  expect(!(await p.$('#threadCard')) && !(await p.isVisible('#pasteKeep').catch(() => false)), 'no group chat or paste card for the block');
+  await p.click('#sniffNo');
+  await p.waitForSelector('#grabSniff', { state: 'detached', timeout: 3000 }).catch(() => {});
+  expect(!(await p.$('#grabSniff')), 'No thanks hides it');
+  await p.fill('#thoughts', 'help me pick tiles\n' + grabBlock(GRAB_BODY + '\nWifi: card 4111 1111 1111 1111'));
+  await p.waitForSelector('#grabSniff');
+  await p.click('#sniffSave');
+  await p.waitForSelector('#sniffSecret');
+  await p.click('#sniffSwap');
+  await p.waitForSelector('#sniffDone');
+  expect(await p.inputValue('#thoughts') === 'help me pick tiles', 'only your words stay in the box: ' + JSON.stringify(await p.inputValue('#thoughts')));
+  await p.waitForSelector('#contextRow .ctxchip:has-text("Kitchen remodel")');
+  expect(/✓/.test(await p.textContent('#contextRow .ctxchip:has-text("Kitchen remodel")')), 'picked for this prompt');
+  await p.click('#contextEdit'); await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect((await p.inputValue('#ctxText')).includes('[removed]') && /^📥 /.test(await p.textContent('#ctxStamp')), 'the card number was swapped, stamped 📥');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

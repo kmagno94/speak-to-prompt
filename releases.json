@@ -2,6 +2,51 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.129",
+      "date": "2026-12-08",
+      "title": "Grab context from a chat: copy a prompt into your AI chat, paste its block back into My context, with stamps, a length check and a secret check",
+      "items": [
+        "📥 Grab from a chat in My context: add what it's for (optional), tap 📋 Copy prompt to extract, paste it into the AI chat you've been using, then copy the block it writes back. No AI calls from JumblePal, so it works the same with or without a key.",
+        "📥 Paste context reads the clipboard, drops code fences and any chatter around the block, and fills the title from its first line.",
+        "A counter shows N / 3,800. Past that, a card says A bit long ✂️ Ask your AI to trim it, with a one-tap copy of the trim prompt.",
+        "Save it to My context, or 🔄 Copy as hand-off to start a brand new chat right where the old one left off.",
+        "Every piece now shows 📥 (grabbed) or ✏️ (typed) and updated MM/DD. Any save resets the date, older pieces get stamped the first time you open the app, and 📲 Move brings the stamps along.",
+        "After 30 days a piece shows 🕰️ with Grab a fresh one or Give it a refresh. A fresh grab replaces the words in place, keeps the title, and shows Replaced · Undo.",
+        "Before a save or copy, keys, long random tokens and card numbers are flagged, with a one-tap swap to [removed]. A context block pasted into the main box gets a Save it as a piece? card."
+      ],
+      "checks": [
+        {
+          "say": "Open My context and tap 📥 Grab from a chat, type what it's for, then tap 📋 Copy prompt to extract",
+          "see": "Copied! and a prompt on your clipboard with your goal in it and the === JUMBLEPAL CONTEXT === markers"
+        },
+        {
+          "say": "Paste that into a long ChatGPT, Claude or Gemini chat, copy the block it writes, come back and tap 📥 Paste context",
+          "see": "Just the block's text, the title filled from its first line, and a counter like 1,240 / 3,800"
+        },
+        {
+          "say": "Type past 3,800 characters in the box",
+          "see": "A bit long ✂️ Ask your AI to trim it, and a button that copies the trim prompt"
+        },
+        {
+          "say": "Tap 🔄 Copy as hand-off for a fresh chat",
+          "see": "Copied, and the clipboard starts with Here's where we left off. Pick up from here."
+        },
+        {
+          "say": "Tap Save to My context, then Edit and open the new piece",
+          "see": "A picked chip with the title, and 📥 updated with today's date"
+        },
+        {
+          "say": "Put a fake key like AIza followed by letters in the box and tap Save",
+          "see": "A card naming an API key (never the key itself) with Swap to [removed] and Keep as is"
+        },
+        {
+          "say": "Paste a whole JUMBLEPAL CONTEXT block into the main words box",
+          "see": "Save it as a piece? card; Save takes the block out of the box and adds it as a picked piece",
+          "paste": "help me plan the tile shopping trip\n\n=== JUMBLEPAL CONTEXT ===\nTitle: Kitchen remodel\nGoal: finish the kitchen by March\nDecided: keep the oak cabinets (solid wood, saves $3k)\nFacts to keep (exact): budget $18,400, contractor Dario Pell\nStill open: tile color\n=== END ==="
+        }
+      ]
+    },
+    {
       "version": "2.1.128",
       "date": "2026-12-08",
       "title": "Find food, Maps first: the box fills as you tap, one request writes the best Maps search, and Go deeper with AI is optional",
