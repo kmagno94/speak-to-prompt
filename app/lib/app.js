@@ -848,11 +848,40 @@ export function startApp() {
        without waiting for a weak prompt. The grader still runs; only its answer is swapped,
        and round 2 gets its real grade. Needs Show run stats on, like every Quality check.
      - writefail: the next write after you answer the questions fails once without anything
-       being sent, so Try again (which keeps your answers) can be tried without going offline. */
-  var fakeBusyUntil = 0, fakeLowGrade = false, fakeWriteFail = false;
+       being sent, so Try again (which keeps your answers) can be tried without going offline.
+     - chaos: every model call waits 0 to 8 seconds, then sometimes acts busy or fails without
+       anything being sent, to hammer the whole flow under bad conditions. Mixes with the
+       others, like #chaos-slowtest or #chaos-palog. */
+  var fakeBusyUntil = 0, fakeLowGrade = false, fakeWriteFail = false, chaosOn = false;
+  /* Staging #chaos: wraps one model call. Busy and failed calls are never sent. */
+  function chaosCall(path, signal, send) {
+    var wait = Math.random() * 8000, roll = Math.random();
+    var fate = roll < 0.2 ? "busy" : roll < 0.3 ? "dropped" : roll < 0.35 ? "server error" : "sent";
+    console.info("[chaos] " + path.replace(/^models\/|:.*$/g, "") + ": waits " + (wait / 1000).toFixed(1) + "s, then " + fate);
+    return new Promise(function (res, rej) {
+      function fail(status, message) { var e = new Error(message); e.status = status; rej(e); }
+      function stop() { clearTimeout(t); fail("timeout", "Gemini took too long."); }
+      var t = setTimeout(function () {
+        if (signal) signal.removeEventListener("abort", stop);
+        if (fate === "busy") fail(503, "Staging chaos: model busy.");
+        else if (fate === "dropped") fail("network", "Couldn't reach Google. Check your connection and try again.");
+        else if (fate === "server error") fail(500, "Staging chaos: server error.");
+        else send().then(res, rej);
+      }, wait);
+      if (signal) { if (signal.aborted) stop(); else signal.addEventListener("abort", stop); }
+    });
+  }
   function stagingSwitches() {
     var h = location.hash || "";
     if (/^#stpback=/.test(h)) return;   /* a shortcut result (#53) is never a test switch */
+    if (IS_STAGING && /chaos/.test(h)) {
+      chaosOn = true;
+      if (!/lowgrade|writefail|flashbusy|slowtest/.test(h)) {
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+        notify("form", "info", "Chaos test is on", "Staging test. Every model call waits up to 8 seconds, and some act busy or fail. Build anything with your key and watch Pal. Reload to go back to normal.");
+        return;
+      }
+    }
     if (IS_STAGING && /lowgrade/.test(h)) {
       try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
       fakeLowGrade = /vlowgrade/.test(h) ? "vlow" : "low";   /* #56: #vlowgrade reads as 1.6, under 2, for the auto stronger version */
@@ -1242,8 +1271,9 @@ export function startApp() {
   }
   /* The key travels in a request header, not the web address. If a browser refuses
      the header, it retries once with the key in the address, as Google's docs allow. */
-  function callGoogle(path, key, options) {
+  function callGoogle(path, key, options, calm) {
     options = options || {};
+    if (IS_STAGING && chaosOn && !calm && /:generateContent/.test(path)) return chaosCall(path, options.signal, function () { return callGoogle(path, key, options, true); });
     var headers = Object.assign({}, options.headers || {}, { "x-goog-api-key": key });
     function handle(r) {
       return r.json().catch(function () { return {}; }).then(function (body) {
