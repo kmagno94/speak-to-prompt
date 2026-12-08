@@ -49,8 +49,11 @@ function where() {
   /* In the kitchen: Chef Pal beside the existing cooking ring while it simmers, then Plated! for a beat. */
   const cookEl = [...document.querySelectorAll('.cook')].find(shown);
   const stage = cookEl && cookEl.querySelector('.stage');
-  /* 12/08: with the questions up inside the cooking screen he stays by the pot as Chef Pal. */
-  if (cookEl && stage && !cookEl.classList.contains('done') && (!shown(qa) || cookEl.classList.contains('asking'))) { sawKitchen = true; platedUntil = 0; return ['kitchen', stage, 'pal-chef']; }
+  /* 12/08 (mockup 09 step 3, both modes): the questions show inside the cooking screen, with Pal asking next to the
+     "Quick question!" bubble. */
+  const askHost = cookEl && cookEl.querySelector('.askpal');
+  if (askHost) { sawKitchen = true; platedUntil = 0; return ['ask', askHost, 'pal-ask']; }
+  if (cookEl && stage && !cookEl.classList.contains('done') && !shown(qa)) { sawKitchen = true; platedUntil = 0; return ['kitchen', stage, 'pal-chef']; }
   if (cookEl && stage && cookEl.classList.contains('done') && sawKitchen) {
     if (!platedUntil) { platedUntil = Date.now() + PLATED_MS; setTimeout(check, PLATED_MS + 30); }
     if (Date.now() < platedUntil) return ['plated', stage, 'pal-chef-cheer'];

@@ -80,7 +80,6 @@
   import BigGuide from './BigGuide.svelte';
   import ThemePicker from './ThemePicker.svelte';
   import { startCameo } from './lib/cameo.js';
-  import { startCrumple } from './lib/crumple.js';
   import { startPal, palState } from './lib/pal.js';
   let tutorial;
   let privacy, share, moveDev;
@@ -122,7 +121,7 @@
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
     const stopPal = startPal();   /* Crumple Pal (v2.1.125): hops to the active step */
     const stopCameo = startCameo();   /* Classic theme: Pal surfs the waveform, then peeks over the card */
-    const stopCrumple = startCrumple();   /* Build 2 Part D: your words scrunch into a ball and land in the pot */
+    /* The Big Crumple (Scrunch! and Into the pot!) plays on the cooking screen itself (CookPot.svelte, 12/08). */
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
@@ -130,7 +129,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopCrumple(); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 

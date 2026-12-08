@@ -311,8 +311,24 @@ html.cooking-asking #qa { position: fixed; z-index: 66; top: var(--ask-top, 210p
   max-width: 616px; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; }
 html.cooking-asking body.dock-on #qa { bottom: calc(var(--dock-lift) + 4px); }
 html.cooking-asking .dock { z-index: 67; }   /* Write my prompt (NextDock) stays tappable under the question card */
-/* Chef Pal stands to the left of the small pot so he isn't cut off at the top. */
-.cook.asking .stage > .pal.perched { top: 18%; left: -58%; width: 62%; height: 62%; }
+/* Mockup 09 step 3 in both modes: no card, the question big, full-width answers 68px tall, Skip as a link.
+   Regular mode keeps its extras under the answers: the answer box, Write my prompt, Skip all, the goal line. */
+html.cooking-asking #qa { display: flex; flex-direction: column; gap: 14px; border: 0; box-shadow: none; background: transparent; padding: 4px 2px 12px; }
+html.cooking-asking #qa .eyebrow, html.cooking-asking #qa #qaTitle, html.cooking-asking #qa #qaPlan { display: none !important; }
+html.cooking-asking #qaList { order: 1; }
+html.cooking-asking #qa .composer { order: 2; }
+html.cooking-asking #qa .cardgo { order: 3; }
+html.cooking-asking #qa #qaSkip { order: 4; }
+html.cooking-asking #qa #qaNeed, html.cooking-asking #qa #qaGoalEdit { order: 5; margin: 0; }
+html.cooking-asking #qa #qaGoalHint { order: 6; margin: 0; }
+html.cooking-asking #qa .brief { order: 7; }
+html.cooking-asking #qaList .msg { display: none; }
+html.cooking-asking #qaList .msg.ai:has(+ .chips), html.cooking-asking #qaList .msg.typing { display: block; }
+html.cooking-asking #qaList .msg.ai:has(+ .chips) p { font-family: var(--font-head); font-size: 30px; line-height: 1.2; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; margin: 0 0 18px; box-shadow: none; max-width: none; }
+html.cooking-asking #qaList .chips { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+html.cooking-asking #qaList .chips button { width: 100%; min-height: 68px; border-radius: 999px; font-size: 22px; }
+html.cooking-asking #qaList .chips button.skip { order: 9; align-self: center; width: auto; min-height: 44px; border: 0; background: none; text-decoration: underline; font-size: 18px; color: var(--ink); }
+.cook .askpal > .pal.perched { top: 0; right: auto; left: 0; width: 100%; height: 100%; }
 html:has(#cookPill) { scroll-padding-bottom: 96px; }
 body:has(#cookPill) .wrap { padding-bottom: 96px; }
 .tracker .detail { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
@@ -755,16 +771,11 @@ button.primary#build:active:not(:disabled) { transform: translateY(3px); box-sha
 .cameo-peek { position: absolute; bottom: 100%; right: 26px; width: 52px; height: 27px; overflow: hidden; pointer-events: none; }
 .cameo-peek svg { height: 48px; }
 
-/* ---- Part D: Big Crumple + Chef Pal (lib/crumple.js, lib/pal.js, CookPot) ---- */
-.crumple { position: fixed; z-index: 70; pointer-events: none; }   /* above the cooking screen (z 65), so the ball lands in its pot */
-.crumple-sheet { position: absolute; inset: 0; overflow: hidden; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--card-edge);
-  color: var(--ink); font: 16px/1.45 var(--font-body); transform-origin: 50% 50%; }
-.crumple-ball { position: absolute; }
-.crumple-ball svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* ---- Part D: Big Crumple + Chef Pal (lib/pal.js, CookPot: Scrunch! and Into the pot! play on the cooking screen) ---- */
 /* Chef Pal stands beside the pot, bottom left of the ring, clear of the timer. */
 /* FIX 12/08 (mockup 12): Chef Pal stands up and to the left of the pot on the cooking screen. */
 .cook .stage > .pal.perched { top: -6%; right: auto; bottom: auto; left: -4%; width: 46%; height: 46%; }
-.cook.done .stage > .pal.perched { top: -2%; left: -12%; width: 40%; height: 40%; }
+.cook.done .stage > .pal.perched { top: auto; bottom: -6%; left: -16%; width: 40%; height: 40%; }   /* mockup 08 step 5: cheering by the plate */
 /* His music notes float up and fade, one at a time. */
 .pal[data-mood="pal-chef"] .pal-note { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {

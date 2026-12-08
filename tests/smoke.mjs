@@ -111,6 +111,7 @@ async function page(opts = {}) {
   const click0 = p.click.bind(p);
   p.click = async (sel, o) => {
     if (typeof sel === 'string' && !/^#cook/.test(sel) && await p.$('#cookScreen').catch(() => null)) {
+      await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 3000 }).catch(() => {});   /* Scrunch! and Into the pot! play first (12/08) */
       const ready = await p.evaluate(() => !!document.querySelector('#cookScreen.done') || !!document.getElementById('madeBy')?.textContent).catch(() => false);
       const asking = await p.$('#cookScreen.asking').catch(() => null);   /* 12/08: the questions sit on top of the cooking screen */
       if (ready) await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {});   /* Plated!, then the result */
@@ -4686,9 +4687,9 @@ await check('crumple pal: hops from the title to the box, the questions, the pro
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
   await p.fill('#thoughts', 'memo'); await p.click('#build');
   await p.waitForSelector('#qa:not([hidden])');
-  /* 12/08: the questions show inside the cooking screen, so Chef Pal stays by the pot while you answer */
-  await at('kitchen', 'pal-chef');
-  expect(await p.evaluate(() => !!document.getElementById('pal').closest('#cookScreen .stage')), 'Chef Pal stays by the pot during the questions: ' + await host());
+  /* 12/08 (mockup 09 step 3): the questions show inside the cooking screen, Pal asking next to the Quick question! bubble */
+  await at('ask', 'pal-ask');
+  expect(await p.evaluate(() => !!document.getElementById('pal').closest('#cookScreen .askpal')), 'Pal asks next to the bubble: ' + await host());
   await p.click('#qaList .chips button'); await p.click('#qaGo'); await done(p);
   await at('result', 'pal-done');
   expect((await host()) === 'result', 'Pal lands on the prompt: ' + await host());
@@ -4775,7 +4776,9 @@ await check('crumple pal kitchen (v2.1.127): Build scrunches the words into a pa
   const p = await page({ slow: ['gemini-3.8-flash'] });
   await withKey(p); await p.fill('#thoughts', 'plan a cozy book club night for six friends');
   await p.click('#build');
-  expect(await p.evaluate(() => !!document.querySelector('.crumple .crumple-sheet')), 'the words scrunch up over the box');
+  await p.waitForSelector('#cookScrunch', { timeout: 2000 });   /* 12/08: Scrunch! on the cooking screen, then Into the pot! */
+  expect(/Scrunch!/.test(await p.textContent('#cookScreen')), 'the words scrunch into a paper ball');
+  await p.waitForSelector('#cookToss', { timeout: 2000 });
   await p.waitForSelector('#qa:not([hidden])');
   await p.click('#qaList .chips button'); await p.click('#qaGo');
   await p.waitForFunction(() => { const x = window.__palState(); return x.stop === 'kitchen' && x.mood === 'pal-chef'; }, null, { timeout: 8000 });
@@ -9633,7 +9636,7 @@ const askedInPot = (p) => p.evaluate(() => {
   const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 2, r.top + 30));
   const box = document.getElementById('thoughts').getBoundingClientRect();
   const boxHit = box.height ? document.elementFromPoint(box.left + 10, Math.min(innerHeight - 2, Math.max(1, box.top + 10))) : null;
-  return { cap: cap.textContent.trim(), onTop: !!hit && qa.contains(hit), under: r.top >= c.bottom, inView: r.bottom <= innerHeight + 1, explore: !!document.getElementById('cookExplore'), pal: !!document.querySelector('#cookScreen .stage .pal'), page: !boxHit || !document.getElementById('form').contains(boxHit) };
+  return { cap: cap.textContent.trim(), onTop: !!hit && qa.contains(hit), under: r.top >= c.bottom, inView: r.bottom <= innerHeight + 1, explore: !!document.getElementById('cookExplore'), pal: !!document.querySelector('#cookScreen .askpal .pal'), page: !boxHit || !document.getElementById('form').contains(boxHit) };
 });
 
 await check('questions inside the cooking screen (12/08): after Build my prompt the screen stays up, the question shows in its window under Chef Pal and the pot with Quick question!, and answering goes straight back to the pot until Plated!', async () => {
@@ -9641,7 +9644,7 @@ await check('questions inside the cooking screen (12/08): after Build my prompt 
   await withKey(p); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
   await p.waitForSelector('#cookScreen.asking', { timeout: 8000 });
   await p.waitForSelector('#qaList .chips button', { timeout: 5000 });
-  await p.waitForFunction(() => !!document.querySelector('#cookScreen .stage .pal'), null, { timeout: 3000 }).catch(() => {});   /* Pal hops to the pot */
+  await p.waitForFunction(() => !!document.querySelector('#cookScreen .askpal .pal'), null, { timeout: 3000 }).catch(() => {});   /* Pal hops next to the bubble */
   await p.waitForTimeout(300);
   if (process.env.SHOTDIR) { await p.waitForTimeout(900); await p.screenshot({ path: process.env.SHOTDIR + '/ask-reg.png' }); }
   const a = await askedInPot(p);
@@ -9675,21 +9678,31 @@ await check('questions inside the cooking screen in big and simple mode (12/08):
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('Big Crumple lands in the cooking screen pot again (12/08): the ball flies above the cooking screen, not under it', async () => {
-  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
-  await withKey(p); await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
-  if (process.env.SHOTDIR) { await p.waitForTimeout(250); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-1.png' }); }
-  await p.waitForSelector('.crumple .crumple-ball', { timeout: 2000 });
-  await p.waitForSelector('#cookScreen', { timeout: 2000 });
-  if (process.env.SHOTDIR) { await p.waitForTimeout(450); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-2.png' }); await p.waitForTimeout(250); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-3.png' }); }
-  const z = await p.evaluate(() => [+getComputedStyle(document.querySelector('.crumple')).zIndex, +getComputedStyle(document.getElementById('cookScreen')).zIndex]);
-  expect(z[0] > z[1], 'the crumple layer is above the cooking screen: ' + z);
-  await p.waitForTimeout(900);
-  const land = await p.evaluate(() => { const b = document.querySelector('.crumple-ball'), s = document.querySelector('#cookScreen .stage'); if (!b || !s) return null; const r = b.getBoundingClientRect(), t = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: [t.left, t.top, t.right, t.bottom] }; });
-  expect(!land || (land.x > land.t[0] - 40 && land.x < land.t[2] + 40 && land.y > land.t[1] - 80 && land.y < land.t[3] + 40), 'the ball heads into the pot: ' + JSON.stringify(land));
-  await p.waitForSelector('.crumple', { state: 'detached', timeout: 3000 });
-  if (p.releaseSlow) p.releaseSlow();
-  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+await check('Big Crumple on the cooking screen (12/08, mockup 08): Scrunch! with the paper ball, then Into the pot! with Chef Pal and the dotted arc, then the simmer; same in big mode; Reduce Motion skips it', async () => {
+  for (const big of [false, true]) {
+    const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+    await withKey(p);
+    if (big) { await p.click('#simpleDoor'); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
+    await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
+    await p.waitForSelector('#cookScrunch', { timeout: 2000 });
+    const s1 = await p.evaluate(() => ({ word: document.getElementById('cookScrunchWord')?.textContent, ball: !!document.querySelector('#cookScrunch .ball use[href="#pal-ball"]'), words: document.getElementById('cookScreen').textContent }));
+    if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-1' + (big ? 'b' : '') + '.png' }); }
+    expect(s1.word === 'Scrunch!' && s1.ball && !/roast/.test(s1.words), 'Scrunch! with the paper ball, never your words: ' + JSON.stringify(s1));
+    await p.waitForSelector('#cookToss', { timeout: 2000 });
+    const s2 = /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path'));
+    if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-2' + (big ? 'b' : '') + '.png' }); }
+    expect(s2 || /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path')), 'Into the pot! with Chef Pal and the dotted arc');
+    await p.waitForFunction(() => /Simmering your prompt/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
+    expect(!(await p.$('#cookScreen.intro')), 'then the simmer');
+    if (p.releaseSlow) p.releaseSlow();
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+  const r = await page({ intake: COOK_INTAKE, slow: SLOW, reduced: true });
+  await withKey(r); await r.fill('#thoughts', 'plan my roast week'); await r.click('#build');
+  await r.waitForSelector('#cookScreen');
+  expect(!(await r.$('#cookScrunch')) && /Simmering/.test(await r.textContent('#cookCap')), 'Reduce Motion goes straight to the pot');
+  if (r.releaseSlow) r.releaseSlow();
 });
 
 await check('hear it, glow-up and x-ray match mockup 10 (FIX 12/08): Hear it header with Done, Pal perched on the prompt card, controls card; Glow-Up Before left and After right with both Pals showing, coral Save as image; saved image fits the prompt; X-ray tech Pal header', async () => {

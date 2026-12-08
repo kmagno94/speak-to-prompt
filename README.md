@@ -195,9 +195,15 @@ JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The sp
 - **Coffee break**: the tip box shows pal-coffee; Buy me a coffee swaps to pal-cheers and Thank you! for about 2.5 seconds (a thin bar fills), then opens the tip link in a new tab (v2.1.126). If the browser blocks that late tab, the button glows and the next tap opens it directly.
 - Icons: `node scripts/make-icons.mjs` draws the home screen icons from pal-app and the tab icon from pal-tab.
 
+### The Big Crumple and one question at a time (v2.1.132, mockups 08 and 09)
+
+- **The Big Crumple lives in CookPot.svelte now** (`lib/crumple.js` is gone): a new build run sets `intro` to `scrunch` (`#cookScrunch`: the dashed sheet, speed lines, the coral burst, pal-ball and **Scrunch!**) for 0.7 s, then `toss` (`#cookToss`: **Into the pot!**, Chef Pal, a dotted arc and the pot) for 1 s, then the simmer. A quick Read that hands straight to Write doesn't cut the toss short. Reduce Motion and Classic skip it.
+- **Questions (`.asking`)**: an `.askhead` with Pal (pal.js perches pal-ask in `.askpal`) and a **Quick question!** bubble; `--ask-top` follows the head's bottom. `html.cooking-asking` in app.css shows only the current question (30 px Fredoka) and turns the chips into 68 px full-width answers with Skip as a link; regular mode keeps the answer box, Skip all questions and the goal line under them, big mode keeps only the answers.
+- **Plated!** takes the top row in coral over the plate. Big mode shows the three `.bigdots` on the cooking screen. The ring from mockup 08's Simmer frame stays out, per the locked mockup 12.
+
 ### One cooking screen from Build to Plated (v2.1.131)
 
-- **The Big Crumple is back:** the scrunch layer (`.crumple`, lib/crumple.js) sits above the cooking screen (z 70 over 65), so the ball lands in its pot.
+- **The Big Crumple is back:** (v2.1.132 moved it into the cooking screen itself.)
 - **Questions in the cooking window:** `renderQuestions` sets `cook.asking`; CookPot.svelte keeps the screen up while the questions show (`.asking`: smaller pot, Chef Pal beside it, "Quick question!", no clock or Explore) and sets `--ask-top` under the title. app.css (`html.cooking-asking`) lifts `#qa` into that window as a fixed, scrolling card and raises the dock so Write my prompt stays tappable. pal.js keeps Chef Pal by the pot, and BigGuide puts the ask step ahead of the cook step so big mode shows its big answers there. Questions bring you back from Explore. Any other time the question card is unchanged.
 
 ### Cooking screen fix (v2.1.130, FIX-cooking-screen.md, mockups 12 and 10)

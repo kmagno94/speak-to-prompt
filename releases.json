@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.132",
+      "date": "2026-12-08",
+      "title": "The cooking screen follows the Big Crumple and big mode mockups: Scrunch!, Into the pot!, one question at a time with Quick question!, and Plated! on top",
+      "items": [
+        "Tap Build my prompt and the cooking screen opens on the Big Crumple: your words scrunch into a paper ball with Scrunch!, then Chef Pal tosses it along a dotted arc with Into the pot!, then it simmers.",
+        "When Pal has a question, the cooking screen shows Pal with a Quick question! bubble, the question in big letters, and big full-width answers, one question at a time, in both modes. Regular mode keeps the answer box, Skip all questions and your goal under the answers.",
+        "Plated! sits on top in coral, over the plate and Pal, before your prompt unfolds. Big and simple mode shows the three step dots on the cooking screen too.",
+        "Reduce Motion skips the scrunch and toss and goes straight to the pot."
+      ],
+      "checks": [
+        {
+          "say": "Type a thought and tap Build my prompt",
+          "see": "Scrunch! with your paper ball, then Into the pot! with Chef Pal tossing it along a dotted arc, then Simmering your prompt"
+        },
+        {
+          "say": "Build something that gets a question",
+          "see": "Pal with Quick question!, the question in big letters, big answer buttons, then the answer box, Skip all questions and your goal under them"
+        },
+        {
+          "say": "Answer and tap Write my prompt",
+          "see": "Back to the pot, then Plated! in coral on top and your prompt unfolding"
+        },
+        {
+          "say": "Do the same in Big and simple mode",
+          "see": "The same screens with the three step dots on top, and only the big answers and Skip on the question screen"
+        }
+      ]
+    },
+    {
       "version": "2.1.131",
       "date": "2026-12-08",
       "title": "The cooking stays on one screen: your words scrunch into the pot again, and the questions show inside the cooking window",
