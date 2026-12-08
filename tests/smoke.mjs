@@ -328,7 +328,7 @@ await check('ready glide: a keyed build brings the prompt into view after Plated
     const p = await page({ intake, ...opts });
     await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday with a tiny oven'); await p.click('#build'); await done(p);
     /* FIX 12/08: the plate has its moment on the cooking screen (Plated!), then the screen steps aside */
-    await p.waitForSelector('#cookScreen.done', { timeout: 2000 });
+    await p.waitForSelector('#cookScreen.done', { timeout: 4000 });   /* after the toss lands */
     expect(/Plated/.test(await p.textContent('#cookCap')), 'right at Ready the plate shows first');
     await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
     await p.waitForFunction(() => document.getElementById('output').getBoundingClientRect().top < document.getElementById('copy').getBoundingClientRect().top - 80, null, { timeout: 6000 });
@@ -1967,7 +1967,7 @@ await check('chat questions: a double tap on You pick or Skip answers once and n
   const thread = await p.textContent('#qaList');
   expect(!/let's change that/.test(thread), 'a double tap reopened a question: ' + thread.slice(-200));
   expect((await p.$$eval('#qaList .msg.me .mine', l => l.map(b => b.textContent.trim()))).join('|') === 'You pick|Skip', 'one answer per double tap');
-  await p.click('#qaList .msg.me .mine >> nth=0');
+  await p.click('.brief li button >> nth=0');   /* v2.1.132: one question at a time, earlier answers change from the summary */
   await p.waitForSelector('#qaList .msg.ai >> text=let\'s change that');   /* a real tap on an earlier answer still changes it */
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -5060,6 +5060,7 @@ await check('thumb targets: the small buttons are at least 44px to tap at 390 an
     await flat('more options');
     await withKey(p); await p.fill('#thoughts', 'japan trip with my wife'); await p.click('#build');
     await p.waitForSelector('#qa:not([hidden])');
+    await p.waitForSelector('#cookScreen.asking', { timeout: 6000 });   /* the questions show once the ball is in the pot */
     await tap('Edit goal', '#qaGoalEditBtn', true);
     await flat('questions');
     await p.click('#qaGo'); await served(p);
@@ -6314,7 +6315,7 @@ await check('chat questions: the question is bold, the helper lines are small an
   expect(/quick question/.test(h.text) && h.size < 16 && h.color !== h.ink, 'the helper line should be small and gray: ' + JSON.stringify(h));
   await p.click('#qaList .chips button'); await p.waitForSelector('#qaList .msg.ai >> text=everything I need');
   expect(await p.$('#qaList .msg.ai p.help >> text=everything I need'), 'the closing line is a helper line too');
-  await p.click('#qaList .mine');
+  await p.click('.brief li button');   /* v2.1.132: one question at a time, earlier answers change from the summary */
   await p.waitForSelector('#qaList .msg.ai p.help >> text=Sure, let\'s change that.');
   expect(await p.$$eval('#qaList .msg.ai p.q', (l) => l.filter((e) => e.textContent === 'How long?').length) === 2, 'changing an answer asks the question again, bold, on its own line');
   const s = await page();
@@ -7006,8 +7007,8 @@ await check('come back: a request dropped while away retries the same model, fin
 await check('prompt cooking: the cooking screen simmers, boils over when a model hands off, plates when done, and never shows your words (FIX 12/08)', async () => {
   const p = await page({ hold: 'gemini-3.8-flash', intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build');
-  await p.waitForSelector('#cookScreen', { timeout: 8000 });
-  await p.waitForTimeout(1200);
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
+  await p.waitForTimeout(600);
   const mid = await p.evaluate(() => { const c = document.getElementById('cookScreen'); return { cap: c.querySelector('.cap').textContent, clock: c.querySelector('.clock').textContent, old: ['.ring', '.ing', '.fly', '.chef'].filter((x) => c.querySelector(x)) }; });
   expect(/Simmering your prompt/.test(mid.cap), 'writing should simmer, got: ' + mid.cap);
   expect(/^0:0\d$/.test(mid.clock), 'a small clock under the title: ' + mid.clock);
@@ -8296,7 +8297,7 @@ await check('steady screen: at Ready the cooking screen plates on one screen wit
     const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
     await p.setViewportSize(vp);
     await withKey(p); await p.fill('#thoughts', 'plan a friendsgiving for 8 on saturday'); await p.click('#build'); await done(p);
-    await p.waitForSelector('#cookScreen.done', { timeout: 2000 });
+    await p.waitForSelector('#cookScreen.done', { timeout: 4000 });   /* after the toss lands */
     const r = await p.evaluate(() => { const c = document.getElementById('cookScreen'), b = (e) => e.getBoundingClientRect(); return { fits: [...c.children].every((e) => b(e).bottom <= innerHeight + 1 && b(e).top >= -1), clock: parseFloat(getComputedStyle(c.querySelector('.clock')).fontSize), plate: !!c.querySelector('.stage svg'), cap: c.querySelector('.cap').textContent }; });
     expect(r.fits && r.clock >= 16 && r.plate && /Plated/.test(r.cap), 'Plated! on one screen with a readable clock: ' + JSON.stringify([vp.width, r]));
     await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
@@ -8835,7 +8836,7 @@ await check('big and simple mode, one step per screen (v2.1.127): three dots and
   await p.waitForSelector('#qaList .chips button');
   await p.waitForFunction(() => document.documentElement.dataset.big === 'ask', null, { timeout: 4000 });
   expect(await say(p) === 'Quick question!', 'ask: Quick question!');
-  expect(await p.evaluate(() => document.querySelectorAll('.bigdots i.on').length === 1 && document.querySelectorAll('.bigdots i')[1].classList.contains('on')), 'the second dot is on');
+  expect(await p.evaluate(() => { const d = document.querySelector('#cookScreen .bigdots') || document.querySelector('.bigdots'); return d.querySelectorAll('i.on').length === 1 && d.querySelectorAll('i')[1].classList.contains('on'); }), 'the second dot is on (the cooking screen shows its own dots while it asks)');
   expect(!(await vis(p, '#form')) && !(await vis(p, '#qaTitle')) && !(await vis(p, '#qaSkip')), 'only the question shows');
   const ans = await p.evaluate(() => [...document.querySelectorAll('#qaList .chips button:not(.skip)')].map((b) => b.getBoundingClientRect()));
   expect(ans.length === 4 && ans.every((r) => r.height >= 68 && r.width >= 300), 'full-width answers 68px tall: ' + ans.map((r) => Math.round(r.width) + 'x' + Math.round(r.height)));
@@ -9530,7 +9531,7 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   const p = await page({ intake: COOK_INTAKE, slow: SLOW });
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
-  await p.waitForSelector('#cookScreen');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
   expect(/^Simmering your prompt \d+:\d\d Explore the app while you wait$/.test(t), 'only the title, the timer and the link: ' + t);
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
@@ -9594,7 +9595,7 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
   await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
   await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
-  await p.waitForSelector('#cookScreen');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
   expect(/^Simmering your prompt \d+:\d\d Explore the app while you wait$/.test(t), 'the same screen: ' + t);
   const hidden = await p.evaluate(() => ['#simpleExit', '#bigOver', '#bigGuide'].every((s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(843, r.top + r.height / 2)); return !hit || !!hit.closest('#cookScreen'); }));

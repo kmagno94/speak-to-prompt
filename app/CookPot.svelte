@@ -80,7 +80,7 @@
 
   /* Ready while watching: Plated! for a beat, then the result. */
   $effect(() => {
-    if (!(screen && ready)) return;
+    if (!(screen && ready) || intro) return;   /* the toss lands first */
     const run = cook.run;
     plateT = setTimeout(() => { ended = run; toResult(); }, PLATED_MS);
     return () => clearTimeout(plateT);
@@ -133,7 +133,7 @@
 {/snippet}
 
 {#if screen}
-  <div class="cook cookscreen" class:done={ready} class:boil={moment === 'boil'} class:asking={askShow} class:intro={!!intro} class:big={ui.simple} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt">
+  <div class="cook cookscreen" class:done={ready && !intro} class:boil={moment === 'boil'} class:asking={askShow} class:intro={!!intro} class:big={ui.simple} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt">
     {#if ui.simple}
       <div class="bigdots" aria-hidden="true">{#each [0, 1, 2] as i}<i class:on={i === (ready ? 2 : 1)} class:past={i < (ready ? 2 : 1)}></i>{/each}</div>
     {/if}

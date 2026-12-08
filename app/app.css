@@ -322,12 +322,22 @@ html.cooking-asking #qa #qaSkip { order: 4; }
 html.cooking-asking #qa #qaNeed, html.cooking-asking #qa #qaGoalEdit { order: 5; margin: 0; }
 html.cooking-asking #qa #qaGoalHint { order: 6; margin: 0; }
 html.cooking-asking #qa .brief { order: 7; }
+/* One question at a time: regular mode shows Pal's current turn (the small gray helper lines, the question, the
+   closing line); your earlier answers live in the summary under the card, where you can change them. Big mode
+   shows only the question. */
 html.cooking-asking #qaList .msg { display: none; }
-html.cooking-asking #qaList .msg.ai:has(+ .chips), html.cooking-asking #qaList .msg.typing { display: block; }
-html.cooking-asking #qaList .msg.ai:has(+ .chips) p { font-family: var(--font-head); font-size: 30px; line-height: 1.2; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; margin: 0 0 18px; box-shadow: none; max-width: none; }
+html.cooking-asking:not(.simple) #qaList .msg.ai:not(:has(~ .msg.me)), html.cooking-asking #qaList .msg.ai:has(+ .chips), html.cooking-asking #qaList .msg.typing { display: block; }
+html.cooking-asking #qaList .msg.ai p.help { margin: 0 0 4px; }
+html.cooking-asking #qaList .msg.ai p.q { font-family: var(--font-head); font-size: 30px; line-height: 1.2; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; margin: 0 0 18px; box-shadow: none; max-width: none; }
 html.cooking-asking #qaList .chips { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
 html.cooking-asking #qaList .chips button { width: 100%; min-height: 68px; border-radius: 999px; font-size: 22px; }
 html.cooking-asking #qaList .chips button.skip { order: 9; align-self: center; width: auto; min-height: 44px; border: 0; background: none; text-decoration: underline; font-size: 18px; color: var(--ink); }
+@media (max-height: 700px) {   /* short phones: every answer still clears Write my prompt */
+  html.cooking-asking #qaList .msg.ai p.q { font-size: 24px; margin-bottom: 10px; }
+  html.cooking-asking #qaList .chips { gap: 10px; }
+  html.cooking-asking #qaList .chips button { min-height: 50px; font-size: 18px; }
+  html.cooking-asking #qaList .chips button.skip { min-height: 44px; }
+}
 .cook .askpal > .pal.perched { top: 0; right: auto; left: 0; width: 100%; height: 100%; }
 html:has(#cookPill) { scroll-padding-bottom: 96px; }
 body:has(#cookPill) .wrap { padding-bottom: 96px; }
