@@ -13,7 +13,7 @@
   import { onMount, tick, flushSync } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
-  import { FOOD_STEPS, mapsUrl } from './lib/food.js';
+  import { FOOD_STEPS, mapsUrl, typedAnswer } from './lib/food.js';
   import { isFoodLink } from './lib/startlink.js';
   import { ms } from './lib/motion.js';
 
@@ -53,6 +53,17 @@
     food.tap(t);
   }
   function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); goTown(); } }
+
+  /* "What are you craving?" can be typed too (Test lab 12/08): Go, or Enter, counts as the tap. */
+  let craveBox = $state();
+  let crave = $state('');
+  function goCrave() {
+    const t = typedAnswer(crave);
+    if (!t) { craveBox?.focus(); return; }
+    crave = '';
+    food.tap(t);
+  }
+  function onCraveKey(e) { if (e.key === 'Enter') { e.preventDefault(); goCrave(); } }
 
   /* Building closes the card at once, no slide (AGT-239), so a card still shrinking above the new
      prompt can't push it up off the screen. */
@@ -168,6 +179,15 @@
             {/each}
             {#if food.current.optional}<button type="button" class="skip" id="foodSkip" onclick={() => food.skip()}>Skip</button>{/if}
           </div>
+          {#if food.current.type}
+            <div class="town typed" in:fly={{ y: 6, duration: ms(180) }}>
+              <label for="foodCrave">Or type it</label>
+              <div class="townrow">
+                <input id="foodCrave" bind:this={craveBox} bind:value={crave} onkeydown={onCraveKey} autocomplete="off" maxlength="60" enterkeyhint="go" placeholder="Like birria tacos, or pho" />
+                <button type="button" class="primary" id="foodCraveGo" onclick={goCrave}>Go</button>
+              </div>
+            </div>
+          {/if}
         {/key}
       {:else if food.current}
         <div class="where" in:fly={{ y: 6, duration: ms(180) }}>

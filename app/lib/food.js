@@ -3,11 +3,12 @@
    sent, nothing saved, so the tests can use it too. JumblePal never asks for location: "near me"
    goes in the search, and Google works out where you are on its side. */
 
-/* The guided taps, in order. They match the questions of the 'eat' starter in starters.js, so
+/* The guided taps, in order. A step with type: true also takes your own words in a text field
+   (Test lab 12/08: "What are you craving?" can be typed, like "birria tacos"). They match the questions of the 'eat' starter in starters.js, so
    the taps go into the box through the normal starter engine (starter.useAs). */
 export const FOOD_STEPS = [
   { key: 'how', q: 'Dine in, takeout, or delivery?', choices: ['Dine in', 'Takeout', 'Delivery'] },
-  { key: 'craving', q: 'What are you craving?', choices: ['Pizza', 'Asian', 'Mexican', 'Burgers', 'Healthy', '🤷 Surprise me'] },
+  { key: 'craving', q: 'What are you craving?', choices: ['Pizza', 'Asian', 'Mexican', 'Burgers', 'Healthy', '🤷 Surprise me'], type: true },
   { key: 'budget', q: 'What\'s the budget?', choices: ['$', '$$', '$$$'] },
   { key: 'vibe', q: 'Any vibe? This one\'s optional.', choices: ['Quick bite', 'Date night', 'Family', 'Late night'], optional: true },
   { key: 'where', q: 'Where?', where: true }
@@ -97,6 +98,9 @@ function spotPlace(s) {
   return '';
 }
 
+/* What you typed for a step: one plain line, kept short. */
+export const typedAnswer = (v) => String(v || '').replace(/[\n\r\t"<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
+
 /* A Maps search kept short and plain, whatever wrote it (the taps, the spotter, or Read). */
 export function clean(q) {
   return String(q || '').replace(/["<>\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
@@ -133,7 +137,9 @@ export function phoneQuery(taps, words) {
   const t = taps || {};
   if (!Object.keys(t).length) return spotFood(words);
   const said = spotFood(words);
-  const foods = FOODS.filter((f) => new RegExp('(^| )' + f + 's?( |$)').test(said));
+  /* A typed craving is already your own words: only a food it doesn't name stands in for it. */
+  const typed = t.craving && !FOOD_STEPS[1].choices.includes(t.craving) ? ' ' + t.craving.toLowerCase() + ' ' : '';
+  const foods = FOODS.filter((f) => new RegExp('(^| )' + f + 's?( |$)').test(said) && !(typed && new RegExp(' ' + f + 's? ').test(typed)));
   if (!foods.length) return tapQuery(t);
   return tapQuery({ ...t, craving: foods.slice(0, 2).join(' ') });
 }

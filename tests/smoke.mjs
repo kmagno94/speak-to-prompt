@@ -9338,6 +9338,30 @@ await check('food wizard 12/08 (v2.1.128): the box fills in as you tap and keeps
   expect(!p.errors.length && !k.errors.length && !f.errors.length, 'page errors: ' + p.errors.concat(k.errors, f.errors).join('; '));
 });
 
+await check('food wizard (Test lab 12/08, v2.1.131): What are you craving? also takes typed words, which go into the box, the bubble and the Maps search', async () => {
+  const fw = await import('../app/lib/food.js');
+  expect(fw.phoneQuery({ how: 'Takeout', craving: 'birria tacos', budget: '$', where: 'near' }, 'Craving: birria tacos.') === 'cheap birria tacos takeout near me', 'a typed craving stays whole: ' + fw.phoneQuery({ how: 'Takeout', craving: 'birria tacos', budget: '$', where: 'near' }, 'Craving: birria tacos.'));
+  expect(fw.typedAnswer('  pho\n "now" ') === 'pho now', 'typed words are one plain line');
+  const p = await page({ calm: true });
+  await p.click('#foodBtn'); await p.click('#foodGuide');
+  await p.click('#foodCard [data-food="Takeout"]');
+  expect(await p.isVisible('#foodCrave') && await p.isVisible('#foodCraveGo') && await p.isVisible('#foodCard [data-food="Mexican"]'), 'the craving step has the chips and a text field');
+  await p.click('#foodCraveGo');
+  expect(await p.isVisible('#foodCrave') && /What are you craving/.test(await p.textContent('#foodCard .q')), 'an empty field waits on the same question');
+  await p.fill('#foodCrave', 'birria tacos'); await p.press('#foodCrave', 'Enter');
+  await p.waitForSelector('#foodCard [data-food="$"]');
+  expect(!(await p.$('#foodCrave')), 'the field only shows on the craving step');
+  expect(/Craving: birria tacos\./.test(await p.inputValue('#thoughts')) && /birria tacos/.test(await p.textContent('#foodCard .msg.me:nth-of-type(4)')), 'the typed craving is in the box and the thread');
+  await p.click('#foodCard [data-food="$"]'); await p.click('#foodSkip'); await p.click('#foodNear');
+  await p.waitForSelector('#foodFinish');
+  expect(await p.textContent('#foodSearch') === 'cheap birria tacos takeout near me', 'the Maps search uses the typed words: ' + await p.textContent('#foodSearch'));
+  const small = await p.$$eval('#foodCard button, #foodCard input', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+  expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '44px taps, no sideways scroll');
+  for (let i = 0; i < 4; i++) await p.click('#foodBack');
+  expect(await p.isVisible('#foodCrave'), 'Back returns to the craving step with the field');
+  expect(!p.calls.length && !p.errors.length, 'no key: nothing sent, no errors: ' + p.errors.join('; '));
+});
+
 await check('my context move doorway (v2.1.124): the Notes card is gone, one 📲 Move to another device row opens the Move sheet, and pieces you never saved still move, never the key', async () => {
   const a = await page();
   await a.evaluate(() => localStorage.setItem('stp-gemini-key', 'AIzaNEVERMOVES'));

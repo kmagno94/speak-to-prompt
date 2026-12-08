@@ -2,6 +2,28 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.131",
+      "date": "2026-12-08",
+      "title": "Find food: What are you craving? can be typed too",
+      "items": [
+        "In 🍜 Find food, Guide me, the What are you craving? step keeps its chips and adds an Or type it box with Go. What you type goes in the box, the chat bubble and the Maps search, like cheap birria tacos takeout near me."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🍜 Find food, then Guide me, then Takeout",
+          "see": "What are you craving? with the chips and an Or type it box with a Go button under them"
+        },
+        {
+          "say": "Type birria tacos in the box and tap Go, then $, Skip, and 📍 Near me",
+          "see": "Craving: birria tacos in the words box, and Searches for: cheap birria tacos takeout near me with 🗺️ Open in Maps"
+        },
+        {
+          "say": "Tap Back until the craving question shows again, then tap Mexican",
+          "see": "The chips still work: the box says Craving: Mexican"
+        }
+      ]
+    },
+    {
       "version": "2.1.130",
       "date": "2026-12-08",
       "title": "The streamlined cooking screen from the locked mockups, Explore the app while you wait, the tip card only after a prompt, and Hear it, Glow-Up and X-ray matched to the mockups",
