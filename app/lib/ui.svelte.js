@@ -50,7 +50,8 @@ export const ui = $state({
   /* R4 Calm first screen (#29, v2.1.42). Starts closed on every load and is never saved. */
   hold: null,         // #56 under 2: the first prompt, kept on screen while a stronger one writes: { text, score }. Memory only
   openCompare: false, // #56: the Stronger version ready note's Compare opens the rounds table
-  optionsOpen: rowsOpen()    // the Options chip under the box is open (Mode, the sliders, My context)
+  optionsOpen: rowsOpen(),   // the Options chip under the box is open (Mode, the sliders)
+  contextOpen: rowsOpen()    // the My context chip next to it is open (v2.1.133: its own chip, so you can reach it while exploring)
 });
 
 /* kind: 'empty' | 'error' | 'warn' | 'success' | 'info'. actions: [{ label, act, primary }]

@@ -195,6 +195,11 @@ JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The sp
 - **Coffee break**: the tip box shows pal-coffee; Buy me a coffee swaps to pal-cheers and Thank you! for about 2.5 seconds (a thin bar fills), then opens the tip link in a new tab (v2.1.126). If the browser blocks that late tab, the button glows and the next tap opens it directly.
 - Icons: `node scripts/make-icons.mjs` draws the home screen icons from pal-app and the tab icon from pal-tab.
 
+### Context gets its own chip (v2.1.133)
+
+- **Two chips under the box** (`app/OptionsChip.svelte`): 📎 Context · None / N on (`#contextChip`, `ui.contextOpen`, opens `#contextPanel` with `ContextRow`) and ⚙️ Options · mode (`#optionsChip`, Mode and Fine-tune it only). They share one row (filled `--accent-soft`, ink text, coral while open; 13 px under 380 px wide). Opening Context snaps its chips into view, as Options used to. Save as context opens the Context panel.
+- **While you explore a cook** (`ui.exploring` with a run going), the Context panel says **Changes go into your next prompt**.
+
 ### The Big Crumple and one question at a time (v2.1.132, mockups 08 and 09)
 
 - **The Big Crumple lives in CookPot.svelte now** (`lib/crumple.js` is gone): a new build run sets `intro` to `scrunch` (`#cookScrunch`: the dashed sheet, speed lines, the coral burst, pal-ball and **Scrunch!**) for 0.7 s, then `toss` (`#cookToss`: **Into the pot!**, Chef Pal, a dotted arc and the pot) for 1 s, then the simmer. A quick Read that hands straight to Write doesn't cut the toss short. Reduce Motion and Classic skip it.

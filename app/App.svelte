@@ -229,7 +229,7 @@
     <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Build my prompt.</p>
     <Notice where="form" />
     <div class="row buildrow">
-      <!-- #29 Calm first screen: Mode, the sliders and My context sit behind the Options chip (OptionsChip.svelte). They open inline, and Build my prompt moves down with them. -->
+      <!-- #29 Calm first screen: Mode and the sliders sit behind the Options chip, My context behind its own chip next to it (OptionsChip.svelte, v2.1.133). They open inline, and Build my prompt moves down with them. -->
       <div class="sx"><OptionsChip /></div>
       <!-- Build my prompt sits right under the box; the Next step dock (NextDock.svelte, #17) shows its own copy only once this one is out of view. -->
       <button type="submit" class="primary" id="build">Build my prompt</button>

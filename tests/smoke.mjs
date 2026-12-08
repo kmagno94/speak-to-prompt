@@ -1667,7 +1667,8 @@ await check('calm first screen (#29): only the box and Build show, the Options c
   expect(chip.h >= 44, 'the chip should be at least 44px tall, got ' + chip.h);
   expect(chip.bottom <= build0.top, 'the chip should sit above Build my prompt');
   await p.click('#optionsChip');
-  for (const id of ['#quickMode', '#normalMode', '#contextRow', '#opt-tune-detail', '#opt-tune-tone', '#opt-tune-level', '#opt-tune-creative']) expect(await p.isVisible(id), id + ' should show once Options is open');
+  expect(!(await p.isVisible('#contextRow')), 'My context has its own chip now (v2.1.133), not inside Options');
+  for (const id of ['#quickMode', '#normalMode', '#opt-tune-detail', '#opt-tune-tone', '#opt-tune-level', '#opt-tune-creative']) expect(await p.isVisible(id), id + ' should show once Options is open');
   /* Measured fresh, after the open animation, and as gaps (not page positions), so a late layout shift above the chip can't fool it. */
   await p.waitForTimeout(300);
   const chip1 = await y('#optionsChip'), panel = await y('#optionsPanel'), build1 = await y('#build');
@@ -6346,7 +6347,7 @@ await check('my context: the editor opens at its top with the cursor in a title 
 });
 
 /* v2.1.48 Fix session: ideas mwmevd3e9pix (pills, Revert, Undo) and mwmew9f943qi (My context first in Options). */
-await check('my context pills (v2.1.48): Options opens with My context first, the editor shows pieces as pills and opens one at a time, Revert changes puts it back, and Delete offers Undo', async () => {
+await check('my context pills (v2.1.48, own chip v2.1.133): the My context chip opens its chips on screen, the editor shows pieces as pills and opens one at a time, Revert changes puts it back, and Delete offers Undo', async () => {
   const p = await page({ calm: true });
   await p.evaluate(() => { localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Taco truck', text: 'Open Thu to Sun, 11 to 9. Al pastor sells out by 7.' }, { id: 'b', title: 'Book club', text: 'Third Thursday at Rosa\'s, 6 people.' }, { id: 'c', title: 'Garden plot', text: 'Plot 14, tomatoes and basil.' }])); localStorage.setItem('stp-context-keep', '1'); });
   /* A short screen, so the Options panel opens below the fold, like a real first screen with the idea strip (Test lab screenshot, 11/18). */
@@ -6354,14 +6355,14 @@ await check('my context pills (v2.1.48): Options opens with My context first, th
   await p.reload();
   await p.evaluate(() => window.scrollTo(0, 0));
   const before = await p.evaluate(() => scrollY);
-  await p.click('#optionsChip');
+  await p.click('#contextChip');
   await p.waitForTimeout(900);
-  const order = await p.evaluate(() => { const panel = document.getElementById('optionsPanel'), kids = [...panel.children]; const at = (sel) => kids.findIndex((k) => k.matches(sel) || k.querySelector(sel)); return { ctx: at('#contextRow'), mode: at('#quickMode'), chips: [...document.querySelectorAll('#contextRow .ctxchip')].every((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }) }; });
-  expect(order.ctx === 0 && order.mode > order.ctx, 'My context should be first in the Options panel, above the mode picker: ' + JSON.stringify(order));
-  expect(order.chips, 'every My context chip should be on screen right after Options opens, no scrolling by hand');
-  expect(await p.evaluate(() => document.getElementById('optionsChip').getBoundingClientRect().top >= 0) && await p.evaluate(() => scrollY) > before, 'the page snaps down to My context and keeps the Options chip on screen');
-  await p.click('#optionsChip'); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(100);
-  await p.click('#optionsChip'); await p.waitForTimeout(100);
+  const order = await p.evaluate(() => ({ inCtx: !!document.querySelector('#contextPanel #contextRow'), inOpts: !!document.querySelector('#optionsPanel #contextRow'), optsOpen: !document.getElementById('optionsPanel').hidden, chips: [...document.querySelectorAll('#contextRow .ctxchip')].every((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }) }));
+  expect(order.inCtx && !order.inOpts && !order.optsOpen, 'My context opens from its own chip, not inside Options: ' + JSON.stringify(order));
+  expect(order.chips, 'every My context chip should be on screen right after it opens, no scrolling by hand');
+  expect(await p.evaluate(() => document.getElementById('contextChip').getBoundingClientRect().top >= 0) && await p.evaluate(() => scrollY) > before, 'the page snaps down to My context and keeps its chip on screen');
+  await p.click('#contextChip'); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(100);
+  await p.click('#contextChip'); await p.waitForTimeout(100);
   await p.setViewportSize({ width: 390, height: 844 });
   await p.click('#contextEdit');
   await p.waitForSelector('#contextEditor');
@@ -9606,6 +9607,40 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.waitForSelector('#cookPill.ready', { timeout: 8000 });
   await p.click('#cookSee');
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done', null, { timeout: 4000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('my context chip (v2.1.133): its own filled chip next to Options says how many pieces are on, Options holds only Mode and the sliders, and while you explore a cook it opens with Changes go into your next prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+  await p.evaluate(() => localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Roastery', text: 'Small batch roaster, 3 wholesale cafes.' }, { id: 'b', title: 'Cupping', text: 'Thursday cupping at 9.' }])));
+  await p.reload();
+  const chips = await p.evaluate(() => { const c = document.getElementById('contextChip'), o = document.getElementById('optionsChip'), a = c.getBoundingClientRect(), b = o.getBoundingClientRect(), cs = getComputedStyle(o);
+    return { said: c.textContent.replace(/\s+/g, ' ').trim(), row: Math.abs(a.top - b.top) < 4, h: Math.round(Math.min(a.height, b.height)), filled: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent', ink: cs.color === getComputedStyle(document.body).color }; });
+  expect(/Context · None/.test(chips.said) && chips.row && chips.h >= 44 && chips.filled && chips.ink, 'two filled chips on one row, Context says None: ' + JSON.stringify(chips));
+  expect(!(await p.isVisible('#contextRow')) && !(await p.isVisible('#quickMode')), 'both closed on load');
+  await p.setViewportSize({ width: 360, height: 780 });
+  const narrow = await p.evaluate(() => { const c = document.getElementById('contextChip'), o = document.getElementById('optionsChip'); return { row: Math.abs(c.getBoundingClientRect().top - o.getBoundingClientRect().top) < 4, fit: [c, o].every((e) => e.scrollWidth <= e.clientWidth + 1), flat: document.documentElement.scrollWidth <= innerWidth }; });
+  expect(narrow.row && narrow.fit && narrow.flat, 'still one row at 360 with nothing cut off: ' + JSON.stringify(narrow));
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click('#optionsChip');
+  expect(await p.isVisible('#optionsPanel') && !(await p.isVisible('#contextRow')) && !(await p.$('#optionsPanel #contextRow')), 'Options holds only Mode and the sliders');
+  await p.click('#optionsChip');
+  await p.click('#contextChip');
+  await p.click('#contextRow .ctxchip >> nth=0');
+  expect(/Context · 1 on/.test(await p.textContent('#contextChip')), 'the chip counts the pieces on: ' + await p.textContent('#contextChip'));
+  expect(!(await p.$('#contextNext')), 'no next-prompt line when nothing is cooking');
+  await p.click('#contextChip');
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
+  await p.click('#contextChip');
+  await p.waitForSelector('#contextNext');
+  if (process.env.SHOTDIR) { await p.waitForTimeout(600); await p.$eval('#contextChip', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(400); await p.screenshot({ path: process.env.SHOTDIR + '/chips-explore.png' }); }
+  expect(/Changes go into your next prompt/.test(await p.textContent('#contextNext')), 'says changes are for the next prompt');
+  await p.click('#contextRow .ctxchip >> nth=1');
+  expect(/Context · 2 on/.test(await p.textContent('#contextChip')), 'you can pick pieces while it cooks');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#cookPill.ready', { timeout: 8000 });
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

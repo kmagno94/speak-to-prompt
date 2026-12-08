@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.133",
+      "date": "2026-12-08",
+      "title": "My context gets its own chip next to Options, both chips are easier to spot, and you can change your context while you explore during a cook",
+      "items": [
+        "Under the box, 📎 Context and ⚙️ Options now sit side by side as two filled chips. Context says how many pieces are on (None, 1 on, 2 on), so you can see what goes into your prompt without opening it.",
+        "Tap Context to pick pieces, add a new one or grab one from a chat. Options now holds only the mode and the sliders.",
+        "Tap Explore the app while you wait and Context is right there to change. A small line says the changes go into your next prompt, since the one cooking already has its context.",
+        "Each chip turns coral while it is open."
+      ],
+      "checks": [
+        {
+          "say": "Look under the words box",
+          "see": "Two filled chips on one row: 📎 Context · None and ⚙️ Options · Auto"
+        },
+        {
+          "say": "Tap Context and pick a piece",
+          "see": "Your context chips open under it, and the chip says Context · 1 on"
+        },
+        {
+          "say": "Tap Options",
+          "see": "Only the mode and Fine-tune it, no context"
+        },
+        {
+          "say": "Build, tap Explore the app while you wait, then tap Context",
+          "see": "Changes go into your next prompt, and you can pick or edit pieces while it cooks"
+        }
+      ]
+    },
+    {
       "version": "2.1.132",
       "date": "2026-12-08",
       "title": "The cooking screen follows the Big Crumple and big mode mockups: Scrunch!, Into the pot!, one question at a time with Quick question!, and Plated! on top",
