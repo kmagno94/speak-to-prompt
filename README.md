@@ -400,7 +400,7 @@ Staging first. Live only changes through a promote.
 |---|---|---|
 | Push to `staging` | Release check, release tests, `QUICK=1` core smoke tests (22 checks: the main journey, Gemini failures, privacy rules, Ideas tab, staging/live split). Live is rebuilt without re-testing when main's commit already passed its full run | The staging deploy (a few minutes) |
 | Same push, in the background | "Full tests (staging, background) 1/3, 2/3, 3/3": every check, split across 3 parallel jobs (`SHARD=n/3`), 30 minutes max each | Nothing, but a failure turns the run red. All three should be green. Fix it before the next session |
-| Pull request `staging` into `main` | "Promote check" (`.github/workflows/promote-check.yml`): release check plus every check on the live build. Fails if the pull request isn't from `staging` | The merge |
+| Pull request `staging` into `main` | "Promote check" (`.github/workflows/promote-check.yml`): release check plus every check on the live build, in 3 parallel shards since v2.1.135 (the suite outgrew one 30-minute run); the required "Full tests (what goes live)" passes only when all 3 do. Fails if the pull request isn't from `staging` | The merge |
 | Push to `main`, a manual run on `main`, or a roll back | Every check on both versions | The live deploy |
 
 `QUICK=1 npm test` runs the core set locally in about a minute. The core list is `CORE` in `tests/smoke.mjs`; it fails if a core check is renamed or removed, so keep the list in step.

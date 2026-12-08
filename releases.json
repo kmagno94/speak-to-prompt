@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.135",
+      "date": "2026-12-08",
+      "title": "The Promote check runs in 3 parallel shards, so the full suite fits its time limit again",
+      "items": [
+        "Behind the scenes only, nothing changes in the app. The full suite had grown to about 38 minutes, past the Promote check's 30-minute limit, so the v2.1.134 promote timed out with every check still passing. The Promote check now splits the suite in 3, like the staging background tests, and passes only when all 3 parts pass."
+      ],
+      "checks": [
+        {
+          "say": "After the promote merges, open the live site and check the version pill",
+          "see": "It shows v2.1.135"
+        }
+      ]
+    },
+    {
       "version": "2.1.134",
       "date": "2026-12-08",
       "title": "Find food: type what you're craving in a reply bar, like answering a text",
