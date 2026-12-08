@@ -112,8 +112,9 @@ async function page(opts = {}) {
   p.click = async (sel, o) => {
     if (typeof sel === 'string' && !/^#cook/.test(sel) && await p.$('#cookScreen').catch(() => null)) {
       const ready = await p.evaluate(() => !!document.querySelector('#cookScreen.done') || !!document.getElementById('madeBy')?.textContent).catch(() => false);
+      const asking = await p.$('#cookScreen.asking').catch(() => null);   /* 12/08: the questions sit on top of the cooking screen */
       if (ready) await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 }).catch(() => {});   /* Plated!, then the result */
-      else await click0('#cookExplore', { timeout: 1500 }).catch(() => {});
+      else if (!asking && !/^#qa|^#chat/.test(sel)) await click0('#cookExplore', { timeout: 1500 }).catch(() => {});
     }
     return click0(sel, o);
   };
@@ -9618,6 +9619,74 @@ await check('cooking screen reduced motion (FIX 12/08): no notes, no steam, the 
     await d.waitForFunction(() => /💥 Boiled over!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 13000 });
     await d.waitForFunction(() => /🍽️ Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 8000 });
   }
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 12/08: after Build my prompt, the cooking screen stays up until the prompt is plated. The questions show in
+   its window under a small Chef Pal and pot, and the Big Crumple ball lands in its pot again. */
+const ASK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] };
+const watchCook = (p) => p.evaluate(() => { window.__cookGaps = 0; window.__cookSeen = false; window.__cookIv = setInterval(() => { const on = !!document.getElementById('cookScreen'); if (on) window.__cookSeen = true; else if (window.__cookSeen && !document.getElementById('madeBy').textContent) window.__cookGaps++; }, 50); });
+const askedInPot = (p) => p.evaluate(() => {
+  const qa = document.getElementById('qa'), cap = document.getElementById('cookCap'), r = qa.getBoundingClientRect(), c = cap.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 2, r.top + 30));
+  const box = document.getElementById('thoughts').getBoundingClientRect();
+  const boxHit = box.height ? document.elementFromPoint(box.left + 10, Math.min(innerHeight - 2, Math.max(1, box.top + 10))) : null;
+  return { cap: cap.textContent.trim(), onTop: !!hit && qa.contains(hit), under: r.top >= c.bottom, inView: r.bottom <= innerHeight + 1, explore: !!document.getElementById('cookExplore'), pal: !!document.querySelector('#cookScreen .stage .pal'), page: !boxHit || !document.getElementById('form').contains(boxHit) };
+});
+
+await check('questions inside the cooking screen (12/08): after Build my prompt the screen stays up, the question shows in its window under Chef Pal and the pot with Quick question!, and answering goes straight back to the pot until Plated!', async () => {
+  const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 });
+  await p.waitForSelector('#qaList .chips button', { timeout: 5000 });
+  await p.waitForFunction(() => !!document.querySelector('#cookScreen .stage .pal'), null, { timeout: 3000 }).catch(() => {});   /* Pal hops to the pot */
+  await p.waitForTimeout(300);
+  if (process.env.SHOTDIR) { await p.waitForTimeout(900); await p.screenshot({ path: process.env.SHOTDIR + '/ask-reg.png' }); }
+  const a = await askedInPot(p);
+  expect(a.cap === 'Quick question!' && a.onTop && a.under && a.inView && !a.explore && a.pal && a.page, 'the question sits in the cooking window under Chef Pal: ' + JSON.stringify(a));
+  await p.click('#qaList .chips button'); await p.click('#qaGo');
+  await p.waitForFunction(() => /Simmering your prompt|Plated/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 4000 });
+  await done(p);
+  await p.waitForFunction(() => /Plated/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
+  expect(await p.evaluate(() => window.__cookGaps) === 0, 'the cooking screen never dropped back to the page between Build and Plated!');
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+  expect(await p.evaluate(() => !document.documentElement.classList.contains('cooking-asking') && getComputedStyle(document.getElementById('qa')).position !== 'fixed'), 'the question card goes back to normal afterwards');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('questions inside the cooking screen in big and simple mode (12/08): the same window, big answers, and no drop back to the page', async () => {
+  const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p);
+  await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
+  await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
+  await p.click('#bigType'); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 });
+  await p.waitForSelector('#qaList .chips button', { timeout: 5000 }); await p.waitForTimeout(300);
+  if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + '/ask-big.png' });
+  const a = await askedInPot(p);
+  expect(a.cap === 'Quick question!' && a.onTop && a.under && !a.explore, 'the question sits in the cooking window: ' + JSON.stringify(a));
+  const h = await p.$eval('#qaList .chips button', (b) => b.getBoundingClientRect().height);
+  expect(h >= 52, 'big answers stay big: ' + h);
+  await p.click('#qaList .chips button'); await p.click('#qaGo').catch(() => {});
+  await done(p);
+  expect(await p.evaluate(() => window.__cookGaps) === 0, 'no drop back to the page between Build and Plated!');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('Big Crumple lands in the cooking screen pot again (12/08): the ball flies above the cooking screen, not under it', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
+  if (process.env.SHOTDIR) { await p.waitForTimeout(250); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-1.png' }); }
+  await p.waitForSelector('.crumple .crumple-ball', { timeout: 2000 });
+  await p.waitForSelector('#cookScreen', { timeout: 2000 });
+  if (process.env.SHOTDIR) { await p.waitForTimeout(450); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-2.png' }); await p.waitForTimeout(250); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-3.png' }); }
+  const z = await p.evaluate(() => [+getComputedStyle(document.querySelector('.crumple')).zIndex, +getComputedStyle(document.getElementById('cookScreen')).zIndex]);
+  expect(z[0] > z[1], 'the crumple layer is above the cooking screen: ' + z);
+  await p.waitForTimeout(900);
+  const land = await p.evaluate(() => { const b = document.querySelector('.crumple-ball'), s = document.querySelector('#cookScreen .stage'); if (!b || !s) return null; const r = b.getBoundingClientRect(), t = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: [t.left, t.top, t.right, t.bottom] }; });
+  expect(!land || (land.x > land.t[0] - 40 && land.x < land.t[2] + 40 && land.y > land.t[1] - 80 && land.y < land.t[3] + 40), 'the ball heads into the pot: ' + JSON.stringify(land));
+  await p.waitForSelector('.crumple', { state: 'detached', timeout: 3000 });
+  if (p.releaseSlow) p.releaseSlow();
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

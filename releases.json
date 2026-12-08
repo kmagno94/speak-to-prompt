@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.131",
+      "date": "2026-12-08",
+      "title": "The cooking stays on one screen: your words scrunch into the pot again, and the questions show inside the cooking window",
+      "items": [
+        "Tap Build my prompt and your words scrunch into a paper ball that lands in the pot on the cooking screen again (it was hiding behind the new screen).",
+        "Once you tap Build my prompt, the cooking screen stays up until your prompt is plated. When Pal has questions, Chef Pal and the pot move up top with Quick question!, and the questions show right under them in the same window, in both modes.",
+        "Write my prompt stays at the bottom while you answer, and answering goes straight back to the pot. If you were exploring the app, the questions bring you back to the cooking screen."
+      ],
+      "checks": [
+        {
+          "say": "Type a thought and tap Build my prompt with your key",
+          "see": "Your words scrunch into a paper ball that arcs into the pot on the cooking screen"
+        },
+        {
+          "say": "Build something that gets a question",
+          "see": "The cooking screen stays up: Chef Pal next to a smaller pot, Quick question!, and the question card right under it, with Write my prompt at the bottom. The page behind never shows"
+        },
+        {
+          "say": "Answer it and tap Write my prompt",
+          "see": "Straight back to the big pot and Simmering your prompt, then 🍽️ Plated! and your prompt"
+        },
+        {
+          "say": "Do the same in Big and simple mode",
+          "see": "The same cooking window with Quick question! and the big answer buttons under it"
+        }
+      ]
+    },
+    {
       "version": "2.1.130",
       "date": "2026-12-08",
       "title": "The streamlined cooking screen from the locked mockups, Explore the app while you wait, the tip card only after a prompt, and Hear it, Glow-Up and X-ray matched to the mockups",

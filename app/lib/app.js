@@ -2838,6 +2838,7 @@ export function startApp() {
   function renderQuestions(intake) {
     chat.start(intake, "Your prompt: " + planText(intake.complexity, gemini.plan.write[0]));
     qaStatus.textContent = "";
+    cook.asking = true;   /* 12/08: the questions show inside the cooking screen (CookPot.svelte), so the cooking never stops */
     qa.hidden = false;
     qa.scrollIntoView({ behavior: "smooth", block: "start" });
     doneAway("questions");

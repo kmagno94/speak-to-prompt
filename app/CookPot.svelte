@@ -8,6 +8,9 @@
      Explore hides it and shows the page as normal while the prompt keeps cooking; a sticky pill at the bottom
      keeps the cooking in view (Back to Pal), and turns coral with a cheering Chef Pal and See my prompt once
      it's ready. Never tapped: Plated! for a beat, then straight to the result.
+     The questions (12/08): once Build my prompt is tapped the screen stays up until the prompt is plated. When
+     Read has questions, Chef Pal and the pot shrink to the top with "Quick question!" and the question card
+     (#qa, app.css html.cooking-asking) sits in the window under them; answering goes straight back to the pot.
      The cooking logic (lib/cook.svelte.js, app.js) is unchanged; this only decides what shows.
      Reduce Motion: no notes, no steam, the pill swaps instantly. */
   import { onMount, tick, untrack } from 'svelte';
@@ -19,7 +22,8 @@
 
   const PLATED_MS = 1600;   /* pal.js holds the cheering chef for 1.5s */
   let full = $state(mascotFull());
-  let live = $state(false);      // a tracker is cooking on screen (not hidden, no questions up)
+  let live = $state(false);      // a tracker is cooking on screen, or the questions are up mid-build
+  let asking = $state(false);    // the questions between Read and Write, shown in the cooking window
   let ended = $state(-1);        // the run whose cooking screen is over (Plated! played, or See my prompt)
   let moment = $state('');       // 'boil' for a few seconds after a model hands off
   let seenSwitch = 0, tm = 0, plateT = 0;
@@ -27,8 +31,9 @@
   const byId = (id) => document.getElementById(id);
   const visible = (el) => !!el && !el.hidden && !el.closest('[hidden]');
   function look() {
-    const track = byId(cook.place === 'build' ? 'buildTrack' : 'resultTrack');
-    live = !!cook.place && visible(track) && !visible(byId('qa'));
+    const track = byId(cook.place === 'build' ? 'buildTrack' : 'resultTrack'), qaUp = visible(byId('qa'));
+    asking = !!cook.place && cook.asking && qaUp;
+    live = !!cook.place && ((visible(track) && !qaUp) || asking);
   }
   onMount(() => {
     const f = () => { full = mascotFull(); };
@@ -40,7 +45,9 @@
     look();
     return () => { removeEventListener('jp:theme', f); mo.disconnect(); clearInterval(iv); clearTimeout(tm); clearTimeout(plateT); };
   });
-  $effect(() => { cook.place; cook.run; look(); });
+  $effect(() => { cook.place; cook.run; cook.asking; look(); });
+  /* The questions need you: they bring the cooking screen back if you were exploring. */
+  $effect(() => { if (asking) untrack(() => { ui.exploring = false; }); });
 
   /* A new run: back on the cooking screen. */
   $effect(() => { cook.run; untrack(() => { seenSwitch = cook.switches; moment = ''; ui.exploring = false; clearTimeout(plateT); }); });
@@ -78,11 +85,24 @@
   function seePrompt() { ended = cook.run; ui.exploring = false; toResult(); }
 
   $effect(() => { document.documentElement.classList.toggle('cooking-screen', screen); return () => document.documentElement.classList.remove('cooking-screen'); });
-  const title = $derived(ready ? '🍽️ Plated!' : moment === 'boil' ? '💥 Boiled over!' : 'Simmering your prompt');
+  /* The question card sits right under the title: its top follows the title's bottom. */
+  let capEl = $state();
+  $effect(() => {
+    const on = screen && asking, root = document.documentElement;
+    root.classList.toggle('cooking-asking', on);
+    if (!on || !capEl) return () => root.classList.remove('cooking-asking');
+    const place = () => root.style.setProperty('--ask-top', Math.round(capEl.getBoundingClientRect().bottom + 14) + 'px');
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(capEl);
+    addEventListener('resize', place);
+    return () => { ro.disconnect(); removeEventListener('resize', place); root.classList.remove('cooking-asking'); };
+  });
+  const title = $derived(ready ? '🍽️ Plated!' : moment === 'boil' ? '💥 Boiled over!' : asking ? 'Quick question!' : 'Simmering your prompt');
 </script>
 
 {#if screen}
-  <div class="cook cookscreen" class:done={ready} class:boil={moment === 'boil'} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt">
+  <div class="cook cookscreen" class:done={ready} class:boil={moment === 'boil'} class:asking class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt">
     <div class="stage">
       {#if !full}<PalIcon name={ready ? 'pal-chef-cheer' : 'pal-chef'} cls="chef" />{/if}
       {#if ready}
@@ -102,9 +122,11 @@
         </svg>
       {/if}
     </div>
-    <h2 class="cap" id="cookCap" role="status">{title}</h2>
-    <p class="clock" id="cookClock">{cook.el}</p>
-    <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
+    <h2 class="cap" id="cookCap" role="status" bind:this={capEl}>{title}</h2>
+    {#if !asking}
+      <p class="clock" id="cookClock">{cook.el}</p>
+      <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
+    {/if}
   </div>
 {/if}
 
@@ -139,6 +161,10 @@
   .served :global(.sp-cloche) { position: absolute; left: 8%; width: 84%; bottom: 10%; height: 62%; transform: translate(26%, -42%) rotate(16deg); transform-origin: 90% 100%; }
   .cap { grid-row: 2; margin: 0; font-family: var(--font-head); font-weight: 600; font-size: 30px; line-height: 1.15; color: var(--ink); max-width: 12ch; }
   .clock { grid-row: 3; margin: 10px 0 0; font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; align-self: start; }
+  /* Questions up: the pot shrinks to the top, the title under it, and the question card fills the rest. */
+  .cookscreen.asking { grid-template-rows: auto auto 1fr; align-items: start; }
+  .asking .stage { width: min(124px, 34vw); margin-bottom: 6px; }
+  .asking .cap { font-size: 24px; max-width: none; }
   .explore { grid-row: 5; min-height: 44px; padding: 8px 12px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
 
   .cookpill { position: fixed; z-index: 64; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto;

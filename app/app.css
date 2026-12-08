@@ -305,6 +305,14 @@ button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-
 /* While the cooking screen covers the page, the page underneath doesn't scroll. */
 html.cooking-screen, html.cooking-screen body { overflow: hidden; }
 /* Explore while it cooks: room at the bottom so the sticky cooking pill never covers what you tap. */
+/* 12/08: the questions stay inside the cooking screen (CookPot.svelte puts the pot and "Quick question!" on
+   top and sets --ask-top under them). The card keeps its own look and scrolls on its own. */
+html.cooking-asking #qa { position: fixed; z-index: 66; top: var(--ask-top, 210px); bottom: max(12px, env(safe-area-inset-bottom)); left: 12px; right: 12px;
+  max-width: 616px; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; }
+html.cooking-asking body.dock-on #qa { bottom: calc(var(--dock-lift) + 4px); }
+html.cooking-asking .dock { z-index: 67; }   /* Write my prompt (NextDock) stays tappable under the question card */
+/* Chef Pal stands to the left of the small pot so he isn't cut off at the top. */
+.cook.asking .stage > .pal.perched { top: 18%; left: -58%; width: 62%; height: 62%; }
 html:has(#cookPill) { scroll-padding-bottom: 96px; }
 body:has(#cookPill) .wrap { padding-bottom: 96px; }
 .tracker .detail { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
@@ -744,7 +752,7 @@ button.primary#build:active:not(:disabled) { transform: translateY(3px); box-sha
 .cameo-peek svg { height: 48px; }
 
 /* ---- Part D: Big Crumple + Chef Pal (lib/crumple.js, lib/pal.js, CookPot) ---- */
-.crumple { position: fixed; z-index: 60; pointer-events: none; }
+.crumple { position: fixed; z-index: 70; pointer-events: none; }   /* above the cooking screen (z 65), so the ball lands in its pot */
 .crumple-sheet { position: absolute; inset: 0; overflow: hidden; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--card-edge);
   color: var(--ink); font: 16px/1.45 var(--font-body); transform-origin: 50% 50%; }
 .crumple-ball { position: absolute; }

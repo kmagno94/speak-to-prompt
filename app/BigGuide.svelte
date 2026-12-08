@@ -25,8 +25,9 @@
     if (result && !result.hidden && byId('madeBy')?.textContent.trim() && !result.classList.contains('cooking')) return 'done';
     /* Explore the app while you wait (FIX 12/08): the page comes back while it cooks. */
     if (ui.exploring && !(qa && !qa.hidden)) return 'explore';
-    if (cookEl && !cookEl.classList.contains('done')) return 'cook';
+    /* 12/08: the questions show inside the cooking screen, so they win over the cook step. */
     if (qa && !qa.hidden) return 'ask';
+    if (cookEl && !cookEl.classList.contains('done')) return 'cook';
     if (cookEl || (result && !result.hidden) || (byId('buildTrack') && !byId('buildTrack').hidden)) return 'cook';
     if (ui.bigTyping || box?.value.trim() || box?.dataset.listening) return 'say';
     return 'start';
