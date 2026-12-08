@@ -4829,7 +4829,7 @@ await check('crumple pal themes (v2.1.127): Paper, Night desk and Classic swatch
   await p.click('#moreOpts summary');
   expect(await p.isVisible('#theme-paper') && await p.isVisible('#theme-night') && await p.isVisible('#theme-classic'), 'three swatches');
   await p.click('#theme-night');
-  expect(await p.evaluate(() => document.documentElement.dataset.theme) === 'night' && await p.evaluate((k) => localStorage.getItem(k), key) === 'night', 'Night desk is saved');
+  expect(await p.evaluate(() => document.documentElement.dataset.theme) === 'night' && await p.evaluate(() => localStorage.getItem('jp-theme')) === 'night', 'Night desk is saved');
   expect(await p.getAttribute('#theme-night', 'aria-pressed') === 'true', 'the picked swatch shows as pressed');
   await p.click('#theme-classic');
   expect(await p.isVisible('#classicWave'), 'Classic: the waveform is back');
