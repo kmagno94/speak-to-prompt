@@ -58,7 +58,8 @@ function where() {
   const writing = shown($('buildTrack')) || shown($('resultTrack'));
   const big = document.documentElement.classList.contains('simple');
   if (!ready && (writing || shown(qa))) return ['think', shown(qa) ? qa : shown($('resultTrack')) ? result : $('buildTrack'), big && shown(qa) ? 'pal-ask' : 'pal-think'];
-  if (ready) return ['result', result, 'pal-done'];
+  /* Hear it (FIX 12/08, mockup 10): he perches on the prompt card being read and talks along. */
+  if (ready) return ['result', shown($('hearWrap')) ? $('hearWrap') : result, 'pal-done'];
   const listening = thoughts && (thoughts.value.trim() || thoughts.dataset.listening || Date.now() < micGrace || (big && document.documentElement.dataset.big === 'say'));
   if (listening) return ['box', thoughts.closest('.ideabox') || thoughts, 'pal-listen'];
   return ['title', seat, 'pal-idle'];
@@ -191,7 +192,7 @@ export function startPal() {
   seat.appendChild(pal);
   snap();
   const mo = new MutationObserver(check);
-  mo.observe(document.querySelector('.wrap') || document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-listening'] });
+  mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-listening'] });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-big', 'data-theme'] });   /* big mode steps */
   const thoughts = $('thoughts');
   const onMic = (e) => { if (e.target.closest && e.target.closest('#micBtn')) { micGrace = Date.now() + 1500; check(); setTimeout(check, 1600); } };

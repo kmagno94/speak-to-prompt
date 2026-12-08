@@ -298,8 +298,15 @@ button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-
 .tracker .nums small { display: block; font-size: 12px; color: var(--muted); }
 .tracker .nums .right { text-align: right; }
 .tracker .nums .over b { font-size: 15px; font-family: var(--body); color: var(--muted); }
-/* Prompt cooking (CookPot.svelte) wraps the timer in its ring, so the plain timer and bar step aside. */
-.tracker:has(.cook) .nums, .tracker:has(.cook) .progress { display: none; }
+/* The cooking screen (CookPot.svelte, FIX 12/08, mockup 12) replaces the old ring and its text: the trackers
+   keep running underneath (app.js reads them) but their steps, bar, timer and detail line never show. The
+   time strip at Ready and the ⚡ Quick version chip still do. */
+.tracker > ol, .tracker > .progress, .tracker > .nums, .tracker > .detail { display: none !important; }
+/* While the cooking screen covers the page, the page underneath doesn't scroll. */
+html.cooking-screen, html.cooking-screen body { overflow: hidden; }
+/* Explore while it cooks: room at the bottom so the sticky cooking pill never covers what you tap. */
+html:has(#cookPill) { scroll-padding-bottom: 96px; }
+body:has(#cookPill) .wrap { padding-bottom: 96px; }
 .tracker .detail { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .buildstatus.bad { color: var(--danger); }
 .eyebrow { margin: 0; font-size: 14px; color: var(--accent); font-weight: 700; }
@@ -743,9 +750,9 @@ button.primary#build:active:not(:disabled) { transform: translateY(3px); box-sha
 .crumple-ball { position: absolute; }
 .crumple-ball svg { width: 100%; height: 100%; display: block; overflow: visible; }
 /* Chef Pal stands beside the pot, bottom left of the ring, clear of the timer. */
-.cook .stage > .pal.perched { top: auto; right: auto; bottom: 2%; left: -26%; width: 84px; height: 84px; }
-.cook.done .stage > .pal.perched { left: -36%; width: 60px; height: 60px; }
-@media (max-width: 379px) { .cook .stage > .pal.perched { left: -18%; width: 54px; height: 54px; } }
+/* FIX 12/08 (mockup 12): Chef Pal stands up and to the left of the pot on the cooking screen. */
+.cook .stage > .pal.perched { top: -6%; right: auto; bottom: auto; left: -4%; width: 46%; height: 46%; }
+.cook.done .stage > .pal.perched { top: -2%; left: -12%; width: 40%; height: 40%; }
 /* His music notes float up and fade, one at a time. */
 .pal[data-mood="pal-chef"] .pal-note { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {

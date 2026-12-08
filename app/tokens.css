@@ -57,12 +57,13 @@
   --error-edge: #F07A66;
   --shadow-paper: 0 6px 0 var(--card-edge);
   --mascot: full;
+  --xmix: 34%;                 /* X-ray sentence colors deepen toward the card in the dark */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --bg: #121A2B; --card: #1C2539; --card-edge: #0B1120; --ink: #FBF7F1; --muted: #B7BDCC;
     --coral: #F07A66; --coral-shadow: #9E3423; --mic: #D6402F; --chip-bg: #253049;
-    --error-bg: #3A1F24; --error-edge: #F07A66; --shadow-paper: 0 6px 0 #0B1120;
+    --error-bg: #3A1F24; --error-edge: #F07A66; --shadow-paper: 0 6px 0 #0B1120; --xmix: 34%;
   }
 }
 
@@ -74,6 +75,7 @@
 [data-theme-preview="classic"] {
   --font-head: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --xmix: 34%;
   --bg: #0F1724;
   --card: #172236;
   --card-edge: #2A3A55;

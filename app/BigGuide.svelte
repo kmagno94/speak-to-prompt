@@ -14,8 +14,8 @@
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
 
-  const SAY = { start: "What's on your mind?", say: 'I’m listening…', ask: 'Quick question!', cook: '', done: 'Ta-da! Copy it.' };
-  const DOT = { start: 0, say: 0, ask: 1, cook: 1, done: 2 };
+  const SAY = { start: "What's on your mind?", say: 'I’m listening…', ask: 'Quick question!', cook: '', explore: '', done: 'Ta-da! Copy it.' };
+  const DOT = { start: 0, say: 0, ask: 1, cook: 1, explore: 1, done: 2 };
   let step = $state('start'), full = $state(true);
 
   const byId = (id) => document.getElementById(id);
@@ -23,6 +23,8 @@
     const result = byId('result'), qa = byId('qa'), box = byId('thoughts');
     const cookEl = [...document.querySelectorAll('.cook')].find((c) => c.getClientRects().length);
     if (result && !result.hidden && byId('madeBy')?.textContent.trim() && !result.classList.contains('cooking')) return 'done';
+    /* Explore the app while you wait (FIX 12/08): the page comes back while it cooks. */
+    if (ui.exploring && !(qa && !qa.hidden)) return 'explore';
     if (cookEl && !cookEl.classList.contains('done')) return 'cook';
     if (qa && !qa.hidden) return 'ask';
     if (cookEl || (result && !result.hidden) || (byId('buildTrack') && !byId('buildTrack').hidden)) return 'cook';
@@ -36,7 +38,7 @@
     full = mascotFull();
     root.dataset.big = step;
   }
-  $effect(() => { ui.simple; ui.bigTyping; sync(); });
+  $effect(() => { ui.simple; ui.bigTyping; ui.exploring; sync(); });
 
   onMount(() => {
     let raf = 0;

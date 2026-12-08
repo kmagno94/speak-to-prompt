@@ -8,7 +8,9 @@
      nudges; see tipnudge.svelte.js. Big and simple mode keeps only the box above the footer,
      tucked at the bottom, a little bigger (v2.1.108). A plain
      link to Ko-fi in a new tab: no widget, script, or tracker. Hidden in Big and simple
-     mode, and when VITE_TIP_URL is empty. */
+     mode, and when VITE_TIP_URL is empty.
+     FIX 12/08: the tip card (result and foot) only shows AFTER a prompt is ready, below the result: never on
+     the starting screen, while building or cooking, or in Explore while it cooks. Same in big mode. */
   import { TIP_URL } from './lib/tip.js';
   import { ui } from './lib/ui.svelte.js';
   import { tipNudge } from './lib/tipnudge.svelte.js';
@@ -41,7 +43,7 @@
   const id = { result: 'tipBanner', foot: 'tipBannerFoot', privacy: 'tipBannerPrivacy' }[place] || 'tipBanner';
 </script>
 
-{#if TIP_URL && (place === 'foot' || !ui.simple) && (place !== 'result' || tipNudge.show)}
+{#if TIP_URL && (place === 'foot' || !ui.simple) && (place !== 'result' || tipNudge.show) && (place === 'privacy' || ui.ready)}
   <aside class="tipbanner {place}" {id} aria-label="Tip jar">
     <div class="tipart" aria-hidden="true">
       {#if cheers}<PalIcon name="pal-cheers" size={84} cls="cheer" />{:else}<svg class="palicon coffee" viewBox={viewBox('pal-coffee')} width="84" height="84" focusable="false">{@html COFFEE}</svg>{/if}

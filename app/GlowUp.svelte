@@ -17,6 +17,9 @@
 
   let dialog;
   let v = $state(0);            // 0 = all messy, 100 = all clean
+  /* FIX 12/08 (mockup 10): Before on the left, After on the right, the seam settling a little left of
+     the middle so sad Pal and fresh Pal both show. Dragging the handle moves the seam. */
+  const REST = 60;
   let full = $state(false);
   let status = $state('');
   let saving = $state(false);
@@ -40,7 +43,7 @@
     full = false; status = '';
     if (!dialog.open) dialog.showModal();
     stopSweep();
-    if (reduced()) { v = 50; return; }
+    if (reduced()) { v = REST; return; }
     /* The one moment: the mess wipes into the clean prompt. */
     v = 0;
     let t0 = 0;
@@ -48,7 +51,7 @@
     const step = (t) => {
       if (!t0) t0 = t;
       const k = Math.min(1, (t - t0) / dur);
-      v = Math.round(100 * (1 - Math.pow(1 - k, 3)));
+      v = Math.round(REST * (1 - Math.pow(1 - k, 3)));
       if (k < 1) sweep = requestAnimationFrame(step);
     };
     wait = setTimeout(() => { sweep = requestAnimationFrame(step); }, 350);
@@ -133,6 +136,9 @@
     const part = (t, bold) => { ctx.font = (bold ? '800 ' : '500 ') + '34px ' + BODY; ctx.fillStyle = bold ? C.ink : C.muted; ctx.fillText(t, x, y); x += ctx.measureText(t).width; };
     part(a, true); part(' messy words → ', false); part(b, true); part(' clear ones', false);
     ctx.fillStyle = C.muted; ctx.font = '700 30px ' + BODY; ctx.fillText(SITE, P, y + 62);
+    /* FIX 12/08 (mockup 10): the card ends right under jumblepal.com, so a short prompt leaves no empty space. */
+    const fit = Math.min(H, Math.round(y + 62 + 34 + P));
+    if (fit < H) { const keep = ctx.getImageData(0, 0, W, fit); canvas.height = fit; ctx.putImageData(keep, 0, 0); }
     return canvas;
   }
 
@@ -171,11 +177,11 @@
     </div>
     <p class="intro">Drag to see your messy thoughts turn into the prompt.</p>
 
-    <div class="stage" class:full style="--v: {v}%">
-      <div class="layer before" id="glowBefore"><span class="gpal" aria-hidden="true"><PalIcon name="pal-sad" size={52} /></span><span class="lbl">Before: what you said</span><p>{before}</p></div>
+    <div class="stage" class:full style="--s: {100 - v}%">
+      <div class="layer before" id="glowBefore"><span class="gpal" aria-hidden="true"><PalIcon name="pal-sad" size={52} /></span><span class="lbl">Before</span><p>{before}</p></div>
       <div class="layer after" id="glowAfter" aria-hidden={v < 50}><span class="gpal right" aria-hidden="true"><PalIcon name="pal-fresh" size={52} /></span><span class="lbl">After: the prompt</span><p>{after}</p></div>
       <div class="seam" aria-hidden="true"><i></i></div>
-      <input type="range" id="glowRange" min="0" max="100" bind:value={v} oninput={drag} onpointerdown={drag} aria-label="Before and after">
+      <input type="range" id="glowRange" min="0" max="100" value={100 - v} oninput={(e) => { drag(); v = 100 - +e.currentTarget.value; }} onpointerdown={drag} aria-label="Before and after">
     </div>
 
     <p class="glowstats" id="glowStats"><b>{words(raw)}</b> messy words → <b>{words(prompt)}</b> clear ones · <b>{pct}%</b> your words</p>
@@ -203,30 +209,31 @@
   .x { min-height: 40px; min-width: 40px; padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); font-size: 16px; flex: none; }
   .intro, .fine { margin: 0; color: var(--muted); font-size: 14px; }
 
-  /* Two cards in the same spot; the slider wipes the clean one over the messy one. */
-  .stage { position: relative; height: 300px; border-radius: 14px; overflow: hidden; touch-action: pan-y; }
+  /* Two panes in one card (mockup 10): Before on the left of the coral seam, After on the right. Each pane's
+     words stay inside its side, so both read while you drag. */
+  .stage { position: relative; height: 300px; border-radius: 16px; overflow: hidden; touch-action: pan-y; background: var(--card); border: 1.5px solid var(--card-edge); }
   .stage.full { height: 460px; }
-  .layer { position: absolute; inset: 0; padding: 14px 16px; overflow: hidden; font-size: 15px; line-height: 1.55; }
-  .layer p { margin: 6px 0 0; white-space: pre-wrap; }
-  .layer::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: linear-gradient(transparent, var(--fade)); }
-  .lbl { display: block; font-size: 12px; font-weight: 700; }
-  .gpal { display: block; width: 52px; height: 52px; margin-bottom: 6px; }
-  .gpal.right { margin-left: auto; margin-right: 4px; }
+  .layer { position: absolute; inset: 0; padding: 14px 14px; overflow: hidden; font-size: 14px; line-height: 1.5; --fade: var(--card); }
+  .layer p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .layer::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, var(--fade)); }
+  .lbl { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .gpal { display: block; width: 48px; height: 48px; margin-bottom: 10px; }
+  .gpal.right { margin-left: auto; margin-right: 0; }
   .gpal :global(svg) { width: 100%; height: 100%; display: block; overflow: visible; }
-  .before { --fade: var(--bg); background: var(--bg); border: 1.5px dashed var(--line); border-radius: 14px; color: var(--muted); }
-  .before p { transform: rotate(-0.6deg); }
-  .after { --fade: var(--surface); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--coral); border-radius: 14px; color: var(--ink);
-    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.55em - 1px), var(--rule) calc(1.55em - 1px), var(--rule) 1.55em); background-position: 0 calc(14px + 18px + 6px);
-    clip-path: inset(0 calc(100% - var(--v)) 0 0); }
-  .after .lbl { color: var(--coral-shadow); }
-  .seam { position: absolute; top: 0; bottom: 0; left: var(--v); width: 0; pointer-events: none; }
+  .before { color: var(--muted); padding-right: calc(100% - var(--s) + 12px); clip-path: inset(0 calc(100% - var(--s)) 0 0); }
+  .after { color: var(--ink); padding-left: calc(var(--s) + 14px); clip-path: inset(0 0 0 var(--s)); }
+  .after .lbl { color: var(--coral); }
+  .seam { position: absolute; top: 0; bottom: 0; left: var(--s); width: 0; pointer-events: none; }
   .seam::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1.5px; width: 3px; background: var(--coral); }
   .seam i { position: absolute; top: 50%; left: -16px; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: var(--coral); box-shadow: 0 2px 10px rgba(10, 20, 40, 0.3); }
-  .seam i::before { content: "‹ ›"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--on-coral); font-style: normal; font-weight: 700; font-size: 14px; letter-spacing: 1px; }
+  .seam i::before { content: "‹ ›"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-style: normal; font-weight: 700; font-size: 14px; letter-spacing: 1px; }
   input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
   .stage:focus-within .seam i { outline: 3px solid var(--accent); outline-offset: 3px; }
 
   .glowstats { margin: 0; font-size: 15px; }
   .actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  /* Mockup 10: a coral Save as image pill and an outlined Done pill. */
+  #glowSave { min-height: 52px; border-radius: 999px; border: 0; background: var(--coral); color: #fff; font-size: 18px; font-weight: 700; box-shadow: none; }
+  #glowDone { min-height: 52px; padding: 0 22px; border-radius: 999px; background: transparent; color: var(--ink); border: 1.5px solid var(--card-edge); font-size: 17px; }
   .status { margin: 0; min-height: 1.2em; font-size: 14px; color: var(--ok); }
 </style>

@@ -102,7 +102,9 @@
   {/if}
   {#if speaking}
     <div class="karaoke" id="hearPlayer" role="region" aria-label="Hear it">
-      <div class="ktext" id="hearText" aria-hidden="true">{#each parts as p}{#if p.word}<span class:s={p.f >= cur[0] && p.f < cur[1]} class:w={p.f >= 0 && at >= p.f && at < p.f + p.len}>{p.s}</span>{:else}<span class:s={p.f >= cur[0] && p.f < cur[1] && !p.s.includes('\n')}>{p.s}</span>{/if}{/each}</div>
+      <div class="khead"><b>🔊 Hear it</b><button type="button" class="kdone" id="hearDone" onclick={toggle}>Done</button></div>
+      <div class="kwrap" id="hearWrap"><div class="ktext" id="hearText" aria-hidden="true">{#each parts as p}{#if p.word}<span class:s={p.f >= cur[0] && p.f < cur[1]} class:w={p.f >= 0 && at >= p.f && at < p.f + p.len}>{p.s}</span>{:else}<span class:s={p.f >= cur[0] && p.f < cur[1] && !p.s.includes('\n')}>{p.s}</span>{/if}{/each}</div><span class="kwaves" aria-hidden="true"><i></i><i></i></span></div>
+      <div class="kcard">
       <div class="kbar" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}><i style="width:{pct}%"></i></div>
       <div class="kctl">
         <span class="ktime">{clock(secs(doneWords))} / {clock(secs(words))}</span>
@@ -110,6 +112,7 @@
           {#if paused}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.5" /><rect x="13.5" y="5" width="4" height="14" rx="1.5" /></svg>{/if}
         </button>
         <button type="button" class="kspeed" id="hearSpeedChip" aria-label="Reading speed {rateLbl(hear.rate)}. Tap to change" onclick={nextRate}>{rateLbl(hear.rate)}</button>
+      </div>
       </div>
     </div>
   {/if}
@@ -120,6 +123,17 @@
   .hear.on { color: var(--accent-ink); background: var(--accent); }
   .hearnote { display: block; order: 99; flex-basis: 100%; text-align: right; margin-top: 4px; font-size: var(--fs-xs, 12px); color: var(--muted); }
   .karaoke { order: 100; flex-basis: 100%; display: grid; gap: 12px; margin-top: 10px; text-align: left; }
+  /* FIX 12/08 (mockup 10): a Hear it header with Done, Pal perched on the prompt card with sound waves
+     (pal.js moves him onto #hearWrap and alternates pal-talk / pal-idle), and the controls in their own card. */
+  .khead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .khead b { font-family: var(--font-head); font-size: 24px; font-weight: 600; color: var(--ink); }
+  .kdone { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--chip-bg); color: var(--ink); font-weight: 700; font-size: 15px; }
+  .kwrap { position: relative; margin-top: 30px; }
+  .kwaves { position: absolute; top: -26px; right: -4px; width: 16px; height: 22px; pointer-events: none; }
+  .kwaves i { position: absolute; top: 3px; right: 6px; width: 8px; height: 16px; border: 2.5px solid var(--coral); border-left: 0; border-top-color: transparent; border-bottom-color: transparent; border-radius: 0 50% 50% 0; }
+  .kwaves i + i { right: 0; top: 0; width: 12px; height: 22px; opacity: 0.6; }
+  .kwrap > :global(.pal.perched) { top: -46px; right: 14px; width: 54px; height: 54px; }
+  .kcard { display: grid; gap: 14px; padding: 16px; border-radius: var(--radius-card, 16px); background: var(--card); border: 1.5px solid var(--card-edge); }
   .ktext { max-height: 46vh; overflow: auto; padding: 14px 16px; border-radius: var(--radius-card, 16px); background: var(--card); border: 1.5px solid var(--card-edge);
     color: var(--muted); font-size: 17px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .ktext .s { color: var(--ink); background: color-mix(in srgb, var(--coral) 16%, transparent); }

@@ -135,6 +135,7 @@
 </script>
 
 <PalSprite />
+<CookPot />
 <div class="wrap">
   <SimpleBar />
   <InAppCard />
@@ -248,7 +249,6 @@
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
       <div class="progress" id="buildProg"><div class="bar"></div></div>
-      <div class="cookslot" data-keep><CookPot place="build" /></div>
       <div class="nums" aria-live="off"><div><b class="el">0:00</b><small>elapsed</small></div><div class="right"><b class="left">0:00</b><small class="leftlbl">estimated left</small></div></div>
       <p class="detail"></p>
       <div class="timestrip" hidden></div>
@@ -273,7 +273,6 @@
     <div class="tracker" id="resultTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
       <div class="progress" id="resultProg"><div class="bar"></div></div>
-      <div class="cookslot" data-keep><CookPot place="result" /></div>
       <div class="nums" aria-live="off"><div><b class="el">0:00</b><small>elapsed</small></div><div class="right"><b class="left">0:00</b><small class="leftlbl">estimated left</small></div></div>
       <p class="detail"></p>
       <div class="timestrip" hidden></div>

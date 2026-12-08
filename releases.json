@@ -2,6 +2,58 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.130",
+      "date": "2026-12-08",
+      "title": "The streamlined cooking screen from the locked mockups, Explore the app while you wait, the tip card only after a prompt, and Hear it, Glow-Up and X-ray matched to the mockups",
+      "items": [
+        "While a prompt cooks, the screen shows only Chef Pal by the pot with his notes floating up, Simmering your prompt, a small timer, and one quiet link: Explore the app while you wait. Same screen in Big and simple mode. The old ring, Almost there, the rotating chef lines, the steps, the chips, Run stats, the tip card and the footer are gone from it.",
+        "💥 Boiled over! and 🍽️ Plated! still show on the cooking screen at those moments, then it goes straight to your prompt.",
+        "Explore the app while you wait brings the page back while it keeps cooking, with a small pill at the bottom: mini Chef Pal, Simmering your prompt, the timer and Back to Pal. When it's ready the pill turns coral with a cheering Chef Pal, 🍽️ Plated! and See my prompt.",
+        "The tip card only shows after a prompt is ready, below it. Never on the starting screen or while it cooks, in both modes.",
+        "Hear it has a 🔊 Hear it header with Done, Pal perched on the prompt card talking with little sound waves, and the progress bar, big pause button and speed chip in their own card.",
+        "Glow-Up shows Before on the left with sad Pal and After: the prompt on the right with fresh Pal, the coral handle resting a little left of middle, and a coral Save as image pill. The saved image now ends right under jumblepal.com.",
+        "X-ray has a bigger tech Pal header, and in the dark themes each sentence's color is deepened so the words stay readable."
+      ],
+      "checks": [
+        {
+          "say": "Type a thought and tap Build my prompt with your key",
+          "see": "A clean cooking screen: Chef Pal by the pot, Simmering your prompt, a small timer, and Explore the app while you wait at the bottom. Nothing else"
+        },
+        {
+          "say": "Wait for it to finish without tapping anything",
+          "see": "🍽️ Plated! for a beat, then your prompt, with the tip card below it"
+        },
+        {
+          "say": "Build again and tap Explore the app while you wait",
+          "see": "The normal page comes back, and a dark pill at the bottom with mini Chef Pal, the timer and Back to Pal"
+        },
+        {
+          "say": "Open More options while it cooks, then tap Back to Pal",
+          "see": "More options opens; Back to Pal returns to the cooking screen"
+        },
+        {
+          "say": "Explore again and wait for it to finish",
+          "see": "The pill turns coral: cheering Chef Pal, 🍽️ Plated! and See my prompt, which jumps to your prompt"
+        },
+        {
+          "say": "Turn on Big and simple mode and build",
+          "see": "The same cooking screen, no Exit big mode or Start over on it"
+        },
+        {
+          "say": "Tap Hear it on a finished prompt",
+          "see": "🔊 Hear it with Done, Pal on the prompt card talking with sound waves, and the controls in their own card"
+        },
+        {
+          "say": "Tap Glow-Up, then Save as image",
+          "see": "Sad Pal and Before on the left, fresh Pal and After on the right, a coral Save as image; the image ends right under jumblepal.com"
+        },
+        {
+          "say": "Tap X-ray in Night desk",
+          "see": "Tech Pal in the header, a scan line once, readable darker colors, and a play button on every part"
+        }
+      ]
+    },
+    {
       "version": "2.1.129",
       "date": "2026-12-08",
       "title": "Grab context from a chat: copy a prompt into your AI chat, paste its block back into My context, with stamps, a length check and a secret check",
