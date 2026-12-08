@@ -2,6 +2,24 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.134",
+      "date": "2026-12-08",
+      "title": "Find food: type what you're craving in a reply bar, like answering a text",
+      "items": [
+        "In 🍜 Find food, Guide me, What are you craving? now has a reply bar under the choices. Type anything (pho, tacos al pastor, something spicy) and tap Send or press Enter: it counts as your answer, fills the box, and goes into the Maps search. No need to edit the box by hand."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🍜 Find food, Guide me, Takeout, then type spicy pho in the bar under the choices and tap Send",
+          "see": "spicy pho shows as your reply, the box says Craving: spicy pho., and the budget question comes next"
+        },
+        {
+          "say": "Tap $, Skip, and 📍 Near me",
+          "see": "Find it on the map searching for cheap spicy pho takeout near me"
+        }
+      ]
+    },
+    {
       "version": "2.1.133",
       "date": "2026-12-08",
       "title": "My context gets its own chip next to Options, both chips are easier to spot, and you can change your context while you explore during a cook",

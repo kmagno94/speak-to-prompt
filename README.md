@@ -195,6 +195,10 @@ JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The sp
 - **Coffee break**: the tip box shows pal-coffee; Buy me a coffee swaps to pal-cheers and Thank you! for about 2.5 seconds (a thin bar fills), then opens the tip link in a new tab (v2.1.126). If the browser blocks that late tab, the button glows and the next tap opens it directly.
 - Icons: `node scripts/make-icons.mjs` draws the home screen icons from pal-app and the tab icon from pal-tab.
 
+### Find food: type your craving (v2.1.134, Test lab 12/08)
+
+- A `type` hint on a Food Wizard step (`FOOD_STEPS` in lib/food.js, only What are you craving? so far) shows a reply bar under its choices in `FoodCard.svelte` (`#foodSaid`, `#foodSend`). Send or Enter answers with your words (up to 40 characters) through `food.tap`, so the box, the thread and `tapQuery` treat it like a tap.
+
 ### Context gets its own chip (v2.1.133)
 
 - **Two chips under the box** (`app/OptionsChip.svelte`): 📎 Context · None / N on (`#contextChip`, `ui.contextOpen`, opens `#contextPanel` with `ContextRow`) and ⚙️ Options · mode (`#optionsChip`, Mode and Fine-tune it only). They share one row (filled `--accent-soft`, ink text, coral while open; 13 px under 380 px wide). Opening Context snaps its chips into view, as Options used to. Save as context opens the Context panel.

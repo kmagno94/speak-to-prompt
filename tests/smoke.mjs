@@ -9222,6 +9222,35 @@ await check('food wizard (#103): the 🍜 Find food chip opens two equal buttons
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('food wizard type it (Test lab 12/08): What are you craving? has a reply bar like answering a text; Send or Enter answers with your own words, they fill the box and the Maps search, and Back clears it', async () => {
+  const f = await import('../app/lib/food.js');
+  expect(f.tapQuery({ how: 'Takeout', craving: 'Spicy Pho', budget: '$', where: 'near' }) === 'cheap spicy pho takeout near me', 'a typed craving goes into the Maps search');
+  const p = await page({ calm: true });
+  await p.click('#foodBtn'); await p.waitForSelector('#foodCard');
+  await p.click('#foodGuide');
+  expect(!(await p.$('#foodSaid')), 'no reply bar on Dine in, takeout, or delivery?');
+  await p.click('#foodCard [data-food="Takeout"]');
+  await p.waitForSelector('#foodSaid');
+  const bar = await p.evaluate(() => { const i = document.getElementById('foodSaid'), b = document.getElementById('foodSend'), chips = document.querySelector('#foodCard .chips'); return { ph: i.placeholder, h: Math.round(i.getBoundingClientRect().height), under: i.getBoundingClientRect().top >= chips.getBoundingClientRect().bottom - 1, off: b.disabled, w: Math.round(b.getBoundingClientRect().height) }; });
+  expect(/Or type it/.test(bar.ph) && bar.h >= 44 && bar.w >= 44 && bar.under && bar.off, 'the reply bar sits under the choices, Send waits for words: ' + JSON.stringify(bar));
+  await p.fill('#foodSaid', '  spicy   pho ');
+  expect(!(await p.$eval('#foodSend', (b) => b.disabled)), 'Send wakes up once you type');
+  await p.click('#foodSend');
+  await p.waitForSelector('#foodCard [data-food="$"]');
+  expect(/Craving: spicy pho\./.test(await p.inputValue('#thoughts')), 'your words fill the box like a tap: ' + await p.inputValue('#thoughts'));
+  expect(await p.textContent('#foodCard .thread') .then((t) => /spicy pho/.test(t)), 'your answer shows in the thread like a reply');
+  expect(!(await p.$('#foodSaid')), 'no reply bar on the budget');
+  await p.click('#foodBack');
+  await p.waitForSelector('#foodSaid');
+  expect(await p.inputValue('#foodSaid') === '', 'Back opens the reply bar empty');
+  await p.fill('#foodSaid', 'ramen'); await p.press('#foodSaid', 'Enter');
+  await p.click('#foodCard [data-food="$"]'); await p.click('#foodSkip'); await p.click('#foodNear');
+  await p.waitForSelector('#foodFinish');
+  expect(await p.textContent('#foodSearch') === 'cheap ramen takeout near me', 'Enter sends too, and the search uses your words: ' + await p.textContent('#foodSearch'));
+  expect(/Craving: ramen\./.test(await p.inputValue('#thoughts')) && !/spicy pho/.test(await p.inputValue('#thoughts')), 'the box has the new answer only');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('food wizard (#103): Somewhere else takes a town, Back steps back, no location is asked, and #start=eat opens the card while #start=food still opens Food and cooking', async () => {
   const p = await page();
   let asked = false;

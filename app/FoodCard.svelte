@@ -53,6 +53,17 @@
     food.tap(t);
   }
   function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); goTown(); } }
+  /* Type your own craving (Test lab 12/08): a reply bar under the choices, like answering a text,
+     so nobody has to edit the box by hand. Send counts as a tap. */
+  let said = $state('');
+  let saidBox = $state();
+  function sendSaid() {
+    const t = said.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!t) { saidBox?.focus(); return; }
+    said = '';
+    food.tap(t);
+  }
+  function onSaidKey(e) { if (e.key === 'Enter') { e.preventDefault(); sendSaid(); } }
 
   /* Building closes the card at once, no slide (AGT-239), so a card still shrinking above the new
      prompt can't push it up off the screen. */
@@ -168,6 +179,13 @@
             {/each}
             {#if food.current.optional}<button type="button" class="skip" id="foodSkip" onclick={() => food.skip()}>Skip</button>{/if}
           </div>
+          {#if food.current.type}
+            <form class="reply" id="foodReply" onsubmit={(e) => { e.preventDefault(); sendSaid(); }} in:fly={{ y: 6, duration: ms(180) }}>
+              <input id="foodSaid" bind:this={saidBox} bind:value={said} onkeydown={onSaidKey} autocomplete="off" maxlength="40" enterkeyhint="send"
+                     placeholder={food.current.type} aria-label="Type what you're craving" />
+              <button type="submit" class="send" id="foodSend" disabled={!said.trim()} aria-label="Send">Send</button>
+            </form>
+          {/if}
         {/key}
       {:else if food.current}
         <div class="where" in:fly={{ y: 6, duration: ms(180) }}>
@@ -229,6 +247,10 @@
   .where { display: grid; gap: 10px; }
   .near { min-height: 56px; border-radius: 14px; font-size: 18px; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .else { justify-self: start; min-height: 44px; padding: 6px 14px; border-radius: 999px; font-size: 15px; background: var(--surface); border: 1.5px solid var(--line); }
+  .reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
+  .reply input { min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 16px; font-size: 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
+  .reply .send { min-height: 44px; padding: 6px 18px; border-radius: 999px; font-weight: 700; background: var(--coral, var(--accent)); color: #fff; border: 0; }
+  .reply .send:disabled { opacity: 0.45; }
   .town { display: grid; gap: 6px; }
   .town label { font-weight: 700; font-size: 15px; }
   .townrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

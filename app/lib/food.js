@@ -7,7 +7,7 @@
    the taps go into the box through the normal starter engine (starter.useAs). */
 export const FOOD_STEPS = [
   { key: 'how', q: 'Dine in, takeout, or delivery?', choices: ['Dine in', 'Takeout', 'Delivery'] },
-  { key: 'craving', q: 'What are you craving?', choices: ['Pizza', 'Asian', 'Mexican', 'Burgers', 'Healthy', '🤷 Surprise me'] },
+  { key: 'craving', q: 'What are you craving?', choices: ['Pizza', 'Asian', 'Mexican', 'Burgers', 'Healthy', '🤷 Surprise me'], type: 'Or type it, like pho or tacos' },
   { key: 'budget', q: 'What\'s the budget?', choices: ['$', '$$', '$$$'] },
   { key: 'vibe', q: 'Any vibe? This one\'s optional.', choices: ['Quick bite', 'Date night', 'Family', 'Late night'], optional: true },
   { key: 'where', q: 'Where?', where: true }
