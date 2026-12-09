@@ -16,6 +16,7 @@
    theme his hops and reactions quietly hide and everything else still runs. Reduce Motion: no
    Snap, and he fades between stops instead of hopping. Decorative only (aria-hidden). */
 import { viewBox, mascotFull, calm, symbolInner } from './sprite.js';
+import { palRec } from './palog.js';
 
 const HOP_MS = 420;
 const SNAP_KEY = 'jp-snap';
@@ -30,6 +31,7 @@ const shown = (el) => !!el && !el.hidden && !el.closest('[hidden]') && el.getCli
 
 function setMood(name) {
   if (name === mood) return;
+  if (reacting !== -1) palRec('mood', mood + ' > ' + name);   /* Hear it's 4x a second talk is left out */
   mood = name;
   const svg = pal.querySelector('svg');
   svg.setAttribute('viewBox', viewBox(name));
@@ -71,7 +73,7 @@ function where() {
 
 /* Arc hop from where he is to the new host (FLIP: measure, move, measure, animate the difference). */
 function hopTo(host, next) {
-  if (moving) { moving.cancel(); moving = null; }
+  if (moving) { if (moving.playState === 'running') palRec('hop cut', 'before it landed'); moving.cancel(); moving = null; }
   const from = pal.getBoundingClientRect();
   host.classList.add('palhost');
   host.appendChild(pal);
@@ -79,9 +81,10 @@ function hopTo(host, next) {
   const to = pal.getBoundingClientRect();
   const dx = from.left - to.left, dy = from.top - to.top;
   setMood(next);
-  if (!pal.animate || (!dx && !dy) || from.width === 0) return;
+  if (!pal.animate || (!dx && !dy) || from.width === 0) return palRec('no animation', 'jumped to ' + stop);
   if (calm()) {
     moving = pal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    palLanding(moving);
     return;
   }
   const lift = Math.min(90, 36 + Math.hypot(dx, dy) * 0.18);
@@ -92,7 +95,11 @@ function hopTo(host, next) {
     { transform: 'translate(0, 0) scale(1)' }
   ], { duration: HOP_MS, easing: 'cubic-bezier(.3,.7,.4,1)' });
   moving.onfinish = () => { moving = null; };
+  palLanding(moving);
 }
+
+/* #palog: note when a hop actually lands, so a hop that never does stands out. */
+function palLanding(anim) { const to = stop; anim.addEventListener('finish', () => palRec('landed', to)); }
 
 let raf = 0;
 function check() {
@@ -101,10 +108,13 @@ function check() {
     raf = 0;
     if (!pal || intro) return;
     const full = mascotFull();   /* big mode too (v2.1.127): he guides each step there */
+    if (pal.hidden === full) palRec(full ? 'shown' : 'hidden', 'theme');
     pal.hidden = !full;
     if (!full) return;
     const [next, host, face] = where();
-    if (!host) return;
+    if (!host) return palRec('no host', 'wanted ' + next + ' ' + face + ', stayed at ' + stop);
+    if (next !== stop) palRec('stop', stop + ' > ' + next);
+    if (reacting && face !== mood) palRec('held', face + ' waits, Pal is reacting');
     if (pal.parentElement !== host) {
       if (next === 'result' && (stop === 'plated' || stop === 'kitchen')) unfold();
       stop = next; hopTo(host, face); return;

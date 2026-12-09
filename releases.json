@@ -2,6 +2,39 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.138",
+      "date": "2026-12-09",
+      "title": "Two date checks in the tests no longer fail in the evening",
+      "items": [
+        "Behind the scenes only, nothing changes in the app. Two smoke checks for grabbed context pieces (the updated date stamp) worked out today's date on the test machine's clock (UTC), while the test browser runs on New York time. From 7 pm to midnight New York time (00:00 to 05:00 UTC) the dates differ, so those checks failed even though the app was right. That's what turned 2 of the 3 background test parts red on the v2.1.137 push. They now use New York's date, same as the browser."
+      ],
+      "checks": [
+        {
+          "say": "After pushing to staging, open GitHub Actions and look at the Test and deploy run for it",
+          "see": "All three Full tests (staging, background) parts finish green, whatever the time of day"
+        }
+      ]
+    },
+    {
+      "version": "2.1.137",
+      "date": "2026-12-08",
+      "title": "Two staging test switches for the Crumple Pal look: #chaos and #palog",
+      "items": [
+        "Staging only, nothing changes on the live site. #chaos makes every model call wait up to 8 seconds, and about 1 in 3 acts busy, drops, or errors without anything being sent, so the whole flow (questions, cooking, result, error notes) can be hammered under bad conditions and Pal should never freeze.",
+        "#palog turns on a Pal flight recorder: a small Pal log pill at the bottom left lists every stop Pal hops to, every mood he wears, and whether each hop landed, with the seconds. It's kept in memory only, never saved or sent, and none of your words are in it. Mix them like #chaos-palog."
+      ],
+      "checks": [
+        {
+          "say": "Open staging with #chaos at the end of the address, paste your key and build a note",
+          "see": "A Chaos test is on note shows, the build may take longer or hit a busy note, and Pal keeps moving to the next step and the result still comes out"
+        },
+        {
+          "say": "Open staging with #palog at the end, build any note, then tap the Pal log pill at the bottom left",
+          "see": "The list grows as you go: stop title > box, then think or ask, kitchen, plated, result, with moods like pal-chef and pal-done"
+        }
+      ]
+    },
+    {
       "version": "2.1.136",
       "date": "2026-12-08",
       "title": "Deploys test in 3 parallel parts with time limits, and staging pushes are quick again",
