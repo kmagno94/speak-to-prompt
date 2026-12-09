@@ -5,6 +5,7 @@
      last tap the answers go into the box through the starter engine and Build starts, the normal
      way (Read, questions, write). The result shows 🗺️ Open in Maps (FoodMaps.svelte). JumblePal
      never asks for location; nothing here is saved.
+     B1 (12/08): opened from the 🍜 Food holster on the tool belt.
      12/08 adjustment: the words box (right above this card) fills in as you tap and stays yours to
      edit. Maps is the default finish: after the last tap, or once a Talk it out note is in, one
      request on your own key writes the best Google Maps search (no key: the on-phone search), and
@@ -23,12 +24,6 @@
   let heard = $state('');   // the line under the box after Talk it out
 
   const shown = (s, a) => s.key === 'where' ? (a === 'near' ? '📍 Near me' : a) : a === '' ? 'Skip' : a;
-
-  function toggle() {
-    if (food.open) { food.close(); return; }
-    food.begin();
-    tick().then(() => card?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' }));
-  }
 
   /* 🎤 Talk it out: the box, with the mic on where the browser has one. */
   async function talk() {
@@ -137,13 +132,13 @@
   </div>
 {/snippet}
 
-<div class="quickgo" id="quickGo">
-  <span class="lbl">Quick go</span>
-  <button type="button" class="gochip" id="foodBtn" aria-expanded={food.open} onclick={toggle}>🍜 Find food</button>
-  {#if food.active && !food.open}
-    <span class="mode" id="foodMode" transition:slide={{ duration: ms(160), axis: 'x' }}>Food mode<button type="button" class="off" id="foodOff" aria-label="Turn food mode off" onclick={off}>✕</button></span>
-  {/if}
-</div>
+<!-- B1 (12/08): the 🍜 Food holster on the tool belt (ToolBelt.svelte) opens this card; the Quick go row is gone.
+     Food mode keeps its pill with ✕ right under the belt. -->
+{#if food.active && !food.open}
+  <div class="foodon">
+    <span class="mode" id="foodMode" transition:slide={{ duration: ms(160), axis: 'x' }}>🍜 Food mode<button type="button" class="off" id="foodOff" aria-label="Turn food mode off" onclick={off}>✕</button></span>
+  </div>
+{/if}
 {#if heard && food.active && !food.open && !talkDone}<p class="heard" id="foodHeard" role="status">{heard}</p>{/if}
 {#if talkDone}{@render finish()}{/if}
 
@@ -216,11 +211,7 @@
 {/if}
 
 <style>
-  .quickgo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 2px; }
-  .lbl { font-size: 13px; font-weight: 700; color: var(--muted); }
-  .gochip { min-height: 44px; padding: 6px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; background: var(--accent-soft); color: var(--accent); border: 1px solid transparent; }
-  .gochip[aria-expanded='true'] { border-color: var(--accent); }
-  .gochip:active { transform: scale(0.97); }
+  .foodon { display: flex; margin: 6px 0 2px; }
   .mode { display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--accent); color: var(--accent); font-size: 14px; font-weight: 700; white-space: nowrap; }
   .mode .off { min-height: 44px; min-width: 44px; margin: -2px 0; padding: 4px 10px; border: none; background: none; box-shadow: none; color: var(--muted); }
   .heard { margin: 0; font-size: 14px; color: var(--muted); }

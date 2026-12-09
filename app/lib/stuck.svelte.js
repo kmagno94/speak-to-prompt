@@ -35,6 +35,14 @@ class Stuck {
     }, IDLE_MS);
   }
   stop() { clearTimeout(this.#timer); this.show = false; }
+  /* ✨ Boost on the tool belt (B1): the same sentences right away, no quiet stretch needed. */
+  now() {
+    const box = this.#box;
+    if (!box || !box.value.trim()) { this.lines = []; return; }
+    const a = assess(box.value);
+    this.lines = lineOrder(box.value, a.checks.filter((c) => !c.hit).map((c) => c.key));
+    this.at = 0;
+  }
   get line() { return this.lines[this.at] || null; }
   another() { if (this.lines.length) this.at = (this.at + 1) % this.lines.length; }
   /* Start a new line with the sentence and put the cursor after it. */

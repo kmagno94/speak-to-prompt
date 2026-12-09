@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -1589,9 +1589,10 @@ await check('first screen is simple; plain words; copy and open', async () => {
   const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   for (const id of ['#statsToggle', '#memoGuide']) expect(!(await p.isVisible(id)), id + ' should be folded under More options');
   expect(await p.isVisible('#quickMode'), 'Quick mode should show on the first screen');
-  /* Build my prompt sits under the box with Quick and Normal; the dock (#17) has its own copy for when you scroll past. */
-  const qRow = await p.evaluate(() => !!document.getElementById('quickMode').closest('.buildrow') && !!document.getElementById('build').closest('.buildrow') && !!document.getElementById('dockBuild').closest('#nextDock'));
-  expect(qRow, 'Quick mode and Build my prompt should be in the Build row, with the dock\'s Build in the dock');
+  /* B1 (12/08): Quick and Normal sit in the ⚙️ pouch under the tool belt, right above Build my prompt; the dock (#17) has its own copy for when you scroll past. */
+  const qRow = await p.evaluate(() => { const q = document.getElementById('quickMode'), b = document.getElementById('build');
+    return !!q.closest('#optionsPanel') && !!document.getElementById('optionsPanel').previousElementSibling && q.getBoundingClientRect().bottom <= b.getBoundingClientRect().top && !!b.closest('.buildrow') && !!document.getElementById('dockBuild').closest('#nextDock'); });
+  expect(qRow, 'Quick mode should be in the ⚙️ pouch right above Build my prompt in the Build row, with the dock\'s Build in the dock');
   expect(await p.isVisible('#bannerPaste') && (await p.textContent('#bannerPaste')).includes('Paste') && !(await p.$('#pasteWrap.banner')), 'a small Paste button should sit on top of the box');
   const above = await p.evaluate(() => document.getElementById('pasteWrap').getBoundingClientRect().bottom <= document.getElementById('thoughts').getBoundingClientRect().top);
   expect(above, 'Paste should be above the text box');
@@ -1669,7 +1670,7 @@ await check('calm first screen (#29): only the box and Build show, the Options c
   const p = await page({ calm: true });
   expect(await p.isVisible('#thoughts') && await p.isVisible('#build'), 'the words box and Build my prompt should show on first load');
   for (const id of ['#quickMode', '#normalMode', '#modeHint', '#contextRow', '#opt-tune-detail']) expect(!(await p.isVisible(id)), id + ' should be behind the Options chip on first load');
-  expect(await p.isVisible('#optionsChip') && /Options · Quick/.test(await p.textContent('#optionsChip')) && await p.getAttribute('#optionsChip', 'aria-expanded') === 'false', 'the closed chip should say Options · Quick: ' + await p.textContent('#optionsChip'));
+  expect(await p.isVisible('#optionsChip') && await p.textContent('#optionsMode') === 'Quick' && await p.getAttribute('#optionsChip', 'aria-label') === 'Options, Quick mode' && await p.getAttribute('#optionsChip', 'aria-expanded') === 'false', 'the closed ⚙️ tool should say Quick: ' + await p.textContent('#optionsChip'));
   const y = (sel) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top + scrollY, bottom: r.bottom + scrollY, h: r.height }; }, sel);
   const chip = await y('#optionsChip'), build0 = await y('#build');
   expect(chip.h >= 44, 'the chip should be at least 44px tall, got ' + chip.h);
@@ -1682,10 +1683,10 @@ await check('calm first screen (#29): only the box and Build show, the Options c
   const chip1 = await y('#optionsChip'), panel = await y('#optionsPanel'), build1 = await y('#build');
   expect(await p.getAttribute('#optionsChip', 'aria-expanded') === 'true' && panel.top >= chip1.bottom - 1 && panel.bottom <= build1.top + 1 && build1.top - chip1.bottom > build0.top - chip.bottom + 100, 'the options should open inline right under the chip, and Build my prompt should move down with them: ' + JSON.stringify({ chip1, panel, build1, gap0: build0.top - chip.bottom }));
   await p.check('#normalMode');
-  expect(/Options · Normal/.test(await p.textContent('#optionsChip')), 'the chip should follow the mode: ' + await p.textContent('#optionsChip'));
+  expect(await p.textContent('#optionsMode') === 'Normal', 'the ⚙️ tool should follow the mode: ' + await p.textContent('#optionsChip'));
   await p.check('#quickMode');
   await p.click('#optionsChip');
-  expect(!(await p.isVisible('#quickMode')) && /Options · Quick/.test(await p.textContent('#optionsChip')), 'tapping the chip again should close it and keep showing the mode');
+  expect(!(await p.isVisible('#quickMode')) && await p.textContent('#optionsMode') === 'Quick', 'tapping the tool again should close it and keep showing the mode');
   await p.click('#optionsChip'); await p.reload();
   expect(!(await p.isVisible('#quickMode')) && await p.getAttribute('#optionsChip', 'aria-expanded') === 'false', 'Options should be closed again after a reload');
   expect(await p.evaluate(() => Object.keys(localStorage).every((k) => !/option/i.test(k))), 'open or closed should never be saved');
@@ -8047,7 +8048,7 @@ await check('questions card (idea mwk245csqohp): after the last answer, Write my
 await check('auto (#56): with a key there is no Quick or Normal; Read, then questions, Skip all writes on Flash-Lite and grades it', async () => {
   const p = await page({ auto: true, intake: AUTO_INTAKE, grade: { craft: 4.8, rearranged: false, invented: false, missing: [] } });
   await withKey(p); await p.dispatchEvent('#gkey', 'input'); await p.waitForTimeout(200);
-  expect(!(await p.isVisible('#quickMode')) && !(await p.isVisible('#normalMode')) && /Options · Auto/.test(await p.textContent('#optionsChip')) && /^Auto:/.test(await p.textContent('#modeHint')), 'Auto, with nothing to pick: ' + await p.textContent('#optionsChip'));
+  expect(!(await p.isVisible('#quickMode')) && !(await p.isVisible('#normalMode')) && await p.textContent('#optionsMode') === 'Auto' && /^Auto:/.test(await p.textContent('#modeHint')), 'Auto, with nothing to pick: ' + await p.textContent('#optionsChip'));
   await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await p.waitForSelector('#qaList .chips button');
   expect(await p.isVisible('#qaSkip') && /Skip all questions/.test(await p.textContent('#qaSkip')), 'questions come first, with Skip all questions above them');
   await p.click('#qaSkip', { timeout: 60000 }); await p.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 30000 });   /* roomier waits: it runs last in the core set on a busy machine */
@@ -8115,7 +8116,7 @@ await check('auto (#56): a busy Flash on Make it stronger goes to Flash-Lite wit
 await check('auto (v2.1.44): no Quick or Normal for anyone, dev tools included', async () => {
   const p = await page({ auto: true });
   await devOn(p); await withKey(p); await p.dispatchEvent('#gkey', 'input'); await p.waitForTimeout(200);
-  expect(!(await p.$('#quickMode')) && !(await p.$('#normalMode')) && !(await p.$('#autoMode')) && /Options · Auto/.test(await p.textContent('#optionsChip')), 'dev tools with a key: Auto and no picker');
+  expect(!(await p.$('#quickMode')) && !(await p.$('#normalMode')) && !(await p.$('#autoMode')) && await p.textContent('#optionsMode') === 'Auto', 'dev tools with a key: Auto and no picker');
   const q = await page({ auto: true });
   expect(!(await q.$('#quickMode')) && !(await q.$('#normalMode')) && /A free key turns on Auto/.test(await q.textContent('#modeHint')), 'no key: no picker, a line about Auto');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
@@ -9274,8 +9275,8 @@ await check('food wizard (#103): the 🍜 Find food chip opens two equal buttons
   expect(f.tapQuery({ how: 'Dine in', craving: '🤷 Surprise me', budget: '$$', vibe: 'Date night', where: 'Austin' }) === 'romantic restaurants in Austin', 'surprise me, a vibe and a town');
   expect(f.mapsUrl('cheap tacos in Austin') === 'https://www.google.com/maps/search/?api=1&query=cheap%20tacos%20in%20Austin' && f.mapsUrl('') .endsWith('restaurants%20near%20me'), 'always Google Maps');
   const p = await page({ calm: true });
-  expect(await p.isVisible('#quickGo') && await p.textContent('#foodBtn') === '🍜 Find food', 'the Quick go row sits under the box');
-  const boxBottom = await p.$eval('#thoughts', (b) => b.getBoundingClientRect().bottom), rowTop = await p.$eval('#quickGo', (b) => b.getBoundingClientRect().top);
+  expect(await p.isVisible('#toolBelt') && (await p.textContent('#foodBtn')).trim() === '🍜Food', 'the 🍜 Food tool sits on the belt under the box');
+  const boxBottom = await p.$eval('#thoughts', (b) => b.getBoundingClientRect().bottom), rowTop = await p.$eval('#toolBelt', (b) => b.getBoundingClientRect().top);
   expect(rowTop >= boxBottom - 1 && rowTop - boxBottom < 120, 'right under the words box: ' + boxBottom + ' to ' + rowTop);
   await p.click('#foodBtn'); await p.waitForSelector('#foodCard');
   const [a, b] = await p.$$eval('#foodCard .two button', (l) => l.map((x) => { const r = x.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), t: Math.round(r.top), text: x.textContent }; }));
@@ -9353,7 +9354,7 @@ await check('food wizard (#103): Somewhere else takes a town, Back steps back, n
   expect(await p.textContent('#foodMapsQuery') === 'open late pizza delivery in Denver', 'the town goes in the search: ' + await p.textContent('#foodMapsQuery'));
   expect(/Where: In Denver\./.test(await p.inputValue('#thoughts')) && /Vibe: Late night\./.test(await p.inputValue('#thoughts')), 'the town and vibe are in the box');
   expect(!asked, 'never asks for location');
-  const small = await p.$$eval('#quickGo button, #foodMaps a', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
+  const small = await p.$$eval('#toolBelt button, #foodMaps a', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length);
   expect(small === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '44px taps, no sideways scroll');
   const q = await page();
   await q.goto(BASE + '#start=eat'); await q.waitForSelector('#foodCard', { timeout: 5000 });
@@ -9824,13 +9825,70 @@ await check('cooking show helpers (Package E1): acts map to the real steps, spot
   expect(sh.recipeLine({ facts: 1, asks: 2, ums: 0 }) === '1 fact kept, 2 asks, 0 ums tossed', 'recipe line');
 });
 
+await check('tool belt (B1): 5 fixed holsters under the box, symbol + one word, one pouch open at a time, tools show their state, and Context, Options, Food, Start and Boost all open from it', async () => {
+  const p = await page({ calm: true });
+  const belt = () => p.$$eval('#toolBelt > button', (l) => l.map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, t: b.textContent.replace(/\s+/g, ' ').trim(), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), fit: b.scrollWidth <= b.clientWidth + 1 && [...b.children].every((c) => c.scrollWidth <= c.clientWidth + 1) }; }));
+  let tools = await belt();
+  expect(tools.map((b) => b.t).join('|') === '🧭Start|🍜Food|✨Boost|📎Context|⚙️Quick', 'the 5 tools in order, symbol + one word: ' + JSON.stringify(tools.map((b) => b.t)));
+  expect(tools.every((b) => b.y === tools[0].y && b.h >= 44 && b.fit), 'one row, 44px taps, nothing cut off at 390: ' + JSON.stringify(tools));
+  const boxBottom = await p.$eval('#thoughts', (b) => b.getBoundingClientRect().bottom), buildTop = await p.$eval('#build', (b) => b.getBoundingClientRect().top);
+  expect(tools[0].y >= boxBottom - 1 && tools[0].y + tools[0].h <= buildTop, 'the belt sits between the box and Build: ' + JSON.stringify({ boxBottom, belt: tools[0].y, buildTop }));
+  expect(!(await p.$('#quickGo')), 'the Quick go row moved into the belt');
+  /* Holsters never move: opening a pouch keeps every tool in place. */
+  const opens = [['#startTool', '#startPouch'], ['#foodBtn', '#foodCard'], ['#boostTool', '#boostPouch'], ['#contextChip', '#contextRow'], ['#optionsChip', '#quickMode']];
+  for (const [tool, pouch] of opens) {
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.click(tool); await p.waitForTimeout(250);
+    expect(await p.isVisible(pouch) && await p.getAttribute(tool, 'aria-expanded') === 'true', tool + ' opens ' + pouch);
+    const open = opens.filter(([, x]) => x !== pouch);
+    for (const [t2, x] of open) expect(!(await p.isVisible(x)) && await p.getAttribute(t2, 'aria-expanded') === 'false', 'one pouch at a time: ' + x + ' should close when ' + tool + ' opens');
+    const now = await p.$$eval('#toolBelt > button', (l) => l.map((b) => Math.round(b.getBoundingClientRect().left)));
+    expect(now.join() === tools.map((b) => b.x).join(), 'tools stay in their holsters');
+  }
+  await p.click('#optionsChip');
+  expect(!(await p.isVisible('#quickMode')) && await p.getAttribute('#optionsChip', 'aria-expanded') === 'false', 'tapping an open tool closes its pouch');
+  /* State while closed: 📎 Context · 2 and ⚙️ follows the mode. */
+  await p.evaluate(() => localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Roastery', text: 'Small batch roaster.' }, { id: 'b', title: 'Cupping', text: 'Thursday cupping at 9.' }])));
+  await p.reload();
+  await p.click('#contextChip'); await p.click('#contextRow .ctxchip >> nth=0'); await p.click('#contextRow .ctxchip >> nth=1'); await p.click('#contextChip');
+  expect((await p.textContent('#contextChip')).replace(/\s+/g, ' ').trim() === '📎Context · 2' && await p.isVisible('#contextSaid'), 'Context shows its count closed: ' + await p.textContent('#contextChip'));
+  await p.click('#optionsChip'); await p.check('#normalMode'); await p.click('#optionsChip');
+  expect(await p.textContent('#optionsMode') === 'Normal', 'the ⚙️ tool says the mode closed');
+  await p.check('#quickMode').catch(() => {});
+  /* 🧭 Start: Not sure where to start? and First time? open from the pouch. */
+  await p.click('#startTool'); await p.click('#startStarter');
+  await p.waitForSelector('#starter');
+  expect(!(await p.isVisible('#startPouch')), 'the Start pouch steps aside for the helper');
+  await p.click('#starterBtn');
+  await p.click('#startTool'); await p.click('#startTour');
+  await p.waitForSelector('#tutorial[open]', { timeout: 4000 });
+  await p.keyboard.press('Escape'); await p.reload();
+  /* ✨ Boost: an empty box says what to do; with words, a sentence to finish and 🎲 for another. */
+  await p.click('#boostTool');
+  expect(await p.isVisible('#boostEmpty'), 'Boost with an empty box says to type first');
+  await p.click('#boostTool');
+  await p.fill('#thoughts', 'help me write an email to my landlord'); await p.click('#boostTool');
+  const l1 = await p.textContent('#boostLine'); await p.click('#boostNext');
+  expect(l1 && (await p.textContent('#boostLine')) !== l1, 'the dice gives another sentence');
+  await p.click('#boostLine');
+  expect(/landlord\n\S/.test(await p.inputValue('#thoughts')) && !(await p.isVisible('#boostPouch')), 'tapping the sentence starts a new line in the box: ' + await p.inputValue('#thoughts'));
+  /* Food mode shows on the 🍜 tool and keeps its ✕ pill. */
+  await p.click('#foodBtn'); await p.click('#foodTalk');
+  expect(await p.isVisible('#foodOnDot') && await p.isVisible('#foodOff'), 'food mode shows on the tool, with the ✕ pill');
+  /* Small phones: one row, nothing cut off, no sideways scroll. */
+  await p.setViewportSize({ width: 320, height: 700 });
+  tools = await belt();
+  expect(tools.every((b) => b.y === tools[0].y && b.h >= 44 && b.fit) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'still one row at 320 with nothing cut off: ' + JSON.stringify(tools));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('my context chip (v2.1.133): its own filled chip next to Options says how many pieces are on, Options holds only Mode and the sliders, and while you explore a cook it opens with Changes go into your next prompt', async () => {
   const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
   await p.evaluate(() => localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Roastery', text: 'Small batch roaster, 3 wholesale cafes.' }, { id: 'b', title: 'Cupping', text: 'Thursday cupping at 9.' }])));
   await p.reload();
   const chips = await p.evaluate(() => { const c = document.getElementById('contextChip'), o = document.getElementById('optionsChip'), a = c.getBoundingClientRect(), b = o.getBoundingClientRect(), cs = getComputedStyle(o);
     return { said: c.textContent.replace(/\s+/g, ' ').trim(), row: Math.abs(a.top - b.top) < 4, h: Math.round(Math.min(a.height, b.height)), filled: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent', ink: cs.color === getComputedStyle(document.body).color }; });
-  expect(/Context · None/.test(chips.said) && chips.row && chips.h >= 44 && chips.filled && chips.ink, 'two filled chips on one row, Context says None: ' + JSON.stringify(chips));
+  expect(chips.said === '📎Context' && chips.row && chips.h >= 44 && chips.filled && chips.ink, 'two filled tools on one row, Context shows no count: ' + JSON.stringify(chips));
   expect(!(await p.isVisible('#contextRow')) && !(await p.isVisible('#quickMode')), 'both closed on load');
   await p.setViewportSize({ width: 360, height: 780 });
   const narrow = await p.evaluate(() => { const c = document.getElementById('contextChip'), o = document.getElementById('optionsChip'); return { row: Math.abs(c.getBoundingClientRect().top - o.getBoundingClientRect().top) < 4, fit: [c, o].every((e) => e.scrollWidth <= e.clientWidth + 1), flat: document.documentElement.scrollWidth <= innerWidth }; });
@@ -9841,7 +9899,7 @@ await check('my context chip (v2.1.133): its own filled chip next to Options say
   await p.click('#optionsChip');
   await p.click('#contextChip');
   await p.click('#contextRow .ctxchip >> nth=0');
-  expect(/Context · 1 on/.test(await p.textContent('#contextChip')), 'the chip counts the pieces on: ' + await p.textContent('#contextChip'));
+  expect(/Context · 1$/.test((await p.textContent('#contextChip')).trim()), 'the tool counts the pieces on: ' + await p.textContent('#contextChip'));
   expect(!(await p.$('#contextNext')), 'no next-prompt line when nothing is cooking');
   await p.click('#contextChip');
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
@@ -9852,7 +9910,7 @@ await check('my context chip (v2.1.133): its own filled chip next to Options say
   if (process.env.SHOTDIR) { await p.waitForTimeout(600); await p.$eval('#contextChip', (e) => e.scrollIntoView({ block: 'start' })); await p.waitForTimeout(400); await p.screenshot({ path: process.env.SHOTDIR + '/chips-explore.png' }); }
   expect(/Changes go into your next prompt/.test(await p.textContent('#contextNext')), 'says changes are for the next prompt');
   await p.click('#contextRow .ctxchip >> nth=1');
-  expect(/Context · 2 on/.test(await p.textContent('#contextChip')), 'you can pick pieces while it cooks');
+  expect(/Context · 2$/.test((await p.textContent('#contextChip')).trim()), 'you can pick pieces while it cooks');
   if (p.releaseSlow) p.releaseSlow();
   await p.waitForSelector('#cookPill.ready', { timeout: 8000 });
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));

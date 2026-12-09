@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { startApp } from './lib/app.js';
-  import OptionsChip from './OptionsChip.svelte';
+  import ToolBelt from './ToolBelt.svelte';
   import XrayBar from './XrayBar.svelte';
   import ChatBuilder from './ChatBuilder.svelte';
   import StartHelper from './StartHelper.svelte';
@@ -48,7 +48,6 @@
   import FixChips from './FixChips.svelte';
   import WalkThrough from './WalkThrough.svelte';
   import GoesTo from './GoesTo.svelte';
-  import FoodCard from './FoodCard.svelte';
   import FoodMaps from './FoodMaps.svelte';
   import HoldCard from './HoldCard.svelte';
   import InAppCard from './InAppCard.svelte';
@@ -218,8 +217,8 @@
       <button type="button" class="ideas-show sxh" id="ideasShow" hidden>💡 Show ideas</button>
       <div class="sx"><StartHere /></div>
     </div>
-    <!-- 🍜 Find food (#103): a slim Quick go row right under the box. -->
-    <div class="sx"><FoodCard /></div>
+    <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
+    <div class="sx"><ToolBelt ontour={() => tutorial.open()} /></div>
     <DraftNote />
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><GhostCoach /></div>
@@ -230,8 +229,6 @@
     <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Build my prompt.</p>
     <Notice where="form" />
     <div class="row buildrow">
-      <!-- #29 Calm first screen: Mode and the sliders sit behind the Options chip, My context behind its own chip next to it (OptionsChip.svelte, v2.1.133). They open inline, and Build my prompt moves down with them. -->
-      <div class="sx"><OptionsChip /></div>
       <!-- Build my prompt sits right under the box; the Next step dock (NextDock.svelte, #17) shows its own copy only once this one is out of view. -->
       <button type="submit" class="primary" id="build">Build my prompt</button>
       <div class="sx"><CoreToggle /></div>
