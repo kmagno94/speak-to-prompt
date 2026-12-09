@@ -10001,6 +10001,14 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   await p.$eval('#quietRow', (r) => r.scrollIntoView({ block: 'end' })); await p.waitForTimeout(500);
   const fab = await p.evaluate(() => { const a = document.getElementById('ideaTab').getBoundingClientRect(), b = document.getElementById('frontReportBtn').getBoundingClientRect(), hit = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom); return { hit, away: getComputedStyle(document.getElementById('ideaTab')).pointerEvents === 'none' }; });
   expect(!fab.hit || fab.away, 'the 💡 button stays off Something went wrong?: ' + JSON.stringify(fab));
+  /* 🔑 Unlock smarter prompts has its door inside ⚙️, and it opens the key panel. */
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.click('#optionsChip'); await p.click('#optUnlock'); await p.waitForTimeout(400);
+  expect(await p.evaluate(() => document.getElementById('keyPanel').open) && !(await p.isVisible('#optionsPanel')), 'the 🔑 door in ⚙️ opens the key panel');
+  await p.fill('#gkey', 'FAKE'); await p.dispatchEvent('#gkey', 'input'); await p.waitForTimeout(200);
+  await p.click('#optionsChip');
+  expect(!(await p.isVisible('#optUnlock')), 'with a key typed in, the 🔑 door steps aside');
+  await p.click('#optionsChip'); await p.fill('#gkey', ''); await p.dispatchEvent('#gkey', 'input');
   /* The restore banner is one thin line on top of the box. */
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.fill('#thoughts', ''); await p.focus('#thoughts'); await p.keyboard.type('need a toast for my buddy Marco wedding saturday'); await p.waitForTimeout(450);
