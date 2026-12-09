@@ -330,6 +330,7 @@ export function startApp() {
     var act = e.detail && e.detail.act;
     if (act === "idea") { if (typeof ideasTry !== "undefined" && DECK.length) { ideasTry.click(); } thoughts.focus(); notify("form"); }
     else if (act === "paste") pasteBtn.click();
+    else if (act === "pasteundo") undoPaste();
     else if (act === "pasteanyway" && pendingPaste) pasteFromClipboard(pendingPaste.fromShortcut, pendingPaste.wrap, true);
     else if (act === "retry") retryBuild();
     else if (act === "key") { var kp = document.getElementById("keyPanel"); kp.open = true; kp.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -802,16 +803,26 @@ export function startApp() {
       /* From the shortcut, the transcript replaces whatever was in the box
          (a fresh run). Tapped by hand, it adds to what's already typed. */
       var current = fromShortcut ? "" : thoughts.value.trim();
+      pasteUndo = { box: thoughts.value, handoff: handoff.hidden };   /* A1: "Pasted · Undo" puts the box back, in memory only */
       if (wrap) text = wrap(text);
       thoughts.value = current ? current + "\n\n" + text : text;
       thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
       /* The 📋 Paste button tells the paste helper cards: the long text card offers Keep it to my text, the group chat card scrolls into view. A shortcut transcript doesn't. */
       if (!fromShortcut && !wrap) thoughts.dispatchEvent(new CustomEvent("stp:pasted", { detail: text }));
-      notify("form");
+      notify("form", "success", "Pasted", "Your clipboard went into the box. Not the one you meant?", [{ label: "Undo", act: "pasteundo", primary: true }]);
       setShortcutMode(false);
       if (fromShortcut) handoff.hidden = false;
       ideasSync();
     }, pasteFailed);
+  }
+  /* A1: Undo for every paste (the box and the hand-off line go back as they were). */
+  var pasteUndo = null;
+  function undoPaste() {
+    if (!pasteUndo) return;
+    thoughts.value = pasteUndo.box; handoff.hidden = pasteUndo.handoff; pasteUndo = null;
+    thoughts.dispatchEvent(new Event("stp:changed"));
+    notify("form");
+    ideasSync();
   }
   pasteBtn.addEventListener("click", function () { pasteFromClipboard(pasteWrap.classList.contains("banner")); });
   /* Dev tools: the same paste, already wrapped for Improve this app (the button is Svelte-owned, so listen on the wrapper). */

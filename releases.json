@@ -2,6 +2,33 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.139",
+      "date": "2026-12-09",
+      "title": "↻ New sits next to Copy prompt, and Paste says Pasted with an Undo",
+      "items": [
+        "Starting over is out in the open now. On a finished prompt the bottom pill reads ↻ New · Copy prompt · ⋯, with New on the left so your thumb never hits it on the way to Copy. New prompt is gone from the ⋯ menu (Open in ChatGPT, Claude, Gemini stays there). With the questions and on Rebuild it's just the ↻ symbol so the main button keeps its room. The 6 second Undo still catches a mis-tap.",
+        "Every tap on 📋 Paste now shows a Pasted note with an Undo, so if the wrong thing lands in the box one tap puts the box back exactly how it was. Paste reads your clipboard fresh on every tap (a test now proves it after a refresh). The older transcript reported on 12/08 did not show up in testing, so if it happens again, note what was on the clipboard."
+      ],
+      "checks": [
+        {
+          "say": "Build any note, then look at the bottom pill on the finished prompt (also try it in Big and simple mode)",
+          "see": "↻ New · Copy prompt · ⋯ in one row, nothing wrapped or cut off, and the ⋯ menu has Open in but no New prompt"
+        },
+        {
+          "say": "Tap ↻ New, then tap Undo on the note that pops up",
+          "see": "The box empties with a Prompt cleared note, and Undo brings back your words and the prompt"
+        },
+        {
+          "say": "Copy some text from another app, tap 📋 Paste, then tap Undo on the Pasted note",
+          "see": "The text lands in the box with a green Pasted note, and Undo puts the box back how it was"
+        },
+        {
+          "say": "Refresh the page, copy something new, and tap 📋 Paste",
+          "see": "The NEW text lands in the box, not anything older"
+        }
+      ]
+    },
+    {
       "version": "2.1.138",
       "date": "2026-12-09",
       "title": "Two date checks in the tests no longer fail in the evening",
