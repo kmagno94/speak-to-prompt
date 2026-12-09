@@ -59,15 +59,16 @@
     const track = byId(cook.place === 'build' ? 'buildTrack' : 'resultTrack'), qaUp = visible(byId('qa'));
     asking = !!cook.place && cook.asking && qaUp;
     live = !!cook.place && ((visible(track) && !qaUp) || asking);
-    quickOk = !!byId('quickChip');
+    quickOk = !!(byId('quickChip') || byId('quickSwitch'));
   }
   /* The show catches up to the real step one act at a time: 1.4s each while cooking, 0.5s each once the prompt
-     is done. Exploring skips the show: the pill says Plated! as soon as it's done. */
+     is done. Timed on performance.now(), never the wall clock: a phone clock that jumps back or stands still
+     (time sync, a frozen test clock) used to stall the acts and leave the screen over a finished prompt. Exploring skips the show: the pill says Plated! as soon as it's done. */
   function advance() {
     if (!cook.place || intro) return;
     const target = actFor(cook.step, cook.done);
     if (cook.done && ui.exploring) { act = 5; return; }
-    if (act < target && Date.now() - actAt >= (cook.done ? ACT_FAST_MS : ACT_MIN_MS)) { act++; actAt = Date.now(); }
+    if (act < target && performance.now() - actAt >= (cook.done ? ACT_FAST_MS : ACT_MIN_MS)) { act++; actAt = performance.now(); }
   }
   function readBox() { const t = byId('thoughts')?.value || ''; spot = spotted(t); ums = fillerCount(t); }
   onMount(() => {
@@ -91,7 +92,7 @@
     if (cook.place === 'build') { act = 1; readBox(); }
     else if (act === 1) { if (!spot.length && !ums) readBox(); return; }   /* no questions: Act 1 finishes, then straight into Act 2 */
     else { if (act < 1 || act > 4) act = 2; if (!spot.length && !ums) readBox(); }
-    actAt = Date.now();
+    actAt = performance.now();
   }
   /* A fresh build (Read starts) plays Scrunch! then Into the pot!. Writing after the questions, a Rework round
      or Reduce Motion goes straight to the simmer. */
@@ -102,7 +103,7 @@
     intro = 'scrunch';
     introT.push(setTimeout(() => (intro = 'toss'), SCRUNCH_MS));
     introT.push(setTimeout(() => (intro = 'plop'), SCRUNCH_MS + TOSS_MS));
-    introT.push(setTimeout(() => { intro = ''; actAt = Date.now(); }, SCRUNCH_MS + TOSS_MS + PLOP_MS));
+    introT.push(setTimeout(() => { intro = ''; actAt = performance.now(); }, SCRUNCH_MS + TOSS_MS + PLOP_MS));
   }
   /* Done during the crumple: it speeds through what's left (toss 0.5s, plop 0.3s) so it never holds the prompt. */
   $effect(() => {
@@ -126,7 +127,10 @@
   const tipOn = $derived(secs >= 60 && !cook.done);
   const actLine = $derived(act === 1 ? spottedLine(spot) : act === 2 ? tossedLine(ums) : act === 3 ? 'Role, Task, Context, Format take shape' : 'Pal sips... chef\'s kiss 🤌 Order up!');
   function stirPot() { stir = false; clearTimeout(stirT); requestAnimationFrame(() => { stir = true; stirT = setTimeout(() => (stir = false), 900); }); }
-  function quick() { byId('quickChip')?.click(); }
+  /* ⚡ Quick version stays on the cooking screen from Build to Ready (#51, SPEC LOCKED 11/08), not only past a
+     minute: during Read it forwards to Switch to Quick (skip the questions), during Write to the quick model.
+     The screen covers both of those, so without this a Normal build had no way to go quick for the first minute. */
+  function quick() { (byId('quickSwitch') || byId('quickChip'))?.click(); }
 
   /* Ready while watching: Plated! for a beat, then the result. */
   $effect(() => {
@@ -263,10 +267,8 @@
         <div class="show">
           <p class="act" id="cookAct" data-act={act}><b>{ACT_NAMES[act]}</b> · {actLine}</p>
           {#if stir}<p class="stirline" aria-hidden="true">Stir, stir!</p>{/if}
-          {#if tipOn}
-            <p class="tip" id="cookTip">{tipAt(secs)}</p>
-            {#if quickOk}<button type="button" class="qchip" id="cookQuick" onclick={quick}>⚡ Quick version</button>{/if}
-          {/if}
+          {#if tipOn}<p class="tip" id="cookTip">{tipAt(secs)}</p>{/if}
+          {#if quickOk}<button type="button" class="qchip" id="cookQuick" onclick={quick}>⚡ Quick version</button>{/if}
         </div>
       {/if}
       <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>

@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -6044,12 +6044,14 @@ await check('copy and open: the dock menu copies and opens, and the status line 
 
 await check('quick switch (v2.1.34): on a Normal build, ⚡ Switch to Quick shows from the moment Build is tapped, skips the questions for this build only, and the clock picks up where it was', async () => {
   const intake = { title: 'Yard Sale', need: 'Plan a yard sale', category: 'Ideas', complexity: 'standard', questions: [{ question: 'When?', choices: ['Saturday'] }, { question: 'Budget?', choices: ['$50'] }] };
-  const p = await page({ intake, intakeDelay: 2300 });
+  const p = await page({ intake, intakeDelay: 3500 });
   await withKey(p); await p.check('#normalMode');
   await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build');
   await p.waitForSelector('#quickSwitch', { timeout: 2000 });
   expect(await p.isVisible('#quickSwitch'), 'Switch to Quick shows while Read runs');
-  await p.click('#quickSwitch');
+  /* 12/09: the cooking screen covers the page while Read runs, so its own ⚡ Quick version chip is the one you tap (it forwards to Switch to Quick). */
+  await p.waitForSelector('#cookQuick', { timeout: 3000 });
+  await p.click('#cookQuick');
   await p.waitForSelector('#quickSwitched');
   await done(p);
   const parse = (t) => { const m = /(\d+):(\d\d)/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
@@ -9793,6 +9795,33 @@ await check('cooking show line (Test lab 12/09): the line under the timer just s
   const lines = await p.evaluate(() => window.__lines);
   expect(lines.length >= 3 && lines.every((l) => !/\bAct\b|^\s*\d/.test(l)), 'no Act word or step number: ' + JSON.stringify(lines));
   expect(lines.every((l) => sh.ACT_NAMES.slice(1).some((n) => l.startsWith(n + ' · '))), 'each line starts with what is happening (Into the pot, Fish out the junk, Steam rises, Taste test): ' + JSON.stringify(lines));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show frozen clock (12/09): with the wall clock standing still, the acts still move, Plated! plays and the screen steps aside so Copy works', async () => {
+  const p = await page({ intake: noQ, write: 'Plan my game night on Saturday.' });
+  await p.clock.setFixedTime(new Date('2026-10-27T20:00:00-04:00'));
+  await withKey(p); await p.fill('#thoughts', 'game night on saturday for six friends');
+  await p.click('#build'); await done(p);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 8000 });
+  await p.click('#copy', { timeout: 3000 });
+  expect(await p.isVisible('#output'), 'the prompt is on screen and Copy can be tapped');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show quick chip (12/09): on a Normal build the cooking screen offers ⚡ Quick version right away, not only past a minute, and tapping it during Read skips the questions', async () => {
+  const intake = { title: 'Yard Sale', need: 'Plan a yard sale', category: 'Ideas', complexity: 'standard', questions: [{ question: 'When?', choices: ['Saturday'] }, { question: 'Budget?', choices: ['$50'] }] };
+  const p = await page({ intake, intakeDelay: 4000 });
+  await withKey(p); await p.check('#normalMode');
+  await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build');
+  await p.waitForSelector('#cookQuick', { timeout: 3500 });
+  expect(await p.isVisible('#cookQuick') && !(await p.isVisible('#cookTip')) && /^0:0\d$/.test((await p.textContent('#cookClock')).trim()), 'the chip shows in the first seconds, before any tips: ' + await p.textContent('#cookClock'));
+  await p.click('#cookQuick');
+  await p.waitForSelector('#quickSwitched', { state: 'attached', timeout: 2000 });
+  await done(p);
+  expect(await p.isHidden('#qa') && /lite/.test(p.calls.filter((c) => !c.intake).pop().model), 'no questions, and the quick version writes it');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   await p.context().close();
 });

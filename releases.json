@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.143",
+      "date": "2026-12-09",
+      "title": "Cooking screen never sticks over a finished prompt, and ⚡ Quick version is there from the start",
+      "items": [
+        "The cooking show times its acts on the phone's steady timer instead of the wall clock. Before, a clock that stood still or jumped back (a time sync, or a frozen test clock) could stall the acts, so Plated! never came and the cooking screen sat on top of a finished prompt, blocking Copy.",
+        "⚡ Quick version now shows on the cooking screen for the whole cook, not just past a minute. During Read it skips the questions for this prompt, during Write the quick model takes over. Before, the cooking screen covered the old Quick version button, so a Normal build had no way to go quick for the first minute."
+      ],
+      "checks": [
+        {
+          "say": "Type any note and tap Write my prompt, then wait for the crumple to finish",
+          "paste": "help me plan a yard sale this weekend, we have a ton of kids stuff and old furniture",
+          "see": "Right under the line under the timer there's a ⚡ Quick version chip in the first few seconds, no waiting a minute"
+        },
+        {
+          "say": "On a build that would ask you questions, tap ⚡ Quick version while it's still Into the pot",
+          "see": "No questions, it goes straight on and Plated! comes up quicker"
+        },
+        {
+          "say": "Let a normal build finish without tapping anything",
+          "see": "Plated!, then the cooking screen steps aside and Copy prompt works on the first tap"
+        }
+      ]
+    },
+    {
       "version": "2.1.142",
       "date": "2026-12-09",
       "title": "Cooking show fixes from the Test lab: a real, quick scrunch and plain act lines",
