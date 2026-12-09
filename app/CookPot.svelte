@@ -340,9 +340,9 @@
   /* The cooking show (E1): the pot is a button (tap and Pal stirs), act props sit around it, the act line under the clock. */
   .stirbtn { position: absolute; left: 12%; width: 88%; bottom: 0; aspect-ratio: 160 / 150; padding: 0; border: 0; background: none; border-radius: 24px; cursor: pointer; }
   .stirbtn .pot { left: 0; width: 100%; }
-  .show { grid-row: 4; align-self: start; display: grid; justify-items: center; gap: 8px; margin-top: 14px; max-width: 34ch; min-height: 3.2em; }
+  .show { grid-row: 4; align-self: start; display: grid; justify-items: center; gap: 8px; margin-top: 14px; width: min(34ch, calc(100vw - 48px)); min-height: 3.2em; }
   /* The act line keeps a fixed 3-line box so changing acts never shifts the screen (no layout shift check). */
-  .act { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); min-height: 4.05em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .act { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); width: 100%; min-height: 4.05em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .act b { font-family: var(--font-head); font-weight: 600; color: var(--coral); }
   .tip, .stirline { margin: 0; font-size: 15px; color: var(--muted); }
   .qchip { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--card-edge); background: var(--card); color: var(--ink); font: 600 15px var(--font-body); }
