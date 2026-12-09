@@ -18,23 +18,39 @@
      Skip all and answer box under them). Big mode shows its three dots on this screen too.
      Classic (cameo) and Reduce Motion skip the Scrunch and toss.
      The cooking logic (lib/cook.svelte.js, app.js) is unchanged; this only decides what shows.
-     Reduce Motion: no notes, no steam, the pill swaps instantly. */
+     Reduce Motion: no notes, no steam, the pill swaps instantly.
+     Package E1, the cooking show (SPEC LOCKED 12/08): the crumple takes 3s (0 to 1.5s the lines lift and the
+     paper scrunches, 1.5 to 2.5s Pal catches and lobs it, 2.5 to 3s plop, splash, lid wobble; Reduce Motion
+     gets a fade). Then 4 acts that follow the real steps (cook.step): 1 Into the pot (Read: "Pal spotted: ..."
+     tiles, and the questions), 2 Fish out the junk (Clean: "Tossed N ums"), 3 Steam rises (Write: Role, Task,
+     Context, Format), 4 Taste test (Polish + Check: chef's kiss, "Order up!"). Each act shows at least 1.4s
+     while cooking; a prompt done early fast-forwards the acts left at 0.5s each (a done prompt also speeds
+     up the crumple), so the show never holds it. Past a minute Pal rotates one-line tips with the ⚡ Quick
+     version chip. Tap the pot and Pal stirs. Plated! shows the 📋 recipe line (RecipeCard.svelte keeps it
+     under the prompt with 🔧 Under the hood). The spotted words only show here, never saved or sent. */
   import { onMount, tick, untrack } from 'svelte';
   import { cook } from './lib/cook.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { ms } from './lib/motion.js';
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
+  import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
 
   const PLATED_MS = 1600;   /* pal.js holds the cheering chef for 1.5s */
-  const SCRUNCH_MS = 700, TOSS_MS = 1000;   /* the Big Crumple, before the simmer */
+  const SCRUNCH_MS = 1500, TOSS_MS = 1000, PLOP_MS = 500;   /* the 3s crumple (E1), before the simmer */
   let full = $state(mascotFull());
   let live = $state(false);      // a tracker is cooking on screen, or the questions are up mid-build
   let asking = $state(false);    // the questions between Read and Write, shown in the cooking window
   let ended = $state(-1);        // the run whose cooking screen is over (Plated! played, or See my prompt)
   let moment = $state('');       // 'boil' for a few seconds after a model hands off
-  let intro = $state('');        // 'scrunch' | 'toss' while the Big Crumple plays, then ''
-  let seenSwitch = 0, tm = 0, plateT = 0, introT = [];
+  let intro = $state('');        // 'scrunch' | 'toss' | 'plop' while the 3s crumple plays, then ''
+  let act = $state(1);           // the cooking show act on screen (1 to 4, 5 = plated); catches up to the real step
+  let actAt = 0;                 // when the act on screen started
+  let spot = $state([]);         // Act 1: names, numbers, dates from the box (on screen only)
+  let ums = $state(0);           // Act 2: filler count
+  let stir = $state(false);      // tap the pot and Pal stirs
+  let quickOk = $state(false);   // the ⚡ Quick version chip is on the page to forward a tap to
+  let seenSwitch = 0, tm = 0, plateT = 0, stirT = 0, introT = [];
 
   const byId = (id) => document.getElementById(id);
   const visible = (el) => !!el && !el.hidden && !el.closest('[hidden]');
@@ -42,23 +58,40 @@
     const track = byId(cook.place === 'build' ? 'buildTrack' : 'resultTrack'), qaUp = visible(byId('qa'));
     asking = !!cook.place && cook.asking && qaUp;
     live = !!cook.place && ((visible(track) && !qaUp) || asking);
+    quickOk = !!byId('quickChip');
   }
+  /* The show catches up to the real step one act at a time: 1.4s each while cooking, 0.5s each once the prompt
+     is done. Exploring skips the show: the pill says Plated! as soon as it's done. */
+  function advance() {
+    if (!cook.place || intro) return;
+    const target = actFor(cook.step, cook.done);
+    if (cook.done && ui.exploring) { act = 5; return; }
+    if (act < target && Date.now() - actAt >= (cook.done ? ACT_FAST_MS : ACT_MIN_MS)) { act++; actAt = Date.now(); }
+  }
+  function readBox() { const t = byId('thoughts')?.value || ''; spot = spotted(t); ums = fillerCount(t); }
   onMount(() => {
     const f = () => { full = mascotFull(); };
     addEventListener('jp:theme', f);
     /* The tracker and the questions show and hide by the hidden attribute: follow them in the same tick. */
     const mo = new MutationObserver(look);
     mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    const iv = setInterval(look, 500);
+    const iv = setInterval(look, 500), sv = setInterval(advance, 100);
     look();
-    return () => { removeEventListener('jp:theme', f); mo.disconnect(); clearInterval(iv); clearTimeout(tm); clearTimeout(plateT); introT.forEach(clearTimeout); };
+    return () => { removeEventListener('jp:theme', f); mo.disconnect(); clearInterval(iv); clearInterval(sv); clearTimeout(tm); clearTimeout(plateT); clearTimeout(stirT); introT.forEach(clearTimeout); };
   });
   $effect(() => { cook.place; cook.run; cook.asking; look(); });
   /* The questions need you: they bring the cooking screen back if you were exploring. */
   $effect(() => { if (asking) untrack(() => { ui.exploring = false; }); });
 
   /* A new run: back on the cooking screen. */
-  $effect(() => { cook.run; untrack(() => { seenSwitch = cook.switches; moment = ''; ui.exploring = false; clearTimeout(plateT); startIntro(); }); });
+  $effect(() => { cook.run; untrack(() => { seenSwitch = cook.switches; moment = ''; ui.exploring = false; clearTimeout(plateT); newActs(); startIntro(); }); });
+  /* A fresh build starts on Act 1; writing (after the questions, or a Rework round) picks up at Act 2 or later. */
+  function newActs() {
+    if (cook.place === 'build') { act = 1; readBox(); }
+    else if (act === 1) { if (!spot.length && !ums) readBox(); return; }   /* no questions: Act 1 finishes, then straight into Act 2 */
+    else { if (act < 1 || act > 4) act = 2; if (!spot.length && !ums) readBox(); }
+    actAt = Date.now();
+  }
   /* A fresh build (Read starts) plays Scrunch! then Into the pot!. Writing after the questions, a Rework round
      or Reduce Motion goes straight to the simmer. */
   function startIntro() {
@@ -67,8 +100,19 @@
     if (cook.place !== 'build' || !full || !ms(1)) { intro = ''; return; }
     intro = 'scrunch';
     introT.push(setTimeout(() => (intro = 'toss'), SCRUNCH_MS));
-    introT.push(setTimeout(() => (intro = ''), SCRUNCH_MS + TOSS_MS));
+    introT.push(setTimeout(() => (intro = 'plop'), SCRUNCH_MS + TOSS_MS));
+    introT.push(setTimeout(() => { intro = ''; actAt = Date.now(); }, SCRUNCH_MS + TOSS_MS + PLOP_MS));
   }
+  /* Done during the crumple: it speeds through what's left (toss 0.5s, plop 0.3s) so it never holds the prompt. */
+  $effect(() => {
+    if (!cook.done || !intro) return;
+    untrack(() => {
+      introT.forEach(clearTimeout); introT = [];
+      if (intro === 'scrunch') { intro = 'toss'; introT.push(setTimeout(() => (intro = 'plop'), 500)); introT.push(setTimeout(() => { intro = ''; actAt = 0; }, 800)); }
+      else if (intro === 'toss') { introT.push(setTimeout(() => (intro = 'plop'), 300)); introT.push(setTimeout(() => { intro = ''; actAt = 0; }, 600)); }
+      else introT.push(setTimeout(() => { intro = ''; actAt = 0; }, 300));
+    });
+  });
   $effect(() => {
     if (cook.switches > seenSwitch) { seenSwitch = cook.switches; moment = 'boil'; clearTimeout(tm); tm = setTimeout(() => (moment = ''), 3600); }
   });
@@ -76,7 +120,12 @@
   const going = $derived(live && ended !== cook.run);
   const screen = $derived(going && !ui.exploring);
   const pill = $derived(going && ui.exploring);
-  const ready = $derived(cook.done);
+  const ready = $derived(cook.done && act >= 5);
+  const secs = $derived(secsOf(cook.el));
+  const tipOn = $derived(secs >= 60 && !cook.done);
+  const actLine = $derived(act === 1 ? spottedLine(spot) : act === 2 ? tossedLine(ums) : act === 3 ? 'Role, Task, Context, Format take shape' : 'Pal sips... chef\'s kiss 🤌 Order up!');
+  function stirPot() { stir = false; clearTimeout(stirT); requestAnimationFrame(() => { stir = true; stirT = setTimeout(() => (stir = false), 900); }); }
+  function quick() { byId('quickChip')?.click(); }
 
   /* Ready while watching: Plated! for a beat, then the result. */
   $effect(() => {
@@ -158,14 +207,25 @@
         <span class="tpal"><PalIcon name="pal-chef" /></span>
         {@render potArt('tpot')}
       </div>
+    {:else if intro === 'plop'}
+      <div class="scene plop" id="cookPlop" aria-hidden="true">
+        <p class="pop">Plop!</p>
+        <span class="tpal"><PalIcon name="pal-chef-cheer" /></span>
+        <!-- the same pot the ball just landed in (where the toss left it), with the splash and the lid on its rim -->
+        <div class="kit">
+          {@render potArt('kpot')}
+          <svg class="splash" viewBox="0 0 120 60"><path d="M20 50 q-6 -20 4 -34 M46 46 q-2 -24 8 -40 M74 46 q2 -24 -8 -40 M100 50 q6 -20 -4 -34" /></svg>
+          <svg class="lid" viewBox="0 0 120 30"><path d="M8 26 q52 -30 104 0 z" /><rect x="52" y="0" width="16" height="8" rx="4" /></svg>
+        </div>
+      </div>
     {:else if askShow}
       <div class="askhead" bind:this={capEl}>
         <span class="askpal" id="cookAskPal">{#if !full}<PalIcon name="pal-ask" />{/if}</span>
         <p class="bubble" id="cookCap" role="status">Quick question!</p>
       </div>
     {:else}
-      <div class="stage">
-        {#if !full}<PalIcon name={ready ? 'pal-chef-cheer' : 'pal-chef'} cls="chef" />{/if}
+      <div class="stage" class:stir data-act={ready ? 5 : act}>
+        {#if !full}<PalIcon name={ready ? 'pal-chef-cheer' : act === 4 ? 'pal-chef-cheer' : 'pal-chef'} cls="chef" />{/if}
         {#if ready}
           <div class="served" aria-hidden="true">
             <svg class="rays" viewBox="0 0 200 160"><path d="M100 8 v18 M42 30 l12 12 M158 30 l-12 12 M14 92 h18 M168 92 h18" /></svg>
@@ -173,11 +233,35 @@
             <PalIcon name="pal-cloche" cls="sp-cloche" />
           </div>
         {:else}
-          {@render potArt('')}
+          <button type="button" class="stirbtn" id="cookStir" aria-label="Stir the pot" onclick={stirPot}>{@render potArt('')}</button>
+          {#if act === 1 && spot.length}
+            <div class="tiles" id="cookTiles" aria-hidden="true">{#each spot as w, i (w)}<span class="tile" style="--i:{i}">{w}</span>{/each}</div>
+          {:else if act === 2}
+            <div class="junk" id="cookJunk" aria-hidden="true">
+              {#each ['um', 'like', 'lol'].slice(0, Math.min(3, ums)) as w, i}<span class="bit" style="--i:{i}">{w}</span>{/each}
+              <svg class="trash" viewBox="0 0 40 46"><path d="M6 12 h28 l-3 30 h-22 z" /><path d="M3 8 h34 M15 8 v-4 h10 v4" /></svg>
+            </div>
+          {:else if act === 3}
+            <div class="steamwords" id="cookSteam" aria-hidden="true">{#each ['Role', 'Task', 'Context', 'Format'] as w, i}<span style="--i:{i}">{w}</span>{/each}</div>
+          {:else if act === 4}
+            <span class="kiss" id="cookKiss" aria-hidden="true">🤌</span>
+          {/if}
         {/if}
       </div>
       <h2 class="cap" id="cookCap" role="status">{title}</h2>
       <p class="clock" id="cookClock">{cook.el}</p>
+      {#if ready}
+        {#if cook.recipe}<p class="recipe" id="cookRecipe">📋 {recipeLine(cook.recipe)}</p>{/if}
+      {:else}
+        <div class="show">
+          <p class="act" id="cookAct" data-act={act}><b>Act {act} · {ACT_NAMES[act]}</b> · {actLine}</p>
+          {#if stir}<p class="stirline" aria-hidden="true">Stir, stir!</p>{/if}
+          {#if tipOn}
+            <p class="tip" id="cookTip">{tipAt(secs)}</p>
+            {#if quickOk}<button type="button" class="qchip" id="cookQuick" onclick={quick}>⚡ Quick version</button>{/if}
+          {/if}
+        </div>
+      {/if}
       <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
     {/if}
   </div>
@@ -234,7 +318,8 @@
   .rays path { fill: none; stroke: var(--tip-note); stroke-width: 5; stroke-linecap: round; }
 
   /* The Big Crumple scenes (mockup 08 steps 2 and 3). */
-  .scene { position: absolute; inset: 0; }
+  /* The crumple scenes keep a phone-shaped box on wide screens, so Pal and the pot stay on screen at 1280x800. */
+  .scene { position: absolute; inset: 0; margin-inline: auto; max-width: 56vh; }
   .sheet { position: absolute; left: 10%; right: 10%; top: 16%; height: 24%; border: 2px dashed var(--card-edge); border-radius: 18px; }
   .lines { position: absolute; inset: 8% 4%; width: 92%; height: 84%; }
   .lines path { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -252,6 +337,33 @@
   .tpot { position: absolute; left: auto; right: 4%; top: 62%; bottom: auto; width: 38%; }
   .tball { position: absolute; left: 76%; top: 70%; width: 44px; height: 44px; translate: -50% -50%; }
   .ty { display: block; width: 100%; height: 100%; }
+  /* The cooking show (E1): the pot is a button (tap and Pal stirs), act props sit around it, the act line under the clock. */
+  .stirbtn { position: absolute; left: 12%; width: 88%; bottom: 0; aspect-ratio: 160 / 150; padding: 0; border: 0; background: none; border-radius: 24px; cursor: pointer; }
+  .stirbtn .pot { left: 0; width: 100%; }
+  .show { grid-row: 4; align-self: start; display: grid; justify-items: center; gap: 8px; margin-top: 14px; width: min(34ch, calc(100vw - 48px)); min-height: 3.2em; }
+  /* The act line keeps a fixed 3-line box so changing acts never shifts the screen (no layout shift check). */
+  .act { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); width: 100%; min-height: 4.05em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .act b { font-family: var(--font-head); font-weight: 600; color: var(--coral); }
+  .tip, .stirline { margin: 0; font-size: 15px; color: var(--muted); }
+  .qchip { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--card-edge); background: var(--card); color: var(--ink); font: 600 15px var(--font-body); }
+  .recipe { grid-row: 4; align-self: start; margin: 12px 0 0; font-size: 16px; color: var(--ink); }
+  .tiles { position: absolute; left: 0; right: 0; top: 2%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
+  .tile { padding: 4px 10px; border-radius: 10px; background: var(--card); border: 1.5px solid var(--tip-note); color: var(--ink); font: 600 14px var(--font-body);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tip-note) 35%, transparent); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .junk { position: absolute; right: -8%; top: 30%; width: 34%; height: 50%; pointer-events: none; }
+  .bit { position: absolute; left: 0; top: calc(var(--i) * 18%); font: 600 13px var(--font-body); color: var(--muted); }
+  .trash { position: absolute; right: 0; bottom: 0; width: 46%; overflow: visible; }
+  .trash path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .steamwords { position: absolute; left: 36%; right: -18%; top: 4%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; justify-items: start; pointer-events: none; }
+  .steamwords span { font: 600 14px var(--font-body); color: var(--muted); white-space: nowrap; }
+  .kiss { position: absolute; left: 38%; top: 2%; font-size: 30px; pointer-events: none; }
+  .kit { position: absolute; right: 4%; top: 62%; width: 38%; aspect-ratio: 160 / 150; }
+  .kpot { left: 0; width: 100%; }
+  .splash { position: absolute; left: 5%; width: 90%; top: -16%; overflow: visible; }
+  .splash path { fill: none; stroke: var(--coral); stroke-width: 4; stroke-linecap: round; }
+  .lid { position: absolute; left: 14%; width: 72%; top: 21%; overflow: visible; transform-origin: 50% 100%; }
+  .lid path, .lid rect { fill: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
+  .plop .pop { top: 12%; }
   .explore { grid-row: 5; min-height: 44px; padding: 8px 12px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
 
   .cookpill { position: fixed; z-index: 64; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto;
@@ -280,6 +392,26 @@
     .ty { animation: ty 0.85s 0.1s both; }
     .arc path { animation: fadein 0.25s ease-out both; }
     .rays { animation: fadein 0.4s 0.3s ease-out both; }
+    .scrunch .lines { animation: liftoff 0.8s ease-in both; }
+    .scrunch .ball { animation-delay: 0.75s; }
+    .scrunch .burst { animation-delay: 0.8s; }
+    .tball, .ty { animation-duration: 0.9s; }
+    .splash { animation: splash 0.45s ease-out both; }
+    .lid { animation: wobble 0.45s ease-in-out both; }
+    .tile { animation: floatin 0.6s calc(var(--i) * 0.18s) cubic-bezier(.34,1.56,.64,1) both, glow 1.6s 0.7s ease-in-out infinite alternate; }
+    .bit { animation: flick 0.9s calc(var(--i) * 0.3s) ease-in infinite; }
+    .steamwords span { animation: steamup 1.4s calc(var(--i) * 0.3s) ease-out both; }
+    .kiss { animation: popin 0.4s cubic-bezier(.34,1.56,.64,1) both; }
+    .stir .stirbtn { animation: swirl 0.9s ease-in-out; }
+    .show .act { animation: fadein 0.3s ease-out both; }
+    @keyframes liftoff { 0% { transform: none; opacity: 1; } 70% { transform: translateY(-14px) scale(0.9); opacity: 0.8; } 100% { transform: translateY(-6px) scale(0.2); opacity: 0; } }
+    @keyframes splash { from { transform: scaleY(0.2); opacity: 0; } 60% { opacity: 1; } to { transform: scaleY(1); opacity: 0.2; } }
+    @keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg) translateY(-6px); } 60% { transform: rotate(6deg); } }
+    @keyframes floatin { from { transform: translateY(26px) scale(0.7); opacity: 0; } }
+    @keyframes glow { to { box-shadow: 0 0 0 6px color-mix(in srgb, var(--tip-note) 20%, transparent); } }
+    @keyframes flick { 0% { transform: none; opacity: 1; } 100% { transform: translate(120%, 80%) rotate(200deg) scale(0.5); opacity: 0; } }
+    @keyframes steamup { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 0.9; } }
+    @keyframes swirl { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } 75% { transform: rotate(-3deg); } }
     @keyframes squish { 0% { transform: scale(2.4, 1.2); border-radius: 10px; opacity: 0.4; } 60% { transform: scale(0.9) rotate(-12deg); opacity: 1; } 100% { transform: none; } }
     @keyframes fadein { from { opacity: 0; } }
     @keyframes popin { from { transform: scale(0.6); opacity: 0; } }
@@ -292,5 +424,6 @@
     @keyframes pop { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
     @keyframes pillin { from { transform: translateY(16px); opacity: 0; } }
   }
-  @media (prefers-reduced-motion: reduce) { .steam { display: none; } }
+  /* Reduce Motion (E1): no crumple scenes, the stage and each act line fade in instead. */
+  @media (prefers-reduced-motion: reduce) { .steam { display: none; } .cookscreen .stage, .show .act { animation: rmfade 0.4s ease-out both; } @keyframes rmfade { from { opacity: 0; } } }
 </style>

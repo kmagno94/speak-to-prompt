@@ -2,6 +2,49 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.140",
+      "date": "2026-12-09",
+      "title": "The cooking show: a 3 second crumple, 4 acts that follow the real steps, and a recipe card",
+      "items": [
+        "The crumple now takes 3 seconds and has a third beat: Scrunch!, Into the pot!, then Plop! with a splash and a wobbly lid while Pal cheers. If the prompt is already done, the crumple hurries through so it never holds you up. Reduce Motion skips the scenes and just fades in.",
+        "While it cooks, a line under the timer follows what's really happening: Act 1 Into the pot (Pal spots names, numbers and dates from your words as little tiles, on screen only), Act 2 Fish out the junk (Tossed N ums, into a tiny trash can), Act 3 Steam rises (Role, Task, Context, Format), Act 4 Taste test (chef's kiss, Order up!). Each act shows at least 1.4s, and a prompt that finishes early zips through the rest at half a second each. Questions still show up on the cooking screen right after Act 1.",
+        "Tap the pot and Pal stirs. Past a minute, Pal rotates one-line prompt tips with a ⚡ Quick version chip.",
+        "Plated! shows a 📋 recipe line, and the same recipe card sits under your finished prompt with real counts (facts kept, asks, ums tossed, counted on your phone, nothing saved). Tap 🔧 Under the hood for the model, whether Polish reworked it, the grade and the total time. No key says Wrapper prompt, no key, and a keyed build that fell back to the quick version says Gemini couldn't help this time.",
+        "Reviewer polish: Pal now cheers on the Plop! beat too (he was missing for that half second), and the act line keeps a fixed 3 line box so the screen doesn't jump when acts change."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy note with a name, a number and a day in it (try the Try it note), then tap Write my prompt and watch",
+          "paste": "ok um so i need to plan a little surprise thing for Dana on Saturday, like, maybe 8 people? budget is around $120 lol and she hates loud places so somewhere chill, um, can you help me figure out food and a spot",
+          "see": "Scrunch!, Into the pot!, then Plop! with a splash and Pal cheering, about 3 seconds total, then Act 1 · Into the pot with Pal spotted: and your name, number or day as tiles"
+        },
+        {
+          "say": "Keep watching the line under the timer until it's done",
+          "see": "Act 2 · Fish out the junk · Tossed N ums, then Act 3 · Steam rises with Role Task Context Format, then Act 4 and Plated! with a 📋 recipe line. The acts only go forward"
+        },
+        {
+          "say": "While it cooks, tap the pot",
+          "see": "The pot wobbles and Stir, stir! shows for a moment"
+        },
+        {
+          "say": "On the finished prompt, find the 📋 Recipe card under it and tap 🔧 Under the hood",
+          "see": "Real counts (facts kept, asks, ums tossed), then the model, Reworked, Grade and Total time"
+        },
+        {
+          "say": "Open https://staging.jumblepal.com/#cookdemo",
+          "see": "One full fake cook that walks Act 1 to 4, a boil-over and Plated!, with no Gemini call"
+        },
+        {
+          "say": "Turn on Reduce Motion on your phone and build again",
+          "see": "No Scrunch, toss or Plop scenes, the screen fades in, and the acts still play"
+        },
+        {
+          "say": "Open https://staging.jumblepal.com/#chaos and build a note with a question or two",
+          "see": "The questions still pop up on the cooking screen after Act 1, then Acts 2 to 4, and it still finishes even when calls are slow or fail"
+        }
+      ]
+    },
+    {
       "version": "2.1.139",
       "date": "2026-12-09",
       "title": "↻ New sits next to Copy prompt, and Paste says Pasted with an Undo",
