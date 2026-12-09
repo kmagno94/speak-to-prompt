@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.138",
+      "date": "2026-12-09",
+      "title": "Two date checks in the tests no longer fail in the evening",
+      "items": [
+        "Behind the scenes only, nothing changes in the app. Two smoke checks for grabbed context pieces (the updated date stamp) worked out today's date on the test machine's clock (UTC), while the test browser runs on New York time. From 7 pm to midnight New York time (00:00 to 05:00 UTC) the dates differ, so those checks failed even though the app was right. That's what turned 2 of the 3 background test parts red on the v2.1.137 push. They now use New York's date, same as the browser."
+      ],
+      "checks": [
+        {
+          "say": "After pushing to staging, open GitHub Actions and look at the Test and deploy run for it",
+          "see": "All three Full tests (staging, background) parts finish green, whatever the time of day"
+        }
+      ]
+    },
+    {
       "version": "2.1.137",
       "date": "2026-12-08",
       "title": "Two staging test switches for the Crumple Pal look: #chaos and #palog",

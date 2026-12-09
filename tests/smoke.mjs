@@ -9441,7 +9441,9 @@ await check('my context first line title (v2.1.124): a paste into the text box f
 
 const GRAB_BODY = 'Title: Kitchen remodel\nGoal: finish the kitchen by March\nDecided: keep the oak cabinets (solid wood)\nFacts to keep (exact): budget $18,400, contractor Dario Pell\nStill open: tile color';
 const grabBlock = (body = GRAB_BODY) => '=== JUMBLEPAL CONTEXT ===\n' + body + '\n=== END ===';
-const todayMMDD = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); };
+// The test browser runs on New York time (timezoneId in page()), so "today" is New York's date,
+// not the runner's UTC date: between 00:00 and 05:00 UTC the two differ (v2.1.138).
+const todayMMDD = () => new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: '2-digit', day: '2-digit' });
 
 await check('grab from a chat (AGT-69, v2.1.129): copy the extraction prompt with your goal, paste back a fenced block with chatter around it, title from line 1, N / 3,800 counter, save as a 📥 piece, and copy as a hand-off', async () => {
   const p = await page();
