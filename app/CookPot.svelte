@@ -210,10 +210,13 @@
     {:else if intro === 'plop'}
       <div class="scene plop" id="cookPlop" aria-hidden="true">
         <p class="pop">Plop!</p>
-        <svg class="splash" viewBox="0 0 120 60"><path d="M20 50 q-6 -20 4 -34 M46 46 q-2 -24 8 -40 M74 46 q2 -24 -8 -40 M100 50 q6 -20 -4 -34" /></svg>
-        <svg class="lid" viewBox="0 0 120 30"><path d="M8 26 q52 -30 104 0 z" /><rect x="52" y="0" width="16" height="8" rx="4" /></svg>
         <span class="tpal"><PalIcon name="pal-chef-cheer" /></span>
-        {@render potArt('ppot')}
+        <!-- the same pot the ball just landed in (where the toss left it), with the splash and the lid on its rim -->
+        <div class="kit">
+          {@render potArt('kpot')}
+          <svg class="splash" viewBox="0 0 120 60"><path d="M20 50 q-6 -20 4 -34 M46 46 q-2 -24 8 -40 M74 46 q2 -24 -8 -40 M100 50 q6 -20 -4 -34" /></svg>
+          <svg class="lid" viewBox="0 0 120 30"><path d="M8 26 q52 -30 104 0 z" /><rect x="52" y="0" width="16" height="8" rx="4" /></svg>
+        </div>
       </div>
     {:else if askShow}
       <div class="askhead" bind:this={capEl}>
@@ -315,7 +318,8 @@
   .rays path { fill: none; stroke: var(--tip-note); stroke-width: 5; stroke-linecap: round; }
 
   /* The Big Crumple scenes (mockup 08 steps 2 and 3). */
-  .scene { position: absolute; inset: 0; }
+  /* The crumple scenes keep a phone-shaped box on wide screens, so Pal and the pot stay on screen at 1280x800. */
+  .scene { position: absolute; inset: 0; margin-inline: auto; max-width: 56vh; }
   .sheet { position: absolute; left: 10%; right: 10%; top: 16%; height: 24%; border: 2px dashed var(--card-edge); border-radius: 18px; }
   .lines { position: absolute; inset: 8% 4%; width: 92%; height: 84%; }
   .lines path { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -353,12 +357,13 @@
   .steamwords { position: absolute; left: 36%; right: -18%; top: 4%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; justify-items: start; pointer-events: none; }
   .steamwords span { font: 600 14px var(--font-body); color: var(--muted); white-space: nowrap; }
   .kiss { position: absolute; left: 38%; top: 2%; font-size: 30px; pointer-events: none; }
-  .ppot { position: absolute; left: 31%; right: auto; top: auto; bottom: 18%; width: 38%; }
-  .splash { position: absolute; left: 30%; width: 40%; bottom: 40%; overflow: visible; }
+  .kit { position: absolute; right: 4%; top: 62%; width: 38%; aspect-ratio: 160 / 150; }
+  .kpot { left: 0; width: 100%; }
+  .splash { position: absolute; left: 5%; width: 90%; top: -16%; overflow: visible; }
   .splash path { fill: none; stroke: var(--coral); stroke-width: 4; stroke-linecap: round; }
-  .lid { position: absolute; left: 33%; width: 34%; bottom: 38%; overflow: visible; transform-origin: 50% 100%; }
+  .lid { position: absolute; left: 14%; width: 72%; top: 21%; overflow: visible; transform-origin: 50% 100%; }
   .lid path, .lid rect { fill: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
-  .plop .pop { top: 18%; }
+  .plop .pop { top: 12%; }
   .explore { grid-row: 5; min-height: 44px; padding: 8px 12px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
 
   .cookpill { position: fixed; z-index: 64; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto;
