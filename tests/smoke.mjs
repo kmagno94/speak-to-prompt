@@ -1428,7 +1428,7 @@ await check('model routing: the grader bench names the grader on every case and 
 });
 
 await check('model routing: Quick mode is graded by the other Flash-Lite, and a grade past the Check updates its Step by step row (Test lab #5, v2.1.25)', async () => {
-  const p = await page({ models: TWO_LITES, gradeDelay: 4000, hooks: { __checkMaxMs: 400 } });   /* 4s: Plated! takes a beat now (FIX 12/08) */
+  const p = await page({ models: TWO_LITES, gradeDelay: 6000, hooks: { __checkMaxMs: 400 } });   /* 6s: Plated! takes a beat (FIX 12/08), and the cooking show's acts fast-forward first (Package E1) */
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   await withKey(p); await p.check('#quickMode');
   await p.fill('#thoughts', GAME_NIGHT); await p.click('#build'); await done(p);
