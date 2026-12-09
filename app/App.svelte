@@ -42,6 +42,7 @@
   import Notice from './Notice.svelte';
   import JourneyStrip from './JourneyStrip.svelte';
   import OutputMore from './OutputMore.svelte';
+  import RecipeCard from './RecipeCard.svelte';
   import MoveCard from './MoveCard.svelte';
   import CantSee from './CantSee.svelte';
   import FixChips from './FixChips.svelte';
@@ -299,6 +300,8 @@
     <div class="sx"><XrayBar /></div>
     <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
+    <!-- 📋 Recipe card + 🔧 Under the hood (Package E1) -->
+    <div class="sx"><RecipeCard /></div>
     <div class="sx"><OutputMore /></div>
     <div class="sx"><MoveCard /></div>
     <div class="sx"><CantSee /></div>

@@ -10,8 +10,12 @@
    - switches: a model stalled or ran out and another took over (the boil-over)
    - back: when you came back to the page mid-build (#4: "welcome back")
    - done: plated
-   - asking: the questions are up between Read and Write; the cooking screen keeps them in its window (12/08) */
-export const cook = $state({ place: null, stage: 'read', pct: 0, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients: [], switches: 0, back: 0, done: false, run: 0, asking: false });
+   - asking: the questions are up between Read and Write; the cooking screen keeps them in its window (12/08)
+   - step: the real cooking step from the tracker (read, clean, ask, write, polish, check, ready); the cooking
+     show (Package E1) picks its act from it, so the show follows the pipeline
+   - recipe: counts for the 📋 recipe card at plating (facts kept, asks, ums tossed) plus Under the hood
+     (model, reworked, grade, total secs, nokey). Counts and model names only, never anything typed */
+export const cook = $state({ place: null, stage: 'read', pct: 0, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients: [], switches: 0, back: 0, done: false, run: 0, asking: false, step: 'read', recipe: null });
 
 export function cookStart(place, stage, ingredients) {
   Object.assign(cook, { place, stage, pct: 2, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients, switches: 0, back: 0, done: false, run: cook.run + 1, asking: false });

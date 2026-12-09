@@ -13,6 +13,7 @@ import { ui, notify, saveMode, manualModes } from "./ui.svelte.js";
 import { startHere } from './starthere.svelte.js';
 import { inApp } from './inapp.svelte.js';   /* AGT-147 */
 import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
+import { recipeFor } from './show.js';
 import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
@@ -475,6 +476,8 @@ export function startApp() {
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
+    /* Package E1: the 📋 recipe card's counts (on the phone, counts only). A keyed write adds Under the hood below. */
+    cook.recipe = Object.assign(recipeFor(session ? session.raw : thoughts.value, text, session && session.answers ? ownAnswers(session.answers).length : 0), { nokey: !ui.hasKey || /no Gemini key/.test(madeBy || ""), model: "", reworked: false, grade: null, secs: null });
     if (typeof resetKeep === "function") resetKeep();
     report.reset();
     noteSync(); xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(ownAnswers(session.answers)) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
@@ -2406,6 +2409,7 @@ export function startApp() {
   var GROUPS = ["prep", "ask", "write", "finish", "done"];
   function setSteps(track, active, skipAsk) {
     var at = GROUPS.indexOf(GROUP[active] || active), cs = prepStatus();
+    cook.step = active;   /* Package E1: the cooking show's act follows the real step */
     Array.prototype.forEach.call(track.querySelectorAll(":scope > ol > li"), function (li) {
       var g = li.getAttribute("data-step"), i = GROUPS.indexOf(g);
       var cls = g === "ask" && skipAsk ? "skip" : i < at ? "done" : i === at ? "active" : "";
@@ -3592,6 +3596,7 @@ export function startApp() {
           showResult(extras(finalPrompt), techOn()   /* core */
             ? (offset ? "Round " + session.round + " built" : "Built") + " with " + (bySc || "Gemini (" + r.model + ", " + depthWords(depth, r.model) + ")") + " in " + secs + total + detour + ". Your AI can start working right away."
             : (offset ? "Round " + session.round + " ready in " : "Ready in ") + secs + total + (bySc ? ", written by " + bySc : "") + ". Your AI can start working right away.", session.title);
+          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(r.ms / 1000 + more + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
           if (session.round >= 2 && ui.round) roundBuilt(session.round);
           /* Left mid-build and came back before it finished: say it picked back up. */
           if (!doneAway("prompt") && (session.intakeAway || 0) + (r.away || 0) >= 3000) notify("result", "info", "Picked back up", "You left mid-build, so it paused and finished when you came back. Nothing was lost.");
@@ -3952,6 +3957,7 @@ export function startApp() {
       if (run !== writeRun) return;
       session.grades = [g];
       session.gradeFields = fields;
+      if (cook.recipe) cook.recipe.grade = g.craft;   /* Package E1: Under the hood */
       var el = document.getElementById("gradeNote");
       el.textContent = gradeText(g, fields, "");
       el.hidden = !testLog.on();   /* the full grader line is for run stats; Auto shows the card only */
