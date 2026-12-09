@@ -5,10 +5,9 @@
        - Writing your thoughts: Build my prompt sits right under the box (#build, in the form),
          and joins the dock (#dockBuild) only once you scroll past it, so it's never on screen
          twice (Kevin, 10/28). No ⋯ here, nothing to start over yet.
-       - Questions: Write my prompt (N of 3), which works at 0 of 3. ⋯ has Quick version
-         (the faster, lighter write) and New prompt. Since v2.1.34 ⚡ Quick sits in the bar itself,
+       - Questions: ↻ New, Write my prompt (N of 3), which works at 0 of 3. ⋯ has Share. Since v2.1.34 ⚡ Quick sits in the bar itself,
          always in view, so a person in a rush never has to dig for it (Kevin, Test lab 11/08).
-       - Result: Copy prompt. ⋯ has Open in ChatGPT, Claude, Gemini, and New prompt.
+       - Result: ↻ New · Copy prompt · ⋯ (A1, v2.1.139: New left the menu). ⋯ has Open in ChatGPT, Claude, Gemini.
      Change your words (or Quick or Normal, Use my core, My context) after a build and the next
      step is to build again. On a finished prompt that's the 'redo' moment: Copy prompt stays
      (so an accidental word never takes it away) next to Rebuild, and ⋯ still has Open in and
@@ -246,14 +245,12 @@
       <span class="ghead">Tell a friend</span>
       <button type="button" id="dockShare" role="menuitem" onclick={shareApp}>📤 Share JumblePal</button>
     </div>
-    <div class="grp">
-      <span class="ghead">Start again</span>
-      <button type="button" id="reset" role="menuitem" onclick={picked}>New prompt</button>
-    </div>
   </div>
 
   <!-- #56 (v2.1.43): the ⚡ Quick version chip moved to the top of the questions card as Skip all questions. -->
   <div class="bar">
+    <!-- A1 (v2.1.139): New prompt left the ⋯ menu. ↻ New sits left of Copy prompt (never above it) and shows with the questions and the finished prompt; the 6s Undo covers a mis-tap. It's the one #reset (app.js and the Undo snapshot hang on it); on the questions and Rebuild screens it's just the symbol so the main button keeps its room. -->
+    <button type="button" class="newbtn" class:compact={moment !== 'result'} id="reset" hidden={moment === 'input'} aria-label="New prompt" title="New prompt"><span aria-hidden="true">↻</span><span class="w">New</span></button>
     <button type="button" class="primary main copybig" class:alt={showBuild} id="copy" hidden={!showCopy}>Copy prompt</button>
     <button type="submit" form="form" class="primary main" id="dockBuild" hidden={!showBuild} disabled={busy}>{busy ? busyLabel : moment === 'redo' ? 'Rebuild' : 'Build my prompt'}</button>
     <button type="button" class="primary main" id="qaGo" class:ready={chat.done && !chat.busy} hidden={moment !== 'qa'} disabled={chat.busy} onclick={() => chat.finish(false)}>Write my prompt{total ? ` (${answered} of ${total})` : ''}</button>
@@ -319,6 +316,10 @@
   /* Redo: Copy prompt (the prompt you already have) sits beside Rebuild as the lighter button. */
   .bar button.alt { flex: 0 1 auto; background: transparent; color: var(--accent); border: 1.5px solid var(--accent); box-shadow: none; padding: 8px 14px; }
   .bar button.alt + button.main { padding: 8px 14px; }
+  .bar button.newbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
+  .bar button.newbtn:hover { background: var(--accent-soft); }
+  .bar button.newbtn.compact { width: 48px; padding: 0; }
+  .bar button.newbtn.compact .w { display: none; }
   .more { flex: none; width: 48px; padding: 0; font-size: 22px; line-height: 1; font-weight: 700; color: var(--ink); }
   .more[aria-expanded='true'] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 
