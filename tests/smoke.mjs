@@ -6216,6 +6216,51 @@ await check('next step dock: changing your words on a finished prompt keeps Copy
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('dock A1 (v2.1.139): ↻ New · Copy prompt · ⋯ on the result at 390 and in big and simple mode with no wrap or overlap, New is gone from ⋯ while Open in stays, and ↻ New clears with the 6 second Undo', async () => {
+  for (const big of [false, true]) {
+    const p = await page(big ? { calm: true, hash: '#simple' } : {});
+    if (big) { await p.waitForSelector('#simpleExit'); await p.click('#bigType'); }
+    await p.fill('#thoughts', 'plan my garden for spring'); await p.click('#build'); await done(p);
+    const r = await p.evaluate(() => {
+      const b = (id) => { const e = document.getElementById(id), x = e.getBoundingClientRect(); return { l: x.left, r: x.right, t: x.top, bt: x.bottom, vis: e.offsetParent !== null, w: x.width }; };
+      const bar = document.querySelector('#nextDock .bar').getBoundingClientRect();
+      return { reset: b('reset'), copy: b('copy'), more: b('dockMore'), bar: { l: bar.left, r: bar.right }, inMenu: !!document.querySelector('#dockMenu #reset'), word: document.getElementById('reset').textContent.replace(/\s+/g, ' ').trim(), label: document.getElementById('copy').textContent.trim(), copyClipped: document.getElementById('copy').scrollWidth > document.getElementById('copy').clientWidth };
+    });
+    const tag = (big ? 'big mode: ' : '390: ');
+    expect(r.reset.vis && r.copy.vis && r.more.vis, tag + 'all three show ' + JSON.stringify(r));
+    expect(r.reset.r <= r.copy.l + 0.5 && r.copy.r <= r.more.l + 0.5, tag + 'New sits left of Copy prompt, ⋯ last, no overlap ' + JSON.stringify(r));
+    expect(r.reset.l >= r.bar.l && r.more.r <= r.bar.r + 0.5 && r.reset.t === r.copy.t, tag + 'one row inside the pill');
+    expect(/↻\s*New/.test(r.word) && r.label === 'Copy prompt' && !r.copyClipped && !r.inMenu, tag + 'symbol + one word, Copy prompt whole, New not in ⋯: ' + JSON.stringify(r));
+    await p.click('#dockMore');
+    expect(await p.isVisible('.openrow a >> text=Claude') && !(await p.isVisible('#dockMenu >> text=New prompt')), tag + 'Open in stays in ⋯, New prompt does not');
+    await p.keyboard.press('Escape');
+    await p.click('#reset'); await p.waitForTimeout(200);
+    expect(await p.inputValue('#thoughts') === '' && !(await p.isVisible('#result')) && /Prompt cleared/.test(await p.textContent('#undoToast')), tag + 'tapping ↻ New clears and shows the Undo toast');
+    await p.click('#undoReset'); await p.waitForTimeout(250);
+    expect(await p.inputValue('#thoughts') === 'plan my garden for spring' && await p.isVisible('#result'), tag + 'Undo brings it back');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+
+await check('paste A1 (v2.1.139): after a refresh Paste reads the clipboard fresh and gets the NEW text, and "Pasted · Undo" shows on every paste and puts the box back', async () => {
+  const p = await page();
+  await p.evaluate(() => navigator.clipboard.writeText('FIRST clipboard text about a trip'));
+  await p.click('#bannerPaste'); await p.waitForSelector('#notice-form');
+  expect(await p.inputValue('#thoughts') === 'FIRST clipboard text about a trip' && /Pasted/.test(await p.textContent('#notice-form')) && await p.isVisible('#notice-form button >> text=Undo'), 'first paste shows Pasted with Undo');
+  await p.reload(); await p.waitForSelector('#bannerPaste');
+  await p.fill('#thoughts', ''); await p.evaluate(() => navigator.clipboard.writeText('SECOND brand new text about a party'));
+  await p.click('#bannerPaste'); await p.waitForSelector('#notice-form');
+  const box = await p.inputValue('#thoughts');
+  expect(box.includes('SECOND brand new text about a party') && !box.includes('FIRST clipboard'), 'paste after a refresh used the NEW clipboard text: ' + box);
+  await p.evaluate(() => navigator.clipboard.writeText('THIRD text, no refresh'));
+  await p.click('#bannerPaste'); await p.waitForTimeout(200);
+  expect((await p.inputValue('#thoughts')).endsWith('THIRD text, no refresh') && /Pasted/.test(await p.textContent('#notice-form')), 'every paste shows Pasted, Undo');
+  await p.click('#notice-form button >> text=Undo'); await p.waitForTimeout(200);
+  expect(await p.inputValue('#thoughts') === box && !(await p.$('#notice-form')), 'Undo restores the box as it was before that paste: ' + await p.inputValue('#thoughts'));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('new prompt: a 6 second Undo brings back your words and the prompt (or the questions), typing makes it go away; Copy prompt + my note sits right under the prompt', async () => {
   const p = await page();
   await p.fill('#thoughts', 'plan my garden for spring'); await p.click('#build'); await done(p);
