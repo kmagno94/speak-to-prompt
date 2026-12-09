@@ -2,6 +2,44 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.141",
+      "date": "2026-12-09",
+      "title": "The tool belt: 5 tools under the words box, symbol and one word each",
+      "items": [
+        "Right under the words box there's now a tool belt with 5 tools that never move: 🧭 Start, 🍜 Food, ✨ Boost, 📎 Context and ⚙️ Auto. Tap one and its pouch opens right under the belt. Only one pouch opens at a time, and tapping the tool again closes it.",
+        "Tools say their state while closed: ⚙️ shows the mode you're on (Auto, Quick or Normal) and 📎 Context shows how many pieces are on. 🍜 Food shows a little on badge in food mode, and the Food mode pill with ✕ stays right under the belt.",
+        "The Context and Options chips and the Quick go row with Find food moved into the belt. Same panels and steps inside, nothing removed.",
+        "🧭 Start opens Not sure where to start? or the First time? tour. ✨ Boost gives you a sentence to finish right away (🎲 for another), no waiting for the box to sit still. The rest of the first screen moves into Start and Boost next (B2)."
+      ],
+      "checks": [
+        {
+          "say": "Open staging on your phone and look right under the words box",
+          "see": "One row of 5 tools: 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto (or Quick with no key), symbol on top, one word under it, nothing cut off. No more Quick go row or Context and Options chips"
+        },
+        {
+          "say": "Tap ⚙️, then tap 📎 Context, then 🍜 Food",
+          "see": "Each tap opens that pouch under the belt and closes the one before. The 5 tools never move"
+        },
+        {
+          "say": "In 📎 Context, turn on 2 pieces, then tap 📎 again to close it",
+          "see": "The 📎 tool shows a little 2 badge"
+        },
+        {
+          "say": "Type a few words in the box, then tap ✨ Boost",
+          "paste": "help me write an email to my landlord about the broken heater",
+          "see": "✍️ Stuck? Finish this: with a sentence and 🎲. 🎲 swaps the sentence, tapping it starts a new line in the box and closes the pouch"
+        },
+        {
+          "say": "Tap 🧭 Start, then Not sure where to start?",
+          "see": "The Not sure where to start? card opens. 🧭 Start then First time? Take the tour opens the tour"
+        },
+        {
+          "say": "Tap 🍜 Food, then Talk it out",
+          "see": "Food mode turns on: the 🍜 tool gets an on badge and the Food mode pill with ✕ shows under the belt"
+        }
+      ]
+    },
+    {
       "version": "2.1.140",
       "date": "2026-12-09",
       "title": "The cooking show: a 3 second crumple, 4 acts that follow the real steps, and a recipe card",
