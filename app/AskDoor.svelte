@@ -21,7 +21,7 @@
   const box = () => document.getElementById('thoughts');
   const smooth = () => (ms(1) ? 'smooth' : 'auto');
 
-  const door = () => document.getElementById('starterBtn');
+  const door = () => document.getElementById('starterBtn') || document.getElementById('startTool');   /* the door sits in 🧭 Start (B2) */
   function close() { starter.ideas = false; asking = ''; door()?.focus({ preventScroll: true }); }
 
   /* Opening starts fresh, with focus on the first question. */

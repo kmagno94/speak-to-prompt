@@ -37,10 +37,6 @@
   /* The helper sits inside the main form, so Return must not submit it. */
   function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); send(); } }
 
-  function toggle() {
-    if (starter.open || starter.ideas) { starter.close(); starter.ideas = false; return; }
-    starter.begin();
-  }
 
   /* Hand the starting text to the main box. Firing "input" lets the rest of the
      page react as if it were typed (the idea strip clears, notices reset). */
@@ -133,9 +129,7 @@
   });
 </script>
 
-<button type="button" class="startbtn" id="starterBtn" aria-expanded={starter.open || starter.ideas} onclick={toggle}>
-  <span aria-hidden="true">💡</span> Not sure where to start?
-</button>
+<!-- Package B2: the Not sure where to start? door (#starterBtn) lives in the belt's 🧭 Start pouch (ToolBelt.svelte). -->
 
 {#if starter.open}
   <div class="starter" id="starter" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
@@ -228,12 +222,6 @@
 {/if}
 
 <style>
-  .startbtn {
-    align-self: flex-start; display: inline-flex; align-items: center; gap: 8px;
-    min-height: 44px; padding: 9px 16px; border-radius: 999px; font-weight: 700;
-    background: var(--accent-soft); color: var(--accent); border: 1px solid transparent;
-  }
-  .startbtn[aria-expanded='true'] { border-color: var(--accent); }
   .starter {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 16px;
     background: var(--surface); border: 1px solid var(--line);

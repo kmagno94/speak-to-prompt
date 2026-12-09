@@ -125,11 +125,17 @@
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
+    /* Package B2: the floating 💡 / 🧪 buttons tuck away while the quiet footer row is on screen, so they
+       never sit on top of 🆘 Report (Something went wrong?) or the other holsters there. */
+    const row = document.getElementById('quietRow');
+    const footIo = row && 'IntersectionObserver' in window
+      ? new IntersectionObserver(([e]) => document.body.classList.toggle('fabs-away-foot', e.isIntersecting), { rootMargin: '-88% 0px 0px 0px' }) : null;   /* only the bottom band, where the 💡 button floats */
+    footIo?.observe(row);
     /* Staging only: #cookdemo plays the prompt cooking preview (lib/cook.svelte.js). */
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 
@@ -202,8 +208,11 @@
       </div>
     </div>
     <RoundBanner place="form" />
+    <DraftNote />
     <div class="ideabox">
       <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
+      <!-- 👻 Prompt strength as a bar on the box's bottom edge (Package B2); takes no room of its own. -->
+      <div class="sx"><GhostCoach /></div>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
@@ -219,9 +228,7 @@
     </div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
     <div class="sx"><ToolBelt ontour={() => tutorial.open()} /></div>
-    <DraftNote />
     <div class="sx"><StuckNudge /></div>
-    <div class="sx"><GhostCoach /></div>
     <div class="sx"><ThreadCard /></div>
     <div class="sx"><PasteCard /></div>
     <div class="sx"><GrabSniff /></div>
@@ -237,11 +244,15 @@
     </div>
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
-      {#if !firstTime.big}<button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time?</button>{/if}
-      <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): First time? gets the first line (Not sure what to ask? now lives inside Not sure where to start?, v2.1.113),
-           and Big and simple mode, Your privacy and Share JumblePal drop to one quiet, smaller line
-           under them. Nothing is hidden. Your privacy and Share JumblePal stay a pair (v2.1.105). -->
-      <span class="quietlinks"><button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button><button type="button" class="getlink" id="moveDeviceBtn" onclick={() => moveDev.open()}>📲 Move to another device</button><span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span></span>
+      <!-- 🧰 Quiet footer row (Package B2, #29): Big, Move, Privacy, Share and Something went wrong? as one row of
+           symbol + one word. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
+      <div class="quietlinks" id="quietRow" role="group" aria-label="More on this page">
+        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Big and simple mode" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Big</b></button>
+        <button type="button" class="getlink qtool" id="moveDeviceBtn" aria-label="Move to another device" onclick={() => moveDev.open()}><span aria-hidden="true">📲</span><b>Move</b></button>
+        <button type="button" class="getlink qtool" id="privacyLink" aria-label="Your privacy" onclick={() => privacy.open()}><span aria-hidden="true">🛡️</span><b>Privacy</b></button>
+        <button type="button" class="getlink qtool" id="shareLinkBtn" aria-label="Share JumblePal" onclick={() => share.open()}><span aria-hidden="true">📤</span><b>Share</b></button>
+        <ReportIssue place="front" />
+      </div>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
@@ -255,7 +266,6 @@
     <p id="stayTip" class="staytip" role="note" hidden><span aria-hidden="true">✋</span> <b>Stay on this page until it's done.</b> Refreshing or leaving stops your prompt.</p>
     <p id="buildStatus" class="buildstatus" role="status"></p>
     <p id="wakeTip" class="hint" hidden>Keep this tab open while it works, so your screen doesn't lock and pause it.</p>
-    <ReportIssue place="front" />
   </form>
 
   <section class="card" id="qa" hidden>

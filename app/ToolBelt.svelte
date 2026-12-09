@@ -10,12 +10,54 @@
   import { context } from './lib/context.svelte.js';
   import { food } from './lib/food.svelte.js';
   import { starter } from './lib/starter.svelte.js';
-  import { stuck } from './lib/stuck.svelte.js';
+  import { stuck, addLine } from './lib/stuck.svelte.js';
+  import { assess } from './lib/coach.js';
   import { ms } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
   import FoodCard from './FoodCard.svelte';
 
   let { ontour = () => {} } = $props();
+
+  /* ✨ Boost's "make it stronger" notes (Package B2, from the Ghost Coach): up to two, for what the words
+     still miss, the same 5 words in as before. */
+  let boxText = $state('');
+  const coach = $derived(assess(boxText));
+  const notes = $derived(coach.words >= 5 ? coach.checks.filter((c) => !c.hit).slice(0, 2) : []);
+  $effect(() => {
+    const box = document.getElementById('thoughts');
+    if (!box) return;
+    const sync = () => { boxText = box.value; };
+    box.addEventListener('input', sync);
+    box.addEventListener('stp:changed', sync);
+    sync();
+    return () => { box.removeEventListener('input', sync); box.removeEventListener('stp:changed', sync); };
+  });
+  function addNote(c) { const box = document.getElementById('thoughts'); if (box) addLine(box, c.starter); }
+
+  /* Training wheels (Package B2): a one-line hint under each tool until it's tapped once, then it fades.
+     Long-press a tool to see its hint again. The tapped list stays on this browser (no words, just which
+     tools). The hint row keeps its height for this visit, so nothing jumps when one fades. */
+  const HINTS = { start: 'how to begin', food: 'places to eat', boost: 'make it better', context: 'about you', options: 'settings' };
+  const SEEN_KEY = 'stp-belt-seen';
+  let seen = $state((() => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { return []; } })());
+  const wheels = Object.keys(HINTS).some((k) => !untrack(() => seen).includes(k));   /* this visit only */
+  let peek = $state('');
+  let peekTimer, pressTimer, pressed = false;
+  function markSeen(k) {
+    if (seen.includes(k)) return;
+    seen = [...seen, k];
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+  }
+  function pressStart(k) {
+    pressed = false;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { pressed = true; peek = k; clearTimeout(peekTimer); peekTimer = setTimeout(() => (peek = ''), 2500); }, 500);
+  }
+  function pressEnd() { clearTimeout(pressTimer); }
+  /* A long-press shows the hint only: the click that follows it doesn't open the pouch. */
+  function tool(k, fn) { return (e) => { if (pressed) { pressed = false; e.preventDefault(); return; } markSeen(k); fn(); }; }
+  const showHint = (k) => peek === k || !seen.includes(k);
+  const press = (k) => ({ onpointerdown: () => pressStart(k), onpointerup: pressEnd, onpointerleave: pressEnd, onpointercancel: pressEnd, oncontextmenu: (e) => e.preventDefault() });
 
   /* Start and Boost pouches are the belt's own (memory only, closed on every load like the rest). */
   let startOpen = $state(false);
@@ -71,7 +113,9 @@
   /* 🧭 Start doors: the same helpers as before, opened from here. */
   async function openStarter() {
     startOpen = false;
-    if (!starter.open) starter.begin();
+    /* Same as the old door: tapping it with the helper open closes it. */
+    if (starter.open || starter.ideas) { starter.close(); starter.ideas = false; return; }
+    starter.begin();
     await tick();
     document.getElementById('starter')?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
   }
@@ -80,26 +124,31 @@
 </script>
 
 <div class="belt" id="toolBelt" role="group" aria-label="Tool belt" bind:this={beltEl}>
-  <button type="button" class="tool" id="startTool" aria-expanded={startOpen} aria-controls="startPouch" onclick={tapStart}>
+  <button type="button" class="tool" id="startTool" aria-expanded={startOpen} aria-controls="startPouch" onclick={tool('start', tapStart)} {...press('start')}>
     <span class="sym" aria-hidden="true">🧭</span><span class="word">Start</span>
   </button>
-  <button type="button" class="tool" id="foodBtn" aria-expanded={food.open} aria-controls="foodCard" onclick={tapFood}>
+  <button type="button" class="tool" id="foodBtn" aria-expanded={food.open} aria-controls="foodCard" onclick={tool('food', tapFood)} {...press('food')}>
     <span class="sym" aria-hidden="true">🍜</span><span class="word">Food</span>{#if food.active}<b class="dot" id="foodOnDot"><i class="sr">{' · '}</i>on</b>{/if}
   </button>
-  <button type="button" class="tool" id="boostTool" aria-expanded={boostOpen} aria-controls="boostPouch" onclick={tapBoost}>
-    <span class="sym" aria-hidden="true">✨</span><span class="word">Boost</span>
+  <button type="button" class="tool" id="boostTool" aria-expanded={boostOpen} aria-controls="boostPouch" onclick={tool('boost', tapBoost)} {...press('boost')}>
+    <span class="sym" aria-hidden="true">✨</span><span class="word">Boost</span>{#if stuck.show && stuck.line && !boostOpen}<b class="dot" id="boostHint" title="A sentence to finish is waiting"><i class="sr">{' · '}</i>✍️</b>{/if}
   </button>
-  <button type="button" class="tool" id="contextChip" aria-expanded={ui.contextOpen} aria-controls="contextPanel" onclick={tapContext}>
+  <button type="button" class="tool" id="contextChip" aria-expanded={ui.contextOpen} aria-controls="contextPanel" onclick={tool('context', tapContext)} {...press('context')}>
     <span class="sym" aria-hidden="true">📎</span><span class="word">Context</span>{#if ctxCount}<b class="dot" id="contextSaid"><i class="sr">{' · '}</i>{ctxCount}</b>{/if}
   </button>
-  <button type="button" class="tool" id="optionsChip" aria-expanded={ui.optionsOpen} aria-controls="optionsPanel" aria-label="Options, {modeWord} mode" onclick={tapOptions}>
+  <button type="button" class="tool" id="optionsChip" aria-expanded={ui.optionsOpen} aria-controls="optionsPanel" aria-label="Options, {modeWord} mode" onclick={tool('options', tapOptions)} {...press('options')}>
     <span class="sym" aria-hidden="true">⚙️</span><span class="word" id="optionsMode">{modeWord}</span>
   </button>
 </div>
+{#if wheels}
+  <div class="wheels" id="beltHints" aria-hidden="true">
+    {#each Object.keys(HINTS) as k}<small class:off={!showHint(k)} data-tool={k}>{HINTS[k]}</small>{/each}
+  </div>
+{/if}
 
 {#if startOpen}
   <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(180) }}>
-    <button type="button" class="door" id="startStarter" onclick={openStarter}><span aria-hidden="true">💡</span> Not sure where to start?</button>
+    <button type="button" class="door" id="starterBtn" aria-expanded={starter.open || starter.ideas} onclick={openStarter}><span aria-hidden="true">💡</span> Not sure where to start?</button>
     <button type="button" class="door" id="startTour" onclick={openTour}><span aria-hidden="true">👋</span> First time? Take the tour</button>
   </div>
 {/if}
@@ -112,7 +161,14 @@
         <button type="button" class="door line" id="boostLine" onclick={useLine}>{stuck.line.text.trim()} …</button>
         <button type="button" class="mini" id="boostNext" onclick={() => stuck.another()} aria-label="Another sentence">🎲</button>
       </div>
-    {:else}
+    {/if}
+    {#if notes.length}
+      <p class="plbl">👻 Make it stronger:</p>
+      <div class="notes" id="boostNotes" aria-label="Ideas to make it stronger">
+        {#each notes as c (c.key)}<button type="button" class="note" data-key={c.key} onclick={() => addNote(c)}>+ {c.note}</button>{/each}
+      </div>
+    {/if}
+    {#if !stuck.line && !notes.length}
       <p class="plbl" id="boostEmpty">Type a few words in the box, then tap ✨ Boost for ways to make it stronger.</p>
     {/if}
   </div>
@@ -133,6 +189,7 @@
   .tool .word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tool[aria-expanded='true'] { border-color: var(--coral, var(--accent)); color: var(--coral, var(--accent)); background: var(--surface); }
   .tool:active { transform: scale(0.96); }
+  .tool { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   /* State badge on the symbol's corner: 📎 Context · 2, 🍜 Food · on. */
   .dot {
     position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
@@ -143,9 +200,16 @@
   .pouch { display: grid; gap: 8px; padding: 12px; margin-top: 4px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
   .door { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 15px; font-weight: 600; text-align: left; color: var(--ink); background: var(--accent-soft); border: 1px solid transparent; }
   .door:active, .mini:active { transform: scale(0.97); }
+  .wheels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; min-height: 24px; margin-top: 2px; }
+  .wheels small { font-size: 10.5px; line-height: 1.1; text-align: center; color: var(--muted); transition: opacity 0.3s ease; overflow-wrap: anywhere; }
+  .wheels small.off { opacity: 0; }
+  @media (max-width: 359px) { .wheels { gap: 3px; } .wheels small { font-size: 10px; } }
+  .notes { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+  .note { min-height: 44px; padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--muted); background: transparent; border: 1.5px dashed var(--line); }
+  .note:active { transform: scale(0.97); }
   .plbl { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); }
   .boostrow { display: flex; gap: 6px; min-width: 0; }
   .line { flex: 1 1 auto; min-width: 0; color: var(--accent); }
   .mini { min-height: 44px; min-width: 44px; padding: 0; border-radius: 999px; font-size: 16px; color: var(--muted); background: transparent; border: 1px solid var(--line); }
-  @media (prefers-reduced-motion: reduce) { .tool:active, .door:active { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .tool:active, .door:active, .note:active { transform: none; } .wheels small { transition: none; } }
 </style>
