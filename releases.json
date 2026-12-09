@@ -2,6 +2,26 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.142",
+      "date": "2026-12-09",
+      "title": "Cooking show fixes from the Test lab: a real, quick scrunch and plain act lines",
+      "items": [
+        "Scrunch! is quick and real now: the note buckles and crushes into a ball in jerky little crunches with creases snapping in, done in under half a second, then the ball goes straight into the pot. The whole crumple is about 2 seconds instead of 3.",
+        "The line under the timer just says what's happening, like Into the pot · Pal spotted: Friday, $60 or Fish out the junk · Tossed 3 ums. No more Act 1, Act 2 and so on."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy note with a name, a number and a day in it, then tap Write my prompt and watch the start",
+          "paste": "ok um so i need to plan a little surprise thing for Dana on Saturday, like, maybe 8 people? budget is around $120 lol and she hates loud places so somewhere chill, um, can you help me figure out food and a spot",
+          "see": "The note crumples like real paper into a ball in under half a second (Scrunch!), then Pal lobs it Into the pot! and it Plops in. About 2 seconds total"
+        },
+        {
+          "say": "Keep watching the line under the timer until it's done",
+          "see": "Into the pot · Pal spotted: ..., then Fish out the junk · Tossed N ums, then Steam rises, then Taste test. No Act word or numbers anywhere"
+        }
+      ]
+    },
+    {
       "version": "2.1.141",
       "date": "2026-12-09",
       "title": "The tool belt: 5 tools under the words box, symbol and one word each",
