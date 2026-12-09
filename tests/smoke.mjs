@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -9651,7 +9651,7 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
   /* Package E1 (12/08): the cooking show adds one act line under the timer (props like spotted tiles sit by the pot). */
-  expect(/Simmering your prompt \d+:\d\d Act [1-4] · [A-Za-z ]+ · [^\n]+ Explore the app while you wait$/.test(t), 'only the title, the timer, the act line and the link: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait$/.test(t), 'only the title, the timer, the act line and the link: ' + t);
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
@@ -9715,7 +9715,7 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
-  expect(/Simmering your prompt \d+:\d\d Act [1-4] · [A-Za-z ]+ · [^\n]+ Explore the app while you wait$/.test(t), 'the same screen: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait$/.test(t), 'the same screen: ' + t);
   const hidden = await p.evaluate(() => ['#simpleExit', '#bigOver', '#bigGuide'].every((s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(843, r.top + r.height / 2)); return !hit || !!hit.closest('#cookScreen'); }));
   expect(hidden, 'Exit big mode, Start over and the dots are not on it');
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
@@ -9727,7 +9727,7 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('cooking show (Package E1): the crumple takes 3s with a Plop!, then the acts follow the real steps (Pal spotted, Tossed N ums, steam spells Role Task Context Format), tap the pot to stir, Plated! shows the recipe line', async () => {
+await check('cooking show (Package E1): the crumple takes 2s with a Plop!, then the acts follow the real steps (Pal spotted, Tossed N ums, steam spells Role Task Context Format), tap the pot to stir, Plated! shows the recipe line', async () => {
   const p = await page({ intake: COOK_INTAKE, slow: SLOW });
   await withKey(p);
   await p.fill('#thoughts', "um so plan Maya's birthday on Friday for 12 people, like, under $60 lol");
@@ -9735,16 +9735,16 @@ await check('cooking show (Package E1): the crumple takes 3s with a Plop!, then 
   await p.waitForSelector('#cookScrunch', { timeout: 2000 });
   await p.waitForSelector('#cookPlop', { timeout: 4000 }); const tPlop = Date.now() - t0;
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 4000 }); const tEnd = Date.now() - t0;
-  expect(tPlop >= 2000 && tPlop <= 3400 && tEnd >= 2600 && tEnd <= 4200, 'Plop! near 2.5s and the crumple ends near 3s: ' + [tPlop, tEnd]);
+  expect(tPlop >= 1200 && tPlop <= 2300 && tEnd >= 1700 && tEnd <= 3000, 'Plop! near 1.5s and the crumple ends near 2s (Test lab 12/09): ' + [tPlop, tEnd]);
   const a1 = await p.textContent('#cookAct');
-  expect(/^Act 1 · Into the pot · Pal spotted: /.test(a1) && /Maya|\$60|Friday/.test(a1), 'Act 1 spots names, numbers, dates: ' + a1);
+  expect(/^Into the pot · Pal spotted: /.test(a1) && /Maya|\$60|Friday/.test(a1), 'Act 1 spots names, numbers, dates: ' + a1);
   expect(await p.$$eval('#cookTiles .tile', (els) => els.length) >= 2, 'the spotted words float in as glowing tiles');
-  await p.waitForFunction(() => /^Act 2 · Fish out the junk · Tossed 3 ums$/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 3000 });
+  await p.waitForFunction(() => /^Fish out the junk · Tossed 3 ums$/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 3000 });
   expect(await p.$$eval('#cookJunk .bit', (els) => els.length) === 3 && !!(await p.$('#cookJunk .trash')), 'Pal flicks the junk into a tiny trash can');
-  await p.waitForFunction(() => /^Act 3 · Steam rises/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 3000 });
+  await p.waitForFunction(() => /^Steam rises/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 3000 });
   expect((await p.textContent('#cookSteam')).replace(/\s+/g, '') === 'RoleTaskContextFormat', 'steam forms Role, Task, Context, Format');
   await p.waitForTimeout(1600);
-  expect(/^Act 3/.test(await p.textContent('#cookAct')), 'still writing: the show waits on Act 3, it never runs ahead of the real step');
+  expect(/^Steam rises/.test(await p.textContent('#cookAct')), 'still writing: the show waits on Act 3, it never runs ahead of the real step');
   await p.click('#cookStir');
   expect(!!(await p.waitForSelector('#cookScreen .stage.stir', { timeout: 1000 }).catch(() => null)), 'tap the pot and Pal stirs');
   const tDone = Date.now(); p.releaseSlow();
@@ -9756,6 +9756,43 @@ await check('cooking show (Package E1): the crumple takes 3s with a Plop!, then 
   await p.click('#recipeHood summary');
   const hood = await p.evaluate(() => ['recipeModel', 'recipeReworked', 'recipeGrade', 'recipeTime'].map((id) => document.getElementById(id)?.textContent || ''));
   expect(/flash/.test(hood[0]) && hood[1] === 'No' && hood[2].length > 0 && /^\d+s$/.test(hood[3]), 'Under the hood: model, reworked, grade, total time: ' + hood);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show scrunch (Test lab 12/09): the paper crushes into a ball in well under a second, creases and all, then goes straight into the pot', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p);
+  await p.fill('#thoughts', 'plan a picnic for my book club on sunday');
+  const t0 = Date.now(); await p.click('#build');
+  await p.waitForSelector('#cookScrunch', { timeout: 2000 }); const tIn = Date.now() - t0;
+  const sheet = await p.evaluate(() => { const e = document.getElementById('cookSheet'); const a = getComputedStyle(e); return { name: a.animationName, dur: parseFloat(a.animationDuration), creases: !!e.querySelector('.creases path') }; });
+  expect(/(^|-)crush$/.test(sheet.name) && sheet.dur <= 0.5 && sheet.creases, 'the sheet itself crushes in half a second or less, with creases: ' + JSON.stringify(sheet));
+  await p.waitForTimeout(550);
+  const mid = await p.evaluate(() => { const r = document.getElementById('cookSheet')?.getBoundingClientRect(), b = document.querySelector('#cookScrunch .ball')?.getBoundingClientRect(); return { sheetW: r ? r.width : 0, sheetOp: r ? +getComputedStyle(document.getElementById('cookSheet')).opacity : 0, ball: b ? b.width : 0 }; });
+  expect(mid.sheetOp < 0.2 && mid.ball > 20, 'by about half a second the sheet is gone and the ball is out: ' + JSON.stringify(mid));
+  await p.waitForSelector('#cookToss', { timeout: 1500 }); const tToss = Date.now() - t0;
+  expect(tToss - tIn <= 1100, 'Scrunch! lasts well under a second before Into the pot!: ' + (tToss - tIn));
+  await p.waitForSelector('#cookPlop', { timeout: 2000 });
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 2000 });
+  if (p.releaseSlow) p.releaseSlow();
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show line (Test lab 12/09): the line under the timer just says what is happening, never the word Act or a step number', async () => {
+  const sh = await import('../app/lib/show.js');
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p);
+  await p.fill('#thoughts', "um so plan Maya's birthday on Friday for 12 people, like, under $60 lol");
+  await p.evaluate(() => { window.__lines = []; setInterval(() => { const t = document.getElementById('cookAct')?.textContent; if (t && window.__lines[window.__lines.length - 1] !== t) window.__lines.push(t); }, 40); });
+  await p.click('#build');
+  await p.waitForFunction(() => /^Steam rises/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 9000 });
+  p.releaseSlow();
+  await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 4000 });
+  const lines = await p.evaluate(() => window.__lines);
+  expect(lines.length >= 3 && lines.every((l) => !/\bAct\b|^\s*\d/.test(l)), 'no Act word or step number: ' + JSON.stringify(lines));
+  expect(lines.every((l) => sh.ACT_NAMES.slice(1).some((n) => l.startsWith(n + ' · '))), 'each line starts with what is happening (Into the pot, Fish out the junk, Steam rises, Taste test): ' + JSON.stringify(lines));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   await p.context().close();
 });
@@ -9808,7 +9845,7 @@ await check('cooking show reduce motion (Package E1): no crumple scenes, the sta
   await p.waitForSelector('#cookScreen', { timeout: 3000 });
   expect(!(await p.$('#cookScrunch')) && !(await p.$('#cookToss')) && !(await p.$('#cookPlop')), 'no Scrunch!, toss or Plop!');
   expect(await p.$eval('#cookScreen .stage', (e) => /rmfade/.test(getComputedStyle(e).animationName)), 'the stage fades in instead');
-  await p.waitForFunction(() => /^Act [23]/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 4000 });
+  await p.waitForFunction(() => /^(Fish out the junk|Steam rises)/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 4000 });
   p.releaseSlow();
   await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 4000 });
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));

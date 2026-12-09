@@ -19,11 +19,12 @@
      Classic (cameo) and Reduce Motion skip the Scrunch and toss.
      The cooking logic (lib/cook.svelte.js, app.js) is unchanged; this only decides what shows.
      Reduce Motion: no notes, no steam, the pill swaps instantly.
-     Package E1, the cooking show (SPEC LOCKED 12/08): the crumple takes 3s (0 to 1.5s the lines lift and the
-     paper scrunches, 1.5 to 2.5s Pal catches and lobs it, 2.5 to 3s plop, splash, lid wobble; Reduce Motion
-     gets a fade). Then 4 acts that follow the real steps (cook.step): 1 Into the pot (Read: "Pal spotted: ..."
+     Package E1, the cooking show (SPEC LOCKED 12/08, crumple retimed by Kevin's Test lab 12/09): the crumple
+     takes 2s (0 to 0.7s the sheet crushes into a ball in quick jerks like real paper, creases and all, 0.7 to
+     1.5s Pal lobs it, 1.5 to 2s plop, splash, lid wobble; Reduce Motion gets a fade). Then 4 acts that follow the real steps (cook.step): 1 Into the pot (Read: "Pal spotted: ..."
      tiles, and the questions), 2 Fish out the junk (Clean: "Tossed N ums"), 3 Steam rises (Write: Role, Task,
-     Context, Format), 4 Taste test (Polish + Check: chef's kiss, "Order up!"). Each act shows at least 1.4s
+     Context, Format), 4 Taste test (Polish + Check: chef's kiss, "Order up!"). The line under the clock is just
+     what's happening ("Into the pot · Pal spotted: ..."), no Act word or number (Test lab 12/09). Each act shows at least 1.4s
      while cooking; a prompt done early fast-forwards the acts left at 0.5s each (a done prompt also speeds
      up the crumple), so the show never holds it. Past a minute Pal rotates one-line tips with the ⚡ Quick
      version chip. Tap the pot and Pal stirs. Plated! shows the 📋 recipe line (RecipeCard.svelte keeps it
@@ -37,7 +38,7 @@
   import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
 
   const PLATED_MS = 1600;   /* pal.js holds the cheering chef for 1.5s */
-  const SCRUNCH_MS = 1500, TOSS_MS = 1000, PLOP_MS = 500;   /* the 3s crumple (E1), before the simmer */
+  const SCRUNCH_MS = 700, TOSS_MS = 800, PLOP_MS = 500;   /* the 2s crumple (Test lab 12/09: a quick, real scrunch, then into the pot) */
   let full = $state(mascotFull());
   let live = $state(false);      // a tracker is cooking on screen, or the questions are up mid-build
   let asking = $state(false);    // the questions between Read and Write, shown in the cooking window
@@ -188,14 +189,20 @@
     {/if}
     {#if intro === 'scrunch'}
       <div class="scene scrunch" id="cookScrunch" aria-hidden="true">
-        <div class="sheet">
+        <div class="sheet" id="cookSheet">
           <svg class="lines" viewBox="0 0 240 120" preserveAspectRatio="none">
             <path d="M8 30 Q70 40 108 56" /><path d="M8 62 Q60 62 104 62" /><path d="M8 96 Q70 86 108 70" />
             <path d="M232 30 Q170 40 132 56" /><path d="M232 62 Q180 62 136 62" /><path d="M232 96 Q170 86 132 70" />
           </svg>
+          <!-- creases snap in as the sheet crushes, like real paper -->
+          <svg class="creases" viewBox="0 0 240 120" preserveAspectRatio="none">
+            <path d="M20 8 L70 50 L44 112" /><path d="M120 4 L104 60 L136 116" /><path d="M222 12 L172 58 L210 110" /><path d="M6 64 L118 54 L234 70" />
+          </svg>
+        </div>
+        <span class="crunch">
           <svg class="burst" viewBox="0 0 120 120"><path d="M60 14 v14 M60 92 v14 M18 32 l10 10 M92 78 l10 10 M102 32 l-10 10 M28 78 l-10 10" /></svg>
           <span class="ball"><PalIcon name="pal-ball" /></span>
-        </div>
+        </span>
         <p class="pop" id="cookScrunchWord">Scrunch!</p>
         <span class="spal"><PalIcon name="pal-listen" /></span>
       </div>
@@ -254,7 +261,7 @@
         {#if cook.recipe}<p class="recipe" id="cookRecipe">📋 {recipeLine(cook.recipe)}</p>{/if}
       {:else}
         <div class="show">
-          <p class="act" id="cookAct" data-act={act}><b>Act {act} · {ACT_NAMES[act]}</b> · {actLine}</p>
+          <p class="act" id="cookAct" data-act={act}><b>{ACT_NAMES[act]}</b> · {actLine}</p>
           {#if stir}<p class="stirline" aria-hidden="true">Stir, stir!</p>{/if}
           {#if tipOn}
             <p class="tip" id="cookTip">{tipAt(secs)}</p>
@@ -321,6 +328,11 @@
   /* The crumple scenes keep a phone-shaped box on wide screens, so Pal and the pot stay on screen at 1280x800. */
   .scene { position: absolute; inset: 0; margin-inline: auto; max-width: 56vh; }
   .sheet { position: absolute; left: 10%; right: 10%; top: 16%; height: 24%; border: 2px dashed var(--card-edge); border-radius: 18px; }
+  .scrunch .sheet { border-style: solid; border-radius: 6px; background: var(--card, var(--surface)); box-shadow: 0 6px 16px -10px rgba(20, 40, 70, 0.45); transform-origin: 50% 50%; }
+  .creases { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .creases path { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1.5; stroke-linejoin: bevel; vector-effect: non-scaling-stroke; }
+  /* the ball lands where the sheet's middle was */
+  .crunch { position: absolute; left: 10%; right: 10%; top: 16%; height: 24%; pointer-events: none; }
   .lines { position: absolute; inset: 8% 4%; width: 92%; height: 84%; }
   .lines path { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
   .burst { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; translate: -50% -50%; }
@@ -392,10 +404,24 @@
     .ty { animation: ty 0.85s 0.1s both; }
     .arc path { animation: fadein 0.25s ease-out both; }
     .rays { animation: fadein 0.4s 0.3s ease-out both; }
-    .scrunch .lines { animation: liftoff 0.8s ease-in both; }
-    .scrunch .ball { animation-delay: 0.75s; }
-    .scrunch .burst { animation-delay: 0.8s; }
-    .tball, .ty { animation-duration: 0.9s; }
+    /* Test lab 12/09: a real scrunch in 0.45s, quick jerky crushes with creases snapping in, then the ball pops out. */
+    .scrunch .sheet { animation: crush 0.45s linear both; }
+    .scrunch .creases { animation: creaseon 0.2s 0.06s steps(2, end) both; }
+    .scrunch .lines { animation: none; }
+    .scrunch .ball { animation: ballpop 0.3s 0.38s cubic-bezier(.34,1.56,.64,1) both; }
+    .scrunch .burst { animation-delay: 0.42s; }
+    .scrunch .pop { animation-delay: 0.05s; }
+    .tball, .ty { animation-duration: 0.7s; animation-delay: 0.05s; }
+    @keyframes crush {
+      0% { transform: none; opacity: 1; border-radius: 6px; }
+      18% { transform: scale(0.86, 0.74) rotate(-4deg) skewX(6deg); border-radius: 18px; }
+      36% { transform: scale(0.62, 0.58) rotate(7deg) skewY(-8deg); border-radius: 30px; }
+      56% { transform: scale(0.42, 0.46) rotate(-10deg) skewX(-6deg); border-radius: 40%; }
+      78% { transform: scale(0.26, 0.4) rotate(14deg); border-radius: 50%; opacity: 1; }
+      100% { transform: scale(0.16, 0.3) rotate(-6deg); border-radius: 50%; opacity: 0; }
+    }
+    @keyframes ballpop { 0% { transform: scale(0.35) rotate(40deg); opacity: 0; } 50% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+    @keyframes creaseon { from { opacity: 0; } to { opacity: 1; } }
     .splash { animation: splash 0.45s ease-out both; }
     .lid { animation: wobble 0.45s ease-in-out both; }
     .tile { animation: floatin 0.6s calc(var(--i) * 0.18s) cubic-bezier(.34,1.56,.64,1) both, glow 1.6s 0.7s ease-in-out infinite alternate; }
