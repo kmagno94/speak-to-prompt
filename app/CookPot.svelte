@@ -348,8 +348,8 @@
   .bit { position: absolute; left: 0; top: calc(var(--i) * 18%); font: 600 13px var(--font-body); color: var(--muted); }
   .trash { position: absolute; right: 0; bottom: 0; width: 46%; overflow: visible; }
   .trash path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  .steamwords { position: absolute; left: 10%; right: 0; top: 0; height: 40%; pointer-events: none; }
-  .steamwords span { position: absolute; left: calc(8% + var(--i) * 22%); bottom: calc(var(--i) % 2 * 22%); font: 600 14px var(--font-body); color: var(--muted); }
+  .steamwords { position: absolute; left: 36%; right: -18%; top: 4%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; justify-items: start; pointer-events: none; }
+  .steamwords span { font: 600 14px var(--font-body); color: var(--muted); white-space: nowrap; }
   .kiss { position: absolute; left: 38%; top: 2%; font-size: 30px; pointer-events: none; }
   .ppot { position: absolute; left: 31%; right: auto; top: auto; bottom: 18%; width: 38%; }
   .splash { position: absolute; left: 30%; width: 40%; bottom: 40%; overflow: visible; }

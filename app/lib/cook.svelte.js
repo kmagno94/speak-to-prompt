@@ -42,6 +42,9 @@ export function cookDemo() {
   track.hidden = false;
   track.querySelector("li[data-step='write']")?.classList.add('active');
   cookStart('build', 'write', ['Your thoughts', 'Your answers', 'Your context', 'Lessons learned']);
+  /* Package E1: walk the cooking show's acts too (Read, Clean, Write, Polish). */
+  cook.step = 'read';
+  [[4500, 'clean'], [6500, 'write'], [11500, 'polish']].forEach(([t, st]) => setTimeout(() => { cook.step = st; }, t));
   const t0 = Date.now(), clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const tick = setInterval(() => {
     const s = (Date.now() - t0) / 1000;
