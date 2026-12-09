@@ -9785,6 +9785,20 @@ await check('cooking show recipe card no key (Package E1): a no-key quick versio
   await p.context().close();
 });
 
+await check('cooking show recipe card fallback (Package E1, Reviewer 12/09): a keyed build that falls back to the quick version says so under the hood instead of waiting on model stats', async () => {
+  const all = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503, 'gemini-3.5-flash-lite': 503 };
+  const p = await page({ intake: COOK_INTAKE, failAny: all });
+  await withKey(p);
+  await p.fill('#thoughts', 'um plan a game night Saturday for 6 friends');
+  await p.click('#build');
+  await p.waitForSelector('#recipeCard', { timeout: 20000 });
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 }).catch(() => {});
+  await p.click('#recipeHood summary');
+  expect(/couldn't help this time/.test(await p.textContent('#recipeFallback')) && !(await p.$('#recipeModel')) && !(await p.$('#recipeNoKey')), 'says the wrapper stood in, no stats that never come');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
 await check('cooking show reduce motion (Package E1): no crumple scenes, the stage fades in, and the acts still play', async () => {
   const p = await page({ intake: COOK_INTAKE, slow: SLOW, reduced: true });
   await withKey(p);

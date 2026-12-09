@@ -16,6 +16,8 @@
       <summary>🔧 Under the hood</summary>
       {#if r.nokey}
         <p class="nokey" id="recipeNoKey">Wrapper prompt, no key</p>
+      {:else if r.fallback}
+        <p class="nokey" id="recipeFallback">Wrapper prompt, Gemini couldn't help this time</p>
       {:else}
         <dl>
           <dt>Model</dt><dd id="recipeModel">{r.model ? r.model.replace(/^gemini-/, '') : 'Gemini'}</dd>

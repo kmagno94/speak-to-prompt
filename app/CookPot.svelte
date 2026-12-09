@@ -212,6 +212,7 @@
         <p class="pop">Plop!</p>
         <svg class="splash" viewBox="0 0 120 60"><path d="M20 50 q-6 -20 4 -34 M46 46 q-2 -24 8 -40 M74 46 q2 -24 -8 -40 M100 50 q6 -20 -4 -34" /></svg>
         <svg class="lid" viewBox="0 0 120 30"><path d="M8 26 q52 -30 104 0 z" /><rect x="52" y="0" width="16" height="8" rx="4" /></svg>
+        <span class="tpal"><PalIcon name="pal-chef-cheer" /></span>
         {@render potArt('ppot')}
       </div>
     {:else if askShow}
@@ -336,7 +337,8 @@
   .stirbtn { position: absolute; left: 12%; width: 88%; bottom: 0; aspect-ratio: 160 / 150; padding: 0; border: 0; background: none; border-radius: 24px; cursor: pointer; }
   .stirbtn .pot { left: 0; width: 100%; }
   .show { grid-row: 4; align-self: start; display: grid; justify-items: center; gap: 8px; margin-top: 14px; max-width: 34ch; min-height: 3.2em; }
-  .act { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); }
+  /* The act line keeps a fixed 3-line box so changing acts never shifts the screen (no layout shift check). */
+  .act { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); min-height: 4.05em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .act b { font-family: var(--font-head); font-weight: 600; color: var(--coral); }
   .tip, .stirline { margin: 0; font-size: 15px; color: var(--muted); }
   .qchip { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--card-edge); background: var(--card); color: var(--ink); font: 600 15px var(--font-body); }

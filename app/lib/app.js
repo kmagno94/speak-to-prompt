@@ -476,8 +476,9 @@ export function startApp() {
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
-    /* Package E1: the 📋 recipe card's counts (on the phone, counts only). A keyed write adds Under the hood below. */
-    cook.recipe = Object.assign(recipeFor(session ? session.raw : thoughts.value, text, session && session.answers ? ownAnswers(session.answers).length : 0), { nokey: !ui.hasKey || /no Gemini key/.test(madeBy || ""), model: "", reworked: false, grade: null, secs: null });
+    /* Package E1: the 📋 recipe card's counts (on the phone, counts only). A keyed write adds Under the hood below;
+       a keyed build that fell back to the quick version says so instead of waiting on stats that never come. */
+    cook.recipe = Object.assign(recipeFor(session ? session.raw : thoughts.value, text, session && session.answers ? ownAnswers(session.answers).length : 0), { nokey: !ui.hasKey || /no Gemini key/.test(madeBy || ""), fallback: ui.hasKey && /^Quick version/.test(madeBy || ""), model: "", reworked: false, grade: null, secs: null });
     if (typeof resetKeep === "function") resetKeep();
     report.reset();
     noteSync(); xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(ownAnswers(session.answers)) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
