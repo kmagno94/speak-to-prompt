@@ -6094,14 +6094,14 @@ await check('next step dock: one main button per moment, the ⋯ menu, back to B
   await p.click('#qaList .chips button'); await p.waitForTimeout(700);
   expect(/\(1 of 2\)/.test(await p.textContent('#qaGo')), 'the count should go up as you answer');
   await p.click('#dockMore');
-  expect(await p.isVisible('#qaSkip') && await p.isVisible('#reset') && !(await p.isVisible('.openrow')), 'questions: Skip all in view and New prompt in the menu, no Open in');
+  expect(await p.isVisible('#qaSkip') && await p.isVisible('#reset') && !(await p.$('#dockMenu #reset')) && !(await p.isVisible('.openrow')), 'questions: Skip all in view, ↻ New in the pill (A1, not in the menu), no Open in');
   expect(/Skip all/.test(await p.textContent('#qaSkip')) && !!(await p.$('#qa #qaSkip')) && !(await p.$('#nextDock #qaSkip')), 'Skip all lives at the top of the card (#56), not on the dock or tucked in ⋯');
   await p.click((await p.$('#cookScreen')) ? '#cookCap' : 'h1'); await p.waitForTimeout(150);   /* the questions sit in the cooking screen (12/08) */
   expect(!(await p.isVisible('#dockMenu')), 'a tap outside should close the menu');
   await p.click('#qaGo'); await done(p);
   expect(await p.isVisible('#copy') && !(await p.isVisible('#qaGo')) && !(await p.isVisible('#build')), 'result: Copy prompt is the main button');
   await p.click('#dockMore');
-  expect(await p.isVisible('.openrow a >> text=Claude') && await p.isVisible('#reset') && !(await p.isVisible('#qaSkip')), 'result menu: Open in and New prompt');
+  expect(await p.isVisible('.openrow a >> text=Claude') && await p.isVisible('#reset') && !(await p.$('#dockMenu #reset')) && !(await p.isVisible('#qaSkip')), 'result menu: Open in, with ↻ New beside Copy prompt (A1)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   expect(!(await p.isVisible('#dockMenu')), 'Escape should close the menu');
   await p.fill('#thoughts', 'yard sale this weekend, and a bake sale'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(100);
@@ -6191,7 +6191,7 @@ await check('next step dock: a change made while scrolled down on a finished pro
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('next step dock: changing your words on a finished prompt keeps Copy prompt next to Rebuild, with Open in and New prompt in ⋯', async () => {
+await check('next step dock: changing your words on a finished prompt keeps Copy prompt next to Rebuild, with Open in in ⋯ and ↻ New in the pill', async () => {
   const p = await page();
   await p.fill('#thoughts', 'plan a small birthday dinner for my sister'); await p.click('#build'); await done(p);
   const before = await p.inputValue('#output');
@@ -6207,7 +6207,7 @@ await check('next step dock: changing your words on a finished prompt keeps Copy
   const fit = await p.evaluate(() => { const bar = document.querySelector('#nextDock .bar').getBoundingClientRect(); return [...document.querySelectorAll('#nextDock .bar button:not([hidden])')].every((b) => { const r = b.getBoundingClientRect(); return r.right <= bar.right + 1 && r.left >= bar.left - 1 && b.scrollWidth <= b.clientWidth + 1; }); });
   expect(fit, 'all three fit in the pill on a phone with nothing cut off');
   await p.click('#dockMore');
-  expect(await p.isVisible('.openrow a >> text=Claude') && await p.isVisible('#reset'), 'the ⋯ menu keeps Open in and New prompt');
+  expect(await p.isVisible('.openrow a >> text=Claude') && await p.isVisible('#reset') && !(await p.$('#dockMenu #reset')), 'the ⋯ menu keeps Open in, ↻ New stays in the pill (A1)');
   await p.keyboard.press('Escape');
   await p.click('#copy'); await p.waitForTimeout(300);
   expect(await p.evaluate(() => navigator.clipboard.readText()) === before, 'Copy prompt copies the prompt you already had');
@@ -6238,6 +6238,37 @@ await check('dock A1 (v2.1.139): ↻ New · Copy prompt · ⋯ on the result at 
     expect(await p.inputValue('#thoughts') === '' && !(await p.isVisible('#result')) && /Prompt cleared/.test(await p.textContent('#undoToast')), tag + 'tapping ↻ New clears and shows the Undo toast');
     await p.click('#undoReset'); await p.waitForTimeout(250);
     expect(await p.inputValue('#thoughts') === 'plan my garden for spring' && await p.isVisible('#result'), tag + 'Undo brings it back');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+
+/* Reviewer am 12/09: the A1 check above measures the result. ↻ New also shows (as just the symbol) with the questions and on Rebuild, where the pill holds four buttons, so those get the same #52 fit check. */
+await check('dock A1 (v2.1.139): the compact ↻ fits with the questions and on Rebuild at 390, in big and simple mode, and at 1280, one row with nothing cut off', async () => {
+  const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'standard', questions: [{ question: 'When?', choices: ['Saturday'] }, { question: 'Budget?', choices: ['$50'] }] };
+  const fits = (p) => p.evaluate(() => {
+    const bar = document.querySelector('#nextDock .bar').getBoundingClientRect();
+    const btns = [...document.querySelectorAll('#nextDock .bar button')].filter((b) => b.offsetParent !== null).map((b) => ({ id: b.id || b.className, r: b.getBoundingClientRect(), cut: b.scrollWidth > b.clientWidth + 1 }));
+    const row = btns.every((b) => Math.abs(b.r.top - btns[0].r.top) < 2);
+    const inside = btns.every((b) => b.r.left >= bar.left - 1 && b.r.right <= bar.right + 1);
+    const apart = btns.every((b, i) => !i || btns[i - 1].r.right <= b.r.left + 0.5);
+    return { ok: row && inside && apart && !btns.some((b) => b.cut) && btns[0].id === 'reset', ids: btns.map((b) => b.id + (b.cut ? '(cut)' : '') + ':' + Math.round(b.r.left) + '-' + Math.round(b.r.right)) };
+  });
+  for (const [tag, big, wide] of [['390', false, false], ['big mode', true, false], ['1280', false, true]]) {
+    const p = await page(big ? { calm: true, hash: '#simple', intake } : { intake });
+    if (wide) await p.setViewportSize({ width: 1280, height: 800 });
+    if (big) { await p.waitForSelector('#simpleExit'); await p.click('#bigType'); }
+    if (big) await p.evaluate(() => { const k = document.getElementById('gkey'); k.value = 'FAKE'; k.dispatchEvent(new Event('input', { bubbles: true })); });   /* the key panel sits out of sight in big mode */
+    else await withKey(p);
+    await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build');
+    await p.waitForSelector('#qaList .chips button'); await p.waitForTimeout(300);
+    const qa = await fits(p);
+    expect(qa.ok && (await p.textContent('#reset')).includes('↻'), tag + ' questions: ↻ first, one row, nothing cut off ' + JSON.stringify(qa));
+    await p.click('#qaGo'); await done(p);
+    await p.type('#thoughts', ' and a bake sale'); await p.evaluate(() => document.activeElement.blur());
+    await p.waitForFunction(() => { window.scrollTo(0, document.body.scrollHeight); const d = document.getElementById('dockBuild'); return d && d.offsetParent !== null && d.textContent.trim() === 'Rebuild'; }, null, { timeout: 6000, polling: 200 }).catch(() => {});
+    const redo = await fits(p);
+    expect(redo.ok && (big || redo.ids.length === 4), tag + ' Rebuild: ↻ · Copy prompt · Rebuild · ⋯ in one row (big mode keeps its own result pill) ' + JSON.stringify(redo));
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
