@@ -9649,7 +9649,8 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
-  expect(/^Simmering your prompt \d+:\d\d Explore the app while you wait$/.test(t), 'only the title, the timer and the link: ' + t);
+  /* Package E1 (12/08): the cooking show adds one act line under the timer (props like spotted tiles sit by the pot). */
+  expect(/Simmering your prompt \d+:\d\d Act [1-4] · [A-Za-z ]+ · [^\n]+ Explore the app while you wait$/.test(t), 'only the title, the timer, the act line and the link: ' + t);
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
@@ -9713,7 +9714,7 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
-  expect(/^Simmering your prompt \d+:\d\d Explore the app while you wait$/.test(t), 'the same screen: ' + t);
+  expect(/Simmering your prompt \d+:\d\d Act [1-4] · [A-Za-z ]+ · [^\n]+ Explore the app while you wait$/.test(t), 'the same screen: ' + t);
   const hidden = await p.evaluate(() => ['#simpleExit', '#bigOver', '#bigGuide'].every((s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(843, r.top + r.height / 2)); return !hit || !!hit.closest('#cookScreen'); }));
   expect(hidden, 'Exit big mode, Start over and the dots are not on it');
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
@@ -9723,6 +9724,90 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.click('#cookSee');
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done', null, { timeout: 4000 });
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('cooking show (Package E1): the crumple takes 3s with a Plop!, then the acts follow the real steps (Pal spotted, Tossed N ums, steam spells Role Task Context Format), tap the pot to stir, Plated! shows the recipe line', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p);
+  await p.fill('#thoughts', "um so plan Maya's birthday on Friday for 12 people, like, under $60 lol");
+  const t0 = Date.now(); await p.click('#build');
+  await p.waitForSelector('#cookScrunch', { timeout: 2000 });
+  await p.waitForSelector('#cookPlop', { timeout: 4000 }); const tPlop = Date.now() - t0;
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 4000 }); const tEnd = Date.now() - t0;
+  expect(tPlop >= 2000 && tPlop <= 3400 && tEnd >= 2600 && tEnd <= 4200, 'Plop! near 2.5s and the crumple ends near 3s: ' + [tPlop, tEnd]);
+  const a1 = await p.textContent('#cookAct');
+  expect(/^Act 1 · Into the pot · Pal spotted: /.test(a1) && /Maya|\$60|Friday/.test(a1), 'Act 1 spots names, numbers, dates: ' + a1);
+  expect(await p.$$eval('#cookTiles .tile', (els) => els.length) >= 2, 'the spotted words float in as glowing tiles');
+  await p.waitForFunction(() => /^Act 2 · Fish out the junk · Tossed 3 ums$/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 3000 });
+  expect(await p.$$eval('#cookJunk .bit', (els) => els.length) === 3 && !!(await p.$('#cookJunk .trash')), 'Pal flicks the junk into a tiny trash can');
+  await p.waitForFunction(() => /^Act 3 · Steam rises/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 3000 });
+  expect((await p.textContent('#cookSteam')).replace(/\s+/g, '') === 'RoleTaskContextFormat', 'steam forms Role, Task, Context, Format');
+  await p.waitForTimeout(1600);
+  expect(/^Act 3/.test(await p.textContent('#cookAct')), 'still writing: the show waits on Act 3, it never runs ahead of the real step');
+  await p.click('#cookStir');
+  expect(!!(await p.waitForSelector('#cookScreen .stage.stir', { timeout: 1000 }).catch(() => null)), 'tap the pot and Pal stirs');
+  const tDone = Date.now(); p.releaseSlow();
+  await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
+  expect(Date.now() - tDone < 2500, 'done: Act 4 and the plate fast-forward at 0.5s each, never holding the prompt: ' + (Date.now() - tDone));
+  expect(/^📋 \d+ facts? kept, 0 asks, 3 ums tossed$/.test((await p.textContent('#cookRecipe')).trim()), 'the recipe line at plating: ' + await p.textContent('#cookRecipe'));
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 4000 });
+  expect(await p.isVisible('#recipeCard') && /facts? kept, 0 asks, 3 ums tossed/.test(await p.textContent('#recipeLine')), 'the recipe card sits under the prompt');
+  await p.click('#recipeHood summary');
+  const hood = await p.evaluate(() => ['recipeModel', 'recipeReworked', 'recipeGrade', 'recipeTime'].map((id) => document.getElementById(id)?.textContent || ''));
+  expect(/flash/.test(hood[0]) && hood[1] === 'No' && hood[2].length > 0 && /^\d+s$/.test(hood[3]), 'Under the hood: model, reworked, grade, total time: ' + hood);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show fast-forward (Package E1): a prompt done early speeds up the crumple and the acts left at 0.5s each, in order, then Plated!', async () => {
+  const p = await page({ intake: COOK_INTAKE });
+  await withKey(p);
+  await p.fill('#thoughts', 'plan a cozy book club night for six friends');
+  await p.evaluate(() => { window.__acts = []; const iv = setInterval(() => { const a = document.querySelector('#cookScreen .stage')?.dataset.act; if (a && window.__acts[window.__acts.length - 1] !== a) window.__acts.push(a); if (/Plated/.test(document.getElementById('cookCap')?.textContent || '')) { window.__plated = window.__plated || Date.now(); } }, 40); window.__t0 = Date.now(); });
+  await p.click('#build');
+  await p.waitForFunction(() => window.__plated, null, { timeout: 6000 });
+  const r = await p.evaluate(() => ({ acts: window.__acts.map(Number), ms: window.__plated - window.__t0 }));
+  expect(r.acts.every((a, i) => !i || a >= r.acts[i - 1]) && r.acts[r.acts.length - 1] === 5, 'acts only move forward and end plated: ' + r.acts);
+  expect(r.ms < 4500, 'a quick prompt plates fast (no 3s crumple plus 1.4s acts on top): ' + r.ms);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show recipe card no key (Package E1): a no-key quick version shows the recipe card and Under the hood says Wrapper prompt, no key', async () => {
+  const p = await page({});
+  await p.fill('#thoughts', 'um help me write a thank you note to Sam for the 3 books lol');
+  await p.click('#build');
+  await p.waitForSelector('#recipeCard', { timeout: 6000 });
+  expect(/3 books|facts? kept/.test(await p.textContent('#recipeLine')) && /2 ums tossed/.test(await p.textContent('#recipeLine')), 'real counts: ' + await p.textContent('#recipeLine'));
+  await p.click('#recipeHood summary');
+  expect((await p.textContent('#recipeNoKey')).trim() === 'Wrapper prompt, no key' && !(await p.$('#recipeModel')), 'no model stats without a key');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show reduce motion (Package E1): no crumple scenes, the stage fades in, and the acts still play', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, reduced: true });
+  await withKey(p);
+  await p.fill('#thoughts', 'plan my roast week for 4 people');
+  await p.click('#build');
+  await p.waitForSelector('#cookScreen', { timeout: 3000 });
+  expect(!(await p.$('#cookScrunch')) && !(await p.$('#cookToss')) && !(await p.$('#cookPlop')), 'no Scrunch!, toss or Plop!');
+  expect(await p.$eval('#cookScreen .stage', (e) => /rmfade/.test(getComputedStyle(e).animationName)), 'the stage fades in instead');
+  await p.waitForFunction(() => /^Act [23]/.test(document.getElementById('cookAct')?.textContent || ''), null, { timeout: 4000 });
+  p.releaseSlow();
+  await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 4000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.context().close();
+});
+
+await check('cooking show helpers (Package E1): acts map to the real steps, spotted words, filler count, tips past a minute', async () => {
+  const sh = await import('../app/lib/show.js');
+  expect(['read', 'ask', 'clean', 'write', 'polish', 'check', 'ready'].map((s) => sh.actFor(s)).join() === '1,1,2,3,4,4,5' && sh.actFor('write', true) === 5, 'step to act');
+  const sp = sh.spotted("Can you text Maya by Friday at 5pm about the $60 budget? I think so.");
+  expect(sp.length === 3 && sp.includes('Friday') && sp.includes('$60') && !sp.includes('I') && !sp.includes('Can'), 'spotted: ' + sp);
+  expect(sh.fillerCount('um so, like, uh I mean lol you know') === 6 && sh.fillerCount('I like cats') === 0, 'fillers: ' + sh.fillerCount('um so, like, uh I mean lol you know'));
+  expect(sh.tipAt(59) === sh.TIPS[0] && sh.tipAt(66) === sh.TIPS[1] && sh.secsOf('1:05') === 65, 'tips rotate every 6s past a minute');
+  expect(sh.recipeLine({ facts: 1, asks: 2, ums: 0 }) === '1 fact kept, 2 asks, 0 ums tossed', 'recipe line');
 });
 
 await check('my context chip (v2.1.133): its own filled chip next to Options says how many pieces are on, Options holds only Mode and the sliders, and while you explore a cook it opens with Changes go into your next prompt', async () => {
