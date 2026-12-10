@@ -30,7 +30,7 @@ export const BELT_PREVIEW = [['🔊', 'Hear'], ['✨', 'Glow'], ['🩻', 'X-ray'
    actually use the app"). Keys start with fr- so they never stamp Door 1's passport. Finishing stamps 'firstrun',
    passport stamp #1. Big and simple mode gets its own short landing (its box sits behind Talk it out and Type it). */
 export const FIRSTRUN_STOPS = [
-  { key: 'fr-belt', sel: ['#toolBelt'], icon: '🧰', name: 'Your tool belt', line: "Everything's on this belt, nothing's hidden. Tap one and a pouch opens. Little hints sit under each until you've tried it." },
+  { key: 'fr-belt', sel: ['#toolBelt'], icon: '🧰', name: 'Your tool belt', line: "Everything's on this belt, nothing's hidden. Tap one and a pouch opens. The little hint under each one says what it's for." },
   { key: 'fr-box', sel: ['#thoughts'], icon: '✍️', name: 'The real box', line: "Your turn! This is the real box. Talk or type, messy is fine. See Jumble lit up top? That's you, right now." },
   { key: 'fr-go', sel: ['#nextDock:not([aria-hidden="true"]) #build:not([hidden])'], icon: '👇', name: 'Write my prompt', line: "When you're done rambling, tap the orange Write my prompt. I'll take it from there." }
 ];

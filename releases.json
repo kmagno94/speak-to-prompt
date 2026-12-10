@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.155",
+      "date": "2026-12-10",
+      "title": "The little hints under the tool belt stay put, with a switch to hide them",
+      "items": [
+        "🧰 The one-line hints under 🧭 Start, 🍜 Food, ✨ Boost, 📎 Context and ⚙️ Options (how to begin, places to eat, make it better, about you, settings) now stay on, so you always know what each tool is for. They used to fade once you'd tapped a tool.",
+        "⚙️ More options has a new Show tool hints switch to turn them off. It's remembered on this browser. With them off, press and hold a tool to see its hint for a moment.",
+        "Pal's first-run tutorial line about the belt now matches (the hint under each tool says what it's for)."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, tap 🧭 Start, then reload",
+          "see": "All 5 hints still sit under the belt"
+        },
+        {
+          "say": "Open More options and turn off Show tool hints",
+          "see": "The hint row disappears and stays off after a reload"
+        },
+        {
+          "say": "With hints off, press and hold 🍜 Food",
+          "see": "Just its hint (places to eat) shows for a moment and the pouch doesn't open"
+        }
+      ]
+    },
+    {
       "version": "2.1.154",
       "date": "2026-12-10",
       "title": "Dev tools: the shortcut writer gets its own act in the cooking show (Pal's sous-chef)",
