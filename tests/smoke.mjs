@@ -10655,17 +10655,28 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   await p.click('#startTool');
   expect(await p.isVisible('#startPouch #starterBtn') && await p.isVisible('#startPouch #startTour'), '🧭 Start holds Not sure where to start? and First time?');
   await p.click('#startTool');
-  /* Training wheels: one hint under each tool on a first visit; a tapped tool's hint fades and stays faded. */
-  const hints = () => p.$$eval('#beltHints small', (l) => l.map((s) => (s.classList.contains('off') ? '-' : s.textContent)));
-  expect((await hints()).join('|') === '-|places to eat|make it better|about you|settings', 'a hint under each untapped tool (Start was tapped): ' + JSON.stringify(await hints()));
+  /* Tool hints (Kevin 12/10): a hint under every tool, and it stays after a tap and a reload. */
+  const hints = () => p.$$eval('#beltHints small', (l) => l.map((s) => (s.classList.contains('off') ? '-' : s.textContent))).catch(() => []);
+  const ALL = 'how to begin|places to eat|make it better|about you|settings';
+  expect((await hints()).join('|') === ALL, 'a hint under each tool, tapped or not: ' + JSON.stringify(await hints()));
   await p.reload();
-  expect((await hints())[0] === '-' && (await hints())[2] === 'make it better', 'the tapped one stays faded after a reload');
-  /* Long-press shows a hint again and doesn't open the pouch. */
+  expect((await hints()).join('|') === ALL, 'still there after a reload');
+  /* More options > Show tool hints turns them off (saved), and on again. */
+  await p.click('#moreOpts summary'); await p.uncheck('#beltHintsToggle');
+  expect(!(await p.$('#beltHints')), 'off: no hint row');
+  await p.reload();
+  expect(!(await p.$('#beltHints')) && await p.evaluate(() => localStorage.getItem('stp-belt-hints') === '0' || localStorage.getItem('stg:stp-belt-hints') === '0'), 'off is remembered');
+  /* With hints off, a long-press shows that tool's hint and doesn't open the pouch. */
+  await p.evaluate(() => document.getElementById('startTool').scrollIntoView({ block: 'center' })); await p.waitForTimeout(150);
   const s = await p.$eval('#startTool', (b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await p.mouse.move(s.x, s.y); await p.mouse.down(); await p.waitForTimeout(650);
-  expect((await hints())[0] === 'how to begin', 'long-press shows the hint again');
+  expect((await hints()).join('|') === 'how to begin|-|-|-|-', 'long-press shows just that hint: ' + JSON.stringify(await hints()));
   await p.mouse.up(); await p.waitForTimeout(150);
   expect(!(await p.isVisible('#startPouch')), 'a long-press does not open the pouch');
+  if (!(await p.evaluate(() => document.getElementById('moreOpts').open))) await p.click('#moreOpts summary');
+  await p.check('#beltHintsToggle');
+  expect((await hints()).join('|') === ALL, 'on again: every hint back');
+  await p.evaluate(() => { document.getElementById('moreOpts').open = false; scrollTo(0, 0); });
   /* Meter on the box edge: reserved space, so the belt never moves when it shows. */
   const beltY = () => p.evaluate(() => Math.round(document.getElementById('toolBelt').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom));   /* the belt's place under the box */
   const y0 = await beltY();
