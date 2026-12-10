@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.156",
+      "date": "2026-12-10",
+      "title": "👻 Prompt strength moves back under the words box",
+      "items": [
+        "👻 The Prompt strength bar (Weak to Ready to shine) sits just under the words box again, in its own slim row. It used to ride on the box's bottom edge, where it could cover your last line.",
+        "The row is saved even before you've typed, so the tool belt never jumps when the bar shows up at 5 words."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, type a long ramble that fills the box",
+          "see": "The 👻 bar sits under the box and never covers your last line"
+        },
+        {
+          "say": "Clear the box and type 5 words",
+          "see": "The bar fades in under the box and the tool belt doesn't move"
+        }
+      ]
+    },
+    {
       "version": "2.1.155",
       "date": "2026-12-10",
       "title": "The little hints under the tool belt stay put, with a switch to hide them",

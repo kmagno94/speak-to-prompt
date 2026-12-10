@@ -223,8 +223,6 @@
     <DraftNote />
     <div class="ideabox">
       <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
-      <!-- 👻 Prompt strength as a bar on the box's bottom edge (Package B2); takes no room of its own. -->
-      <div class="sx"><GhostCoach /></div>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
@@ -238,6 +236,8 @@
       <button type="button" class="ideas-show sxh" id="ideasShow" hidden>💡 Show ideas</button>
       <div class="sx"><StartHere /></div>
     </div>
+    <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
+    <div class="sx"><GhostCoach /></div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
     <div class="sx"><ToolBelt ontour={() => tutorial.open()} /></div>
     <div class="sx"><StuckNudge /></div>

@@ -99,7 +99,7 @@ textarea#thoughts { resize: none; }
 /* Idea strip: silly but real requests float on frosted glass over the ruled box,
    and clear the moment you tap in to type. */
 .ideabox { position: relative; }
-.ideabox #thoughts { min-height: 240px; padding-bottom: 28px; }   /* room for the strength bar on the edge (B2) */
+.ideabox #thoughts { min-height: 240px; }
 .ideas { position: absolute; inset: 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s; }
 .ideas.gone { opacity: 0; transform: translateY(-4px); visibility: hidden; transition: opacity 0.15s ease-out, transform 0.15s ease-out, visibility 0s 0.15s; }
 .ideas .blob { position: absolute; border-radius: 50%; }
