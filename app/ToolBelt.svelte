@@ -15,6 +15,7 @@
   import { ms } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
   import FoodCard from './FoodCard.svelte';
+  import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
 
   let { ontour = () => {} } = $props();
 
@@ -120,6 +121,7 @@
     document.getElementById('starter')?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
   }
   function openTour() { startOpen = false; ontour(); }
+  function palTour() { startOpen = false; takeTour(); }
   function useLine() { stuck.use(); boostOpen = false; }
 </script>
 
@@ -150,6 +152,8 @@
   <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(180) }}>
     <button type="button" class="door" id="starterBtn" aria-expanded={starter.open || starter.ideas} onclick={openStarter}><span aria-hidden="true">💡</span> Not sure where to start?</button>
     <button type="button" class="door" id="startTour" onclick={openTour}><span aria-hidden="true">👋</span> First time? Take the tour</button>
+    <!-- D3: Pal's tour (Door 1) from here too, before, during or after a cook; stamps carry over. -->
+    <button type="button" class="door" id="startPalTour" onclick={palTour}><span aria-hidden="true">🛂</span> Take Pal's tour{#if !tour.exploreDone}<small class="stamps" id="startPalStamps"> · {tour.exploreStamped}/{EXPLORE_STOPS.length}</small>{/if}</button>
   </div>
 {/if}
 
@@ -200,6 +204,7 @@
   .pouch { display: grid; gap: 8px; padding: 12px; margin-top: 4px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
   .door { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 15px; font-weight: 600; text-align: left; color: var(--ink); background: var(--accent-soft); border: 1px solid transparent; }
   .door:active, .mini:active { transform: scale(0.97); }
+  .stamps { font-weight: 500; color: var(--muted); }
   .wheels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; min-height: 24px; margin-top: 2px; }
   .wheels small { font-size: 10.5px; line-height: 1.1; text-align: center; color: var(--muted); transition: opacity 0.3s ease; overflow-wrap: anywhere; }
   .wheels small.off { opacity: 0; }

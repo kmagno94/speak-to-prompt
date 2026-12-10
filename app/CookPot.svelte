@@ -83,11 +83,21 @@
     return () => { removeEventListener('jp:theme', f); mo.disconnect(); clearInterval(iv); clearInterval(sv); clearTimeout(tm); clearTimeout(plateT); clearTimeout(stirT); introT.forEach(clearTimeout); };
   });
   $effect(() => { cook.place; cook.run; cook.asking; look(); });
-  /* The questions need you: they bring the cooking screen back if you were exploring. */
-  $effect(() => { if (asking) untrack(() => { ui.exploring = false; }); });
+  /* D3 (SPEC LOCKED 12/10): the questions no longer take the screen back while you explore. Mid-tour they show
+     in Pal's tour card (PalTour.svelte); with no tour the pill turns into "🙋 Pal has a question · Answer". */
 
-  /* A new run: back on the cooking screen. */
-  $effect(() => { cook.run; untrack(() => { seenSwitch = cook.switches; moment = ''; ui.exploring = false; clearTimeout(plateT); newActs(); startIntro(); }); });
+  /* A new run: back on the cooking screen. D3: the write that follows the questions keeps you exploring (and the
+     tour going) if you answered from the tour card or the page; a fresh build always starts on the cooking screen
+     and ends a Door 1 tour (stamps stay). */
+  $effect(() => {
+    cook.run;
+    untrack(() => {
+      const keep = ui.exploring && cook.place === 'result';
+      seenSwitch = cook.switches; moment = ''; clearTimeout(plateT);
+      if (!keep) { ui.exploring = false; if (tour.door === 'explore') tour.end(); }
+      newActs(); startIntro();
+    });
+  });
   /* A fresh build starts on Act 1; writing (after the questions, or a Rework round) picks up at Act 2 or later. */
   function newActs() {
     if (cook.place === 'build') { act = 1; readBox(); }
@@ -166,11 +176,14 @@
     await tick();
     land(ms(1) ? 'smooth' : 'auto');
   }
-  /* D1 (Pal's tours, Door 1): Explore also opens Pal's tour (PalTour.svelte) over the page while it keeps cooking. */
+  /* D1 (Pal's tours, Door 1): Explore also opens Pal's tour (PalTour.svelte) over the page while it keeps cooking.
+     D3: only until all 7 stops are stamped; after that Explore just hands the page back (🛂 Tour in the footer
+     still replays it). Explore lands at the top of the page (Agent Inbox: it used to drop you at the very bottom). */
   async function explore() {
     ui.exploring = true;
-    tour.start('explore');
+    if (!tour.exploreDone || tour.door === 'explore') tour.start('explore');
     await tick();
+    scrollTo({ top: 0, behavior: 'auto' });
     byId('cookBack')?.focus({ preventScroll: true });
   }
   async function backToPal() {
@@ -300,13 +313,17 @@
 {/if}
 
 {#if pill}
-  <div class="cookpill" class:ready id="cookPill" role="status">
-    <span class="mini" aria-hidden="true"><PalIcon name={ready ? 'pal-chef-cheer' : 'pal-chef'} size={34} /></span>
+  <div class="cookpill" class:ready class:asks={asking && !tour.active} id="cookPill" role="status">
+    <span class="mini" aria-hidden="true"><PalIcon name={ready ? 'pal-chef-cheer' : asking && !tour.active ? 'pal-ask' : 'pal-chef'} size={34} /></span>
     {#if ready}
       <b class="ptext">🍽️ Plated!</b>
       <button type="button" class="pbtn" id="cookSee" onclick={seePrompt}>See my prompt</button>
     {:else}
-      {#if ui.backCook}
+      {#if asking && !tour.active}
+        <!-- D3: a question while exploring with no tour: no screen takeover, Pal hops in the pill and Answer brings the question card. -->
+        <span class="ptext"><b id="cookAsk">🙋 Pal has a question</b><small id="cookPillClock">{cook.el}</small></span>
+        <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Answer</button>
+      {:else if ui.backCook}
         <!-- C3: you pressed Back mid-cook, so it says so: still cooking, one tap (or Forward) jumps back. -->
         <span class="ptext"><b id="cookStill">{asking ? 'Pal has a question' : 'Still cooking'}</b><small id="cookPillClock">{cook.el}</small></span>
         <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Jump back</button>
@@ -429,6 +446,8 @@
     .served :global(.sp-plate) { animation: pop 0.45s cubic-bezier(.3, 1.6, .5, 1) both; }
     .served :global(.sp-cloche) { animation: lift 0.9s cubic-bezier(.3, 1.4, .5, 1) both; }
     .cookpill { animation: pillin 0.25s ease-out both; }
+    .cookpill.asks .mini { animation: palhop 0.6s cubic-bezier(.34,1.56,.64,1) 2; }
+    @keyframes palhop { 0%, 100% { transform: none; } 40% { transform: translateY(-12px) rotate(-6deg); } 70% { transform: translateY(2px); } }
     .ball { animation: squish 0.55s cubic-bezier(.34,1.56,.64,1) both; }
     .burst, .lines { animation: fadein 0.3s 0.12s ease-out both; }
     .pop { animation: popin 0.35s 0.1s cubic-bezier(.34,1.56,.64,1) both; }

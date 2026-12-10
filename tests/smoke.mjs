@@ -9974,13 +9974,16 @@ await check('pal tour (D1): Explore opens Pal\'s tour over the page while it coo
   /* Back to the start: Back closes the tour like a pouch, and the page stays in Explore. */
   await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
   await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
-  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
-  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'Explore again starts the tour over');
+  /* D3 (12/10): with all 7 stamped, Explore just hands the page back; 🛂 Tour in the footer starts it over. */
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
+  expect(!(await p.$('#tourCard')), 'D3: at 7/7 Explore no longer auto-starts the tour');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', '🛂 Tour starts the tour over');
   await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('#tourCard', { state: 'detached', timeout: 6000 }).catch(() => {});
   expect(!(await p.$('#tourCard')) && !!(await p.$('#cookPill')) && p.url().startsWith(BASE), 'Back ends the tour first, still exploring');
   /* Skip ends it, and Order up! shows when the prompt lands mid-tour. */
   await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
-  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
   await p.click('#tourNext');
   if (p.releaseSlow) p.releaseSlow();
   await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
@@ -10004,6 +10007,110 @@ await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', as
   await p.click('#moreOpts summary');
   expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'the page is tappable after Skip');
   if (p.releaseSlow) p.releaseSlow();
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* D3 (SPEC LOCKED 12/10): tour doors + the question stop. */
+const TOUR_ASK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] };
+const ALL_STAMPS = ['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'];
+async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp-passport', JSON.stringify(k)); localStorage.setItem('stg:stp-passport', JSON.stringify(k)); }, ALL_STAMPS); await p.reload(); }
+async function footerTourText(p) { return (await p.textContent('#tourFooter')).replace(/\s+/g, ' ').trim(); }
+/* The tour card never sits on the footer or the 💡 Ideas button: scrolled all the way down, the footer ends above the card. */
+async function tourClear(p) {
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(250);
+  return p.evaluate(() => {
+    const c = document.getElementById('tourCard').getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect();
+    const tab = document.getElementById('ideaTab'), t = tab && getComputedStyle(tab);
+    return { footer: f.bottom <= c.top + 1, ideas: !tab || t.opacity === '0' || t.pointerEvents === 'none', cardTop: c.top, footBottom: f.bottom };
+  });
+}
+
+await check('pal tour (D3): 🛂 Tour sits in the footer next to 🛟 Help with its stamps, Take Pal\'s tour sits in 🧭 Start, both open the tour before a cook and stamps carry over; at 7/7 the footer just says 🛂 Tour', async () => {
+  const p = await page({ calm: true });
+  expect(/^🛂 Tour 0\/7$/.test(await footerTourText(p)), 'footer shows stamps: ' + await footerTourText(p));
+  expect(await p.evaluate(() => document.getElementById('helpFooter').nextElementSibling?.id === 'tourFooter'), '🛂 Tour sits right next to 🛟 Help');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start' && !!(await p.$('#tourRing')), 'opens on Start with a spotlight, no cook needed');
+  await p.click('#tourNext'); await p.waitForTimeout(150);
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  expect(/^🛂 Tour 2\/7$/.test(await footerTourText(p)), 'stamps carry over: ' + await footerTourText(p));
+  await p.click('#startTool');
+  expect((await p.textContent('#startPalTour')).includes("Take Pal's tour") && (await p.textContent('#startPalTour')).includes('2/7'), 'the Start pouch door shows the stamps too');
+  await p.click('#startPalTour'); await p.waitForSelector('#tourCard');
+  const clear = await tourClear(p);
+  expect(clear.footer && clear.ideas, 'no overlap with the footer or 💡 Ideas at 390px: ' + JSON.stringify(clear));
+  await stampAll(p);
+  expect(await footerTourText(p) === '🛂 Tour' && !(await p.$('#startPalStamps')), 'at 7/7 the footer just says 🛂 Tour: ' + await footerTourText(p));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): in big and simple mode 🛂 Tour opens the tour and the card never covers the footer', async () => {
+  const p = await page({ calm: true });
+  await p.goto(BASE + '#simple'); await p.waitForSelector('#tourFooter');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  const clear = await tourClear(p);
+  expect(clear.footer && clear.ideas, 'big mode: ' + JSON.stringify(clear));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): a question mid-tour shows inside the tour card (Quick one so I can keep cooking), no screen takeover; answering it keeps the tour going and the prompt cooking', async () => {
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'the tour is on Start when the question comes');
+  await p.waitForSelector('#tourAsk', { timeout: 15000 });
+  expect((await p.textContent('#tourAsk')).includes('Quick one so I can keep cooking') && !(await p.$('#cookScreen')) && !!(await p.$('#cookPill')), 'the question shows in the tour card, still exploring');
+  await p.waitForSelector('#tourQ');
+  expect((await p.textContent('#tourQ')).includes('Who is coming?') && !!(await p.$('#tourPick')) && !!(await p.$('#tourSkipAll')) && !(await p.$('#tourRing')), 'question, answers, 🤷 You pick and Skip all, no spotlight');
+  await p.click('#tourAnswers button:has-text("Friends")');
+  await p.waitForSelector('#tourAsk', { state: 'detached', timeout: 6000 });
+  await p.waitForSelector('#tourStop', { timeout: 6000 });
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'the tour picks up where it was');
+  await p.click('#tourNext'); await p.waitForTimeout(150);
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'boost', 'and keeps going');
+  expect(!(await p.$('#cookScreen')) && !!(await p.$('#cookPill')), 'still exploring while the prompt writes');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  const w = p.calls.find((c) => /ANSWERS TO FOLLOW-UP/.test(c.text));
+  expect(w && /Friends/.test(w.text), 'the answer reaches the writer');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): Skip all in the tour card writes the prompt with no screen takeover, and after the cook 🛂 Tour walks the stops', async () => {
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.waitForSelector('#tourSkipAll', { timeout: 15000 });
+  await p.click('#tourSkipAll');
+  /* Skip all writes the quick version, so it may plate right away: the card goes back to a stop or straight to Order up!. */
+  await p.waitForSelector('#tourStop, #tourOrderUp', { timeout: 8000 });
+  expect(!(await p.$('#cookScreen')) && !!(await p.$('#cookPill')) && !(await p.$('#tourAsk')), 'still exploring, no screen takeover');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  expect(p.calls.some((c) => /ANSWERS TO FOLLOW-UP/.test(c.text)), 'the prompt got written');
+  /* After the cook, 🛂 Tour walks the stops again (no stale Order up!). */
+  await p.click('#tourJump'); await p.waitForSelector('#cookPill', { state: 'detached', timeout: 12000 });
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start' && !(await p.$('#tourOrderUp')), 'after a cook the tour starts on Start');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a question only turns the pill into 🙋 Pal has a question · Answer, and Answer opens it', async () => {
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  await stampAll(p);
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week');
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
+  expect(!(await p.$('#tourCard')), 'no tour at 7/7');
+  expect(await p.evaluate(() => scrollY) < 5, 'Explore lands at the top of the page: ' + await p.evaluate(() => scrollY));
+  await p.waitForSelector('#cookAsk', { timeout: 15000 });
+  expect((await p.textContent('#cookAsk')).includes('Pal has a question') && (await p.textContent('#cookBack')).trim() === 'Answer' && !(await p.$('#cookScreen')), 'the pill asks, no takeover');
+  await p.click('#cookBack');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 6000 });
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.153",
+      "date": "2026-12-10",
+      "title": "Pal's tour has its own doors, and a question mid-tour shows right in the tour card",
+      "items": [
+        "🛂 Tour now sits in the footer next to 🛟 Help, with your stamps (\"🛂 Tour 3/7\") until you've seen all 7, and there's a \"Take Pal's tour\" door in the 🧭 Start pouch. Both work before, during and after a cook, and your stamps carry over.",
+        "🙋 A question that shows up while Pal is touring you around now pops up inside the tour card (\"Quick one so I can keep cooking\"): tap an answer, 🤷 You pick, or Skip all, and the tour keeps going while your prompt cooks. Before, the question pulled you back to the cooking screen and paused the tour.",
+        "Exploring with no tour running, a question just turns the cooking pill into \"🙋 Pal has a question · Answer\" with a little Pal hop. No more screen takeover.",
+        "Explore the app while you wait starts Pal's tour only until you've stamped all 7 stops. After that it just hands the page back. And it lands you at the top of the page now, not the very bottom.",
+        "Behind the scenes: 5 new smoke checks for the tour doors, the question stop, big and simple mode, and the 7/7 rule."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, scroll to the footer and tap 🛂 Tour",
+          "see": "Pal's tour opens on 🧭 Start, and the footer shows your stamps like 🛂 Tour 2/7 after you Skip"
+        },
+        {
+          "say": "Open 🧭 Start and tap Take Pal's tour",
+          "see": "The same tour opens, with the same stamps"
+        },
+        {
+          "say": "With a key, write a prompt that gets a question, tap Explore the app while you wait right away",
+          "see": "The question shows inside the tour card with the answers, 🤷 You pick and Skip all; answering keeps the tour going and the prompt cooking"
+        },
+        {
+          "say": "Once all 7 are stamped, tap Explore on the cooking screen",
+          "see": "The page comes back at the top, no tour; a question turns the pill into 🙋 Pal has a question · Answer"
+        },
+        {
+          "say": "Try it in big and simple mode at phone size",
+          "see": "The tour card never covers the footer or the 💡 Ideas button"
+        }
+      ]
+    },
+    {
       "version": "2.1.152",
       "date": "2026-12-10",
       "title": "Two trail fixes: the finished prompt glides into view again, and Delete on a context piece clears the Done bar on small phones",
