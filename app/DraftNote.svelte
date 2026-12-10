@@ -45,9 +45,8 @@
     font-size: 13px; line-height: 1.2; color: var(--ink); background: var(--accent-soft); min-width: 0; }
   .dtext { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .draftnote #draftFresh { min-height: 36px; padding: 2px 12px; font-size: 13px; }
-  .draftnote #draftFresh::after { content: ''; position: absolute; inset: -4px 0; }
-  .draftnote #draftFresh { position: relative; }
+  .draftnote #draftFresh { position: relative; min-height: 36px; padding: 2px 12px; font-size: 13px; }
+  .draftnote #draftFresh::after { content: ''; position: absolute; inset: -4px 0; }   /* a 44px tap area, same look */
   .draftnote button, .lastbtns button:not(.link) { flex: none; min-height: 36px; padding: 4px 14px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 14px;
     color: var(--accent); background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); cursor: pointer; }
   .lastnote { display: grid; gap: 8px; margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 14px; color: var(--ink);

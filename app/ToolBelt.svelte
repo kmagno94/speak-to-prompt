@@ -189,7 +189,7 @@
   .tool .word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tool[aria-expanded='true'] { border-color: var(--coral, var(--accent)); color: var(--coral, var(--accent)); background: var(--surface); }
   .tool:active { transform: scale(0.96); }
-  .tool { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .tool { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }   /* long-press shows the hint, not the phone's copy menu */
   /* State badge on the symbol's corner: 📎 Context · 2, 🍜 Food · on. */
   .dot {
     position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;

@@ -2,6 +2,51 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.144",
+      "date": "2026-12-09",
+      "title": "Package B2: the rest of the first screen tucks into the tool belt, and the footer is one quiet row",
+      "items": [
+        "Not sure where to start? and First time? only live in 🧭 Start now. The loose pill and the small link under Build are gone.",
+        "Stuck? Finish this, 🎲 and the make it stronger chips live in ✨ Boost. When a sentence to finish is waiting, Boost gets a little ✍️ badge.",
+        "The strength meter is a thin bar inside the bottom edge of the words box (👻 Getting there and so on), so nothing below it jumps when it shows.",
+        "After a reload, the your words are back note is one thin line on top of the box with Start fresh, instead of 3 lines under it.",
+        "⚙️ has a 🔑 Unlock smarter prompts door that opens the key panel (hidden once a key is in).",
+        "Big, Move, Privacy, Share and Something went wrong? are one quiet row of symbol + one word at the bottom: 🔍 Big · 📲 Move · 🛡️ Privacy · 📤 Share · 🆘 Report. The 💡 Ideas button tucks away while that row is in its corner, so it never covers Report.",
+        "Training wheels: a tiny hint under each tool until you tap it once. Long-press a tool to see its hint again."
+      ],
+      "checks": [
+        {
+          "say": "Open the page fresh and tap 🧭 Start",
+          "see": "Two doors: 💡 Not sure where to start? and 👋 First time? Take the tour. Nothing like that loose under Build anymore"
+        },
+        {
+          "say": "Type a note, wait about 6 seconds without typing, then tap ✨ Boost",
+          "paste": "need help planning a game night for like 6 people friday",
+          "see": "Boost shows a ✍️ badge first, then inside: Stuck? Finish this with 🎲, and 👻 Make it stronger chips"
+        },
+        {
+          "say": "Keep typing in the box and watch under it",
+          "see": "A thin strength bar shows up inside the bottom edge of the box with its level word, and the tool belt doesn't move"
+        },
+        {
+          "say": "Type a few words, wait a second, then refresh the page",
+          "see": "One thin line on top of the box: Words back from before the page reloaded · this tab only, with Start fresh"
+        },
+        {
+          "say": "Tap ⚙️, then 🔑 Unlock smarter prompts",
+          "see": "The settings pouch closes and the page scrolls to the open key panel"
+        },
+        {
+          "say": "Scroll to the bottom of the first screen",
+          "see": "One row: 🔍 Big · 📲 Move · 🛡️ Privacy · 📤 Share · 🆘 Report, each opens what it used to, and the 💡 button isn't on top of Report"
+        },
+        {
+          "say": "Look under the tool belt on a first visit, tap a tool, then long-press it",
+          "see": "A tiny hint under each tool, the tapped one fades, and a long-press brings it back for a couple seconds without opening the pouch"
+        }
+      ]
+    },
+    {
       "version": "2.1.143",
       "date": "2026-12-09",
       "title": "Cooking screen never sticks over a finished prompt, and ⚡ Quick version is there from the start",

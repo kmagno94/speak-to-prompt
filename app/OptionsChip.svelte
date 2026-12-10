@@ -16,6 +16,7 @@
   import ContextRow from './ContextRow.svelte';
 
   import { cook } from './lib/cook.svelte.js';
+  import { ms } from './lib/motion.js';
   /* B1 (12/08): the 📎 Context and ⚙️ Auto holsters live on the tool belt (ToolBelt.svelte); this file
      keeps their two pouches. The editor can be opened from elsewhere (Save as context): it lives in the
      My context panel, so open that. */
@@ -29,7 +30,7 @@
     const kp = document.getElementById('keyPanel');
     if (!kp) return;
     kp.open = true;
-    kp.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    kp.scrollIntoView({ behavior: ms(1) ? 'smooth' : 'auto', block: 'start' });
   }
 
   function said(sl) {
