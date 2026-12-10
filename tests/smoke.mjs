@@ -7443,7 +7443,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json', svg: 'image/svg+xml' };
     const site = async (opts = {}) => {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
-      await ctx.addInitScript(() => { try { localStorage.setItem('stp-firstrun', '1'); localStorage.setItem('stg:stp-firstrun', '1'); } catch (e) {} });   /* D2: past the first-run tutorial */
+      await ctx.addInitScript(() => { try { localStorage.setItem('stg:stp-firstrun', '1'); } catch (e) {} });   /* D2: past the first-run tutorial (staging keys only: this check counts every key) */
       await ctx.route(/fonts\.(googleapis|gstatic)\.com|generativelanguage|relay\.test/, (r) => r.abort());
       /* The test build's files sit at the site root (/assets/...), so the whole jumblepal.com address is served. */
       await ctx.route(/^https:\/\/(staging\.)?jumblepal\.com\//, (r) => {
