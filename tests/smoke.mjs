@@ -5010,16 +5010,20 @@ const left = (p) => !/^http:\/\/localhost/.test(p.url());
 await check('back means back (C3): Back closes an open pouch first, then steps Prompt → Questions → Jumble with words, note and prompt kept, Forward returns, and only Jumble leaves the site', async () => {
   const p = await page({ calm: true });
   await p.fill('#thoughts', 'help me plan a 5k for my sister'); await p.click('#build'); await served(p);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 8000 });
+  await p.waitForFunction(() => window.__back && window.__back().view === 'prompt', null, { timeout: 8000 }); await p.waitForTimeout(1000);
   await p.waitForSelector('#noteCard');
   const prompt = await p.inputValue('#output');
   const noteOpen = () => p.evaluate(() => document.getElementById('noteToggle')?.getAttribute('aria-expanded') === 'true');
   const inView = (id) => p.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > 0; }, id);
   /* A results belt pouch: Back closes it and stays on the prompt. */
   await p.click('#notesTool'); await p.waitForSelector('#notesPouch:not([hidden])');
+  await p.waitForTimeout(300);
   await backBtn(p);
   expect(await p.isHidden('#notesPouch') && !left(p) && !(await noteOpen()), 'Back closes the Notes pouch first, still on the prompt');
   /* Glow-Up is a dialog: Back closes it too. */
   await p.click('#glowBtn'); await p.waitForFunction(() => !!document.querySelector('dialog[open]'));
+  await p.waitForTimeout(300);
   await swipeBack(p);
   expect(!(await p.$('dialog[open]')) && !left(p), 'Back closes the Glow-Up dialog');
   /* Prompt → Questions (your note opens, with your answers) → Jumble. */
@@ -5063,7 +5067,9 @@ await check('back means back (C3): mid-cook Back goes to the words box while it 
   await p.click('#qaList .chips button'); await writeNow(p);
   p.releaseSlow && p.releaseSlow();
   await served(p);
-  await p.waitForSelector('#result:not([hidden])');
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 8000 });
+  await p.waitForFunction(() => window.__back && window.__back().view === 'prompt' && window.__back().idx >= 2, null, { timeout: 8000 });
+  await p.waitForTimeout(1000);   /* the glide to the prompt settles */
   /* Landed: Back walks the stages, never out of the site until Jumble. */
   await backBtn(p); await backBtn(p);
   expect(!left(p) && await p.evaluate(() => document.getElementById('thoughts').getBoundingClientRect().top < innerHeight), 'after cooking, two Backs reach Jumble without leaving');
@@ -5086,6 +5092,7 @@ await check('back means back (C3): a refresh at Jumble, mid-cook and on the prom
     expect(!(await p.$('#cookScreen')), stage + ': the refresh comes back on Jumble');
     /* A pouch opened after the refresh still closes first. */
     await p.click('#startTool'); await p.waitForSelector('#startPouch');
+    await p.waitForFunction(() => window.__back && window.__back().idx > window.__back().needed - 1 && window.__back().needed >= 1, null, { timeout: 4000 });
     await swipeBack(p);
     expect(!(await p.$('#startPouch')) && !left(p), stage + ': Back closes the Start pouch, still here');
     await backBtn(p);

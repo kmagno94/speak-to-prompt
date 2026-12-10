@@ -150,7 +150,7 @@ export function watchBack() {
   const iv = setInterval(sync, 250);
   let raf = 0;
   const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; sync(true); }); };
-  const onTap = () => requestAnimationFrame(() => sync());
+  const onTap = () => setTimeout(sync, 0);   /* right after Svelte draws the tap's change, not a frame later */
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('click', onTap, true);   /* a pouch opened by a tap gets its token right away */
   return () => { auto(); removeEventListener('pagehide', auto); removeEventListener('beforeunload', auto); removeEventListener('pageshow', manual); history.replaceState = rs; removeEventListener('popstate', onPop); clearInterval(iv); removeEventListener('scroll', onScroll); removeEventListener('click', onTap, true); cancelAnimationFrame(raf); };
