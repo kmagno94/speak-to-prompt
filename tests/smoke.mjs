@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -3590,7 +3590,7 @@ await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wor
   expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(91, 98, 117)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
   expect(light.build === 'rgb(232, 85, 62)' && light.buildInk === 'rgb(255, 255, 255)' && light.dock === 'rgb(232, 85, 62)', 'Build should be coral with white text: ' + JSON.stringify(light));
   expect(/Fredoka/.test(light.font) && /Nunito/.test(light.body) && light.mascot === 'full', 'Fredoka headings, Nunito body, full Pal: ' + JSON.stringify(light));
-  const tab = await p.$eval('.journey li[aria-current="step"]', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('.line')).color]);
+  const tab = await p.$eval('.journey li[aria-current="step"] .hit', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('.line')).color]);
   expect(tab[0] === 'rgb(184, 64, 45)' && tab[1] === 'rgb(255, 255, 255)', 'current step tab: deeper coral with white text (v2.1.126): ' + tab.join(' | '));
   expect(light.soft === 'var(--tip-note)' || light.soft === '#fff4e2', 'tip note token: ' + light.soft);
   const pill = await p.$('.verpill[data-state="latest"]');
@@ -4929,23 +4929,99 @@ await check('crumple pal themes (v2.1.127): Paper, Night desk and Classic swatch
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('journey strip: Speak, then Answer while questions show, then Copy on the result, back to Speak on Start over', async () => {
-  const p = await page();
-  const here = () => p.textContent('.journey li[aria-current="step"] .word');
-  expect(/Speak/.test(await here()), 'should start on Speak');
+await check('journey strip: the trail (C2) Jumble → Questions → Cooking → Prompt → Extras: Questions lights during Act 1 and the questions, Cooking counts Acts 2 to 4, all ✓ with tap-to-jump once the prompt lands, Jumble again on Start over', async () => {
+  const p = await page({ intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  const here = () => p.evaluate(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step || '');
+  const states = () => p.evaluate(() => [...document.querySelectorAll('#trail li')].map((l) => l.dataset.step + ':' + l.className.replace(/svelte-\S+/g, '').trim()).join(' '));
+  expect((await p.textContent('#trail')).replace(/\s+/g, ' ').match(/Jumble.*Questions.*Cooking.*Prompt.*Extras/), 'the five steps in order: ' + await p.textContent('#trail'));
+  expect(await here() === 'jumble' && !(await p.$('#trail button')), 'starts on Jumble, nothing to jump to yet');
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
-  await p.fill('#thoughts', 'memo'); await p.click('#build');
+  await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
+  /* The crumple and Act 1 (Read still going): Questions is lit, Jumble done. */
+  await p.waitForFunction(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step === 'questions', null, { timeout: 3000 });
+  expect(/jumble:done/.test(await states()) && /Jumble, done/.test(await p.textContent('#trail')), 'Jumble reads as done once you build: ' + await states());
+  /* The questions are up: Questions stays lit, "Your turn". */
   await p.waitForSelector('#qa:not([hidden])');
-  expect(/Answer/.test(await here()), 'questions should put you on Answer, got ' + await here());
-  expect(/Speak, done/.test(await p.textContent('.journey')), 'Speak should read as done for screen readers');
-  await p.click('#qaList .chips button'); await writeNow(p); await done(p);
-  await p.waitForFunction(() => /Copy/.test(document.querySelector('.journey li[aria-current="step"] .word')?.textContent || ''), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Your turn/.test(document.querySelector('#trail li[data-step="questions"]')?.textContent || ''), null, { timeout: 3000 });
+  expect(await here() === 'questions', 'questions up: Questions lit, got ' + await here());
+  await p.click('#qaList .chips button'); await writeNow(p);
+  /* Writing (held by the mock): Cooking is lit and counts the acts, Questions done. */
+  await p.waitForFunction(() => { const li = document.querySelector('#trail li[aria-current="step"]'); return li?.dataset.step === 'cooking' && /[123] of 3/.test(li.textContent); }, null, { timeout: 6000 });
+  expect(/questions:done/.test(await states()), 'Questions gets a ✓ once answered: ' + await states());
+  const counts = new Set();
+  for (let i = 0; i < 14; i++) { const t = await p.textContent('#trail li[data-step="cooking"] .line'); if (/of 3/.test(t)) counts.add(t.trim()); await p.waitForTimeout(250); }
+  expect(counts.size >= 2, 'Cooking counts Acts 2 to 4 as it goes: ' + [...counts].join(', '));
+  p.releaseSlow && p.releaseSlow();
+  await served(p);
+  /* Landed: every step done and a link; the prompt's step is lit; a tap jumps there. */
+  await p.waitForSelector('#trail-prompt', { timeout: 4000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('#trail li')].every((l) => l.classList.contains('done')), null, { timeout: 3000 }).catch(() => {});
+  expect(await p.$$eval('#trail li', (ls) => ls.length === 5 && ls.every((l) => l.classList.contains('done'))), 'all five get a ✓ once the prompt lands: ' + await states());
+  expect(await p.$$eval('#trail li .dot', (d) => d.every((x) => x.textContent.trim() === '✓')), 'every step shows ✓');
+  await p.click('#trail-jumble'); await p.waitForTimeout(700);
+  expect(await here() === 'jumble' && await p.evaluate(() => document.getElementById('thoughts').getBoundingClientRect().top < innerHeight), 'tap Jumble jumps to the words box: ' + await here());
+  await p.click('#trail-prompt'); await p.waitForTimeout(700);
+  expect(await here() === 'prompt' && await p.evaluate(() => Math.abs(document.getElementById('result').getBoundingClientRect().top) < 160), 'tap Prompt jumps to the prompt card: ' + await here());
   await menuTap(p, '#reset');
-  await p.waitForFunction(() => /Speak/.test(document.querySelector('.journey li[aria-current="step"] .word')?.textContent || ''), null, { timeout: 3000 });
+  await p.waitForFunction(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step === 'jumble' && !document.querySelector('#trail button'), null, { timeout: 3000 });
+  /* Quick, no key: no questions, so Questions just gets its ✓. */
   const q = await page();
   await q.fill('#thoughts', 'help me plan a 5k'); await q.click('#build'); await done(q);
-  expect(/Skipped in Quick/.test(await q.textContent('.journey')), 'Quick should mark Answer as skipped');
+  await q.waitForSelector('#trail-questions', { timeout: 4000 });
+  expect(/✓/.test(await q.textContent('#trail li[data-step="questions"] .dot')), 'no questions: Questions gets a ✓');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('trail (C2): sticks to the top on a phone and sits over the cooking screen, fits 320 with no sideways scroll, a left rail on iPad and computer, gone in big mode', async () => {
+  const p = await page({ intakeDelay: 2500 });
+  for (const w of [320, 390]) {
+    await p.setViewportSize({ width: w, height: 760 });
+    const fit = await p.$eval('#trail ol', (o) => ({ sw: o.scrollWidth, cw: o.clientWidth, words: [...o.querySelectorAll('.word')].every((x) => x.scrollWidth <= x.clientWidth + 1) }));
+    expect(fit.sw <= fit.cw + 1 && fit.words, `fits ${w}px with no sideways scroll and no cut words: ` + JSON.stringify(fit));
+  }
+  await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(150);
+  const top = await p.$eval('#trail', (n) => Math.round(n.getBoundingClientRect().top));
+  expect(top >= -1 && top <= 2, 'the strip sticks to the top once you scroll: top ' + top);
+  await p.evaluate(() => scrollTo(0, 0));
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.fill('#thoughts', 'plan my week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen');
+  const over = await p.evaluate(() => { const r = document.getElementById('trail').getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { top: Math.round(r.top), onTop: !!hit && !!hit.closest('#trail') }; });
+  expect(over.onTop && over.top >= 0 && over.top < 20, 'the strip shows on top of the cooking screen: ' + JSON.stringify(over));
+  const pal = await p.evaluate(() => { const t = document.getElementById('trail').getBoundingClientRect().bottom; const c = document.querySelector('#cookScreen .cap, #cookScreen .askhead'); return c ? Math.round(c.getBoundingClientRect().top - t) : 99; });
+  expect(pal >= 0, 'the cooking screen starts under the strip: gap ' + pal);
+  /* iPad: the same steps stacked as a rail on the left, clear of the edge, beside the page column. */
+  const r = await page();
+  await r.setViewportSize({ width: 820, height: 1180 });
+  const rail = await r.evaluate(() => { const n = document.getElementById('trail').getBoundingClientRect(), lis = [...document.querySelectorAll('#trail li')].map((l) => l.getBoundingClientRect()); const w = document.querySelector('.wrap').getBoundingClientRect(); return { left: n.left, right: n.right, stacked: lis.every((l, i) => !i || l.top > lis[i - 1].top), wrapLeft: w.left, fixed: getComputedStyle(document.getElementById('trail')).position }; });
+  expect(rail.left >= 20 && rail.stacked && rail.fixed === 'fixed' && rail.wrapLeft >= rail.right, 'iPad: a left rail, stacked, 20px+ from the edge, beside the page: ' + JSON.stringify(rail));
+  const s = await page({ hash: '#simple' });
+  expect(!(await s.isVisible('#trail')), 'big and simple mode keeps its own dots, no trail');
+  expect(!p.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(r.errors).join('; '));
+});
+
+await check('copy both (C2): the checkbox shows only on notes about 120+ words, starts off, is remembered, and Copy prompt then copies the prompt with "My original note:" under it', async () => {
+  const short = await page();
+  await short.fill('#thoughts', 'help me plan a 5k for next month'); await short.click('#build'); await done(short);
+  expect(!(await short.$('#copyBoth')), 'a short note gets no checkbox');
+  const long = Array.from({ length: 130 }, (_, i) => ['so', 'I', 'want', 'to', 'plan', 'a', 'trip', 'to', 'Lisbon', 'in', 'May', 'with', 'my', 'sister'][i % 14]).join(' ');
+  const p = await page();
+  await p.fill('#thoughts', long); await p.click('#build'); await served(p);
+  await p.waitForSelector('#copyBoth');
+  expect(!(await p.isChecked('#copyBoth')) && /Long note\? Copy it along so no detail gets lost\./.test(await p.textContent('#copyBothRow')), 'shows on a long note, off by default');
+  const below = await p.evaluate(() => document.getElementById('copyBothRow').getBoundingClientRect().top > document.getElementById('output').getBoundingClientRect().top);
+  expect(below, 'the checkbox line sits under the prompt');
+  await p.click('#copy');
+  const plain = await p.evaluate(() => navigator.clipboard.readText());
+  expect(plain === await p.inputValue('#output'), 'off: Copy prompt copies just the prompt');
+  await p.check('#copyBoth'); await p.click('#copy');
+  const both = await p.evaluate(() => navigator.clipboard.readText()), prompt = await p.inputValue('#output');
+  expect(both.startsWith(prompt) && both.indexOf('My original note:') > prompt.length && both.includes('Lisbon in May with my sister'), 'on: the prompt first, then "My original note:" and your words: ' + both.slice(prompt.length, prompt.length + 160));
+  expect(await p.evaluate(() => localStorage.getItem('stp-copy-both')) === '1', 'the choice is remembered on this browser');
+  await p.reload(); await p.fill('#thoughts', long); await p.click('#build'); await served(p);
+  await p.waitForSelector('#copyBoth');
+  expect(await p.isChecked('#copyBoth'), 'still ticked after a reload');
+  expect(!p.errors.length && !short.errors.length, 'page errors: ' + p.errors.concat(short.errors).join('; '));
 });
 
 await check('finish line: a long prompt can open in full, and Copy turns into a check', async () => {

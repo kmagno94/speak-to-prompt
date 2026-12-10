@@ -134,6 +134,10 @@
      #cookQuick), which rides above the cooking screen in the same spot as Write my prompt. */
   $effect(() => { ui.cookQuick = quickOk; });
   $effect(() => { ui.cookPill = pill; return () => { ui.cookPill = false; }; });
+  /* C2 trail (TrailStrip.svelte): where the show is, so the strip at the top lights Questions during the crumple, Act 1
+     and the questions, and counts Acts 2 to 4 on Cooking. Numbers and flags only. */
+  $effect(() => { ui.trail = { going, act, intro: !!intro, asking, ready }; });
+  $effect(() => () => { ui.trail = null; });
 
   /* Ready while watching: Plated! for a beat, then the result. */
   $effect(() => {

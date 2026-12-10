@@ -57,6 +57,15 @@ button.chip::after { content: ''; position: absolute; inset: -6px -2px; }   /* a
 button.chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .chipgo { font-size: 15px; line-height: 1; margin-left: -2px; }
 .chip.tailored::before { display: none; }
+/* Top pills spacing (Kevin chat 12/10, screenshot): on a phone the long Tailored chip used to push the version pill onto
+   its own line, with a big gap under it. Now both share one row: the chip may wrap to two neat lines (it breaks at the
+   "·", never mid-phrase) and the pill keeps its size, centered beside it. */
+.wrap > header .toprow { flex-wrap: nowrap; align-items: center; }
+.toprow > .chip { flex: 0 1 auto; min-width: 0; }
+.toprow > .verpill { flex: none; margin-block: 0; }
+.chip.tailored { display: inline-block; text-align: left; line-height: 1.3; padding: 6px 13px; border-radius: 16px; }
+.chip.tailored .chipgo { margin-left: 1px; }
+.chip .nw { white-space: nowrap; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .steps li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--muted); }
 .steps b { display: block; font-family: var(--display); color: var(--accent); font-size: 15px; }
@@ -863,3 +872,13 @@ html.simple[data-big='done'] #output { border: 2px solid var(--coral); border-ra
 #rememberPouch .rmline { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
 #rememberPouch #rememberOn { justify-self: start; }
 #notesPouch #keepStatus:empty { display: none; }
+
+/* C2 trail (JourneyStrip.svelte). Phones: the strip rides on top of the cooking screen, so the screen starts under it.
+   iPad and computer (740px and up): the strip is a left rail, so the page column moves right to make room for it. */
+@media (max-width: 739px) {
+  html:not(.simple) { scroll-padding-top: 68px; }   /* jumps (the trail, Plated!, Show the prompt) land under the sticky strip, not behind it */
+  html:not(.simple).cooking-screen #cookScreen { padding-top: calc(max(8px, env(safe-area-inset-top)) + 64px); }
+}
+@media (min-width: 740px) {
+  html:not(.simple) .wrap { margin-left: max(160px, calc(50% - 320px)); margin-right: auto; }
+}

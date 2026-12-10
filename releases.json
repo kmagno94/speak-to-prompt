@@ -2,6 +2,44 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.148",
+      "date": "2026-12-10",
+      "title": "Package C2: the trail at the top (Jumble, Questions, Cooking, Prompt, Extras), copy both on long notes, tidier top pills",
+      "items": [
+        "🧭 One trail for the whole trip: Jumble, Questions, Cooking, Prompt, Extras. On a phone it's a slim strip that sticks to the top as you scroll and stays on top of the cooking screen. On an iPad or computer it's a rail on the left with the same steps. It replaces the old Speak, Answer, Copy tabs.",
+        "Live progress: Questions lights up while Pal reads your words and while the questions are up, Cooking counts the acts (1 of 3, 2 of 3, 3 of 3), and Questions gets a check when you answer, skip, or there were none.",
+        "Once the prompt lands every step gets a check and turns into a tap to jump there (the words box, the questions or your note, the prompt card, the extras under it), and the part you're looking at is lit. Taps only, no swipes, so it never fights Safari's swipe back.",
+        "☑️ Long note (about 120 words or more)? A checkbox under the prompt: \"Long note? Copy it along so no detail gets lost.\" Off by default and remembered. When it's on, Copy prompt copies the prompt first, then \"My original note:\" with your words under it.",
+        "The two pills at the very top (Tailored to you and the version pill) now share one row on a phone. The long Tailored chip wraps to two neat lines instead of pushing the version pill onto its own line with a big gap."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, type a few words and tap Write my prompt",
+          "see": "The strip at the top: Jumble checked, Questions lit while Pal reads and while a question is up"
+        },
+        {
+          "say": "Answer the question (or Skip all) and watch the strip",
+          "see": "Questions gets a check and Cooking lights up, counting 1 of 3, 2 of 3, 3 of 3"
+        },
+        {
+          "say": "When the prompt lands, scroll and tap Jumble, then Prompt on the strip",
+          "see": "Every step has a check; each tap jumps to that part and lights it"
+        },
+        {
+          "say": "Open staging on an iPad or computer",
+          "see": "The same steps stacked as a rail on the left, the page beside it"
+        },
+        {
+          "say": "Build from a long note (about 120+ words), tick the checkbox under the prompt, tap Copy prompt and paste somewhere",
+          "see": "The prompt, then \"My original note:\" with your words; the box is still ticked next time"
+        },
+        {
+          "say": "Turn on Tailored to you and look at the top of the first screen on a phone",
+          "see": "The Tailored chip and the version pill sit side by side on one row"
+        }
+      ]
+    },
+    {
       "version": "2.1.147",
       "date": "2026-12-10",
       "title": "The Crumple Pal colors check knows 🔍 Big is a quiet footer tool now",

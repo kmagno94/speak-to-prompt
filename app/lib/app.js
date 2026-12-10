@@ -636,11 +636,20 @@ export function startApp() {
     navigator.clipboard.writeText(fullResult()).then(function () { status.textContent = "Copied the full result. Paste it into the stress test chat."; }, function () { status.textContent = "Couldn't copy."; });
   });
   }
+  /* ☑️ Copy both (Package C2): ticked on a long note, Copy prompt copies the prompt first, then "My original note:"
+     with your words under it, behind the same line that says the prompt wins. */
+  function withOriginal() {
+    var box = document.getElementById("copyBoth");
+    var words = (session && session.raw) || (myNote.parts && myNote.parts.words) || "";
+    if (!box || !box.checked || !String(words).trim()) return "";
+    return output.value + "\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nMy original note:\n" + WHICH + "\n\n" + String(words).trim();
+  }
   document.getElementById("copy").addEventListener("click", function () {
-    var text = output.value;
+    var both = withOriginal();
+    var text = both || output.value;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        status.textContent = "Copied. Paste it into your AI and take the first step.";
+        status.textContent = both ? "Copied your prompt with your original note under it. Paste it into your AI." : "Copied. Paste it into your AI and take the first step.";
         copiedFlash(document.getElementById("copy"));
         promptCopied = true;
         if (!noteSaved) {
