@@ -98,10 +98,10 @@
         <p class="aside">The strength meter under the box lights up as you add things like who it's for or a budget. Tap a faint note to add what's missing.</p>
       </li>
       <li>
-        <h3>Tap Build my prompt</h3>
+        <h3>Tap Write my prompt</h3>
         <p>It reads your note and figures out what's missing. You'll see how long it usually takes.</p>
         <div class="mock build" aria-hidden="true">
-          <span class="btn">Build my prompt</span>
+          <span class="btn">Write my prompt</span>
           <span class="track"><i class="on">Read</i><i>Ask</i><i>Write</i><i>Ready</i></span>
         </div>
       </li>

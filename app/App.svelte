@@ -233,11 +233,10 @@
     <div class="sx"><PasteCard /></div>
     <div class="sx"><GrabSniff /></div>
     <SecretCard />
-    <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Build my prompt.</p>
+    <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Write my prompt.</p>
     <Notice where="form" />
     <div class="row buildrow">
-      <!-- Build my prompt sits right under the box; the Next step dock (NextDock.svelte, #17) shows its own copy only once this one is out of view. -->
-      <button type="submit" class="primary" id="build">Build my prompt</button>
+      <!-- B3 shapeshifting dock: the mid-page Build my prompt button is gone. Write my prompt (#build) lives in the dock at the bottom (NextDock.svelte). -->
       <div class="sx"><CoreToggle /></div>
       <div class="sx"><WriterPicker /></div>
       <div class="starterwrap sxh"><StartHelper /><AskDoor /></div>

@@ -32,7 +32,7 @@
     <span class="t">JumblePal</span>
     <span class="mic">🎙️ Talk it out</span>
     <span class="box"><i></i><i></i><i></i></span>
-    <span class="go">Build my prompt</span>
+    <span class="go">Write my prompt</span>
   </div>
   <p class="hint">Bigger words and buttons, and only what you need: talk or type, Build, then Copy. The extra cards, sliders and tips are tucked away. Good for anyone who finds the page busy or small text hard to read.</p>
   <div class="row">

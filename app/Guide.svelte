@@ -72,7 +72,7 @@
     paste: guide.copied
       ? 'Your practice note is copied. Tap 📋 Paste above the box. (Or press and hold inside the box, then tap Paste.)'
       : 'Your practice note is in the box. Read it over: messy is fine.',
-    build: 'That\'s a messy note, and that\'s fine. Now tap Build my prompt.',
+    build: 'That\'s a messy note, and that\'s fine. Now tap Write my prompt.',
     wait: 'Reading your note and figuring out what\'s missing...',
     answer: 'Answer with a tap. Pick whatever fits, it\'s just practice. Then keep going.',
     copy: 'Here\'s your prompt! Tap Copy prompt, then open ChatGPT, Claude, or Gemini and paste it.',

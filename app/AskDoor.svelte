@@ -82,7 +82,7 @@
 <!-- Escape closes the card while focus is anywhere in it. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="askwrap" onkeydown={(e) => { if (e.key === 'Escape' && open) close(); }}>
-  <p class="filled" id="askFilled" role="status">{filled ? 'It\'s in the box. Change anything, then tap Build my prompt.' : ''}</p>
+  <p class="filled" id="askFilled" role="status">{filled ? 'It\'s in the box. Change anything, then tap Write my prompt.' : ''}</p>
 
   {#if open}
     <div class="askdoor" id="askDoor" bind:this={card} transition:slide={{ duration: ms(220) }}>

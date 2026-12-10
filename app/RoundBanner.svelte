@@ -34,7 +34,7 @@
       <button type="button" class="link back" id="roundBackAsk" onclick={() => act('roundback')}>← Back to round {r.from}</button>
     {:else if place === 'form'}
       <p class="head"><b>🔁 Round {r.n}</b></p>
-      <p class="say">Your prompt is in the box with what was weak on top. Change anything, then tap Build my prompt. Your first thoughts and answers are kept for it.</p>
+      <p class="say">Your prompt is in the box with what was weak on top. Change anything, then tap Write my prompt. Your first thoughts and answers are kept for it.</p>
       <button type="button" class="link back" id="roundBackForm" onclick={() => act('roundback')}>← Back to round {r.from}</button>
     {:else}
       <p class="head"><b>🔁 Round {viewing}</b>{#if trail}<span class="scores">Quality check {trail}</span>{/if}</p>

@@ -2,6 +2,50 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.145",
+      "date": "2026-12-10",
+      "title": "Package B3: one shapeshifting dock at the bottom for the whole trip",
+      "items": [
+        "One dock pinned at the bottom in every stage, with the main button always in the same spot. It changes shape as you go: Write my prompt, then Skip all · Next on the questions, then ⚡ Quick version while it cooks, then ↻ New · Copy prompt · ⋯ on the result.",
+        "The Write my prompt button in the middle of the page is gone. The one Write my prompt is the full-width coral bar in the dock (it used to say Build my prompt). 🎤 Talk it out stays by the words box.",
+        "Questions: the dock shows Skip all and Next, and Next is named after the next question (Next: Budget for snacks). It sends what you typed in the answer box, or skips the question. On the last question it says Write my prompt. On the cooking screen the card's own Skip all bar steps aside, since the dock has it.",
+        "⚡ Quick version moved off the pot into the dock while it cooks, same spot as Write my prompt.",
+        "While you type with the iPhone keyboard up, the dock rides on top of the keyboard (and the strength bar) instead of hiding.",
+        "Big and simple mode: Pal's two giant choices come first with no dock button, then the big Write my prompt bar sits in the dock."
+      ],
+      "checks": [
+        {
+          "say": "Open the page, type or paste the note, and look at the bottom",
+          "paste": "ok so um my roommate and i want to do a game night friday, like 6 people maybe, cheap snacks under 40 bucks, and my friend Rae hates loud games so nothing with yelling lol",
+          "see": "A full-width coral Write my prompt bar pinned at the bottom, and no Write my prompt button in the middle of the page"
+        },
+        {
+          "say": "On your iPhone, tap into the words box so the keyboard comes up",
+          "see": "Write my prompt rides right on top of the keyboard (above the strength bar when it shows) instead of disappearing"
+        },
+        {
+          "say": "With a key in, tap Write my prompt and watch the bottom while it cooks",
+          "see": "The dock shows ⚡ Quick version in the same spot, over the cooking screen"
+        },
+        {
+          "say": "When the questions come up",
+          "see": "Skip all · Next: and the name of the next question in the dock, and no second Skip all bar above it"
+        },
+        {
+          "say": "Type your own answer in the box and tap Next",
+          "see": "Your answer lands as your bubble and the next question shows; on the last question Next says Write my prompt"
+        },
+        {
+          "say": "Let the prompt finish",
+          "see": "↻ New · Copy prompt · ⋯ in the same spot at the bottom"
+        },
+        {
+          "say": "Open #simple (big and simple mode), tap Type it, type a few words, then scroll to the bottom",
+          "see": "No dock button on Pal's two choices; after Type it the big Write my prompt bar is in the dock and nothing at the bottom hides under it"
+        }
+      ]
+    },
+    {
       "version": "2.1.144",
       "date": "2026-12-09",
       "title": "Package B2: the rest of the first screen tucks into the tool belt, and the footer is one quiet row",

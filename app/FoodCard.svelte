@@ -28,7 +28,7 @@
   /* 🎤 Talk it out: the box, with the mic on where the browser has one. */
   async function talk() {
     food.talk();
-    heard = 'Food mode is on. Say what you\'re craving, where, and your budget, then tap Build my prompt.';
+    heard = 'Food mode is on. Say what you\'re craving, where, and your budget, then tap Write my prompt.';
     await tick();
     const box = document.getElementById('thoughts');
     box?.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });

@@ -213,7 +213,7 @@
         <div class="text">{starter.withWords(boxWords)}</div>
       </div>
       <div class="row">
-        <button type="button" class="primary" id="starterBuild" onclick={() => useText(true)}>Build my prompt</button>
+        <button type="button" class="primary" id="starterBuild" onclick={() => useText(true)}>Write my prompt</button>
         <button type="button" id="starterUse" onclick={() => useText(false)}>Put it in the box</button>
       </div>
     {/if}

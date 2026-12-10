@@ -143,7 +143,7 @@ textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px sol
 button { font: inherit; cursor: pointer; border-radius: var(--r-sm); padding: var(--sp-3) 18px; min-height: var(--tap); border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: transform var(--dur-fast) var(--ease); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 25%, transparent); }
 /* The main next step (Build my prompt, Write my prompt in the questions card) wears the orange spark (v2.1.92). */
-button.primary#build, button.primary#qaGoCard { background: var(--spark); color: var(--spark-ink); border-color: var(--spark); }
+button.primary#qaGoCard { background: var(--spark); color: var(--spark-ink); border-color: var(--spark); }
 /* Tap feedback: everything you can press gives a little under your finger. */
 button:active:not(:disabled), .btnlink:active, .filelink:active, .openrow a:active, .mode:active { transform: scale(0.97); }
 .btnlink, .filelink, .openrow a, .mode { transition: transform var(--dur-fast) var(--ease); }
@@ -319,6 +319,8 @@ html.cooking-asking #qaList { order: 1; }
 html.cooking-asking #qa .composer { order: 2; }
 html.cooking-asking #qa .cardgo { order: 3; }
 html.cooking-asking #qa #qaSkip { order: 4; }
+/* B3: on the cooking screen the dock holds Skip all (Skip all · Next), so the card's own bar steps aside. */
+html.cooking-asking body.dock-on #qa #qaSkip { display: none; }
 html.cooking-asking #qa #qaNeed, html.cooking-asking #qa #qaGoalEdit { order: 5; margin: 0; }
 html.cooking-asking #qa #qaGoalHint { order: 6; margin: 0; }
 html.cooking-asking #qa .brief { order: 7; }
@@ -366,8 +368,6 @@ button.getlink { color: var(--brand); font-weight: 700; text-decoration: underli
    (Reading your thoughts...) wraps inside the button instead of crushing the picker. */
 /* #29 (v2.1.42): one column. The Options chip, then (when open) Mode, the sliders and My context, then Build my prompt. */
 .buildrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
-.buildrow #build { padding: 10px 10px; line-height: 1.2; text-wrap: balance; min-height: 64px; }   /* room for a 2-line label, so the row never jumps */
-.buildrow:has(> #build[hidden]) { grid-template-columns: minmax(0, 1fr); }   /* questions or a finished prompt: the dock holds the next step (#17) */
 .buildrow .starterwrap { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
 @media (max-width: 379px) { .buildrow { grid-template-columns: minmax(0, 1fr); } }
 /* Mode picker beside Build: Quick or Normal. Each radio fills its segment so a tap anywhere picks it. */
@@ -633,7 +633,7 @@ html.simple .report, html.simple #fixRow { display: none !important; }   /* hidd
 html.simple #thoughts { font-size: 24px; line-height: 36px; min-height: 7.5em;
   background-image: repeating-linear-gradient(to bottom, transparent 0 35px, var(--rule) 35px 36px); }   /* ruled lines match the bigger text */
 html.simple #micBtn { min-height: 64px; min-width: 64px; font-size: 22px; }
-html.simple button.primary, html.simple #build { min-height: 64px; font-size: 22px; }
+html.simple button.primary { min-height: 64px; font-size: 22px; }
 html.simple .dock button, html.simple .dock a { min-height: 64px; font-size: 22px; }
 html.simple #output { font-size: 20px; line-height: 32px;
   background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); }
@@ -757,8 +757,8 @@ details.key[open] > summary::after { transform: none; }
 #footerLinks button.getlink { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--card-edge); background: var(--card); color: var(--ink); text-decoration: none; font-size: 14px; }
 footer { font-size: 13px; color: var(--muted); }
 /* Build my prompt: a bold coral bar, white Fredoka (ink in Night desk), with a coral shadow under it. */
-button.primary#build { background: var(--cta); border-color: var(--cta); color: var(--on-cta); font-family: var(--font-head); font-size: 20px; box-shadow: 0 5px 0 var(--cta-shadow); margin-bottom: 5px; }
-button.primary#build:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--cta-shadow); }
+/* B3: the button itself lives in the dock now (NextDock.svelte draws the coral bar); it keeps its press. */
+.dock[data-moment='input'] button.primary#build:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--cta-shadow); }
 
 /* ===================== Crumple Pal rebrand, Build 2 (v2.1.127) ===================== */
 
@@ -827,6 +827,8 @@ html.simple[data-big='say'] #thoughts:not([data-listening]) { border: 2px solid 
 html.simple[data-big='say'] .hero .voice:not(:has(#thoughts[data-listening])) { display: none; }
 html.simple[data-big='say'] .hero:has(#thoughts[data-listening]) .voice { display: flex; }
 html.simple[data-big='say'] #build { width: 100%; min-height: 68px; }
+/* B3: big mode's first step is Pal's two giant choices, so the dock's Write my prompt waits for the box. */
+html.simple[data-big='start'] .dock[data-moment='input'] { display: none; }
 /* 3. Questions: one per screen, full-width answers 68px tall, Skip as a link. */
 html.simple[data-big='ask'] #form, html.simple[data-big='cook'] #form > :not(.tracker):not(#buildStatus), html.simple[data-big='done'] #form { display: none !important; }
 html.simple[data-big='ask'] #qa { border: 0; box-shadow: none; background: transparent; padding: 0; }
