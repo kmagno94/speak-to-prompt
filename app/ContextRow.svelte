@@ -76,7 +76,21 @@
      and the tapped pill comes to the top of the screen so its box is in view. ← All pieces, a delete,
      and + Add another snap back up to the pills instead of leaving you at the bottom. */
   const behavior = () => (ms(1) ? 'smooth' : 'auto');
-  function toPill(id) { editor?.querySelector(`.ctxpill[data-pill="${id}"]`)?.scrollIntoView({ block: 'start', behavior: behavior() }); }
+  /* The pill goes to the top (under the C2 trail on a phone), unless that would leave the open piece's
+     Delete row under the floating Add another / Done bar: on a short phone the row wins and the pill
+     rides up a little (v2.1.152; the trail's 68px scroll padding pushed Delete behind the bar). */
+  function toPill(id) {
+    const pill = editor?.querySelector(`.ctxpill[data-pill="${id}"]`);
+    if (!pill) return;
+    const acts = editor.querySelector('.ctxitem .itemacts'), bar = editor.querySelector('.ctxbar');
+    const pad = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(pill).scrollMarginTop) || 0);
+    let y = pill.getBoundingClientRect().top + scrollY - pad;
+    if (acts && bar) {
+      const barTop = innerHeight - (parseFloat(getComputedStyle(bar).bottom) || 0) - bar.offsetHeight;
+      y = Math.max(y, acts.getBoundingClientRect().bottom + scrollY - barTop + 8);
+    }
+    scrollTo({ top: Math.max(0, y), behavior: behavior() });
+  }
   function toPills() { (editor?.querySelector('.pillwrap') || editor)?.scrollIntoView({ block: 'start', behavior: behavior() }); }
   async function pickPill(id) {
     show(id);
