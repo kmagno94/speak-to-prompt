@@ -318,6 +318,8 @@
   .bar button.newbtn:hover { background: var(--accent-soft); }
   .bar button.newbtn.compact { width: 48px; padding: 0; }
   .bar button.newbtn.compact .w { display: none; }
+  /* Under 360 (iPhone SE and smaller): tighter buttons so Copy prompt fits beside ↻ New and ⋯ instead of cutting to Copy pro... (C1 screenshot check). */
+  @media (max-width: 359px) { .bar { gap: 6px; } .bar button.main, .bar button.alt + button.main { padding: 8px 10px; font-size: 16px; } .bar button.newbtn { padding: 8px 10px; font-size: 16px; } }
   /* B3 questions: Skip all is the quiet button left of Next (Next is the main, orange one). */
   .bar button.skipq { flex: none; padding: 8px 16px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
   .bar button.skipq:hover:not(:disabled) { background: var(--accent-soft); }

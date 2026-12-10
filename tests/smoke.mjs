@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -52,6 +52,12 @@ async function starterDoor(p) { if (!(await p.isVisible('#starterBtn'))) await p
 /* Package B3: the questions dock is Skip all · Next. Next steps through the open questions (an untouched one
    counts as skipped, the same empty answer the old Write my prompt (N of M) sent) and on the last one it writes,
    so this is the dock's way to write now with what's answered. */
+/* C1 results belt: Copy prompt + my note, Copy my note only and Save to Notes live in the 📝 Notes pouch. Opens it if it's closed. */
+async function notesPouch(p) {
+  await p.waitForSelector('#notesTool');
+  if (!(await p.isVisible('#notesPouch'))) await p.click('#notesTool');
+  await p.waitForSelector('#notesPouch:not([hidden])');
+}
 async function writeNow(p) {
   for (let i = 0; i < 8; i++) {
     await p.waitForSelector('#qaGo:not([disabled])', { timeout: 5000 }).catch(() => {});
@@ -1736,19 +1742,22 @@ await check('calm first screen (#29): only the box and Build show, the Options c
 
 /* #33 More with this prompt was built in v2.1.42 and rolled back the same night: Kevin's Test lab check (11/15) said
    a closed row "will never be looked at". These two checks keep the extras out in plain view. */
-await check('result extras stay in view (Test lab 11/15): Hear it, Glow-Up and X-ray sit right on top of the prompt, Something went wrong? and Save to Notes under it, with no More with this prompt row to open', async () => {
+await check('result extras stay in view (Test lab 11/15, C1 belt): Hear, Glow, X-ray, Remember and Notes sit right on top of the prompt, Something went wrong? under it, Save to Notes one tap away in Notes, with no More with this prompt row to open', async () => {
   const p = await page({ calm: true });
   await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
   expect(!(await p.$('#moreBtn')) && !(await p.$('#moreWith')) && !/More with this prompt/.test(await p.textContent('#result')), 'there should be no More with this prompt row');
-  for (const id of ['#glowBtn', '#xrayBtn', '#output', '#copyNote', '#reportBtn', '#saveNote']) expect(await p.isVisible(id), id + ' should show on the result without tapping anything');
+  for (const id of ['#glowBtn', '#xrayBtn', '#rememberTool', '#notesTool', '#output', '#reportBtn']) expect(await p.isVisible(id), id + ' should show on the result without tapping anything');
   const place = await p.evaluate(() => {
     const top = (id) => document.getElementById(id).getBoundingClientRect().top, bottom = (id) => document.getElementById(id).getBoundingClientRect().bottom;
-    const have = (ids) => ids.filter((id) => document.getElementById(id));   /* Hear it only shows where the browser can speak */
-    return { above: have(['hearBtn', 'glowBtn', 'xrayBtn']).every((id) => bottom(id) <= top('output')), below: ['reportBtn', 'saveNote'].every((id) => top(id) >= bottom('copyNote')), folded: have(['hearBtn', 'glowBtn', 'xrayBtn', 'reportBtn', 'saveNote']).some((id) => !!document.getElementById(id).closest('details, [hidden], #moreBody')) };
+    const have = (ids) => ids.filter((id) => document.getElementById(id));   /* Hear only shows where the browser can speak (else the #hearTool stand-in) */
+    const belt = have(['hearBtn', 'hearTool', 'glowBtn', 'xrayBtn', 'rememberTool', 'notesTool']);
+    return { above: belt.every((id) => bottom(id) <= top('output')), five: belt.length === 5, below: top('reportBtn') >= bottom('output'), folded: [...belt, 'reportBtn'].some((id) => !!document.getElementById(id).closest('details, [hidden], #moreBody')) };
   });
-  expect(place.above, 'Hear it, Glow-Up and X-ray should sit on top of the prompt');
-  expect(place.below, 'Something went wrong? and Save to Notes should sit under the Copy buttons');
+  expect(place.above && place.five, 'all five holsters should sit on top of the prompt');
+  expect(place.below, 'Something went wrong? should sit under the prompt');
   expect(!place.folded, 'none of them should be inside something that folds');
+  await p.click('#notesTool');
+  expect(await p.isVisible('#saveNote') && await p.isVisible('#copyNote'), 'one tap on Notes shows Save to Notes and Copy prompt + my note');
   expect(/tap X-ray to see|^$/.test(await p.textContent('#repairNote')), 'notes should point straight at X-ray');
   await p.click('#xrayBtn'); await p.waitForSelector('#xray');
   await p.click('#xrayBtn'); await p.waitForSelector('#xrayBar');
@@ -1763,14 +1772,14 @@ await check('result extras stay in view (Test lab 11/15): they are all still sho
   await p.click('#xrayBtn'); await p.waitForSelector('#xray'); await p.click('#xrayBtn'); await p.waitForSelector('#xrayBar');
   await menuTap(p, '#reset');
   await p.fill('#thoughts', 'help me plan a 10k'); await p.click('#build'); await done(p);
-  for (const id of ['#glowBtn', '#xrayBtn', '#reportBtn', '#saveNote']) expect(await p.isVisible(id), id + ' should still show on the next prompt, with nothing to open first');
+  for (const id of ['#glowBtn', '#xrayBtn', '#rememberTool', '#notesTool', '#reportBtn']) expect(await p.isVisible(id), id + ' should still show on the next prompt, with nothing to open first');
   expect(!(await p.$('#moreBtn')), 'no More with this prompt row on the next prompt either');
   await p.evaluate(() => { localStorage.setItem('stp-dev', '1'); localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: [] })); });
   await p.reload();
   await withKey(p); await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
   await p.waitForSelector('#qaList .chips button'); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
   await p.waitForSelector('#memorySuggest');
-  expect(await p.isVisible('#memorySuggest') && !(await p.$('#moreDot')), 'Remember for next time? should show on the result by itself, with no dot or row in front of it');
+  expect(await p.isVisible('#memorySuggest') && !(await p.$('#moreDot')) && await p.getAttribute('#rememberTool', 'aria-expanded') === 'true', 'Remember for next time? should show on the result by itself (the Remember pouch opens), with no dot or row in front of it');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -2126,18 +2135,18 @@ await check('hear it back: 🔊 reads the prompt with the phone voice in short p
   await p.reload();
   await withKey(p); await p.fill('#thoughts', 'game night ideas for friday'); await p.click('#build'); await done(p);
   await p.waitForSelector('#hearBtn');
-  expect((await p.textContent('#hearBtn')).includes('Hear it') && await p.getAttribute('#hearBtn', 'aria-pressed') === 'false', 'Hear it button shows, not pressed');
+  expect((await p.textContent('#hearBtn')).includes('Hear') && await p.getAttribute('#hearBtn', 'aria-pressed') === 'false', 'Hear it button shows, not pressed');
   await p.click('#hearBtn');
   const said = await p.evaluate(() => window.__said.map((u) => u.text));
   expect(said.length >= 1 && said.join(' ').replace(/\s+/g, ' ') === PROMPT && said.every((t) => t.length <= 220), 'reads the whole prompt in short pieces: ' + JSON.stringify(said));
   expect((await p.textContent('#hearBtn')).includes('Stop') && await p.getAttribute('#hearBtn', 'aria-pressed') === 'true', 'the button turns into Stop');
   // Finishing the last piece puts the button back
   await p.evaluate(() => { const u = window.__said[window.__said.length - 1]; u.onend && u.onend(); });
-  await p.waitForFunction(() => document.getElementById('hearBtn').textContent.includes('Hear it'));
+  await p.waitForFunction(() => document.getElementById('hearBtn').textContent.includes('Hear'));
   await p.click('#hearBtn');
   const before = await p.evaluate(() => window.__cancels);
   await p.click('#hearBtn');
-  expect(await p.evaluate(() => window.__cancels) > before && (await p.textContent('#hearBtn')).includes('Hear it'), 'tap again stops (cancel) and resets');
+  expect(await p.evaluate(() => window.__cancels) > before && (await p.textContent('#hearBtn')).includes('Hear'), 'tap again stops (cancel) and resets');
   // No speech in the browser: no button
   const q = await page({ intake, write: PROMPT });
   await q.addInitScript(() => { delete window.speechSynthesis; Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: undefined }); delete window.speechSynthesis; });
@@ -2181,12 +2190,12 @@ await check('hear it back (iPhone fix, v2.1.34; 1.5x v2.1.35): no cancel before 
   }
   const said = await p.evaluate(() => window.__said.map((u) => u.text));
   expect(said.length > 1 && said.join(' ') === LONG.replace(/\s+/g, ' ') && said.every((t) => t.length <= 220), 'reads the whole long prompt one piece at a time: ' + said.length + ' pieces');
-  expect((await p.textContent('#hearBtn')).includes('Hear it') && !(await p.$('#hearNote')), 'done: back to Hear it, tip gone');
+  expect((await p.textContent('#hearBtn')).includes('Hear') && !(await p.$('#hearNote')), 'done: back to Hear it, tip gone');
   // Stop while it plays cancels
   await p.evaluate(() => { window.speechSynthesis.speaking = false; });
   await p.click('#hearBtn');
   await p.click('#hearBtn');
-  expect(await p.evaluate(() => window.__cancels) >= 1 && (await p.textContent('#hearBtn')).includes('Hear it'), 'Stop cancels and resets');
+  expect(await p.evaluate(() => window.__cancels) >= 1 && (await p.textContent('#hearBtn')).includes('Hear'), 'Stop cancels and resets');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -2201,7 +2210,7 @@ await check('hear it back (v2.1.34): if the phone never starts talking, the butt
   await p.reload();
   await withKey(p); await p.fill('#thoughts', 'game night ideas for friday'); await p.click('#build'); await done(p);
   await p.click('#hearBtn');
-  await p.waitForFunction(() => document.getElementById('hearBtn').textContent.includes('Hear it'), null, { timeout: 3000 });
+  await p.waitForFunction(() => document.getElementById('hearBtn').textContent.includes('Hear'), null, { timeout: 3000 });
   expect(/didn't start reading/.test(await p.textContent('#hearNote')) && /Silent mode/.test(await p.textContent('#hearNote')), 'says what to check: ' + await p.textContent('#hearNote'));
   // It does start the next time: no stuck line
   await p.click('#hearBtn');
@@ -2864,6 +2873,8 @@ await check('not sure where to start: pick a category, tap and type answers, get
 await check('idea strip: a swipe never counts as a tap; a clean tap still starts typing', async () => {
   const p = await page();
   await p.waitForTimeout(300);
+  /* B3: Write my prompt is pinned at the bottom now; on the staging build (badge on top) the strip can start under it, so bring it into view first. */
+  await p.$eval('#ideasTrack', (t) => t.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
   const box = await (await p.$('#ideasTrack')).boundingBox();
   const y = box.y + box.height / 2;
   // Swipe: press, drag left 60px while the strip scrolls, release
@@ -3069,7 +3080,7 @@ await check('Save to Notes: title on the first line, then the original voice-not
     note: { headline: 'Wind-Down Automation Plan', tags: ['sleep', 'shortcuts'], summary: 'A nightly wind-down.', key_ideas: ['Night Shift at 10:15'], action_items: ['Build the shortcut'], unknowns: [], clean_transcript: 'every night at 10:15' } } });
   await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
   await withKey(p); await p.fill('#thoughts', 'every night at 10:15'); await p.click('#build'); await done(p);
-  await p.click('#saveNote');
+  await notesPouch(p); await p.click('#saveNote');
   const note = await p.evaluate(() => window.__shared && window.__shared.text);
   const lines = note.split('\n');
   expect(lines[0] === 'Pre-Sleep Focus Setup', 'first line should be the title, got: ' + lines[0]);
@@ -3087,7 +3098,7 @@ await check('Copy prompt + my note: prompt first, then the note under a line tha
     note: { headline: 'H', tags: [], summary: 'A party plan.', key_ideas: [], action_items: ['Buy snacks'], unknowns: ['How many guests?'], clean_transcript: '' } } });
   await withKey(p); await p.fill('#thoughts', 'party on the 14th, no wait, the 13th, at 7:30'); await p.click('#build');
   await p.waitForSelector('#qa:not([hidden])'); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
-  await p.click('#copyNote'); await p.waitForTimeout(300);
+  await notesPouch(p); await p.click('#copyNote'); await p.waitForTimeout(300);
   const t = await p.evaluate(() => navigator.clipboard.readText());
   expect(t.startsWith('Plan the party for Friday the 13th at 7:30 PM.\n\n\u2501'), 'prompt should come first, then the line:\n' + t);
   expect(/MY ORIGINAL NOTE \(background only\)\nUse the prompt above\..*If it disagrees with the prompt above, the prompt wins\.\n\nFriday Party\n/.test(t) && /\nparty on the 14th, no wait, the 13th, at 7:30$/.test(t), 'note part wrong:\n' + t);
@@ -3096,20 +3107,21 @@ await check('Copy prompt + my note: prompt first, then the note under a line tha
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('your note on screen: a 📝 Your note card under the prompt shows one line, opens to the whole note, and Copy my note only copies just the note (v2.1.118)', async () => {
+await check('your note on screen: a 📝 note card above the prompt (C1) shows its title, opens to the whole note, and Copy my note only copies just the note (v2.1.118)', async () => {
   const p = await page({ write: 'Plan the party for Friday the 13th at 7:30 PM.', intake: { title: 'Friday Party', need: 'N', category: 'Life', complexity: 'simple', questions: [{ question: 'Indoors?', choices: ['Yes'] }],
     note: { headline: 'A Friday party plan', tags: [], summary: 'A party plan.', key_ideas: ['Keep it small'], action_items: ['Buy snacks'], unknowns: ['How many guests?'], clean_transcript: 'Party on the 13th at 7:30.' } } });
   await withKey(p); await p.fill('#thoughts', 'party on the 14th, no wait, the 13th, at 7:30'); await p.click('#build');
   await p.waitForSelector('#qa:not([hidden])'); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
   expect(await p.isVisible('#noteCard') && (await p.textContent('#noteToggle')).includes('A Friday party plan'), 'the card shows, closed, with what the note is about');
   expect(!(await p.isVisible('#noteBody')), 'closed until tapped, so the result stays calm');
-  const order = await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('noteCard'), b = document.getElementById('copyNote'); return !!(o.compareDocumentPosition(c) & 4) && !!(c.compareDocumentPosition(b) & 4); });
-  expect(order, 'under the prompt, right above the copy buttons');
+  const order = await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('noteCard'), belt = document.getElementById('xrayBar'); return !!(c.compareDocumentPosition(belt) & 4) && !!(belt.compareDocumentPosition(o) & 4); });
+  expect(order, 'above the prompt (C1), with the results belt between them');
   await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
   const body = await p.textContent('#noteBody');
   for (const part of ['A party plan.', 'Keep it small', 'Buy snacks', 'How many guests?', 'Indoors?', 'Yes', 'Your words, cleaned up', 'Party on the 13th at 7:30.'])
     expect(body.includes(part), 'the whole note shows: ' + part);
   expect(await p.getAttribute('#noteToggle', 'aria-expanded') === 'true', 'it says it is open');
+  await notesPouch(p);
   expect((await p.textContent('#noteHint')).includes('full picture'), 'a line says what Prompt + my note is for');
   await p.click('#copyNoteOnly'); await p.waitForTimeout(300);
   const t = await p.evaluate(() => navigator.clipboard.readText());
@@ -3126,6 +3138,7 @@ await check('my Notes shortcuts switch: off keeps the share sheet; on runs Save 
   await p.evaluate(() => { location.hash = '#mine'; }); await p.waitForFunction(() => !document.getElementById('myShortcutsRow').hidden); 
   await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
   await withKey(p); await p.fill('#thoughts', 'every night'); await p.click('#build'); await done(p);
+  await notesPouch(p);
   expect(!(await p.isVisible('#saveShare')) && !(await p.isVisible('#fileLink')), 'switch off: no Share instead, no File voice note');
   await p.click('#saveNote');
   expect(await p.evaluate(() => window.__shared && window.__shared.text.startsWith('Pre-Sleep Focus Setup')), 'switch off: Save to Notes should use the share sheet');
@@ -5307,7 +5320,7 @@ await check('rework: Edit first puts the prompt in the box with one weak line, b
   expect(/total, both rounds/.test(await p.textContent('#resultTrack .nums')), 'the timer should read as a running total');
   await p.waitForSelector('#roundResult:has-text("2.0 → 5.0")', { timeout: 5000 });
   expect(!(await p.$('#reworkBtn')), 'no Rework button inside round 2');
-  await p.click('#saveNote');
+  await notesPouch(p); await p.click('#saveNote');
   const note = await p.evaluate(() => navigator.clipboard.readText());
   expect(note.includes(RAW_BAKE) && /REWORKED PROMPT/.test(note) && !/What was weak/.test(note), 'Save to Notes should be the original words plus the new prompt: ' + note.slice(-300));
   await p.click('#round1Result');
@@ -6312,10 +6325,12 @@ await check('paste A1 (v2.1.139): after a refresh Paste reads the clipboard fres
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('new prompt: a 6 second Undo brings back your words and the prompt (or the questions), typing makes it go away; Copy prompt + my note sits right under the prompt', async () => {
+await check('new prompt: a 6 second Undo brings back your words and the prompt (or the questions), typing makes it go away; Copy prompt + my note is one tap away in the Notes pouch (C1)', async () => {
   const p = await page();
   await p.fill('#thoughts', 'plan my garden for spring'); await p.click('#build'); await done(p);
-  expect(await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('copyNote'), r = document.querySelector('#result .reportbtn'); return !!(o.compareDocumentPosition(c) & 4) && !!(c.compareDocumentPosition(r) & 4); }), 'Copy prompt + my note should come right after the prompt, before Report');
+  /* C1: Copy prompt + my note lives in the 📝 Notes pouch on the results belt, right above the prompt; Report stays under it. */
+  expect(await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('copyNote'), r = document.querySelector('#result .reportbtn'); return !!c.closest('#notesPouch') && !!(c.compareDocumentPosition(o) & 4) && !!(o.compareDocumentPosition(r) & 4); }), 'Copy prompt + my note should sit in the Notes pouch above the prompt, with Report after the prompt');
+  await notesPouch(p); expect(await p.isVisible('#copyNote'), 'one tap on Notes shows Copy prompt + my note');
   const before = { out: await p.inputValue('#output'), made: await p.textContent('#madeBy') };
   await menuTap(p, '#reset'); await p.waitForTimeout(150);
   expect(await p.inputValue('#thoughts') === '' && !(await p.isVisible('#result')) && await p.isVisible('#undoToast') && /Prompt cleared/.test(await p.textContent('#undoToast')), 'New prompt should clear everything and offer Undo');
@@ -8712,8 +8727,8 @@ await check('answer was off (AGT-62): Open in with no key also shows it, and com
 await check('after a copy (v2.1.112): the page glides once so How was the answer? and Save to Notes show above the dock, a swipe of your own wins, and a second copy stays put', async () => {
   const inView = (p) => p.evaluate(() => {
     const dock = document.getElementById('nextDock').getBoundingClientRect().top;
-    const row = document.getElementById('fixRow')?.getBoundingClientRect(), keep = document.getElementById('keepBox').getBoundingClientRect();
-    return !!row && row.top >= 0 && keep.bottom <= dock;
+    const row = document.getElementById('fixRow')?.getBoundingClientRect(), kb = document.getElementById('keepBox'), keep = (kb.checkVisibility() ? kb : document.getElementById('fixRow') || kb).getBoundingClientRect();
+    return !!row && row.top >= 0 && keep.bottom <= dock;   /* C1: Save to Notes is in the Notes pouch; closed, How was the answer? is the bottom */
   });
   const prompt = 'Write a 3 minute retirement toast for my boss Ray. He loves fishing. Funny but clean.';
   for (const opts of [{}, { reduced: true }]) {
@@ -8722,7 +8737,7 @@ await check('after a copy (v2.1.112): the page glides once so How was the answer
     await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
     expect(!(await inView(p)), 'setup: the help starts below the fold');
     await p.click('#copy');
-    await p.waitForFunction(() => { const d = document.getElementById('nextDock').getBoundingClientRect().top, r = document.getElementById('fixRow')?.getBoundingClientRect(), k = document.getElementById('keepBox').getBoundingClientRect(); return r && r.top >= 0 && k.bottom <= d; }, null, { timeout: 4000 });
+    await p.waitForFunction(() => { const d = document.getElementById('nextDock').getBoundingClientRect().top, r = document.getElementById('fixRow')?.getBoundingClientRect(), kb = document.getElementById('keepBox'), k = (kb.checkVisibility() ? kb : document.getElementById('fixRow') || kb).getBoundingClientRect(); return r && r.top >= 0 && k.bottom <= d; }, null, { timeout: 4000 });
     await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
     await p.click('#copy'); const ys = []; for (let i = 0; i < 7; i++) { await p.waitForTimeout(200); ys.push(await p.evaluate(() => Math.round(scrollY))); }
     expect(ys.every((y) => y < 20), 'a second copy on the same prompt leaves the page where it is: ' + ys.join() + ' ' + JSON.stringify(opts));
@@ -10037,6 +10052,64 @@ await check('shapeshifting dock (B3): one dock at the bottom in every stage, Wri
   }
   expect(!b.errors.length, 'page errors: ' + b.errors.join('; '));
   await b.context().close();
+});
+
+/* Package C1 (SPEC LOCKED 12/08): the results plate. Note on top as a collapsible with its title, then the results belt,
+   the prompt as a preview with Show the whole prompt, then the recipe card. */
+await check('results plate (C1): 📝 note above the prompt with its title (tap opens and closes), the belt shows 🔊 Hear · ✨ Glow · 🩻 X-ray · 🧠 Remember · 📝 Notes all at once and each opens its pouch, the prompt is a preview with Show the whole prompt, the recipe card under it; no key gets the first few words', async () => {
+  const long = Array.from({ length: 40 }, (_, i) => 'Step ' + (i + 1) + ': plan one more piece of the game night so nothing is missed.').join('\n');
+  const intake = { title: 'Game Night', need: 'N', category: 'Ideas', complexity: 'simple', questions: [],
+    note: { headline: 'Friday game night plan', tags: [], summary: 'Six friends, cheap snacks.', key_ideas: ['Keep it cheap'], action_items: ['Buy snacks'], unknowns: [], clean_transcript: 'Game night Friday.' } };
+  const p = await page({ intake, write: long });
+  await withKey(p); await p.fill('#thoughts', 'game night friday, six people, cheap snacks'); await p.click('#build'); await done(p);
+  /* Order: note, belt, prompt, Show the whole prompt, recipe card. */
+  const order = await p.evaluate(() => {
+    const ids = ['noteCard', 'xrayBar', 'output', 'outputMore', 'recipeCard'], els = ids.map((id) => document.getElementById(id));
+    return { have: ids.filter((_, i) => !els[i]), ok: els.every(Boolean) && els.every((e, i) => i === 0 || !!(els[i - 1].compareDocumentPosition(e) & 4) && els[i - 1].getBoundingClientRect().top < e.getBoundingClientRect().top) };
+  });
+  expect(order.ok, 'note, belt, prompt, Show the whole prompt, recipe card, in that order top to bottom ' + JSON.stringify(order));
+  /* The note: 📝 + its title, closed; a tap opens it, another closes it. */
+  expect((await p.textContent('#noteTitle')).trim() === 'Friday game night plan' && (await p.textContent('#noteToggle')).includes('📝'), 'the note shows 📝 and its title: ' + await p.textContent('#noteToggle'));
+  expect(!(await p.isVisible('#noteBody')), 'the note starts closed');
+  await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
+  expect((await p.textContent('#noteBody')).includes('Buy snacks'), 'a tap opens the whole note');
+  await p.click('#noteToggle'); await p.waitForTimeout(400);
+  expect(!(await p.isVisible('#noteBody')), 'another tap closes it');
+  /* The belt: five holsters, symbol + one word, one row, all on screen at 390. */
+  const belt = await p.evaluate(() => [...document.getElementById('xrayBar').children].filter((e) => e.matches('button')).map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, t: b.textContent.replace(/\s+/g, ' ').trim(), top: Math.round(r.top), l: r.left, r: r.right, vis: b.checkVisibility() }; }));
+  expect(belt.map((b) => b.t.replace(/\s+/g, '').replace(/·?\d+$/, '')).join('|') === '🔊Hear|✨Glow|🩻X-ray|🧠Remember|📝Notes', 'the five holsters, in order: ' + JSON.stringify(belt.map((b) => b.t)));
+  expect(belt.every((b) => b.vis && b.top === belt[0].top && b.l >= 0 && b.r <= 390), 'all five visible, in one row, inside a 390 screen ' + JSON.stringify(belt));
+  /* Each one opens its pouch, one at a time. */
+  await p.click('#notesTool');
+  expect(await p.isVisible('#notesPouch') && await p.isVisible('#copyNote') && await p.isVisible('#saveNote') && await p.getAttribute('#notesTool', 'aria-expanded') === 'true', 'Notes opens the Notes pouch (copy with my note, Save to Notes)');
+  await p.click('#rememberTool');
+  expect(!(await p.isVisible('#notesPouch')) && await p.isVisible('#rememberPouch') && await p.isVisible('#rememberOn'), 'Remember swaps to its pouch (memory off: Turn on Remember)');
+  await p.click('#rememberOn');
+  expect(await p.isVisible('#rememberNone') && await p.evaluate(() => JSON.parse(localStorage.getItem('stp-memory')).on === true), 'Turn on Remember turns it on, right there');
+  await p.click('#rememberTool');
+  expect(!(await p.isVisible('#rememberPouch')), 'tap the open holster again to close its pouch');
+  await p.click('#notesTool'); await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+  expect(!(await p.isVisible('#notesPouch')), 'X-ray opens in the prompt\'s place and closes the Notes pouch');
+  await p.click('#xrayBtn'); await p.waitForSelector('#xrayBar');
+  await p.click('#glowBtn'); await p.waitForTimeout(300);
+  expect(await p.evaluate(() => document.getElementById('glowup').open), 'Glow opens the Glow-Up');
+  await p.click('#glowDone'); await p.waitForTimeout(200);
+  /* Hear reading out loud is covered by the Hear it checks (they fake the browser voice). */
+  expect(!!(await p.$('#xrayBar #hearBtn, #xrayBar #hearTool')), 'Hear sits on the belt');
+  /* The prompt is a preview; Show the whole prompt opens it. */
+  const h0 = await p.$eval('#output', (o) => o.clientHeight), sh = await p.$eval('#output', (o) => o.scrollHeight);
+  expect(sh > h0 + 24 && (await p.textContent('#outputMore')).trim() === 'Show the whole prompt', 'a long prompt shows as a preview with Show the whole prompt');
+  await p.click('#outputMore');
+  expect(await p.$eval('#output', (o) => o.clientHeight) >= sh - 4 && (await p.textContent('#outputMore')).trim() === 'Show less', 'Show the whole prompt opens it to full length');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* No key: the note's title is the first few words. */
+  const q = await page();
+  await q.fill('#thoughts', 'remind me to water the plants every sunday morning before church please'); await q.click('#build'); await done(q);
+  if (await q.$('#noteTitle')) expect(/^remind me to water the plants\.\.\.$/i.test((await q.textContent('#noteTitle')).trim()), 'no key: the title is the first few words: ' + await q.textContent('#noteTitle'));
+  else expect(false, 'no key: the note card should still show');
+  expect(await q.isVisible('#notesTool') && await q.isVisible('#rememberTool'), 'no key: the belt still shows all of it');
+  expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+  await q.context().close();
 });
 
 await check('tool belt (B2): Start and Boost hold the old first-screen helpers, the meter is a bar on the box edge, a thin restore line, one quiet footer row, the 💡 button stays off Report, and training-wheel hints', async () => {

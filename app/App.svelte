@@ -302,13 +302,46 @@
     <p id="gradeNote" class="gradenote" role="status" hidden></p>
     <p id="chatName" class="chatname" hidden></p>
     <p id="categoryLine" class="chatname" hidden>Category: <b id="categoryName"></b></p>
-    <!-- Hear it, Glow-Up and X-ray sit right on top of the prompt, in plain view (Kevin, Test lab 11/15: #33's closed row "will never be looked at"). -->
+    <!-- Results plate (Package C1, SPEC LOCKED 12/08): your note up top as a collapsible with its title, then the results belt
+         (🔊 Hear · ✨ Glow · 🩻 X-ray · 🧠 Remember · 📝 Notes, XrayBar.svelte), the prompt as a preview with Show the whole prompt,
+         then the recipe card. Hear, Glow and X-ray stay in plain view (Kevin, Test lab 11/15: #33's closed row "will never be looked at"). -->
+    <div class="sx"><NoteCard /></div>
     <div class="sx"><XrayBar /></div>
+    <!-- 📝 Notes pouch: both ways to copy your note and Save to Notes. Always in the page (app.js wires its buttons at start), shown when its holster is open. -->
+    <div class="rpouch sxh" id="notesPouch" hidden={ui.resultPouch !== 'notes'}>
+      <div class="finish">
+        <div class="row secondary">
+          <button type="button" id="copyNote">Copy prompt + my note</button>
+          <button type="button" id="copyNoteOnly">Copy my note only</button>
+        </div>
+        <p class="hint notehint" id="noteHint">Prompt + my note gives your AI the full picture: your prompt first, then your note as background. Handy when you want it thorough.</p>
+      </div>
+      <div class="keep" id="keepBox">
+        <p class="keephead">Want a record of this?</p>
+        <div class="row">
+          <button type="button" id="saveNote">Save to Notes</button>
+          <button type="button" id="saveShare" class="linkish" hidden>Share instead</button>
+          <a id="shortcutLink" href="shortcuts://" hidden aria-hidden="true" tabindex="-1">Run shortcut</a>
+        </div>
+        <p id="keepStatus" class="status"></p>
+      </div>
+    </div>
+    <!-- 🧠 Remember pouch: "Remember for next time?" when there's something new (it opens by itself), otherwise what Remember is. -->
+    <div class="rpouch sxh" id="rememberPouch" hidden={ui.resultPouch !== 'remember'}>
+      {#if memory.active && memory.suggestions.length}
+        <MemorySuggest />
+      {:else if memory.active}
+        <p class="rmline" id="rememberNone">🧠 Nothing new to remember from this one. {memory.facts.length ? `You've got ${memory.facts.length} saved; change them in ⚙️ More options.` : 'Next time, things you keep explaining show up here to save.'}</p>
+      {:else}
+        <p class="rmline">🧠 Remember lets JumblePal keep a few facts about you (on this phone only), so you stop explaining them every time.</p>
+        <button type="button" id="rememberOn" onclick={() => memory.setOn(true)}>Turn on Remember</button>
+      {/if}
+    </div>
     <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
-    <!-- 📋 Recipe card + 🔧 Under the hood (Package E1) -->
-    <div class="sx"><RecipeCard /></div>
     <div class="sx"><OutputMore /></div>
+    <!-- 📋 Recipe card + 🔧 Under the hood (Package E1), under the prompt (C1) -->
+    <div class="sx"><RecipeCard /></div>
     <div class="sx"><MoveCard /></div>
     <div class="sx"><CantSee /></div>
     <!-- Walk me through it (AGT-169): only for hands-on jobs. -->
@@ -319,22 +352,13 @@
     <div class="sx"><FoodMaps /></div>
     <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
-    <div class="finish sxh">
-      <!-- Your note (v2.1.118): the note every build makes, on screen, with both ways to copy it right under. -->
-      <div class="sx"><NoteCard /></div>
-      <div class="row secondary">
-        <button type="button" id="copyNote">Copy prompt + my note</button>
-        <button type="button" id="copyNoteOnly">Copy my note only</button>
-      </div>
-      <p class="hint notehint" id="noteHint">Prompt + my note gives your AI the full picture: your prompt first, then your note as background. Handy when you want it thorough.</p>
-    </div>
+    <!-- Your note, both ways to copy it and Save to Notes moved up into the results plate (C1). -->
     <p id="status" class="status openstatus" role="status"></p>
     <!-- Answer was off? (AGT-62): shows after a copy or Open in. -->
     <FixChips />
     <!-- The prompt finished before the offer was answered: it waits here, under the result (#50). -->
     <ContextNudge place="done" />
     <ReportIssue />
-    <div class="sx"><MemorySuggest /></div>
     <!-- Tip jar (AGT-18): last of the result extras, so Something went wrong? stays right under the copy row. -->
     <TipBanner />
     {#if DEV}
@@ -346,15 +370,6 @@
       </div>
     </div>
     {/if}
-    <div class="keep sxh" id="keepBox">
-      <p class="keephead">Want a record of this?</p>
-      <div class="row">
-        <button type="button" id="saveNote">Save to Notes</button>
-        <button type="button" id="saveShare" class="linkish" hidden>Share instead</button>
-        <a id="shortcutLink" href="shortcuts://" hidden aria-hidden="true" tabindex="-1">Run shortcut</a>
-      </div>
-      <p id="keepStatus" class="status"></p>
-    </div>
   </section>
 
   <details class="key sxh" id="keyPanel">

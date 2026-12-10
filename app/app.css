@@ -855,3 +855,11 @@ html.simple[data-big='done'] #output { border: 2px solid var(--coral); border-ra
 /* ---- Part F: Hear it karaoke, Glow-Up, X-ray (HearIt, GlowUp, PromptXray) ---- */
 /* While Hear it reads, the follow-along card stands in for the prompt box. */
 #result:has(#hearPlayer) #output { display: none; }
+
+/* Results plate pouches (Package C1): 📝 Notes and 🧠 Remember open right under the results belt (XrayBar.svelte). */
+#notesPouch, #rememberPouch { display: grid; gap: 10px; padding: 12px; margin: -2px 0 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+#notesPouch .keep { padding-top: 10px; }
+#rememberPouch #memorySuggest { margin-top: 0; }
+#rememberPouch .rmline { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+#rememberPouch #rememberOn { justify-self: start; }
+#notesPouch #keepStatus:empty { display: none; }

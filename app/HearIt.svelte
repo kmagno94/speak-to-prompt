@@ -93,7 +93,7 @@
 {#if canSpeak}
   <button type="button" id="hearBtn" class="hear" class:on={speaking} aria-pressed={speaking}
           aria-label={speaking ? 'Stop reading the prompt' : 'Read the prompt out loud'} onclick={toggle}>
-    {speaking ? '⏹ Stop' : '🔊 Hear it'}
+    <span class="sym" aria-hidden="true">{speaking ? '⏹' : '🔊'}</span><span class="word">{speaking ? 'Stop' : 'Hear'}</span>
   </button>
   {#if note}
     <span class="hearnote" id="hearNote" role="status">
