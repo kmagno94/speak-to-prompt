@@ -3173,7 +3173,7 @@ await check('first-time tutorial: opens from First time?, example fills the box,
   await p.waitForSelector('#guide');
   expect(/Paste/.test(await p.textContent('#guideText')) && await p.evaluate(() => document.getElementById('bannerPaste').classList.contains('guide-target')), 'guide should point at Paste');
   await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
   expect(await p.inputValue('#thoughts') === note && await p.evaluate(() => document.getElementById('build').classList.contains('guide-target')), 'after pasting, guide should point at Build');
   await p.click('#guideSkip'); await p.waitForSelector('#guide', { state: 'detached' });
   expect(!(await p.$('.guide-target')), 'skipping should clear the glow');
@@ -3822,7 +3822,7 @@ await check('first-run guide: follows a whole run (build, answer, copy) to the f
   await tourDoor(p); await p.waitForSelector('#tutorial[open]');
   await p.click('#tutTry'); await p.waitForSelector('#guide');
   await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
   await p.click('#build');
   await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
   if (process.env.SHOTDIR) { await p.waitForTimeout(1200); await p.screenshot({ path: process.env.SHOTDIR + '/guide-ask.png' }); }
@@ -6905,7 +6905,7 @@ await check('first time opens by itself: only when Start here plays through unto
   await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
   await p.click('#tutTry'); await p.waitForSelector('#guide');
   await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
   expect(await p.isVisible('#firstTimeBig'), 'still big partway through');
   await p.click('#build');
   await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
@@ -6981,7 +6981,7 @@ await check('guide finishes by itself: a couple of seconds on Tap Copy prompt, t
   await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
   await p.click('#tutTry'); await p.waitForSelector('#guide');
   await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Build my prompt/.test(document.getElementById('guideText').textContent));
+  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
   await p.click('#build');
   await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
   await p.click('#qaList .chips button'); await writeNow(p);
@@ -9249,7 +9249,8 @@ await check('pasted text: the 📋 Paste button gets the card too, with the word
   expect((await p.textContent('#pasteCard')).includes('(' + words + ' words)'), 'word count on the card');
   /* under the box, above Build my prompt (only Prompt strength sits between, as on a typed-in paste) */
   const at = await p.evaluate(() => { const y = (id) => document.getElementById(id).getBoundingClientRect(); return [y('thoughts').bottom, y('pasteCard').top, y('pasteCard').bottom, y('build').top]; });
-  expect(at[0] <= at[1] && at[2] <= at[3], 'card sits between the box and Build: ' + at.join(', '));
+  /* B3: Write my prompt (#build) is pinned in the dock now, so the card just sits under the box. */
+  expect(at[0] <= at[1] && await p.$eval('#build', (b) => !!b.closest('#nextDock')), 'card sits under the box, Build in the dock: ' + at.join(', '));
   await p.waitForFunction(() => { const r = document.getElementById('pasteKeep').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
   await p.click('#pasteKeep'); await p.waitForSelector('#pasteDone'); await p.waitForSelector('#pasteUndo');
   const after = await p.inputValue('#thoughts');

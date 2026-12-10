@@ -120,7 +120,8 @@
     <ul>
       {#each chat.brief as a (a.i)}
         <li animate:flip={{ duration: ms(250) }}>
-          <button type="button" disabled={chat.busy} onclick={() => change(a.i)}>
+          <!-- B3: guarded like the bubbles, so the second tap of a double tap (landing here once the card's Skip all bar steps aside for the dock's) never reopens a question -->
+          <button type="button" disabled={chat.busy} onclick={() => { if (!chat.typing) change(a.i); }}>
             <span>{a.question}{#if a.tapped}<em class="tapped"> (suggested, tap to say it your way)</em>{/if}</span><b>{a.answer === HANDOFF ? 'You pick (your AI chooses)' : a.answer}</b>
           </button>
         </li>
