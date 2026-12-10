@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -4998,6 +4998,100 @@ await check('trail (C2): sticks to the top on a phone and sits over the cooking 
   const s = await page({ hash: '#simple' });
   expect(!(await s.isVisible('#trail')), 'big and simple mode keeps its own dots, no trail');
   expect(!p.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(r.errors).join('; '));
+});
+
+/* C3 Back means back. Back is page.goBack() (the button) or history.back() (Safari's edge swipe is the same history step).
+   Each waits out the smooth scroll to the stage. */
+async function backBtn(p) { await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(1000); }
+async function swipeBack(p) { await p.evaluate(() => history.back()); await p.waitForTimeout(1000); }
+async function fwd(p) { await p.evaluate(() => history.forward()); await p.waitForTimeout(1000); }
+const left = (p) => !/^http:\/\/localhost/.test(p.url());
+
+await check('back means back (C3): Back closes an open pouch first, then steps Prompt → Questions → Jumble with words, note and prompt kept, Forward returns, and only Jumble leaves the site', async () => {
+  const p = await page({ calm: true });
+  await p.fill('#thoughts', 'help me plan a 5k for my sister'); await p.click('#build'); await served(p);
+  await p.waitForSelector('#noteCard');
+  const prompt = await p.inputValue('#output');
+  const noteOpen = () => p.evaluate(() => document.getElementById('noteToggle')?.getAttribute('aria-expanded') === 'true');
+  const inView = (id) => p.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > 0; }, id);
+  /* A results belt pouch: Back closes it and stays on the prompt. */
+  await p.click('#notesTool'); await p.waitForSelector('#notesPouch:not([hidden])');
+  await backBtn(p);
+  expect(await p.isHidden('#notesPouch') && !left(p) && !(await noteOpen()), 'Back closes the Notes pouch first, still on the prompt');
+  /* Glow-Up is a dialog: Back closes it too. */
+  await p.click('#glowBtn'); await p.waitForFunction(() => !!document.querySelector('dialog[open]'));
+  await swipeBack(p);
+  expect(!(await p.$('dialog[open]')) && !left(p), 'Back closes the Glow-Up dialog');
+  /* Prompt → Questions (your note opens, with your answers) → Jumble. */
+  await backBtn(p);
+  expect(await noteOpen() && await inView('noteCard') && !left(p), 'Back from Prompt steps to Questions: your note opens in view');
+  await swipeBack(p);
+  expect(await inView('thoughts') && !left(p), 'Back again steps to Jumble, the words box in view: ' + await p.evaluate(() => Math.round(document.getElementById('thoughts').getBoundingClientRect().top) + ' at ' + scrollY));
+  expect(await p.inputValue('#thoughts') === 'help me plan a 5k for my sister' && await p.inputValue('#output') === prompt, 'words and prompt kept');
+  /* Forward walks it back up. */
+  await fwd(p);
+  expect(await noteOpen() && await inView('noteCard'), 'Forward returns to Questions');
+  await fwd(p);
+  expect(!(await noteOpen()) && await inView('result'), 'Forward again returns to the prompt, note folded');
+  /* Scrolled up by hand to the words box, Back leaves from there. */
+  await p.click('#trail-jumble'); await p.waitForTimeout(900);
+  await backBtn(p);
+  expect(left(p), 'Back from Jumble leaves the site, got ' + p.url());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('back means back (C3): mid-cook Back goes to the words box while it keeps cooking, with Still cooking · Jump back; Forward and Jump back return; the questions too', async () => {
+  const p = await page({ calm: true, intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
+  await p.waitForSelector('#cookScreen');
+  await swipeBack(p);
+  expect(!(await p.$('#cookScreen')) && await p.isVisible('#cookPill') && !left(p), 'Back mid-cook steps aside to the page, the pill shows');
+  expect(/Still cooking/.test(await p.textContent('#cookPill')) && /Jump back/.test(await p.textContent('#cookBack')), 'the chip says Still cooking · Jump back: ' + await p.textContent('#cookPill'));
+  expect(await p.evaluate(() => document.getElementById('thoughts').getBoundingClientRect().top < innerHeight) && await p.inputValue('#thoughts') === 'memo about the trip', 'the words box is in view with your words');
+  await fwd(p);
+  await p.waitForSelector('#cookScreen', { timeout: 3000 });
+  expect(!(await p.$('#cookPill')), 'Forward jumps back to the cooking screen');
+  /* The questions come up on the cooking screen: Back steps aside there too, and the chip says Pal has a question. */
+  await p.waitForSelector('#qa:not([hidden])');
+  await p.waitForTimeout(300);
+  await backBtn(p);
+  expect(!left(p) && await p.isVisible('#cookPill') && /Pal has a question/.test(await p.textContent('#cookPill')), 'Back during the questions: Pal has a question · Jump back: ' + (await p.textContent('#cookPill').catch(() => 'no pill')));
+  await p.click('#cookBack');
+  await p.waitForSelector('#cookScreen', { timeout: 3000 });
+  expect(/Simmering|question/i.test(await p.textContent('#cookScreen')), 'Jump back returns to the cooking screen');
+  await p.click('#qaList .chips button'); await writeNow(p);
+  p.releaseSlow && p.releaseSlow();
+  await served(p);
+  await p.waitForSelector('#result:not([hidden])');
+  /* Landed: Back walks the stages, never out of the site until Jumble. */
+  await backBtn(p); await backBtn(p);
+  expect(!left(p) && await p.evaluate(() => document.getElementById('thoughts').getBoundingClientRect().top < innerHeight), 'after cooking, two Backs reach Jumble without leaving');
+  await backBtn(p);
+  expect(left(p), 'the next Back leaves the site, got ' + p.url());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('back means back (C3): a refresh at Jumble, mid-cook and on the prompt comes back on Jumble and one Back leaves; a tool belt pouch closes on Back first', async () => {
+  for (const stage of ['jumble', 'cook', 'prompt']) {
+    const p = await page(stage === 'cook' ? { calm: true, intakeDelay: 4000 } : { calm: true });
+    if (stage === 'cook') { await withKey(p); await p.dispatchEvent('#gkey', 'input'); }
+    await p.fill('#thoughts', 'plan my week');
+    if (stage !== 'jumble') {
+      await p.click('#build');
+      if (stage === 'cook') await p.waitForSelector('#cookScreen'); else await served(p);
+      await p.waitForTimeout(400);
+    }
+    await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(400);
+    expect(!(await p.$('#cookScreen')), stage + ': the refresh comes back on Jumble');
+    /* A pouch opened after the refresh still closes first. */
+    await p.click('#startTool'); await p.waitForSelector('#startPouch');
+    await swipeBack(p);
+    expect(!(await p.$('#startPouch')) && !left(p), stage + ': Back closes the Start pouch, still here');
+    await backBtn(p);
+    expect(left(p), stage + ': one more Back leaves the site, got ' + p.url());
+    expect(!p.errors.length, stage + ' page errors: ' + p.errors.join('; '));
+  }
 });
 
 await check('copy both (C2): the checkbox shows only on notes about 120+ words, starts off, is remembered, and Copy prompt then copies the prompt with "My original note:" under it', async () => {
