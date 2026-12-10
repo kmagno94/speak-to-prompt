@@ -10650,7 +10650,7 @@ await check('results plate (C1): 📝 note above the prompt with its title (tap 
   await q.context().close();
 });
 
-await check('tool belt (B2): Start and Boost hold the old first-screen helpers, the meter is a bar on the box edge, a thin restore line, one quiet footer row, the 💡 button stays off Report, and training-wheel hints', async () => {
+await check('tool belt (B2): Start and Boost hold the old first-screen helpers, the meter is a bar just under the box, a thin restore line, one quiet footer row, the 💡 button stays off Report, and training-wheel hints', async () => {
   const p = await page({ calm: true }); await p.setViewportSize({ width: 390, height: 844 });
   /* Old copies are gone, their doors live in the pouches. */
   expect(!(await p.$('#firstTime')) && !(await p.$('#starterBtn')) && !(await p.$('#stuck')), 'no First time? link, no loose Not sure where to start?, no nudge under the box');
@@ -10679,12 +10679,12 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   await p.check('#beltHintsToggle');
   expect((await hints()).join('|') === ALL, 'on again: every hint back');
   await p.evaluate(() => { document.getElementById('moreOpts').open = false; scrollTo(0, 0); });
-  /* Meter on the box edge: reserved space, so the belt never moves when it shows. */
+  /* Meter just under the box (12/10 fold-in): reserved space, so the belt never moves when it shows. */
   const beltY = () => p.evaluate(() => Math.round(document.getElementById('toolBelt').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom));   /* the belt's place under the box */
   const y0 = await beltY();
   await p.fill('#thoughts', 'help me plan a birthday party for my mom'); await p.waitForSelector('#coach');
-  const edge = await p.evaluate(() => { const c = document.getElementById('coach').getBoundingClientRect(), t = document.getElementById('thoughts').getBoundingClientRect(), b = document.getElementById('toolBelt').getBoundingClientRect(); return { gap: Math.round(t.bottom - c.bottom), h: Math.round(c.height), under: c.bottom <= b.top }; });
-  expect(edge.gap >= 0 && edge.gap <= 10 && edge.h <= 16 && edge.under, 'the meter is a slim bar right on the box edge: ' + JSON.stringify(edge));
+  const edge = await p.evaluate(() => { const c = document.getElementById('coach').getBoundingClientRect(), t = document.getElementById('thoughts').getBoundingClientRect(), b = document.getElementById('toolBelt').getBoundingClientRect(); return { gap: Math.round(c.top - t.bottom), h: Math.round(c.height), under: c.bottom <= b.top }; });
+  expect(edge.gap >= 0 && edge.gap <= 14 && edge.h <= 18 && edge.under, 'the meter is a slim bar just under the box, off the words: ' + JSON.stringify(edge));
   const y1 = await beltY();
   expect(Math.abs(y1 - y0) <= 1, 'the belt does not move under the box when the meter shows: ' + y0 + ' vs ' + y1);
   /* ✨ Boost: the strength notes and the sentence to finish. */
