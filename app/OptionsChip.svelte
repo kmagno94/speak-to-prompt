@@ -16,11 +16,22 @@
   import ContextRow from './ContextRow.svelte';
 
   import { cook } from './lib/cook.svelte.js';
+  import { ms } from './lib/motion.js';
   /* B1 (12/08): the 📎 Context and ⚙️ Auto holsters live on the tool belt (ToolBelt.svelte); this file
      keeps their two pouches. The editor can be opened from elsewhere (Save as context): it lives in the
      My context panel, so open that. */
   const cooking = $derived(ui.exploring && !!cook.place && !cook.done);
   $effect(() => { if (context.open) ui.contextOpen = true; });
+
+  /* 🔑 Unlock smarter prompts (Package B2): its door sits inside ⚙️. The key panel itself stays where it
+     is (its parts are wired by id, and the key code is hands off), so the door opens it and goes there. */
+  function unlock() {
+    ui.optionsOpen = false;
+    const kp = document.getElementById('keyPanel');
+    if (!kp) return;
+    kp.open = true;
+    kp.scrollIntoView({ behavior: ms(1) ? 'smooth' : 'auto', block: 'start' });
+  }
 
   function said(sl) {
     const t = sl.steps[starter.tune[sl.key] - 1];
@@ -34,6 +45,7 @@
 </div>
 
 <div class="optpanel" id="optionsPanel" hidden={!ui.optionsOpen}>
+  {#if !ui.hasKey}<button type="button" class="unlock" id="optUnlock" onclick={unlock}><span aria-hidden="true">🔑</span> Unlock smarter prompts <small>free, 1 minute</small></button>{/if}
   <ModePicker />
   <div class="tune" id="optionsTune">
     <div class="tunehead">
@@ -69,6 +81,10 @@
   .slider .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
   .slider b { font-size: 13px; color: var(--accent); }
   .slider b.off { color: var(--muted); font-weight: 400; }
+  .unlock { justify-self: start; min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; text-align: left;
+    color: var(--accent); background: var(--accent-soft); border: 1px solid transparent; }
+  .unlock small { font-weight: 500; color: var(--muted); }
+  .unlock:active { transform: scale(0.97); }
   .tunenote { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { .optpanel { animation: none; } }
 </style>

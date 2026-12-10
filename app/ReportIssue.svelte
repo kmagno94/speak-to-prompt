@@ -69,7 +69,8 @@
       {:else}<button type="button" class="likebtn" id="workedBtn" onclick={like}>👍 Worked great</button>{/if}
     {/if}
     <button type="button" id={id('Btn')} class="reportbtn" aria-expanded={open} aria-controls={id('Box')}
-            onclick={() => (open = !open)}>{open ? 'Close report' : 'Something went wrong?'}</button>
+            aria-label={front ? (open ? 'Close report' : 'Something went wrong? Report it') : undefined}
+            onclick={() => (open = !open)}>{#if front}<span aria-hidden="true">{open ? '✕' : '🆘'}</span><b>{open ? 'Close' : 'Report'}</b>{:else}{open ? 'Close report' : 'Something went wrong?'}{/if}</button>
   </div>
   {#if open}
     <div class="reportbox" id={id('Box')} transition:slide={{ duration: ms(200) }}>
@@ -100,7 +101,14 @@
 
 <style>
   .report { display: grid; gap: 10px; }
-  .report.front { margin-top: 2px; }
+  /* Front: a holster in the quiet footer row (Package B2). The row is a 5 column grid, so the report
+     opens full width under it. */
+  .report.front, .report.front .rrow { display: contents; }
+  .front .reportbtn { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 44px; margin: 0; padding: 4px 0;
+    font-size: 12px; font-weight: 600; line-height: 1.1; text-decoration: none; }
+  .front .reportbtn span { font-size: 16px; line-height: 1; }
+  .front .reportbtn b { font-weight: 600; }
+  .front .reportbox { grid-column: 1 / -1; margin-top: 4px; }
   .rrow { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 14px; }
   .likebtn { margin-right: auto; min-height: var(--tap); margin-block: -2px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: none; }
   .liked { margin-right: auto; font-size: 14px; font-weight: 700; color: var(--ok); }
