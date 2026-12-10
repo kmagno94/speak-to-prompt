@@ -26,7 +26,10 @@
        - Cooking: ⚡ Quick version (#cookQuick, moved here off the pot).
        - Result: ↻ New · Copy prompt · ⋯ (A1).
      It rides on top of the iPhone keyboard (and the keyboard coach bar) while you type, instead of tucking away.
-     Exploring mid-cook it steps aside for the cooking pill (Back to Pal). */
+     Exploring mid-cook it steps aside for the cooking pill (Back to Pal).
+     E2 (SPEC LOCKED 12/10, dev tools only): the sous-chef act. While the write waits on the STP Flash Backup shortcut
+     the cooking dock is 🛠️ Run STP Flash Backup (copies and opens the shortcut, exactly like the old card's
+     button), then 📥 Paste result once it's been run (a fresh clipboard read on every tap), with Run again beside it. */
   import { onMount } from 'svelte';
   import { kb } from './lib/keyboard.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -55,10 +58,14 @@
   const building = $derived(moment === 'input' || moment === 'redo');   // the next step is Build
   const showBuild = $derived(building);
   const showCopy = $derived(moment === 'result' || moment === 'redo');
-  const showQuick = $derived(moment === 'cooking' && ui.cookQuick);
+  /* E2: the sous-chef act's buttons take the cooking dock (they send the old hand-off card's own acts to app.js). */
+  const showSous = $derived(moment === 'cooking' && !!cook.sous && !cook.done);
+  const sousSent = $derived(!!cook.sous?.sent);
+  const sousAct = (a) => window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: a, where: 'result' } }));
+  const showQuick = $derived(moment === 'cooking' && ui.cookQuick && !showSous);
   /* Nothing to show (cooking with no Quick version to switch to, or Plated!): the pill steps aside but the
      page keeps its bottom room, so nothing jumps. */
-  const idle = $derived(!showBuild && !showCopy && !showQuick && moment !== 'qa');
+  const idle = $derived(!showBuild && !showCopy && !showQuick && !showSous && moment !== 'qa');
   /* Questions: Next is named after the next open question; the last one (or all answered) writes the prompt. */
   const nextIdx = $derived(chat.upNext);
   const nextLabel = $derived(chat.done || nextIdx < 0 ? 'Write my prompt' : 'Next: ' + questionName(chat.questions[nextIdx]?.question));
@@ -251,6 +258,9 @@
     <button type="button" class="skipq" id="qaSkipDock" hidden={moment !== 'qa' || chat.done} disabled={chat.busy} aria-label="Skip all questions and write my prompt now" onclick={() => chat.finish(true)}>Skip all</button>
     <button type="button" class="primary main" id="qaGo" class:ready={chat.done && !chat.busy} hidden={moment !== 'qa'} disabled={chat.busy || (chat.typing && !chat.done)} onclick={() => chat.next()}>{nextLabel}</button>
     <button type="button" class="primary main" id="cookQuick" hidden={!showQuick} onclick={quick}>⚡ Quick version</button>
+    <button type="button" class="skipq" id="sousAgain" hidden={!showSous || !sousSent} onclick={() => sousAct('scrun')}>Run again</button>
+    <button type="button" class="primary main" id="sousRun" hidden={!showSous || sousSent} onclick={() => sousAct('scrun')}>🛠️ Run {cook.sous?.name || 'shortcut'}</button>
+    <button type="button" class="primary main" id="sousPaste" hidden={!showSous || !sousSent} onclick={() => sousAct('scpaste')}>📥 Paste result</button>
     <button type="button" class="more" id="dockMore" hidden={!showCopy} aria-haspopup="menu" aria-expanded={menu} aria-controls="dockMenu" aria-label="More" bind:this={more} onclick={() => (menu = !menu)}>⋯</button>
   </div>
 </div>

@@ -356,6 +356,7 @@ export function startApp() {
     else if (act === "scflash") scFlash();
     else if (act === "scpaste") scPaste();
     else if (act === "scuse") scUse();
+    else if (act === "screscue") scRescue();   /* E2 */
     else if (/^round[1-9]$/.test(act)) showRound(Number(act.slice(5)));
   });
 
@@ -3238,6 +3239,7 @@ export function startApp() {
   function scStop() {
     var w = scWait;
     scWait = null; scBack = null;
+    cook.sous = null;
     if (!w) return;
     scDrop();
     var s = new Error("The shortcut write was called off."); s.status = "stopped";
@@ -3277,9 +3279,14 @@ export function startApp() {
     else if (state === "nocopy") notify("result", "warn", "Couldn't copy for the shortcut", "This browser didn't allow the copy, so the shortcut wasn't opened. Tap to try again, or let " + gem + " write it.", [run, flash]);
     else if (state === "nopaste") notify("result", "warn", "Couldn't read the clipboard", "This browser didn't allow the paste. Run the shortcut again, or let " + gem + " write it.", [paste, run, flash]);
     else notify("result", "warn", "That didn't look like a prompt", "The shortcut came back with almost nothing. Run it again, try another model, or let " + gem + " write it.", [run, swap, swap2, flash, paste]);
+    /* E2 (SPEC LOCKED 12/10): the cooking show covers this card now, so the show itself becomes the hand-off:
+       Act 3 is the sous-chef act (Pal holds the order ticket) and the dock shows 🛠️ Run, then 📥 Paste result
+       (CookPot.svelte, NextDock.svelte). Labels only; the card stays for Explore and its other choices. */
+    var nt = ui.notices.result;
+    cook.sous = { name: SC_NAME, label: scLabel(w.model), sent: !!w.sent, state: state, title: nt ? nt.title : "", note: /^(cut|same|nocopy|nopaste|junk)$/.test(state) && nt ? nt.text : "" };
     /* Snap to the card (Kevin, 11/12: "If I was not aware I'd just stare at it cooking and wonder
-       why it is not working"). After the tracker's own snap, so this one wins. */
-    setTimeout(function () { var n = document.getElementById("notice-result"); if (n && scWait === w) n.scrollIntoView({ behavior: "smooth", block: "center" }); }, 450);
+       why it is not working"). After the tracker's own snap, so this one wins. E2: not under the cooking show. */
+    setTimeout(function () { var n = document.getElementById("notice-result"); if (n && scWait === w && !ui.cookScreen) n.scrollIntoView({ behavior: "smooth", block: "center" }); }, 450);
   }
   /* Copy the job, keep the build for a new tab, open the shortcut. Needs a tap. */
   function scRun() {
@@ -3304,6 +3311,16 @@ export function startApp() {
     session.scModel = w.model;
     w.swaps.push("switched to the " + scLabel(w.model) + " model");
     scRun();
+  }
+  /* E2: 🧯 Rescue with shortcut on the Boiled over! card (dev tools only): the Gemini write that boiled over is
+     dropped (writeRun moves on) and the same note and answers go to the shortcut, straight into the sous-chef act. */
+  function scRescue() {
+    if (!__DEV_OK__ || !core.dev || !session || !busy || scWait || ui.build !== "write") return;
+    session.noShortcut = false;
+    session.forceSc = true;
+    if (!session.scModel) session.scModel = scModel() || "cloud";
+    setBusy(false);
+    writeFinal(session.answers || [], false);
   }
   function scFlash() {
     if (!scWait || !session) return;
@@ -3346,6 +3363,7 @@ export function startApp() {
     if (words(out) < SC_MIN_WORDS) return scCard("junk");
     if (!anyway && scCutOff(out)) { w.held = out; return scCard("cut"); }
     scWait = null;
+    cook.sous = null;   /* E2: the sous-chef plated it; Acts 3 and 4 finish with Order up! */
     scDrop();
     notify("result");
     if (session) { session.scModel = w.model; session.scPick = core.writer; }   /* v2.1.47: the next Rework round starts here */
@@ -3469,7 +3487,8 @@ export function startApp() {
        shortcut instead of Flash. Quick writes stay on Gemini; Rework rounds follow it too since v2.1.47.
        v2.1.46 (Test lab 11/17): Auto marks its first write quick (Flash-Lite), which skipped the
        shortcut, so a Cloud or ChatGPT pick still went to Gemini. An Auto first write follows Write with too. */
-    var viaSc = (!quick || !!session.auto || session.round >= 2) && !session.noShortcut && !!(scBack || scModel());
+    var forceSc = !!session.forceSc; session.forceSc = false;   /* E2: 🧯 Rescue with shortcut */
+    var viaSc = (!quick || !!session.auto || session.round >= 2 || forceSc) && !session.noShortcut && !!(scBack || scModel() || forceSc);
     /* Every Flash model is used up for today: say so before anything is sent (#35). */
     if (!viaSc && !quick && flashOnly() && flashUsedUp()) { if (session.auto) { quickAfterBusy(); return Promise.resolve(); } askFlashWait("all used up"); return Promise.resolve(); }   /* #56: Auto never asks, Flash-Lite writes it */
     /* #56: an Auto rework gives each Flash 30 seconds (watchSlowWrite caps it), then Flash-Lite writes it. No busy cycling. */

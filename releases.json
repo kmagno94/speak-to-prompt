@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.154",
+      "date": "2026-12-10",
+      "title": "Dev tools: the shortcut writer gets its own act in the cooking show (Pal's sous-chef)",
+      "items": [
+        "🛠️ Dev tools only. With a shortcut writer picked in Write with, the cooking show runs Into the pot and Fish out the junk, then Act 3 is the sous-chef act: Pal holds an order ticket (\"Sending this one to STP Flash Backup\"), the pot goes on low and the strip stays on Cooking. The old hand-off card was hiding under the cooking show since it arrived (v2.1.140).",
+        "The dock does the hand-off now: 🛠️ Run STP Flash Backup copies and opens the shortcut exactly like before (the shortcut itself is unchanged), then 📥 Paste result reads your clipboard fresh on every tap and plates the prompt with Order up!. Run again sits beside it. Leaving for the shortcut and coming back keeps the cook going.",
+        "🧯 Rescue with shortcut shows on the cooking screen once a write boils over (a model handed off). One tap drops that write and sends the same note to the shortcut, straight into the sous-chef act.",
+        "D3 touch-up: Explore now lands at the top of the page before Pal's tour starts, so the tour's first spotlight (🧭 Start) never ends up under the tour card.",
+        "With dev tools off, and on the live site, nothing changes. Behind the scenes: 3 new smoke checks (the paste return, Rescue, and dev tools off)."
+      ],
+      "checks": [
+        {
+          "say": "With dev tools on, set Write with to Cloud, write a prompt and watch the cooking show",
+          "see": "After Into the pot and Fish out the junk, Pal holds an order ticket for STP Flash Backup and the dock says 🛠️ Run STP Flash Backup"
+        },
+        {
+          "say": "Tap Run STP Flash Backup, let the shortcut finish, come back",
+          "see": "The dock says 📥 Paste result; tapping it plates the prompt with Order up!"
+        },
+        {
+          "say": "With dev tools on and Write with on Flash, build during a busy hour until you see Boiled over!",
+          "see": "🧯 Rescue with shortcut shows; tapping it jumps into the sous-chef act with the same note"
+        },
+        {
+          "say": "Turn dev tools off and build normally",
+          "see": "The cooking show is exactly like before, no ticket, no Rescue"
+        }
+      ]
+    },
+    {
       "version": "2.1.153",
       "date": "2026-12-10",
       "title": "Pal's tour has its own doors, and a question mid-tour shows right in the tour card",

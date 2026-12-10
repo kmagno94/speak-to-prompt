@@ -14,13 +14,15 @@
    - step: the real cooking step from the tracker (read, clean, ask, write, polish, check, ready); the cooking
      show (Package E1) picks its act from it, so the show follows the pipeline
    - recipe: counts for the 📋 recipe card at plating (facts kept, asks, ums tossed) plus Under the hood
-     (model, reworked, grade, total secs, nokey). Counts and model names only, never anything typed */
-export const cook = $state({ place: null, stage: 'read', pct: 0, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients: [], switches: 0, back: 0, done: false, run: 0, asking: false, step: 'read', recipe: null });
+     (model, reworked, grade, total secs, nokey). Counts and model names only, never anything typed
+   - sous: E2 (dev only, #53): the write is handed to the STP Flash Backup shortcut, so Act 3 is the sous-chef act
+     and the dock shows Run, then Paste result: { name, label, sent, state, title, note } or null. Labels only */
+export const cook = $state({ place: null, stage: 'read', pct: 0, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients: [], switches: 0, back: 0, done: false, run: 0, asking: false, step: 'read', recipe: null, sous: null });
 
 export function cookStart(place, stage, ingredients) {
-  Object.assign(cook, { place, stage, pct: 2, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients, switches: 0, back: 0, done: false, run: cook.run + 1, asking: false });
+  Object.assign(cook, { place, stage, pct: 2, over: false, el: '0:00', left: '', elLbl: 'elapsed', note: '', ingredients, switches: 0, back: 0, done: false, run: cook.run + 1, asking: false, sous: null });
 }
-export function cookStop() { cook.place = null; cook.asking = false; }
+export function cookStop() { cook.place = null; cook.asking = false; cook.sous = null; }
 
 /* Copy the tracker's timer text into the ring. */
 export function cookClock(track) {

@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'first run (D2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -10007,6 +10007,92 @@ await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', as
   await p.click('#moreOpts summary');
   expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'the page is tappable after Skip');
   if (p.releaseSlow) p.releaseSlow();
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* E2 (SPEC LOCKED 12/10, dev only, #53): the sous-chef act. The hand-off card sat under the cooking show, so the
+   show itself hands the write to the shortcut: Act 3 is the sous-chef act and the dock shows Run, then Paste result. */
+async function actsSeen(p) {
+  const seen = new Set();
+  const iv = setInterval(async () => { const a = await p.$eval('#cookAct', (e) => e.dataset.act + (e.dataset.sous ? 's' : '')).catch(() => null); if (a) seen.add(a); }, 80);
+  return { seen, stop: () => clearInterval(iv) };
+}
+await check('sous-chef act (E2): with dev tools on and a shortcut writer, Acts 1 and 2 run, Act 3 is the sous-chef act (order ticket, strip on Cooking), the dock runs STP Flash Backup, survives leaving, then Paste result plates it with Order up!', async () => {
+  const p = await scPage('cloud', { calm: true });
+  await p.fill('#thoughts', SC_NOTE); await p.click('#build');
+  await p.waitForSelector('#cookScreen', { timeout: 8000 });
+  const acts = await actsSeen(p);
+  await p.waitForSelector('#cookTicket', { timeout: 15000 });
+  expect(acts.seen.has('1') && acts.seen.has('2'), 'Acts 1 and 2 ran first: ' + [...acts.seen].join(','));
+  expect((await p.textContent('#cookTicket')).includes('Sending this one to STP Flash Backup') && (await p.textContent('#cookAct')).startsWith('Sous-chef'), 'Pal holds the order ticket: ' + await p.textContent('#cookTicket'));
+  expect(await p.$('#cookScreen .stage.low'), 'the pot is on low');
+  expect(await p.$eval('#trail [aria-current="step"]', (e) => e.dataset.step).catch(() => '') === 'cooking', 'the strip stays on Cooking');
+  expect(await p.isVisible('#sousRun') && (await p.textContent('#sousRun')).trim() === '🛠️ Run STP Flash Backup' && !(await p.isVisible('#sousPaste')) && !(await p.isVisible('#cookQuick')), 'the dock shows Run STP Flash Backup');
+  expect(!p.calls.some((c) => !c.intake), 'nothing sent to a Flash writer');
+  await p.locator('#sousRun').click();
+  await p.waitForFunction(() => window.__scOpens.length === 1);
+  expect((await p.evaluate(() => window.__scOpens[0])).startsWith('shortcuts://run-shortcut?name=STP%20Flash%20Backup&input=text&text='), 'opens the shortcut exactly as before');
+  expect(/MY NOTES:/.test(await p.evaluate(() => navigator.clipboard.readText())), 'copies the short writer text, as before');
+  await p.waitForSelector('#sousPaste:not([hidden])');
+  expect(!(await p.isVisible('#sousRun')) && await p.isVisible('#sousAgain'), 'after Run: Paste result, with Run again');
+  /* Leave for the shortcut and come back (tab hidden, then visible): the cook is still here. */
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForTimeout(300);
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.evaluate(() => { location.hash = '#stpback=cloud.STP-CLIPBOARD'; });
+  await p.waitForTimeout(300);
+  expect(await p.$('#cookTicket') && await p.isVisible('#sousPaste'), 'back from the shortcut: still the sous-chef act, Paste result in the dock');
+  /* A1: a fresh clipboard read on the tap, so the shortcut's answer (copied just now) is what lands. */
+  await p.evaluate((t) => navigator.clipboard.writeText(t), SC_PROMPT);
+  await p.locator('#sousPaste').click();
+  await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 15000 });
+  acts.stop();
+  expect(acts.seen.has('3s') && acts.seen.has('4'), 'Acts 3 and 4 finish: ' + [...acts.seen].join(','));
+  await served(p);
+  expect(await p.inputValue('#output') === SC_PROMPT, 'the pasted prompt is plated: ' + await p.inputValue('#output'));
+  expect(/STP Flash Backup \(Cloud\)/.test(await p.textContent('#madeBy')), 'made by the shortcut');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('sous-chef act (E2): 🧯 Rescue with shortcut on a Boiled over! write (dev tools on) hands the same note to the shortcut and jumps into the sous-chef act', async () => {
+  const p = await scPage('', { hold: 'gemini-3.8-flash', slow: ['gemini-3.7-flash', 'gemini-3.6-flash'], calm: true });
+  await p.fill('#thoughts', SC_NOTE); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
+  for (let i = 0; i < 100 && !p.release; i++) await p.waitForTimeout(100);
+  expect(!!p.release, 'the first Flash write is out');
+  expect(!(await p.$('#cookRescue')), 'no Rescue before anything boils over');
+  p.release();
+  await p.waitForSelector('#cookRescue', { timeout: 10000 });
+  await p.locator('#cookRescue').click();
+  await p.waitForSelector('#cookTicket', { timeout: 8000 });
+  expect(!(await p.$('#cookRescue')) && await p.isVisible('#sousRun'), 'straight into the sous-chef act, Run in the dock');
+  await p.locator('#sousRun').click();
+  await p.waitForFunction(() => window.__scOpens.length === 1);
+  expect(/taco night/i.test(await p.evaluate(() => navigator.clipboard.readText())), 'the same note goes to the shortcut');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), SC_PROMPT);
+  await p.locator('#sousPaste').click();
+  await served(p);
+  expect(await p.inputValue('#output') === SC_PROMPT, 'the shortcut\'s prompt is plated, never the boiled-over write: ' + await p.inputValue('#output'));
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForTimeout(400);
+  expect(await p.inputValue('#output') === SC_PROMPT, 'a late Gemini answer never replaces it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('sous-chef act (E2): dev tools off, nothing changes: no ticket, no Run or Paste in the dock, no Rescue on a boil-over, Flash writes it', async () => {
+  const p = await page({ intake: SC_INTAKE, hold: 'gemini-3.8-flash', calm: true });
+  await p.evaluate(() => { localStorage.setItem('stp-writer', 'cloud'); localStorage.setItem('stp-gemini-key', 'FAKE'); localStorage.removeItem('stp-dev'); });
+  await p.reload();
+  await p.fill('#thoughts', SC_NOTE); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
+  for (let i = 0; i < 100 && !p.release; i++) await p.waitForTimeout(100);
+  let seen = false;
+  const iv = setInterval(async () => { if (await p.$('#cookTicket, #cookRescue, #sousRun:not([hidden]), #sousPaste:not([hidden])').catch(() => null)) seen = true; }, 80);
+  p.release && p.release();
+  await done(p);
+  clearInterval(iv);
+  expect(!seen, 'no sous-chef act, no Rescue with dev tools off');
+  expect(await p.inputValue('#output') !== SC_PROMPT && p.calls.some((c) => !c.intake), 'Flash wrote it');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

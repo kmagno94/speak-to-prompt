@@ -28,7 +28,13 @@
      while cooking; a prompt done early fast-forwards the acts left at 0.5s each (a done prompt also speeds
      up the crumple), so the show never holds it. Past a minute Pal rotates one-line tips with the ⚡ Quick
      version chip. Tap the pot and Pal stirs. Plated! shows the 📋 recipe line (RecipeCard.svelte keeps it
-     under the prompt with 🔧 Under the hood). The spotted words only show here, never saved or sent. */
+     under the prompt with 🔧 Under the hood). The spotted words only show here, never saved or sent.
+     E2, the sous-chef act (SPEC LOCKED 12/10, dev tools only, #53): with a shortcut writer picked, Acts 1 and 2 run
+     as usual, then Act 3 is the sous-chef act: Pal holds an order ticket ("Sending this one to STP Flash Backup"),
+     the pot goes on low and the strip stays on Cooking; the dock shows 🛠️ Run STP Flash Backup, then 📥 Paste result
+     (NextDock.svelte). The pasted prompt finishes Acts 3 and 4 with Order up!. When a write boils over, dev tools add
+     🧯 Rescue with shortcut, which hands the same note to the shortcut and jumps into the sous-chef act.
+     Dev tools off (and live) never see any of it. */
   import { onMount, tick, untrack } from 'svelte';
   import { cook } from './lib/cook.svelte.js';
   import { ui } from './lib/ui.svelte.js';
@@ -36,6 +42,7 @@
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
   import { tour } from './lib/tour.svelte.js';
+  import { core } from './lib/core.svelte.js';
   import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
 
   const PLATED_MS = 1600;   /* pal.js holds the cheering chef for 1.5s */
@@ -136,7 +143,13 @@
   const ready = $derived(cook.done && act >= 5);
   const secs = $derived(secsOf(cook.el));
   const tipOn = $derived(secs >= 60 && !cook.done);
-  const actLine = $derived(act === 1 ? spottedLine(spot) : act === 2 ? tossedLine(ums) : act === 3 ? 'Role, Task, Context, Format take shape' : 'Pal sips... chef\'s kiss 🤌 Order up!');
+  /* E2: the write went to the shortcut, so Act 3 is the sous-chef act until its prompt is pasted. */
+  const sous = $derived(!!cook.sous && !cook.done && act === 3);
+  const sousLine = $derived(!cook.sous ? '' : cook.sous.note ? cook.sous.title : cook.sous.sent ? 'Back from the shortcut? Tap 📥 Paste result and Pal plates it' : 'Tap 🛠️ Run ' + cook.sous.name + ' and come back here');
+  const actLine = $derived(sous ? sousLine : act === 1 ? spottedLine(spot) : act === 2 ? tossedLine(ums) : act === 3 ? 'Role, Task, Context, Format take shape' : 'Pal sips... chef\'s kiss 🤌 Order up!');
+  /* E2: 🧯 Rescue with shortcut, dev tools only, once a write has boiled over (a model handed off). */
+  const rescue = $derived(__DEV_OK__ && core.dev && cook.switches > 0 && cook.place === 'result' && !cook.done && !cook.sous);
+  function rescueIt() { window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'screscue', where: 'result' } })); }
   function stirPot() { stir = false; clearTimeout(stirT); requestAnimationFrame(() => { stir = true; stirT = setTimeout(() => (stir = false), 900); }); }
   /* ⚡ Quick version stays on the cooking screen from Build to Ready (#51, SPEC LOCKED 11/08), not only past a
      minute: during Read it forwards to Switch to Quick (skip the questions), during Write to the quick model.
@@ -181,9 +194,10 @@
      still replays it). Explore lands at the top of the page (Agent Inbox: it used to drop you at the very bottom). */
   async function explore() {
     ui.exploring = true;
+    await tick();
+    scrollTo({ top: 0, behavior: 'auto' });   /* first, so the tour's own scroll to its first stop wins */
     if (!tour.exploreDone || tour.door === 'explore') tour.start('explore');
     await tick();
-    scrollTo({ top: 0, behavior: 'auto' });
     byId('cookBack')?.focus({ preventScroll: true });
   }
   async function backToPal() {
@@ -272,7 +286,7 @@
         <p class="bubble" id="cookCap" role="status">Quick question!</p>
       </div>
     {:else}
-      <div class="stage" class:stir data-act={ready ? 5 : act}>
+      <div class="stage" class:stir class:low={sous} data-act={ready ? 5 : act}>
         {#if !full}<PalIcon name={ready ? 'pal-chef-cheer' : act === 4 ? 'pal-chef-cheer' : 'pal-chef'} cls="chef" />{/if}
         {#if ready}
           <div class="served" aria-hidden="true">
@@ -289,6 +303,13 @@
               {#each ['um', 'like', 'lol'].slice(0, Math.min(3, ums)) as w, i}<span class="bit" style="--i:{i}">{w}</span>{/each}
               <svg class="trash" viewBox="0 0 40 46"><path d="M6 12 h28 l-3 30 h-22 z" /><path d="M3 8 h34 M15 8 v-4 h10 v4" /></svg>
             </div>
+          {:else if sous}
+            <!-- E2: Pal holds the order ticket while the sous-chef (the shortcut) writes; the pot sits on low. -->
+            <div class="ticket" id="cookTicket" data-sent={cook.sous.sent ? '1' : '0'}>
+              <span class="tk-head" aria-hidden="true">🧾 Order</span>
+              <span class="tk-line">Sending this one to {cook.sous.name}</span>
+              <small class="tk-sub">{cook.sous.label}{cook.sous.sent ? ' · on its way' : ''}</small>
+            </div>
           {:else if act === 3}
             <div class="steamwords" id="cookSteam" aria-hidden="true">{#each ['Role', 'Task', 'Context', 'Format'] as w, i}<span style="--i:{i}">{w}</span>{/each}</div>
           {:else if act === 4}
@@ -302,7 +323,8 @@
         {#if cook.recipe}<p class="recipe" id="cookRecipe">📋 {recipeLine(cook.recipe)}</p>{/if}
       {:else}
         <div class="show">
-          <p class="act" id="cookAct" data-act={act}><b>{ACT_NAMES[act]}</b> · {actLine}</p>
+          <p class="act" id="cookAct" data-act={act} data-sous={sous ? '1' : undefined}><b>{sous ? 'Sous-chef' : ACT_NAMES[act]}</b> · {actLine}</p>
+          {#if rescue}<button type="button" class="rescue" id="cookRescue" onclick={rescueIt}>🧯 Rescue with shortcut</button>{/if}
           {#if stir}<p class="stirline" aria-hidden="true">Stir, stir!</p>{/if}
           {#if tipOn}<p class="tip" id="cookTip">{tipAt(secs)}</p>{/if}
         </div>
@@ -417,6 +439,17 @@
   .trash path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
   .steamwords { position: absolute; left: 36%; right: -18%; top: 4%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; justify-items: start; pointer-events: none; }
   .steamwords span { font: 600 14px var(--font-body); color: var(--muted); white-space: nowrap; }
+  /* E2: the order ticket in Pal's hand, top left by the chef, and the pot on low. */
+  .ticket { position: absolute; left: 40%; top: -4%; width: 64%; display: grid; gap: 2px; padding: 8px 10px 10px; text-align: left; rotate: -5deg;
+    background: var(--card); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 4px 4px 0 0;
+    box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--ink) 60%, transparent);
+    -webkit-mask: linear-gradient(135deg, transparent 5px, #000 0) bottom left / 10px 100% repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 5px) no-repeat; }
+  .tk-head { font: 700 11px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--coral); }
+  .tk-line { font: 600 14px/1.25 var(--font-head); }
+  .tk-sub { font-size: 12px; color: var(--muted); }
+  .low .flames path { scale: 1 0.55; opacity: 0.75; }
+  .low .steam path { opacity: 0.2; }
+  .rescue { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px dashed var(--ink); background: var(--card); color: var(--ink); font: 600 15px var(--font-body); }
   .kiss { position: absolute; left: 38%; top: 2%; font-size: 30px; pointer-events: none; }
   .kit { position: absolute; right: 4%; top: 62%; width: 38%; aspect-ratio: 160 / 150; }
   .kpot { left: 0; width: 100%; }
