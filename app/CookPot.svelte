@@ -145,13 +145,26 @@
   $effect(() => {
     if (!(screen && ready) || intro) return;   /* the toss lands first */
     const run = cook.run;
-    plateT = setTimeout(() => { ended = run; toResult(); }, PLATED_MS);
+    plateT = setTimeout(() => { land('auto'); ended = run; toResult(); }, PLATED_MS);
     return () => clearTimeout(plateT);
   });
+  /* v2.1.152: right before Plated! steps aside, put the page on the prompt while the screen still covers it, so
+     the prompt is already in view when the screen goes (no jump, nothing left for a later glide). Since the C2
+     trail's scroll padding, the result's top alone left only a sliver of the prompt above the dock on a phone. */
+  function land(behavior) {
+    const r = byId('result'), out = byId('output'), mb = byId('madeBy');
+    if (!visible(r)) return false;
+    const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const resTop = r.getBoundingClientRect().top + scrollY - pad - (parseFloat(getComputedStyle(r).scrollMarginTop) || 0);
+    let y = resTop;
+    const outAt = out ? out.getBoundingClientRect().top + scrollY - resTop : 0;   /* where the prompt would sit with the result's top in place */
+    if (mb && outAt > innerHeight - 200) y = Math.max(resTop, mb.getBoundingClientRect().top + scrollY - 12 - pad);
+    scrollTo({ top: Math.max(0, y), behavior });
+    return true;
+  }
   async function toResult() {
     await tick();
-    const r = byId('result');
-    if (visible(r)) r.scrollIntoView({ block: 'start', behavior: ms(1) ? 'smooth' : 'auto' });
+    land(ms(1) ? 'smooth' : 'auto');
   }
   /* D1 (Pal's tours, Door 1): Explore also opens Pal's tour (PalTour.svelte) over the page while it keeps cooking. */
   async function explore() {
