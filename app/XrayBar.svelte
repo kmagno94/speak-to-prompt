@@ -9,7 +9,7 @@
      said they'd never be looked at there, so they stay out in plain view as holsters.
      AGT-21 (v2.1.30): a one-line hint says what Glow-Up and X-ray are, until you tap either one once. Only a yes/no
      flag is saved, never anything you typed. */
-  import { untrack } from 'svelte';
+  import { untrack, tick } from 'svelte';
   import { xray } from './lib/xray.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { memory } from './lib/memory.svelte.js';
@@ -21,7 +21,16 @@
   let hint = $state((() => { try { return localStorage.getItem(HINT_KEY) !== '1'; } catch (e) { return true; } })());
   function hintSeen() { if (!hint) return; hint = false; try { localStorage.setItem(HINT_KEY, '1'); } catch (e) {} }
 
-  const tap = (k) => () => { ui.resultPouch = ui.resultPouch === k ? '' : k; };
+  /* A tapped pouch slides up just enough to clear the dock (it opens under the belt, often below the fold). */
+  async function bringUp(k) {
+    await tick();
+    const el = document.getElementById(k + 'Pouch'); if (!el || el.hidden) return;
+    const dock = document.getElementById('nextDock'), bar = dock && dock.querySelector('.bar');
+    const floor = (bar && dock.checkVisibility() ? bar.getBoundingClientRect().top : innerHeight) - 12;
+    const r = el.getBoundingClientRect(), by = Math.min(r.bottom - floor, r.top - 12);
+    if (by > 4) scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  const tap = (k) => () => { ui.resultPouch = ui.resultPouch === k ? '' : k; if (ui.resultPouch) bringUp(k); };
   /* Hear, Glow and X-ray open their own views, so they close the Remember or Notes pouch. */
   function capture(e) {
     const t = e.target.closest && e.target.closest('#glowBtn, #xrayBtn, #hearBtn, #hearTool');
@@ -61,8 +70,9 @@
 {/if}
 
 <style>
-  /* Five fixed holsters, equal width, symbol over one word (the B1 tool belt look): fits a 320 phone. */
-  .rbelt { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; scroll-margin-top: 12px; min-width: 0; }
+  /* Five fixed holsters, symbol over one word (the B1 tool belt look): fits a 320 phone. Remember is the one long word,
+     so its column fits the word and the other four share the rest (equal columns cut it to Reme...). */
+  .rbelt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; margin-bottom: 8px; scroll-margin-top: 12px; min-width: 0; }
   /* Anything else the parts draw (Hear it's player and notes, the Glow-Up dialog) takes a full row under the holsters. */
   .rbelt > :global(:not(.tool):not(#hearBtn):not(#glowBtn)) { grid-column: 1 / -1; order: 10; }
   .rbelt :global(.tool), .rbelt :global(#hearBtn), .rbelt :global(#glowBtn) {
@@ -74,10 +84,11 @@
   .rbelt :global(.word) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rbelt :global(.tool[aria-expanded='true']), .rbelt :global(#hearBtn[aria-pressed='true']) { border-color: var(--coral, var(--accent)); color: var(--coral, var(--accent)); background: var(--surface); }
   .rbelt :global(.tool:active), .rbelt :global(#hearBtn:active), .rbelt :global(#glowBtn:active) { transform: scale(0.96); }
+  .rbelt :global(#rememberTool) { padding-inline: 6px; }
   .dot { position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
     border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: #fff; background: var(--coral, var(--accent)); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  @media (max-width: 359px) { .rbelt { gap: 3px; } .rbelt :global(.tool), .rbelt :global(#hearBtn), .rbelt :global(#glowBtn) { padding: 6px 0; font-size: 11px; letter-spacing: -0.3px; } }
+  @media (max-width: 359px) { .rbelt { gap: 3px; } .rbelt :global(.tool), .rbelt :global(#hearBtn), .rbelt :global(#glowBtn) { padding: 6px 0; font-size: 11px; letter-spacing: -0.3px; } .rbelt :global(#rememberTool) { padding-inline: 4px; } }
   @media (prefers-reduced-motion: reduce) { .rbelt :global(.tool:active), .rbelt :global(#hearBtn:active), .rbelt :global(#glowBtn:active) { transform: none; } }
   .rpouch { padding: 12px; margin: -2px 0 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
   .rpouch p { margin: 0; font-size: 14px; color: var(--muted); }

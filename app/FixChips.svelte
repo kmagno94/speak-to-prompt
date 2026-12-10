@@ -51,11 +51,13 @@
   /* Bring the after-copy help into view (Kevin, v2.1.112): How was the answer? and Want a record
      of this? sit below the fold, under the sticky dock, so a quick tapper never sees them. Once per
      prompt run, a short beat after a copy (so Copied shows first), the page glides just far enough
-     that the Copied line through Save to Notes sit above the dock. If it's all already in view,
+     that the Copied line through Save to Notes (or How was the answer?, with the Notes pouch closed, C1) sit above the dock. If it's all already in view,
      nothing moves. A scroll, swipe or key of your own in that beat wins, and the page stays put. */
   let revealedFor = 0, revealTimer = 0, cancelReveal = null;
   function reveal() {
-    const keep = document.getElementById('keepBox');
+    /* C1: Save to Notes lives in the 📝 Notes pouch on the results belt. With the pouch closed, the glide stops at How was the answer?. */
+    const box = document.getElementById('keepBox');
+    const keep = box && !box.closest('[hidden]') ? box : row;
     const top = (document.getElementById('status')?.textContent ? document.getElementById('status') : row) || row;
     if (!keep || !top || keep.closest('[hidden]')) return;
     const dock = document.getElementById('nextDock');

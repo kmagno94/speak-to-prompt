@@ -862,3 +862,4 @@ html.simple[data-big='done'] #output { border: 2px solid var(--coral); border-ra
 #rememberPouch #memorySuggest { margin-top: 0; }
 #rememberPouch .rmline { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
 #rememberPouch #rememberOn { justify-self: start; }
+#notesPouch #keepStatus:empty { display: none; }

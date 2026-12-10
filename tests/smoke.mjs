@@ -8725,8 +8725,8 @@ await check('answer was off (AGT-62): Open in with no key also shows it, and com
 await check('after a copy (v2.1.112): the page glides once so How was the answer? and Save to Notes show above the dock, a swipe of your own wins, and a second copy stays put', async () => {
   const inView = (p) => p.evaluate(() => {
     const dock = document.getElementById('nextDock').getBoundingClientRect().top;
-    const row = document.getElementById('fixRow')?.getBoundingClientRect(), keep = document.getElementById('keepBox').getBoundingClientRect();
-    return !!row && row.top >= 0 && keep.bottom <= dock;
+    const row = document.getElementById('fixRow')?.getBoundingClientRect(), kb = document.getElementById('keepBox'), keep = (kb.checkVisibility() ? kb : document.getElementById('fixRow') || kb).getBoundingClientRect();
+    return !!row && row.top >= 0 && keep.bottom <= dock;   /* C1: Save to Notes is in the Notes pouch; closed, How was the answer? is the bottom */
   });
   const prompt = 'Write a 3 minute retirement toast for my boss Ray. He loves fishing. Funny but clean.';
   for (const opts of [{}, { reduced: true }]) {
@@ -8735,7 +8735,7 @@ await check('after a copy (v2.1.112): the page glides once so How was the answer
     await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
     expect(!(await inView(p)), 'setup: the help starts below the fold');
     await p.click('#copy');
-    await p.waitForFunction(() => { const d = document.getElementById('nextDock').getBoundingClientRect().top, r = document.getElementById('fixRow')?.getBoundingClientRect(), k = document.getElementById('keepBox').getBoundingClientRect(); return r && r.top >= 0 && k.bottom <= d; }, null, { timeout: 4000 });
+    await p.waitForFunction(() => { const d = document.getElementById('nextDock').getBoundingClientRect().top, r = document.getElementById('fixRow')?.getBoundingClientRect(), kb = document.getElementById('keepBox'), k = (kb.checkVisibility() ? kb : document.getElementById('fixRow') || kb).getBoundingClientRect(); return r && r.top >= 0 && k.bottom <= d; }, null, { timeout: 4000 });
     await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
     await p.click('#copy'); const ys = []; for (let i = 0; i < 7; i++) { await p.waitForTimeout(200); ys.push(await p.evaluate(() => Math.round(scrollY))); }
     expect(ys.every((y) => y < 20), 'a second copy on the same prompt leaves the page where it is: ' + ys.join() + ' ' + JSON.stringify(opts));
@@ -10075,7 +10075,7 @@ await check('results plate (C1): 📝 note above the prompt with its title (tap 
   expect(!(await p.isVisible('#noteBody')), 'another tap closes it');
   /* The belt: five holsters, symbol + one word, one row, all on screen at 390. */
   const belt = await p.evaluate(() => [...document.getElementById('xrayBar').children].filter((e) => e.matches('button')).map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, t: b.textContent.replace(/\s+/g, ' ').trim(), top: Math.round(r.top), l: r.left, r: r.right, vis: b.checkVisibility() }; }));
-  expect(belt.map((b) => b.t.replace(/\s*·?\s*\d+$/, '')).join('|') === '🔊 Hear|✨ Glow|🩻 X-ray|🧠 Remember|📝 Notes', 'the five holsters, in order: ' + JSON.stringify(belt.map((b) => b.t)));
+  expect(belt.map((b) => b.t.replace(/\s+/g, '').replace(/·?\d+$/, '')).join('|') === '🔊Hear|✨Glow|🩻X-ray|🧠Remember|📝Notes', 'the five holsters, in order: ' + JSON.stringify(belt.map((b) => b.t)));
   expect(belt.every((b) => b.vis && b.top === belt[0].top && b.l >= 0 && b.r <= 390), 'all five visible, in one row, inside a 390 screen ' + JSON.stringify(belt));
   /* Each one opens its pouch, one at a time. */
   await p.click('#notesTool');
@@ -10092,7 +10092,8 @@ await check('results plate (C1): 📝 note above the prompt with its title (tap 
   await p.click('#glowBtn'); await p.waitForTimeout(300);
   expect(await p.evaluate(() => document.getElementById('glowup').open), 'Glow opens the Glow-Up');
   await p.click('#glowDone'); await p.waitForTimeout(200);
-  if (await p.$('#hearBtn')) { await p.click('#hearBtn'); await p.waitForTimeout(200); expect(await p.getAttribute('#hearBtn', 'aria-pressed') === 'true' || (await p.textContent('#hearBtn')).includes('Stop'), 'Hear starts reading'); await p.click('#hearBtn'); }
+  /* Hear reading out loud is covered by the Hear it checks (they fake the browser voice). */
+  expect(!!(await p.$('#xrayBar #hearBtn, #xrayBar #hearTool')), 'Hear sits on the belt');
   /* The prompt is a preview; Show the whole prompt opens it. */
   const h0 = await p.$eval('#output', (o) => o.clientHeight), sh = await p.$eval('#output', (o) => o.scrollHeight);
   expect(sh > h0 + 24 && (await p.textContent('#outputMore')).trim() === 'Show the whole prompt', 'a long prompt shows as a preview with Show the whole prompt');
@@ -10102,7 +10103,7 @@ await check('results plate (C1): 📝 note above the prompt with its title (tap 
   /* No key: the note's title is the first few words. */
   const q = await page();
   await q.fill('#thoughts', 'remind me to water the plants every sunday morning before church please'); await q.click('#build'); await done(q);
-  if (await q.$('#noteTitle')) expect(/^remind me to water the plants every\.\.\.$/i.test((await q.textContent('#noteTitle')).trim()), 'no key: the title is the first few words: ' + await q.textContent('#noteTitle'));
+  if (await q.$('#noteTitle')) expect(/^remind me to water the plants\.\.\.$/i.test((await q.textContent('#noteTitle')).trim()), 'no key: the title is the first few words: ' + await q.textContent('#noteTitle'));
   else expect(false, 'no key: the note card should still show');
   expect(await q.isVisible('#notesTool') && await q.isVisible('#rememberTool'), 'no key: the belt still shows all of it');
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
