@@ -18,6 +18,7 @@
 import { ui } from './ui.svelte.js';
 import { xray } from './xray.svelte.js';
 import { starter } from './starter.svelte.js';
+import { tour } from './tour.svelte.js';
 import { ms } from './motion.js';
 
 const byId = (id) => document.getElementById(id);
@@ -64,6 +65,8 @@ function openPouch() {
   const d = dialogs[dialogs.length - 1];
   if (d) return () => { if (typeof d.requestClose === 'function') d.requestClose(); else d.close(); };
   if (xray.show) return () => { xray.show = false; };
+  /* D1: Pal's tour counts as a pouch: Back ends it first, and the page stays in Explore. */
+  if (tour.active && ui.cookPill) return () => tour.end();
   /* The belts' pouches count on their own stage only: a belt pouch left open up top while you cook or read the
      prompt is out of sight, so Back there steps back a stage instead of closing something you can't see. */
   if (ui.resultPouch && landed() && view !== 'jumble') return () => { ui.resultPouch = ''; };

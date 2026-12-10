@@ -18,6 +18,7 @@
   import StuckNudge from './StuckNudge.svelte';
   import KeyboardCoach from './KeyboardCoach.svelte';
   import CookPot from './CookPot.svelte';
+  import PalTour from './PalTour.svelte';
   import { cookDemo } from './lib/cook.svelte.js';
   import { IS_STAGING } from './lib/channel.js';
   /* Dev tools ship on staging only (AGT-251): __DEV_OK__ is false in the live build, so these parts are left out of its files. */
@@ -144,6 +145,7 @@
 
 <PalSprite />
 <CookPot />
+<PalTour />
 <div class="wrap">
   <SimpleBar />
   <InAppCard />

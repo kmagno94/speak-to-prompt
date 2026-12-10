@@ -35,6 +35,7 @@
   import { ms } from './lib/motion.js';
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
+  import { tour } from './lib/tour.svelte.js';
   import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
 
   const PLATED_MS = 1600;   /* pal.js holds the cheering chef for 1.5s */
@@ -152,8 +153,10 @@
     const r = byId('result');
     if (visible(r)) r.scrollIntoView({ block: 'start', behavior: ms(1) ? 'smooth' : 'auto' });
   }
+  /* D1 (Pal's tours, Door 1): Explore also opens Pal's tour (PalTour.svelte) over the page while it keeps cooking. */
   async function explore() {
     ui.exploring = true;
+    tour.start('explore');
     await tick();
     byId('cookBack')?.focus({ preventScroll: true });
   }
