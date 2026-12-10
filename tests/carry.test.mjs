@@ -40,7 +40,8 @@ test('QR drop: the link carries a random id and key after #, and only its own ke
   const items = collect(get);
   const blob = await sealDrop(items, drop);
   assert.match(blob, /^[A-Za-z0-9_-]+$/, 'base64url, what the Worker accepts');
-  assert.ok(!blob.includes('3rd') && !Buffer.from(blob, 'base64').toString().includes('3rd grade'), 'the Worker sees no words');
+  /* The whole phrase, never just '3rd': random base64 holds any 3 letters now and then (v2.1.152), but never a space */
+  assert.ok(!blob.includes('3rd grade') && !Buffer.from(blob, 'base64').toString().includes('3rd grade'), 'the Worker sees no words');
   assert.deepEqual(await openDrop(blob, drop), items);
   assert.equal(await openDrop(blob, newDrop()), null, 'another key cannot open it');
   const bad = blob.slice(0, 30) + (blob[30] === 'A' ? 'B' : 'A') + blob.slice(31);
@@ -54,7 +55,7 @@ test('move code: opens with its PIN only, for 15 minutes', async () => {
   assert.match(pin, /^\d{6}$/);
   const items = collect(get);
   const code = await toCode(items, pin);
-  assert.ok(code.startsWith('JPMOVE2 ') && !code.includes('3rd'));
+  assert.ok(code.startsWith('JPMOVE2 ') && !code.includes('3rd grade') && !Buffer.from(code.slice(8), 'base64').toString().includes('3rd grade'), 'the code holds no words');
   assert.deepEqual(await fromCode(code, pin), { items });
   assert.deepEqual(await fromCode('  ' + code.replace(' ', ' \n') + '\n', pin), { items }, 'spaces and line breaks from a paste are fine');
   const wrong = pin === '000000' ? '000001' : '000000';

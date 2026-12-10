@@ -8,7 +8,7 @@
       "items": [
         "✨ After a keyed build, the page glides to your prompt again once Plated! steps aside. Since the trail (v2.1.148) the glide ran while the cooking screen was still up, and the screen's own scroll back to the result undid it, leaving just a sliver of the prompt above the dock. Now, as Plated! steps aside (or you tap See my prompt), the page is already on your prompt, just under the trail. Your own scroll or tap afterwards still wins.",
         "🧩 On a small phone, opening a long My context piece keeps its ← All pieces, Revert and Delete row above the floating Add another / Done bar. The trail's space at the top had pushed that row behind the bar.",
-        "Behind the scenes: two checks now expect the trail where it belongs. It rides on top of the cooking screen, and Start here lands the box card just under it. With these four fixes the full test run is green again, for the first time since v2.1.148."
+        "Behind the scenes: two checks now expect the trail where it belongs. It rides on top of the cooking screen, and Start here lands the box card just under it. With these four fixes the full test run is green again, for the first time since v2.1.148. And the move code check looks for a whole phrase instead of 3 letters, which a random code contained about once in 1,000 runs."
       ],
       "checks": [
         {
