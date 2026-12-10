@@ -111,9 +111,15 @@
   function skip() { tour.end(); }
   function jump() {
     tour.end();
-    const see = byId('cookSee');
-    if (see) { see.click(); return; }
-    byId('result')?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    /* v2.1.152: Order up! shows the moment the prompt is done, but the pill's See my prompt waits for the acts
+       to fast-forward (about 2s). A tap in that gap used to leave the pill up; now it waits for the button. */
+    const go = (n) => {
+      const see = byId('cookSee');
+      if (see) { see.click(); return; }
+      if (cook.done && byId('cookPill') && n < 50) { setTimeout(() => go(n + 1), 100); return; }
+      byId('result')?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    };
+    go(0);
   }
 </script>
 
