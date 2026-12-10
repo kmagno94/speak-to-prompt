@@ -35,6 +35,7 @@
   import { ms } from './lib/motion.js';
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
+  import { tour } from './lib/tour.svelte.js';
   import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
 
   const PLATED_MS = 1600;   /* pal.js holds the cheering chef for 1.5s */
@@ -134,21 +135,41 @@
      #cookQuick), which rides above the cooking screen in the same spot as Write my prompt. */
   $effect(() => { ui.cookQuick = quickOk; });
   $effect(() => { ui.cookPill = pill; return () => { ui.cookPill = false; }; });
+  $effect(() => { if (!ui.exploring) untrack(() => { ui.backCook = false; }); });
+  /* C2 trail (TrailStrip.svelte): where the show is, so the strip at the top lights Questions during the crumple, Act 1
+     and the questions, and counts Acts 2 to 4 on Cooking. Numbers and flags only. */
+  $effect(() => { ui.trail = { going, act, intro: !!intro, asking, ready }; });
+  $effect(() => () => { ui.trail = null; });
 
   /* Ready while watching: Plated! for a beat, then the result. */
   $effect(() => {
     if (!(screen && ready) || intro) return;   /* the toss lands first */
     const run = cook.run;
-    plateT = setTimeout(() => { ended = run; toResult(); }, PLATED_MS);
+    plateT = setTimeout(() => { land('auto'); ended = run; toResult(); }, PLATED_MS);
     return () => clearTimeout(plateT);
   });
+  /* v2.1.152: right before Plated! steps aside, put the page on the prompt while the screen still covers it, so
+     the prompt is already in view when the screen goes (no jump, nothing left for a later glide). Since the C2
+     trail's scroll padding, the result's top alone left only a sliver of the prompt above the dock on a phone. */
+  function land(behavior) {
+    const r = byId('result'), out = byId('output'), mb = byId('madeBy');
+    if (!visible(r)) return false;
+    const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const resTop = r.getBoundingClientRect().top + scrollY - pad - (parseFloat(getComputedStyle(r).scrollMarginTop) || 0);
+    let y = resTop;
+    const outAt = out ? out.getBoundingClientRect().top + scrollY - resTop : 0;   /* where the prompt would sit with the result's top in place */
+    if (mb && outAt > innerHeight - 200) y = Math.max(resTop, mb.getBoundingClientRect().top + scrollY - 12 - pad);
+    scrollTo({ top: Math.max(0, y), behavior });
+    return true;
+  }
   async function toResult() {
     await tick();
-    const r = byId('result');
-    if (visible(r)) r.scrollIntoView({ block: 'start', behavior: ms(1) ? 'smooth' : 'auto' });
+    land(ms(1) ? 'smooth' : 'auto');
   }
+  /* D1 (Pal's tours, Door 1): Explore also opens Pal's tour (PalTour.svelte) over the page while it keeps cooking. */
   async function explore() {
     ui.exploring = true;
+    tour.start('explore');
     await tick();
     byId('cookBack')?.focus({ preventScroll: true });
   }
@@ -285,8 +306,14 @@
       <b class="ptext">🍽️ Plated!</b>
       <button type="button" class="pbtn" id="cookSee" onclick={seePrompt}>See my prompt</button>
     {:else}
-      <span class="ptext"><b>Simmering your prompt</b><small id="cookPillClock">{cook.el}</small></span>
-      <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Back to Pal</button>
+      {#if ui.backCook}
+        <!-- C3: you pressed Back mid-cook, so it says so: still cooking, one tap (or Forward) jumps back. -->
+        <span class="ptext"><b id="cookStill">{asking ? 'Pal has a question' : 'Still cooking'}</b><small id="cookPillClock">{cook.el}</small></span>
+        <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Jump back</button>
+      {:else}
+        <span class="ptext"><b>Simmering your prompt</b><small id="cookPillClock">{cook.el}</small></span>
+        <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Back to Pal</button>
+      {/if}
     {/if}
   </div>
 {/if}

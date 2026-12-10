@@ -2,6 +2,185 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.152",
+      "date": "2026-12-10",
+      "title": "Two trail fixes: the finished prompt glides into view again, and Delete on a context piece clears the Done bar on small phones",
+      "items": [
+        "✨ After a keyed build, the page glides to your prompt again once Plated! steps aside. Since the trail (v2.1.148) the glide ran while the cooking screen was still up, and the screen's own scroll back to the result undid it, leaving just a sliver of the prompt above the dock. Now, as Plated! steps aside (or you tap See my prompt), the page is already on your prompt, just under the trail. Your own scroll or tap afterwards still wins.",
+        "🍽️ Jump to my prompt on Pal's Order up! card always takes you there. Tapped in the second or two before the pill's See my prompt showed up, it used to close the tour and leave you on the page with the pill still up (D1, v2.1.150).",
+        "🧩 On a small phone, opening a long My context piece keeps its ← All pieces, Revert and Delete row above the floating Add another / Done bar. The trail's space at the top had pushed that row behind the bar.",
+        "Behind the scenes: two checks now expect the trail where it belongs. It rides on top of the cooking screen, and Start here lands the box card just under it. With these four fixes the full test run is green again, for the first time since v2.1.148. And the move code check looks for a whole phrase instead of 3 letters, which a random code contained about once in 1,000 runs."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, with a key, build a prompt and watch the cooking screen until Plated!",
+          "see": "The screen steps aside onto your prompt, well above the Copy prompt dock, with the strip still on top"
+        },
+        {
+          "say": "Do it again, but scroll or tap the page right after Plated!",
+          "see": "The page stays where you put it, no glide afterwards"
+        },
+        {
+          "say": "On a small phone (or iPhone SE size), open My context, tap a piece with a long text",
+          "see": "← All pieces, Revert and Delete all sit above the Add another / Done bar"
+        },
+        {
+          "say": "After pushing to staging, open GitHub Actions and look at the Test and deploy run for it",
+          "see": "All three Full tests (staging, background) parts finish green"
+        }
+      ]
+    },
+    {
+      "version": "2.1.151",
+      "date": "2026-12-10",
+      "title": "Package D2: Pal's first-run tutorial. New people get a 45 second practice run with Pal, then land on the real box",
+      "items": [
+        "👋 On a first visit, Pal pops out of the title: 45 seconds and you're a pro. Let's go or Skip, and I've got this sits on top of every level.",
+        "🎉 Level 1: tap Mad Libs chips (Who, Vibe, Budget, Weird detail) for a pretend birthday surprise and a messy note types itself. Pal reacts to every pick. 81 combos, all templates, no AI, works with no key.",
+        "❓ Level 2: one question, answer it or tap 🤷 You pick. Level 3: the cooking show in demo mode with the same 4 acts. Level 4: 🍽️ Order up! with your picks glowing in the prompt and Pal pointing at Copy prompt.",
+        "👇 Your turn: Pal hops along the real page, the tool belt, the real box with Jumble lit in the strip, then the orange Write my prompt in the dock. Passport stamp #1 when you finish.",
+        "Never shows again after Skip or finishing, never for people who already used the app, and never on starter links or shortcut hand-offs. Replay it from 🛟 Help at the bottom of the page. Big and simple mode gets a 3-level version.",
+        "Only a yes/no flag is saved, never anything you picked."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in a private tab on your phone",
+          "see": "After the title snaps in, Pal pops up: 45 seconds and you're a pro, with Let's go, Skip, and I've got this"
+        },
+        {
+          "say": "Tap Let's go and tap a few chips",
+          "see": "Pal reacts to each pick and the messy note retypes itself with your picks"
+        },
+        {
+          "say": "Tap Write my prompt, then 🤷 You pick",
+          "see": "The demo cook plays Into the pot, Fish out the junk, Steam rises, Taste test, then Order up! with your picks glowing"
+        },
+        {
+          "say": "Tap Your turn and Next through Pal's stops",
+          "see": "Tool belt, the real box (Jumble lit up top), then the orange Write my prompt, with Passport stamp #1 on the last card"
+        },
+        {
+          "say": "Reload the page",
+          "see": "No tutorial and no white halo, you're straight in"
+        },
+        {
+          "say": "Scroll to the very bottom and tap 🛟 Help · replay Pal's tutorial",
+          "see": "The tutorial opens again at the start"
+        }
+      ]
+    },
+    {
+      "version": "2.1.150",
+      "date": "2026-12-10",
+      "title": "Package D1: Pal's tour while you wait. Explore now has Pal hop stop to stop with a spotlight, one line each, and a passport",
+      "items": [
+        "🧭 Tap Explore the app while you wait and Pal takes you on a quick tour while your prompt keeps cooking: Start, Boost, Context, Options, the map strip at the top, the dock at the bottom, then a peek at the results belt.",
+        "Each stop gets a spotlight and Pal perched on its corner, one funny line, and Next or Skip. The card always sits on the other half of the screen so it never covers what Pal is pointing at, and the rest of the page stays tappable.",
+        "🛂 Every stop you see stamps Pal's passport. Only the stop names are saved, never anything you typed.",
+        "If the prompt lands mid-tour, the card turns into 🍽️ Order up! with Jump to my prompt.",
+        "Back (or swipe) ends the tour first and leaves you exploring. If Pal has a question mid-tour, the question takes the screen, and the next Explore picks the tour up where it stopped."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, type a few words, tap Write my prompt, then tap Explore the app while you wait",
+          "see": "The page comes back with a spotlight on 🧭 Start, Pal on its corner, and a card with one line, Next and Skip"
+        },
+        {
+          "say": "Tap Next all the way through",
+          "see": "Boost, Context, Options, the strip at the top, the pill at the bottom (the dock), then the results belt preview. A passport stamp lights for each"
+        },
+        {
+          "say": "Start a tour again and press Back (or swipe from the left edge)",
+          "see": "The tour closes, you stay on the page with the Simmering pill"
+        },
+        {
+          "say": "Start a tour and wait for the prompt to finish",
+          "see": "The card says 🍽️ Order up! and Jump to my prompt takes you to it"
+        }
+      ]
+    },
+    {
+      "version": "2.1.149",
+      "date": "2026-12-10",
+      "title": "Package C3: Back means back. Back closes an open pouch first, then steps one stage back, and only leaves from Jumble",
+      "items": [
+        "⬅️ The phone's Back (the button or Safari's edge swipe) now follows your trip instead of leaving the site.",
+        "An open pouch closes first: Glow-Up or any other popup, X-ray, the Remember or Notes pouch, or a tool belt pouch (Start, Food, Boost, Context, Options).",
+        "Then one stage back at a time: Prompt, then Questions (your note opens with your answers), then Jumble. Nothing is cleared: your words, answers and prompt all stay. Forward walks the same steps back up.",
+        "Mid-cook, Back steps aside to the words box while Pal keeps cooking. The pill at the bottom says Still cooking (or Pal has a question) with Jump back; Forward does the same.",
+        "Only from the Jumble stage, with nothing open, does Back leave the site. After a refresh you're on Jumble, so one Back leaves.",
+        "Nothing about your words goes into the browser's history, only a step number. No swipes of our own anywhere."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, build a prompt, open 📝 Notes, then press Back (or swipe from the left edge)",
+          "see": "The Notes pouch closes and you stay on the prompt"
+        },
+        {
+          "say": "Press Back again",
+          "see": "Your note opens near the top with your answers (the Questions stage)"
+        },
+        {
+          "say": "Press Back again",
+          "see": "The words box, with your words still in it; the prompt is still there if you scroll down"
+        },
+        {
+          "say": "Press Forward twice (or tap Jumble then Prompt on the trail)",
+          "see": "Back to your note, then the prompt"
+        },
+        {
+          "say": "Start a new build and press Back while Pal cooks",
+          "see": "The page with the words box, and a pill at the bottom: Still cooking · Jump back. Jump back (or Forward) returns to the pot"
+        },
+        {
+          "say": "From the words box with nothing open, press Back",
+          "see": "You leave JumblePal (to wherever you were before)"
+        },
+        {
+          "say": "Refresh on the prompt, then press Back once",
+          "see": "The page comes back on Jumble and one Back leaves"
+        }
+      ]
+    },
+    {
+      "version": "2.1.148",
+      "date": "2026-12-10",
+      "title": "Package C2: the trail at the top (Jumble, Questions, Cooking, Prompt, Extras), copy both on long notes, tidier top pills",
+      "items": [
+        "🧭 One trail for the whole trip: Jumble, Questions, Cooking, Prompt, Extras. On a phone it's a slim strip that sticks to the top as you scroll and stays on top of the cooking screen. On an iPad or computer it's a rail on the left with the same steps. It replaces the old Speak, Answer, Copy tabs.",
+        "Live progress: Questions lights up while Pal reads your words and while the questions are up, Cooking counts the acts (1 of 3, 2 of 3, 3 of 3), and Questions gets a check when you answer, skip, or there were none.",
+        "Once the prompt lands every step gets a check and turns into a tap to jump there (the words box, the questions or your note, the prompt card, the extras under it), and the part you're looking at is lit. Taps only, no swipes, so it never fights Safari's swipe back.",
+        "☑️ Long note (about 120 words or more)? A checkbox under the prompt: \"Long note? Copy it along so no detail gets lost.\" Off by default and remembered. When it's on, Copy prompt copies the prompt first, then \"My original note:\" with your words under it.",
+        "The two pills at the very top (Tailored to you and the version pill) now share one row on a phone. The long Tailored chip wraps to two neat lines instead of pushing the version pill onto its own line with a big gap."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, type a few words and tap Write my prompt",
+          "see": "The strip at the top: Jumble checked, Questions lit while Pal reads and while a question is up"
+        },
+        {
+          "say": "Answer the question (or Skip all) and watch the strip",
+          "see": "Questions gets a check and Cooking lights up, counting 1 of 3, 2 of 3, 3 of 3"
+        },
+        {
+          "say": "When the prompt lands, scroll and tap Jumble, then Prompt on the strip",
+          "see": "Every step has a check; each tap jumps to that part and lights it"
+        },
+        {
+          "say": "Open staging on an iPad or computer",
+          "see": "The same steps stacked as a rail on the left, the page beside it"
+        },
+        {
+          "say": "Build from a long note (about 120+ words), tick the checkbox under the prompt, tap Copy prompt and paste somewhere",
+          "see": "The prompt, then \"My original note:\" with your words; the box is still ticked next time"
+        },
+        {
+          "say": "Turn on Tailored to you and look at the top of the first screen on a phone",
+          "see": "The Tailored chip and the version pill sit side by side on one row"
+        }
+      ]
+    },
+    {
       "version": "2.1.147",
       "date": "2026-12-10",
       "title": "The Crumple Pal colors check knows 🔍 Big is a quiet footer tool now",

@@ -18,6 +18,9 @@
   import StuckNudge from './StuckNudge.svelte';
   import KeyboardCoach from './KeyboardCoach.svelte';
   import CookPot from './CookPot.svelte';
+  import PalTour from './PalTour.svelte';
+  import FirstRun from './FirstRun.svelte';
+  import { firstRun } from './lib/firstrun.svelte.js';
   import { cookDemo } from './lib/cook.svelte.js';
   import { IS_STAGING } from './lib/channel.js';
   /* Dev tools ship on staging only (AGT-251): __DEV_OK__ is false in the live build, so these parts are left out of its files. */
@@ -26,6 +29,7 @@
   let runPass = $state(DEV ? (() => { try { return localStorage.getItem('stp-run-pass') || ''; } catch (e) { return ''; } })() : '');
   function saveRunPass(v) { runPass = String(v || '').trim(); try { if (runPass) localStorage.setItem('stp-run-pass', runPass); else localStorage.removeItem('stp-run-pass'); } catch (e) {} }
   import { watchKeyboard } from './lib/keyboard.svelte.js';
+  import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
   import Tutorial from './Tutorial.svelte';
@@ -71,6 +75,7 @@
   import FirstTime from './FirstTime.svelte';
   import MoveDevice from './MoveDevice.svelte';
   import NoteCard from './NoteCard.svelte';
+  import CopyBoth from './CopyBoth.svelte';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
   import { watchDraft } from './lib/draft.svelte.js';
@@ -119,6 +124,7 @@
     window.addEventListener('hashchange', syncSimple);
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
+    const stopBack = watchBack();   /* C3 Back means back: Back closes a pouch, then steps back a stage (lib/back.svelte.js) */
     const stopPal = startPal();   /* Crumple Pal (v2.1.125): hops to the active step */
     const stopCameo = startCameo();   /* Classic theme: Pal surfs the waveform, then peeks over the card */
     /* The Big Crumple (Scrunch! and Into the pot!) plays on the cooking screen itself (CookPot.svelte, 12/08). */
@@ -135,12 +141,15 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 
 <PalSprite />
 <CookPot />
+<PalTour />
+<!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. -->
+<FirstRun />
 <div class="wrap">
   <SimpleBar />
   <InAppCard />
@@ -148,7 +157,7 @@
     <div class="toprow">
       <!-- The save chip is also the first-screen door to Your privacy (AGT-246). -->
       {#if memory.active}
-        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>🧠 Tailored to you · this browser only <span class="chipgo" aria-hidden="true">›</span></button>
+        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">🧠 Tailored to you ·</span> <span class="nw">this browser only <span class="chipgo" aria-hidden="true">›</span></span></button>
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
@@ -184,6 +193,7 @@
     </div>
   </header>
 
+  <!-- 🧭 The trail (Package C2): Jumble → Questions → Cooking → Prompt → Extras, a strip at the top on phones, a left rail on iPad and computer. -->
   <div class="sx"><JourneyStrip /></div>
   <BigGuide />
 
@@ -340,6 +350,8 @@
     <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
     <div class="sx"><OutputMore /></div>
+    <!-- ☑️ Copy both (Package C2): long notes only, Copy prompt adds your original note under the prompt. -->
+    <div class="sx"><CopyBoth /></div>
     <!-- 📋 Recipe card + 🔧 Under the hood (Package E1), under the prompt (C1) -->
     <div class="sx"><RecipeCard /></div>
     <div class="sx"><MoveCard /></div>
@@ -537,5 +549,5 @@
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
   <TipBanner place="foot" />
-  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in More options.</span>{/if}</footer>
+  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in More options.</span>{/if}</footer>
 </div>

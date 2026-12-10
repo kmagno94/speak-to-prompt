@@ -29,7 +29,10 @@ export const ui = $state({
   cookScreen: false,  // B3: the cooking screen covers the page (CookPot.svelte), so the dock shows ⚡ Quick version (or the questions)
   cookQuick: false,
   cookPill: false,
+  trail: null,       // C2: the cooking show's place for the trail strip, from CookPot.svelte: { going, act (1 to 5), intro, asking, ready } or null
+  copyBoth: (() => { try { return localStorage.getItem('stp-copy-both') === '1'; } catch (e) { return false; } })(),   // C2 copy both: Copy prompt adds your original note under it (long notes only). A setting, never your words
   resultPouch: '',    // C1 results belt: the open pouch under it ('' | 'remember' | 'notes' | 'hear' when the browser can't read aloud)    // B3: exploring mid-cook, the cooking pill (Back to Pal) holds the bottom, so the dock steps aside   // B3: a ⚡ Quick version switch is on the page for the dock to forward a tap to
+  backCook: false,   // C3 Back means back: Back mid-cook went to the words box, so the cooking pill reads Still cooking · Jump back
   exploring: false,   // FIX 12/08: Explore the app while you wait was tapped, so the cooking screen steps aside (CookPot.svelte)
   ready: false,       // FIX 12/08: a finished prompt is on screen (app.js setReady); the tip card waits for it   // v2.1.127: big mode's Type it was tapped, so the box shows (BigGuide.svelte)
   simplePreview: false, // v2.1.76: big mode came from More options > Preview it, so the bar offers Go back

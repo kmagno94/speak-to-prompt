@@ -9,6 +9,7 @@
    the idea strip back while it shows and brings it in after. */
 import { reduceMotion } from './motion.js';
 import { inApp } from './inapp.svelte.js';
+import { firstRun } from './firstrun.svelte.js';
 
 const KEY = 'stp-started';
 /* The waveform entrance takes about 1.5s (app.css .wave); Reduce Motion has none. */
@@ -31,6 +32,7 @@ class StartHereState {
     if (h === '#paste' || h.indexOf('#t=') === 0 || h.indexOf('#start=') === 0 || h.indexOf('#sendto=') === 0) return;   /* #sendto=: a scanned move code (v2.1.118) */   /* #start=: a starter link (AGT-9) */
     this.active = true;
     if (inApp.show) return;   /* AGT-147: wait behind the in-app browser card, so nothing scrolls it away */
+    if (firstRun.pending) return;   /* D2: wait behind Pal's first-run tutorial; it hands back below */
     this.#play(INTRO_MS);
   }
   /* The card is gone: play it now. The title's entrance already ran. */
@@ -58,3 +60,10 @@ class StartHereState {
 }
 
 export const startHere = new StartHereState();
+
+/* D2: the first-run tutorial is over. Skipped: Start here's halo plays now, as it would have. Finished: they just
+   learned it, so it counts as the first action. */
+firstRun.onEnd((how, wasFirst) => {
+  if (!wasFirst) return;
+  if (how === 'done') startHere.started(); else startHere.resume();
+});

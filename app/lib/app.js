@@ -512,15 +512,23 @@ export function startApp() {
       clearTimeout(timer); stopGlide = null;
       moves.forEach(function (n) { window.removeEventListener(n, stop, true); });
     };
-    var timer = setTimeout(function () {
+    /* v2.1.152: while the cooking screen still shows Plated!, wait for it to step aside (its own scroll back
+       to the result comes first), then glide. Gliding under the screen got undone by that scroll, which since
+       the C2 trail's scroll padding left only a sliver of the prompt above the dock. */
+    var root = document.documentElement, waited = false;
+    var fire = function () {
+      if (root.classList.contains("cooking-screen")) { waited = true; timer = setTimeout(fire, 50); return; }
+      if (waited) { waited = false; timer = setTimeout(fire, 120); return; }   /* the screen's own scroll to the result goes first */
       stop();
       if (run !== writeRun || result.hidden || result.classList.contains("cooking")) return;
       var top = result.getBoundingClientRect().top;
       if (top < -60 || top > 120) return;   /* the page is somewhere else now */
       if (output.getBoundingClientRect().top < window.innerHeight - 200) return;   /* already in view */
       var calm = document.hidden || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      window.scrollTo({ top: window.scrollY + madeBy.getBoundingClientRect().top - 12, behavior: calm ? "auto" : "smooth" });
-    }, GLIDE_MS);
+      var pad = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;   /* land under the C2 trail on a phone */
+      window.scrollTo({ top: window.scrollY + madeBy.getBoundingClientRect().top - 12 - pad, behavior: calm ? "auto" : "smooth" });
+    };
+    var timer = setTimeout(fire, GLIDE_MS);
     stopGlide = stop;
     moves.forEach(function (n) { window.addEventListener(n, stop, { capture: true, passive: true }); });
   }
@@ -636,11 +644,20 @@ export function startApp() {
     navigator.clipboard.writeText(fullResult()).then(function () { status.textContent = "Copied the full result. Paste it into the stress test chat."; }, function () { status.textContent = "Couldn't copy."; });
   });
   }
+  /* ☑️ Copy both (Package C2): ticked on a long note, Copy prompt copies the prompt first, then "My original note:"
+     with your words under it, behind the same line that says the prompt wins. */
+  function withOriginal() {
+    var box = document.getElementById("copyBoth");
+    var words = (session && session.raw) || (myNote.parts && myNote.parts.words) || "";
+    if (!box || !box.checked || !String(words).trim()) return "";
+    return output.value + "\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nMy original note:\n" + WHICH + "\n\n" + String(words).trim();
+  }
   document.getElementById("copy").addEventListener("click", function () {
-    var text = output.value;
+    var both = withOriginal();
+    var text = both || output.value;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        status.textContent = "Copied. Paste it into your AI and take the first step.";
+        status.textContent = both ? "Copied your prompt with your original note under it. Paste it into your AI." : "Copied. Paste it into your AI and take the first step.";
         copiedFlash(document.getElementById("copy"));
         promptCopied = true;
         if (!noteSaved) {

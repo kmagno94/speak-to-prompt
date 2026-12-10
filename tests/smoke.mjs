@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'first run (D2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -131,6 +131,9 @@ async function page(opts = {}) {
   if (!opts.fresh && !opts.firstBig) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   /* v2.1.33: a returning visitor has also built a few prompts (the time strip shows) and had their first pro prompt.
      opts.newbie keeps Start here off but starts with neither, for the first-timer checks. */
+  /* D2 (12/10): Pal's first-run tutorial opens on a true first visit. Checks written before it start past it, even fresh
+     ones (they test Start here and First time?, which still play after the tutorial is skipped); opts.firstRun keeps it. */
+  if (!opts.firstRun) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firstrun', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   if (!opts.fresh && !opts.newbie) await ctx.addInitScript((stg) => { try { const k = stg ? 'stg:' : ''; if (!localStorage.getItem(k + 'stp-runs')) localStorage.setItem(k + 'stp-runs', '3'); if (!localStorage.getItem(k + 'stp-pro')) localStorage.setItem(k + 'stp-pro', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   const p = await ctx.newPage();
   p.errors = [];
@@ -3590,7 +3593,7 @@ await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wor
   expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(91, 98, 117)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
   expect(light.build === 'rgb(232, 85, 62)' && light.buildInk === 'rgb(255, 255, 255)' && light.dock === 'rgb(232, 85, 62)', 'Build should be coral with white text: ' + JSON.stringify(light));
   expect(/Fredoka/.test(light.font) && /Nunito/.test(light.body) && light.mascot === 'full', 'Fredoka headings, Nunito body, full Pal: ' + JSON.stringify(light));
-  const tab = await p.$eval('.journey li[aria-current="step"]', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('.line')).color]);
+  const tab = await p.$eval('.journey li[aria-current="step"] .hit', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('.line')).color]);
   expect(tab[0] === 'rgb(184, 64, 45)' && tab[1] === 'rgb(255, 255, 255)', 'current step tab: deeper coral with white text (v2.1.126): ' + tab.join(' | '));
   expect(light.soft === 'var(--tip-note)' || light.soft === '#fff4e2', 'tip note token: ' + light.soft);
   const pill = await p.$('.verpill[data-state="latest"]');
@@ -4929,23 +4932,200 @@ await check('crumple pal themes (v2.1.127): Paper, Night desk and Classic swatch
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('journey strip: Speak, then Answer while questions show, then Copy on the result, back to Speak on Start over', async () => {
-  const p = await page();
-  const here = () => p.textContent('.journey li[aria-current="step"] .word');
-  expect(/Speak/.test(await here()), 'should start on Speak');
+await check('journey strip: the trail (C2) Jumble → Questions → Cooking → Prompt → Extras: Questions lights during Act 1 and the questions, Cooking counts Acts 2 to 4, all ✓ with tap-to-jump once the prompt lands, Jumble again on Start over', async () => {
+  const p = await page({ intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  const here = () => p.evaluate(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step || '');
+  const states = () => p.evaluate(() => [...document.querySelectorAll('#trail li')].map((l) => l.dataset.step + ':' + l.className.replace(/svelte-\S+/g, '').trim()).join(' '));
+  expect((await p.textContent('#trail')).replace(/\s+/g, ' ').match(/Jumble.*Questions.*Cooking.*Prompt.*Extras/), 'the five steps in order: ' + await p.textContent('#trail'));
+  expect(await here() === 'jumble' && !(await p.$('#trail button')), 'starts on Jumble, nothing to jump to yet');
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
-  await p.fill('#thoughts', 'memo'); await p.click('#build');
+  await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
+  /* The crumple and Act 1 (Read still going): Questions is lit, Jumble done. */
+  await p.waitForFunction(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step === 'questions', null, { timeout: 3000 });
+  expect(/jumble:done/.test(await states()) && /Jumble, done/.test(await p.textContent('#trail')), 'Jumble reads as done once you build: ' + await states());
+  /* The questions are up: Questions stays lit, "Your turn". */
   await p.waitForSelector('#qa:not([hidden])');
-  expect(/Answer/.test(await here()), 'questions should put you on Answer, got ' + await here());
-  expect(/Speak, done/.test(await p.textContent('.journey')), 'Speak should read as done for screen readers');
-  await p.click('#qaList .chips button'); await writeNow(p); await done(p);
-  await p.waitForFunction(() => /Copy/.test(document.querySelector('.journey li[aria-current="step"] .word')?.textContent || ''), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Your turn/.test(document.querySelector('#trail li[data-step="questions"]')?.textContent || ''), null, { timeout: 3000 });
+  expect(await here() === 'questions', 'questions up: Questions lit, got ' + await here());
+  await p.click('#qaList .chips button'); await writeNow(p);
+  /* Writing (held by the mock): Cooking is lit and counts the acts, Questions done. */
+  await p.waitForFunction(() => { const li = document.querySelector('#trail li[aria-current="step"]'); return li?.dataset.step === 'cooking' && /[123] of 3/.test(li.textContent); }, null, { timeout: 6000 });
+  expect(/questions:done/.test(await states()), 'Questions gets a ✓ once answered: ' + await states());
+  const counts = new Set();
+  for (let i = 0; i < 14; i++) { const t = await p.textContent('#trail li[data-step="cooking"] .line'); if (/of 3/.test(t)) counts.add(t.trim()); await p.waitForTimeout(250); }
+  expect(counts.size >= 2, 'Cooking counts Acts 2 to 4 as it goes: ' + [...counts].join(', '));
+  p.releaseSlow && p.releaseSlow();
+  await served(p);
+  /* Landed: every step done and a link; the prompt's step is lit; a tap jumps there. */
+  await p.waitForSelector('#trail-prompt', { timeout: 4000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('#trail li')].every((l) => l.classList.contains('done')), null, { timeout: 3000 }).catch(() => {});
+  expect(await p.$$eval('#trail li', (ls) => ls.length === 5 && ls.every((l) => l.classList.contains('done'))), 'all five get a ✓ once the prompt lands: ' + await states());
+  expect(await p.$$eval('#trail li .dot', (d) => d.every((x) => x.textContent.trim() === '✓')), 'every step shows ✓');
+  await p.click('#trail-jumble'); await p.waitForTimeout(700);
+  expect(await here() === 'jumble' && await p.evaluate(() => document.getElementById('thoughts').getBoundingClientRect().top < innerHeight), 'tap Jumble jumps to the words box: ' + await here());
+  await p.click('#trail-prompt'); await p.waitForTimeout(700);
+  expect(await here() === 'prompt' && await p.evaluate(() => Math.abs(document.getElementById('result').getBoundingClientRect().top) < 160), 'tap Prompt jumps to the prompt card: ' + await here());
   await menuTap(p, '#reset');
-  await p.waitForFunction(() => /Speak/.test(document.querySelector('.journey li[aria-current="step"] .word')?.textContent || ''), null, { timeout: 3000 });
+  await p.waitForFunction(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step === 'jumble' && !document.querySelector('#trail button'), null, { timeout: 3000 });
+  /* Quick, no key: no questions, so Questions just gets its ✓. */
   const q = await page();
   await q.fill('#thoughts', 'help me plan a 5k'); await q.click('#build'); await done(q);
-  expect(/Skipped in Quick/.test(await q.textContent('.journey')), 'Quick should mark Answer as skipped');
+  await q.waitForSelector('#trail-questions', { timeout: 4000 });
+  expect(/✓/.test(await q.textContent('#trail li[data-step="questions"] .dot')), 'no questions: Questions gets a ✓');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('trail (C2): sticks to the top on a phone and sits over the cooking screen, fits 320 with no sideways scroll, a left rail on iPad and computer, gone in big mode', async () => {
+  const p = await page({ intakeDelay: 2500 });
+  for (const w of [320, 390]) {
+    await p.setViewportSize({ width: w, height: 760 });
+    const fit = await p.$eval('#trail ol', (o) => ({ sw: o.scrollWidth, cw: o.clientWidth, words: [...o.querySelectorAll('.word')].every((x) => x.scrollWidth <= x.clientWidth + 1) }));
+    expect(fit.sw <= fit.cw + 1 && fit.words, `fits ${w}px with no sideways scroll and no cut words: ` + JSON.stringify(fit));
+  }
+  await p.evaluate(() => scrollTo(0, 600)); await p.waitForTimeout(150);
+  const top = await p.$eval('#trail', (n) => Math.round(n.getBoundingClientRect().top));
+  expect(top >= -1 && top <= 2, 'the strip sticks to the top once you scroll: top ' + top);
+  await p.evaluate(() => scrollTo(0, 0));
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.fill('#thoughts', 'plan my week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen');
+  const over = await p.evaluate(() => { const r = document.getElementById('trail').getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { top: Math.round(r.top), onTop: !!hit && !!hit.closest('#trail') }; });
+  expect(over.onTop && over.top >= 0 && over.top < 20, 'the strip shows on top of the cooking screen: ' + JSON.stringify(over));
+  const pal = await p.evaluate(() => { const t = document.getElementById('trail').getBoundingClientRect().bottom; const c = document.querySelector('#cookScreen .cap, #cookScreen .askhead'); return c ? Math.round(c.getBoundingClientRect().top - t) : 99; });
+  expect(pal >= 0, 'the cooking screen starts under the strip: gap ' + pal);
+  /* iPad: the same steps stacked as a rail on the left, clear of the edge, beside the page column. */
+  const r = await page();
+  await r.setViewportSize({ width: 820, height: 1180 });
+  const rail = await r.evaluate(() => { const n = document.getElementById('trail').getBoundingClientRect(), lis = [...document.querySelectorAll('#trail li')].map((l) => l.getBoundingClientRect()); const w = document.querySelector('.wrap').getBoundingClientRect(); return { left: n.left, right: n.right, stacked: lis.every((l, i) => !i || l.top > lis[i - 1].top), wrapLeft: w.left, fixed: getComputedStyle(document.getElementById('trail')).position }; });
+  expect(rail.left >= 20 && rail.stacked && rail.fixed === 'fixed' && rail.wrapLeft >= rail.right, 'iPad: a left rail, stacked, 20px+ from the edge, beside the page: ' + JSON.stringify(rail));
+  const s = await page({ hash: '#simple' });
+  expect(!(await s.isVisible('#trail')), 'big and simple mode keeps its own dots, no trail');
+  expect(!p.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(r.errors).join('; '));
+});
+
+/* C3 Back means back. Back is page.goBack() (the button) or history.back() (Safari's edge swipe is the same history step).
+   Each waits out the smooth scroll to the stage. */
+async function backBtn(p) { await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(1000); }
+async function swipeBack(p) { await p.evaluate(() => history.back()); await p.waitForTimeout(1000); }
+async function fwd(p) { await p.evaluate(() => history.forward()); await p.waitForTimeout(1000); }
+const left = (p) => !/^http:\/\/localhost/.test(p.url());
+
+await check('back means back (C3): Back closes an open pouch first, then steps Prompt → Questions → Jumble with words, note and prompt kept, Forward returns, and only Jumble leaves the site', async () => {
+  const p = await page({ calm: true });
+  await p.fill('#thoughts', 'help me plan a 5k for my sister'); await p.click('#build'); await served(p);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 8000 });
+  await p.waitForFunction(() => window.__back && window.__back().view === 'prompt', null, { timeout: 8000 }); await p.waitForTimeout(1000);
+  await p.waitForSelector('#noteCard');
+  const prompt = await p.inputValue('#output');
+  const noteOpen = () => p.evaluate(() => document.getElementById('noteToggle')?.getAttribute('aria-expanded') === 'true');
+  const inView = (id) => p.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > 0; }, id);
+  /* A results belt pouch: Back closes it and stays on the prompt. */
+  await p.click('#notesTool'); await p.waitForSelector('#notesPouch:not([hidden])');
+  await p.waitForTimeout(300);
+  await backBtn(p);
+  expect(await p.isHidden('#notesPouch') && !left(p) && !(await noteOpen()), 'Back closes the Notes pouch first, still on the prompt');
+  /* Glow-Up is a dialog: Back closes it too. */
+  await p.click('#glowBtn'); await p.waitForFunction(() => !!document.querySelector('dialog[open]'));
+  await p.waitForTimeout(300);
+  await swipeBack(p);
+  expect(!(await p.$('dialog[open]')) && !left(p), 'Back closes the Glow-Up dialog');
+  /* Prompt → Questions (your note opens, with your answers) → Jumble. */
+  await backBtn(p);
+  expect(await noteOpen() && await inView('noteCard') && !left(p), 'Back from Prompt steps to Questions: your note opens in view');
+  await swipeBack(p);
+  expect(await inView('thoughts') && !left(p), 'Back again steps to Jumble, the words box in view: ' + await p.evaluate(() => Math.round(document.getElementById('thoughts').getBoundingClientRect().top) + ' at ' + scrollY));
+  expect(await p.inputValue('#thoughts') === 'help me plan a 5k for my sister' && await p.inputValue('#output') === prompt, 'words and prompt kept');
+  /* Forward walks it back up. */
+  await fwd(p);
+  expect(await noteOpen() && await inView('noteCard'), 'Forward returns to Questions');
+  await fwd(p);
+  expect(!(await noteOpen()) && await inView('result'), 'Forward again returns to the prompt, note folded');
+  /* Scrolled up by hand to the words box, Back leaves from there. */
+  await p.click('#trail-jumble'); await p.waitForTimeout(900);
+  await backBtn(p);
+  expect(left(p), 'Back from Jumble leaves the site, got ' + p.url());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('back means back (C3): mid-cook Back goes to the words box while it keeps cooking, with Still cooking · Jump back; Forward and Jump back return; the questions too', async () => {
+  const p = await page({ calm: true, intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
+  await p.waitForSelector('#cookScreen');
+  await swipeBack(p);
+  expect(!(await p.$('#cookScreen')) && await p.isVisible('#cookPill') && !left(p), 'Back mid-cook steps aside to the page, the pill shows');
+  expect(/Still cooking/.test(await p.textContent('#cookPill')) && /Jump back/.test(await p.textContent('#cookBack')), 'the chip says Still cooking · Jump back: ' + await p.textContent('#cookPill'));
+  expect(await p.evaluate(() => document.getElementById('thoughts').getBoundingClientRect().top < innerHeight) && await p.inputValue('#thoughts') === 'memo about the trip', 'the words box is in view with your words');
+  await fwd(p);
+  await p.waitForSelector('#cookScreen', { timeout: 3000 });
+  expect(!(await p.$('#cookPill')), 'Forward jumps back to the cooking screen');
+  /* The questions come up on the cooking screen: Back steps aside there too, and the chip says Pal has a question. */
+  await p.waitForSelector('#qa:not([hidden])');
+  await p.waitForTimeout(300);
+  await backBtn(p);
+  expect(!left(p) && await p.isVisible('#cookPill') && /Pal has a question/.test(await p.textContent('#cookPill')), 'Back during the questions: Pal has a question · Jump back: ' + (await p.textContent('#cookPill').catch(() => 'no pill')));
+  await p.click('#cookBack');
+  await p.waitForSelector('#cookScreen', { timeout: 3000 });
+  expect(/Simmering|question/i.test(await p.textContent('#cookScreen')), 'Jump back returns to the cooking screen');
+  await p.click('#qaList .chips button'); await writeNow(p);
+  p.releaseSlow && p.releaseSlow();
+  await served(p);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 8000 });
+  await p.waitForFunction(() => window.__back && window.__back().view === 'prompt' && window.__back().idx >= 2, null, { timeout: 8000 });
+  await p.waitForTimeout(1000);   /* the glide to the prompt settles */
+  /* Landed: Back walks the stages, never out of the site until Jumble. */
+  await backBtn(p); await backBtn(p);
+  expect(!left(p) && await p.evaluate(() => document.getElementById('thoughts').getBoundingClientRect().top < innerHeight), 'after cooking, two Backs reach Jumble without leaving');
+  await backBtn(p);
+  expect(left(p), 'the next Back leaves the site, got ' + p.url());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('back means back (C3): a refresh at Jumble, mid-cook and on the prompt comes back on Jumble and one Back leaves; a tool belt pouch closes on Back first', async () => {
+  for (const stage of ['jumble', 'cook', 'prompt']) {
+    const p = await page(stage === 'cook' ? { calm: true, intakeDelay: 4000 } : { calm: true });
+    if (stage === 'cook') { await withKey(p); await p.dispatchEvent('#gkey', 'input'); }
+    await p.fill('#thoughts', 'plan my week');
+    if (stage !== 'jumble') {
+      await p.click('#build');
+      if (stage === 'cook') await p.waitForSelector('#cookScreen'); else await served(p);
+      await p.waitForTimeout(400);
+    }
+    await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(400);
+    expect(!(await p.$('#cookScreen')), stage + ': the refresh comes back on Jumble');
+    /* A pouch opened after the refresh still closes first. */
+    await p.click('#startTool'); await p.waitForSelector('#startPouch');
+    await p.waitForFunction(() => window.__back && window.__back().idx > window.__back().needed - 1 && window.__back().needed >= 1, null, { timeout: 4000 });
+    await swipeBack(p);
+    expect(!(await p.$('#startPouch')) && !left(p), stage + ': Back closes the Start pouch, still here');
+    await backBtn(p);
+    expect(left(p), stage + ': one more Back leaves the site, got ' + p.url());
+    expect(!p.errors.length, stage + ' page errors: ' + p.errors.join('; '));
+  }
+});
+
+await check('copy both (C2): the checkbox shows only on notes about 120+ words, starts off, is remembered, and Copy prompt then copies the prompt with "My original note:" under it', async () => {
+  const short = await page();
+  await short.fill('#thoughts', 'help me plan a 5k for next month'); await short.click('#build'); await done(short);
+  expect(!(await short.$('#copyBoth')), 'a short note gets no checkbox');
+  const long = Array.from({ length: 130 }, (_, i) => ['so', 'I', 'want', 'to', 'plan', 'a', 'trip', 'to', 'Lisbon', 'in', 'May', 'with', 'my', 'sister'][i % 14]).join(' ');
+  const p = await page();
+  await p.fill('#thoughts', long); await p.click('#build'); await served(p);
+  await p.waitForSelector('#copyBoth');
+  expect(!(await p.isChecked('#copyBoth')) && /Long note\? Copy it along so no detail gets lost\./.test(await p.textContent('#copyBothRow')), 'shows on a long note, off by default');
+  const below = await p.evaluate(() => document.getElementById('copyBothRow').getBoundingClientRect().top > document.getElementById('output').getBoundingClientRect().top);
+  expect(below, 'the checkbox line sits under the prompt');
+  await p.click('#copy');
+  const plain = await p.evaluate(() => navigator.clipboard.readText());
+  expect(plain === await p.inputValue('#output'), 'off: Copy prompt copies just the prompt');
+  await p.check('#copyBoth'); await p.click('#copy');
+  const both = await p.evaluate(() => navigator.clipboard.readText()), prompt = await p.inputValue('#output');
+  expect(both.startsWith(prompt) && both.indexOf('My original note:') > prompt.length && both.includes('Lisbon in May with my sister'), 'on: the prompt first, then "My original note:" and your words: ' + both.slice(prompt.length, prompt.length + 160));
+  expect(await p.evaluate(() => localStorage.getItem('stp-copy-both')) === '1', 'the choice is remembered on this browser');
+  await p.reload(); await p.fill('#thoughts', long); await p.click('#build'); await served(p);
+  await p.waitForSelector('#copyBoth');
+  expect(await p.isChecked('#copyBoth'), 'still ticked after a reload');
+  expect(!p.errors.length && !short.errors.length, 'page errors: ' + p.errors.concat(short.errors).join('; '));
 });
 
 await check('finish line: a long prompt can open in full, and Copy turns into a check', async () => {
@@ -7029,8 +7209,9 @@ await check('start here: title and description pulse first, then it scrolls to T
   expect(!(await p.$('.intro.sh-halo')), 'step 2: the title lets go');
   expect(await p.isVisible('#startHere') && await p.isVisible('#startHereTalk') && await p.$('#thoughts.sh-halo') && await p.$('#micBtn.sh-halo'), 'step 2: box and the Talk it out mic should both wear the halo on iPhone');
   expect(await p.$('#form.sh-lift') && await p.$('.sh-scrim.on') && !(await p.$('header.sh-lift')), 'step 2: the spotlight moves to the input card');
-  const top = await p.evaluate(() => document.getElementById('form').getBoundingClientRect().top);
-  expect(top > -5 && top < 80, 'step 2: the page should scroll so the box card sits at the top, got ' + top);
+  /* C2 (v2.1.148): the sticky trail sits at the top on a phone, so the card lands just under it */
+  const top = await p.evaluate(() => { const t = document.getElementById('trail'); return document.getElementById('form').getBoundingClientRect().top - (t && getComputedStyle(t).position === 'sticky' ? t.getBoundingClientRect().bottom : 0); });
+  expect(top > -5 && top < 80, 'step 2: the page should scroll so the box card sits at the top (under the trail), got ' + top);
   expect(await p.getAttribute('#thoughts', 'placeholder') === '', 'the pointer speaks instead of the box hint');
   await p.waitForTimeout(4200);
   expect(!(await p.isVisible('#startHere')) && !(await p.$('.sh-halo')) && !(await p.$('.sh-scrim.on')) && !(await p.$('.sh-lift')), 'Start here should end on its own, spotlight off');
@@ -7263,6 +7444,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json', svg: 'image/svg+xml' };
     const site = async (opts = {}) => {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
+      await ctx.addInitScript(() => { try { localStorage.setItem('stg:stp-firstrun', '1'); } catch (e) {} });   /* D2: past the first-run tutorial (staging keys only: this check counts every key) */
       await ctx.route(/fonts\.(googleapis|gstatic)\.com|generativelanguage|relay\.test/, (r) => r.abort());
       /* The test build's files sit at the site root (/assets/...), so the whole jumblepal.com address is served. */
       await ctx.route(/^https:\/\/(staging\.)?jumblepal\.com\//, (r) => {
@@ -9691,8 +9873,8 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
-  const covered = await p.evaluate(() => ['#moreOpts', '#footer', '#build', '#contextRow'].every((s) => { const el = document.querySelector(s); if (!el) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(Math.min(389, Math.max(1, r.left + 4)), Math.min(843, Math.max(1, r.top + 4))); return !hit || !!hit.closest('#cookScreen'); }));
-  expect(covered, 'nothing else on the screen can be seen or tapped');
+  const covered = await p.evaluate(() => ['#moreOpts', '#footer', '#build', '#contextRow'].every((s) => { const el = document.querySelector(s); if (!el) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(Math.min(389, Math.max(1, r.left + 4)), Math.min(843, Math.max(1, r.top + 4))); return !hit || !!hit.closest('#cookScreen, #trail'); }));
+  expect(covered, 'nothing else on the screen can be seen or tapped (the C2 trail rides on top of it on purpose)');
   expect(!(await p.$('.cook svg .ring')) && !(await p.$('.cook .ing')) && !(await p.$('.cookslot')), 'no ring, no ingredient chips');
   expect(!(await p.$('#tipBannerFoot')) && !(await p.$('#tipBanner')), 'no tip card while cooking');
   expect(await p.evaluate(() => [...document.querySelectorAll('.tracker > ol, .tracker > .nums, .tracker > .progress')].every((e) => !e.getClientRects().length)), 'the steps, timer row and bar never show');
@@ -9761,6 +9943,166 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.click('#cookSee');
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done', null, { timeout: 4000 });
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D1): Explore opens Pal\'s tour over the page while it cooks: a spotlight on each stop (Start, Boost, Context, Options, the strip, the dock) with one line, Next and Skip, a passport stamp per stop, the results belt preview, and Order up! with Jump to my prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore');
+  await p.waitForSelector('#cookPill'); await p.waitForSelector('#tourCard');
+  const seen = [];
+  for (let i = 0; i < 10; i++) {
+    const st = await p.$eval('#tourStop', (e) => e.dataset.stop).catch(() => null);
+    if (!st) break;
+    seen.push(st);
+    const s = await p.evaluate(() => {
+      const ring = document.getElementById('tourRing'), card = document.getElementById('tourCard').getBoundingClientRect();
+      const r = ring && ring.getBoundingClientRect();
+      const mid = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { ring: !!r, overlap: !!r && !(card.bottom <= r.top || card.top >= r.bottom), tapThrough: !r || !mid || !mid.closest('#tourRing'), line: document.getElementById('tourLine').textContent.trim(), stamps: document.querySelectorAll('#tourPassport .stamp.on').length, next: document.getElementById('tourNext').getBoundingClientRect().height, skip: !!document.getElementById('tourSkip') };
+    });
+    expect(s.line.length > 10 && !/—/.test(s.line) && s.skip && s.next >= 44, st + ': one line, Next and Skip: ' + JSON.stringify(s));
+    expect(s.stamps >= seen.length, st + ': each stop stamps the passport: ' + s.stamps);
+    if (st === 'belt') expect(!s.ring && (await p.textContent('#tourBelt')).replace(/\s+/g, ' ').includes('Hear') && (await p.textContent('#tourBelt')).includes('Notes'), 'the results belt preview shows the 5 tools in the card');
+    else expect(s.ring && !s.overlap && s.tapThrough, st + ': a spotlight the card never covers, and it never catches a tap: ' + JSON.stringify(s));
+    if (st === 'belt') break;
+    await p.click('#tourNext'); await p.waitForTimeout(150);
+  }
+  expect(['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'].every((k) => seen.includes(k)), 'the stops: ' + seen.join(', '));
+  expect((await p.evaluate(() => JSON.parse(localStorage.getItem('stp-passport') || localStorage.getItem('stg:stp-passport') || '[]'))).length >= 7, 'the passport is saved (stop names only)');
+  /* Back to the start: Back closes the tour like a pouch, and the page stays in Explore. */
+  await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'Explore again starts the tour over');
+  await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('#tourCard', { state: 'detached', timeout: 6000 }).catch(() => {});
+  expect(!(await p.$('#tourCard')) && !!(await p.$('#cookPill')) && p.url().startsWith(BASE), 'Back ends the tour first, still exploring');
+  /* Skip ends it, and Order up! shows when the prompt lands mid-tour. */
+  await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.click('#tourNext');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  expect(!(await p.$('#tourRing')), 'no spotlight on Order up!');
+  await p.click('#tourJump');
+  await p.waitForSelector('#tourCard', { state: 'detached', timeout: 12000 });
+  await p.waitForSelector('#cookPill', { state: 'detached', timeout: 12000 });
+  expect(await p.isVisible('#result') && await p.evaluate(() => document.getElementById('result').getBoundingClientRect().top < innerHeight), 'Jump to my prompt lands on the result');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.click('#tourNext'); await p.click('#tourNext');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'two Nexts land on Context');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  expect(!!(await p.$('#cookPill')) && !(await p.$('#tourRing')), 'Skip ends the tour, still exploring with the pill');
+  await p.click('#moreOpts summary');
+  expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'the page is tappable after Skip');
+  if (p.releaseSlow) p.releaseSlow();
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* D2 (12/10): Pal's first-run tutorial, Door 2 of Pal's tours. */
+const lsGet = (p, k) => p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k);
+await check('first run (D2): a first visit opens Pal\'s tutorial after the title snap: Let\'s go, Mad Libs chips type a messy note, one question with You pick, the demo cook, Order up! with your picks glowing and Copy, then Pal walks the real page to the box and Write my prompt, stamp #1, under 60s with no key and no calls', async () => {
+  const p = await page({ fresh: true, firstRun: true });
+  await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  const t0 = Date.now();
+  expect(await p.isVisible('#frGo') && await p.isVisible('#frSkip') && await p.isVisible('#frGot'), 'level 0: Let\'s go, Skip and I\'ve got this');
+  expect(/45 seconds/.test(await p.textContent('#frHello')), 'Pal: 45 seconds and you\'re a pro');
+  expect(!(await p.$('#startHere')), 'Start here waits behind the tutorial');
+  await p.click('#frGo'); await p.waitForSelector('#frRamble');
+  await p.click('#frRamble .frchip[data-row="who"]:has-text("Mom")');
+  expect(/Moms deserve/.test(await p.textContent('#frReact')), 'Pal reacts to a pick');
+  await p.click('#frRamble .frchip[data-row="budget"]:has-text("$20")');
+  await p.waitForFunction(() => /mom's birthday/.test(document.getElementById('frNote').textContent) && /\$20/.test(document.getElementById('frNote').textContent), null, { timeout: 4000 });
+  expect(await p.isVisible('#frGot'), 'I\'ve got this stays on every level');
+  await p.click('#frWrite'); await p.waitForSelector('#frAsk');
+  expect(await p.isVisible('#frAsk .frchip.pick'), '🤷 You pick is there');
+  await p.click('#frAsk .frchip.pick'); await p.waitForSelector('#frCook', { timeout: 3000 });
+  const acts = new Set();
+  for (let i = 0; i < 80 && !(await p.$('#frPlate')); i++) { const a = await p.$eval('#frAct', (e) => e.dataset.act + ' ' + e.textContent).catch(() => null); if (a) acts.add(a); await p.waitForTimeout(100); }
+  expect(['1 Into the pot', '2 Fish out the junk', '3 Steam rises', '4 Taste test'].every((a) => acts.has(a)), 'the demo cook plays the show\'s 4 acts: ' + [...acts].join(', '));
+  await p.waitForSelector('#frPlate');
+  const marks = await p.$$eval('#frPrompt mark', (l) => l.map((m) => m.textContent));
+  expect(['mom', '$20', 'Saturday afternoon'].every((m) => marks.includes(m)), 'your picks glow on the plate: ' + marks.join(', '));
+  await p.click('#frCopy');
+  expect(/Plan a birthday surprise for my mom/.test(await p.evaluate(() => navigator.clipboard.readText())), 'Copy prompt copies the practice prompt');
+  expect(/paste it/.test(await p.textContent('#frPoint')), 'Pal points at Copy');
+  await p.click('#frTurn');
+  await p.waitForSelector('#firstRun[open]', { state: 'detached' }).catch(() => {});
+  await p.waitForSelector('#tourCard');
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'the card steps aside for the real page');
+  const seen = [];
+  for (let i = 0; i < 5; i++) {
+    const st = await p.$eval('#tourStop', (e) => e.dataset.stop).catch(() => null);
+    if (!st) break;
+    seen.push(st);
+    if (st === 'fr-go') break;
+    await p.click('#tourNext'); await p.waitForTimeout(150);
+  }
+  await p.waitForTimeout(450);   /* the ring slides 0.3s to its new stop */
+  expect(seen.join(',') === 'fr-belt,fr-box,fr-go', 'Pal hops the belt, lands on the box, then the dock: ' + seen.join(','));
+  const end = await p.evaluate(() => {
+    const ring = document.getElementById('tourRing').getBoundingClientRect(), b = document.getElementById('build').getBoundingClientRect();
+    return { onBuild: Math.abs(ring.left + 6 - b.left) < 3 && Math.abs(ring.top + 6 - b.top) < 3, jumble: document.querySelector('#trail li[data-step="jumble"]').getAttribute('aria-current') === 'step', orange: getComputedStyle(document.getElementById('build')).backgroundColor };
+  });
+  expect(end.onBuild && end.jumble, 'the last stop spotlights Write my prompt with Jumble lit in the strip: ' + JSON.stringify(end));
+  expect(await p.isVisible('#tourFirstStamp') && /#1/.test(await p.textContent('#tourFirstStamp')), 'passport stamp #1 on finish');
+  expect(JSON.parse((await lsGet(p, 'stp-passport')) || '[]').includes('firstrun'), 'stamp #1 is saved (a stop name only)');
+  await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  const secs = (Date.now() - t0) / 1000;
+  expect(secs < 60, 'under 60 seconds, took ' + secs);
+  expect(await lsGet(p, 'stp-firstrun') === '1' && await lsGet(p, 'stp-started') === '1', 'done for good, and it counts as the first action');
+  expect(!p.calls.length && !p.grades.length, 'no AI calls: the practice run is all templates');
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(1500);
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && !(await p.$('#startHere')), 'next open: no tutorial, no halo');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('first run (D2): Skip and I\'ve got this end it for good and Start here plays after; Escape too; returning visitors and starter links never see it; 🛟 Help replays it; big and simple mode gets 3 levels', async () => {
+  const p = await page({ fresh: true, firstRun: true });
+  await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  await p.click('#frSkip');
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(p, 'stp-firstrun') === '1', 'Skip closes it for good');
+  await p.waitForSelector('#startHere', { timeout: 6000 });
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(1500);
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'it never comes back by itself');
+  /* I've got this mid-way, and Escape. */
+  const g = await page({ fresh: true, firstRun: true });
+  await g.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  await g.click('#frGo'); await g.waitForSelector('#frRamble'); await g.click('#frGot');
+  expect(!(await g.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(g, 'stp-firstrun') === '1', 'I\'ve got this ends it from any level');
+  const e = await page({ fresh: true, firstRun: true });
+  await e.waitForSelector('#firstRun[open]', { timeout: 4000 }); await e.keyboard.press('Escape'); await e.waitForTimeout(200);
+  expect(!(await e.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(e, 'stp-firstrun') === '1', 'Escape counts as Skip');
+  /* Starter links and returning visitors skip it. */
+  const s = await page({ fresh: true, firstRun: true, hash: '#start=scam' }); await s.waitForTimeout(1800);
+  expect(!(await s.evaluate(() => document.getElementById('firstRun').open)), 'a #start= starter link skips it');
+  const r = await page({ firstRun: true }); await r.waitForSelector('#thoughts'); await r.waitForTimeout(1800);
+  expect(!(await r.evaluate(() => document.getElementById('firstRun').open)), 'someone who already used the app never sees it');
+  /* 🛟 Help replays it. */
+  await r.click('#helpFooter'); await r.waitForSelector('#firstRun[open] #frHello');
+  await r.click('#frGot');
+  expect(!(await r.evaluate(() => document.getElementById('firstRun').open)), 'and closes again');
+  /* Big and simple mode: Pal, Ramble, Plate, then a short landing. */
+  const b = await page({ fresh: true, firstRun: true, hash: '#simple' });
+  await b.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  expect(await b.$$eval('#frLevel i', (l) => l.length) === 3, 'big mode: 3 levels');
+  await b.click('#frGo'); await b.click('#frWrite'); await b.waitForSelector('#frPlate', { timeout: 2000 });
+  await b.click('#frTurn'); await b.waitForSelector('#tourCard');
+  expect(await b.$eval('#tourStop', (x) => x.dataset.stop) === 'fr-box' && await b.isVisible('#tourFirstStamp'), 'one landing stop, stamp #1');
+  await b.click('#tourNext'); await b.waitForSelector('#tourCard', { state: 'detached' });
+  /* Reduce Motion: the note is there at once. */
+  const m = await page({ fresh: true, firstRun: true, reduced: true });
+  await m.waitForSelector('#firstRun[open]', { timeout: 4000 }); await m.click('#frGo');
+  expect(/birthday/.test(await m.textContent('#frNote')), 'Reduce Motion: no typing, the note is just there');
+  for (const x of [p, g, e, s, r, b, m]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
 await check('cooking show (Package E1): the crumple takes 2s with a Plop!, then the acts follow the real steps (Pal spotted, Tossed N ums, steam spells Role Task Context Format), tap the pot to stir, Plated! shows the recipe line', async () => {
