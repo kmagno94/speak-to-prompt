@@ -654,7 +654,7 @@ html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-
 #footerLinks { display: flex; margin: 0 0 4px -2px; }
 /* Calmer helpers (v2.1.110): First time? sits on the first line (Not sure what to ask? merged into Not sure where to start? in v2.1.113); the utility links sit on one
    quiet, smaller line under them 36px taps (above the 24px minimum) so the two quiet lines sit close. */
-.quietlinks { order: 4; flex-basis: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: -4px; min-width: 0; }
+.quietlinks { order: 4; flex-basis: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 8px; min-width: 0; }
 /* Package B2: one quiet footer row, symbol over one word, same shape as the belt but muted and smaller. */
 .quietlinks .qtool { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 44px; padding: 4px 0;
   color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.1; text-decoration: none; }
