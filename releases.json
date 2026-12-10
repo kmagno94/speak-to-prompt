@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.152",
+      "date": "2026-12-10",
+      "title": "Two trail fixes: the finished prompt glides into view again, and Delete on a context piece clears the Done bar on small phones",
+      "items": [
+        "✨ After a keyed build, the page glides to your prompt again once Plated! steps aside. Since the trail (v2.1.148) the glide ran while the cooking screen was still up, and the screen's own scroll back to the result undid it, leaving just a sliver of the prompt above the dock. Now, as Plated! steps aside (or you tap See my prompt), the page is already on your prompt, just under the trail. Your own scroll or tap afterwards still wins.",
+        "🧩 On a small phone, opening a long My context piece keeps its ← All pieces, Revert and Delete row above the floating Add another / Done bar. The trail's space at the top had pushed that row behind the bar.",
+        "Behind the scenes: two checks now expect the trail where it belongs. It rides on top of the cooking screen, and Start here lands the box card just under it. With these four fixes the full test run is green again, for the first time since v2.1.148."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, with a key, build a prompt and watch the cooking screen until Plated!",
+          "see": "The screen steps aside onto your prompt, well above the Copy prompt dock, with the strip still on top"
+        },
+        {
+          "say": "Do it again, but scroll or tap the page right after Plated!",
+          "see": "The page stays where you put it, no glide afterwards"
+        },
+        {
+          "say": "On a small phone (or iPhone SE size), open My context, tap a piece with a long text",
+          "see": "← All pieces, Revert and Delete all sit above the Add another / Done bar"
+        },
+        {
+          "say": "After pushing to staging, open GitHub Actions and look at the Test and deploy run for it",
+          "see": "All three Full tests (staging, background) parts finish green"
+        }
+      ]
+    },
+    {
       "version": "2.1.151",
       "date": "2026-12-10",
       "title": "Package D2: Pal's first-run tutorial. New people get a 45 second practice run with Pal, then land on the real box",

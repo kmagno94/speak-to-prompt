@@ -7209,8 +7209,9 @@ await check('start here: title and description pulse first, then it scrolls to T
   expect(!(await p.$('.intro.sh-halo')), 'step 2: the title lets go');
   expect(await p.isVisible('#startHere') && await p.isVisible('#startHereTalk') && await p.$('#thoughts.sh-halo') && await p.$('#micBtn.sh-halo'), 'step 2: box and the Talk it out mic should both wear the halo on iPhone');
   expect(await p.$('#form.sh-lift') && await p.$('.sh-scrim.on') && !(await p.$('header.sh-lift')), 'step 2: the spotlight moves to the input card');
-  const top = await p.evaluate(() => document.getElementById('form').getBoundingClientRect().top);
-  expect(top > -5 && top < 80, 'step 2: the page should scroll so the box card sits at the top, got ' + top);
+  /* C2 (v2.1.148): the sticky trail sits at the top on a phone, so the card lands just under it */
+  const top = await p.evaluate(() => { const t = document.getElementById('trail'); return document.getElementById('form').getBoundingClientRect().top - (t && getComputedStyle(t).position === 'sticky' ? t.getBoundingClientRect().bottom : 0); });
+  expect(top > -5 && top < 80, 'step 2: the page should scroll so the box card sits at the top (under the trail), got ' + top);
   expect(await p.getAttribute('#thoughts', 'placeholder') === '', 'the pointer speaks instead of the box hint');
   await p.waitForTimeout(4200);
   expect(!(await p.isVisible('#startHere')) && !(await p.$('.sh-halo')) && !(await p.$('.sh-scrim.on')) && !(await p.$('.sh-lift')), 'Start here should end on its own, spotlight off');
@@ -9872,8 +9873,8 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
-  const covered = await p.evaluate(() => ['#moreOpts', '#footer', '#build', '#contextRow'].every((s) => { const el = document.querySelector(s); if (!el) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(Math.min(389, Math.max(1, r.left + 4)), Math.min(843, Math.max(1, r.top + 4))); return !hit || !!hit.closest('#cookScreen'); }));
-  expect(covered, 'nothing else on the screen can be seen or tapped');
+  const covered = await p.evaluate(() => ['#moreOpts', '#footer', '#build', '#contextRow'].every((s) => { const el = document.querySelector(s); if (!el) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(Math.min(389, Math.max(1, r.left + 4)), Math.min(843, Math.max(1, r.top + 4))); return !hit || !!hit.closest('#cookScreen, #trail'); }));
+  expect(covered, 'nothing else on the screen can be seen or tapped (the C2 trail rides on top of it on purpose)');
   expect(!(await p.$('.cook svg .ring')) && !(await p.$('.cook .ing')) && !(await p.$('.cookslot')), 'no ring, no ingredient chips');
   expect(!(await p.$('#tipBannerFoot')) && !(await p.$('#tipBanner')), 'no tip card while cooking');
   expect(await p.evaluate(() => [...document.querySelectorAll('.tracker > ol, .tracker > .nums, .tracker > .progress')].every((e) => !e.getClientRects().length)), 'the steps, timer row and bar never show');
