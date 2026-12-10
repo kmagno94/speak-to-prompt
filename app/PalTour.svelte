@@ -9,14 +9,15 @@
      The prompt lands mid-tour: the card turns into "🍽️ Order up!" with Jump to my prompt (the pill's See my prompt).
      Back closes it like a pouch (back.svelte.js). Escape does too. Reduce Motion: no hop, no fades. */
   import { tick, untrack } from 'svelte';
-  import { tour, BELT_PREVIEW } from './lib/tour.svelte.js';
+  import { tour, BELT_PREVIEW, FIRST_STAMP } from './lib/tour.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { cook } from './lib/cook.svelte.js';
   import { reduceMotion } from './lib/motion.js';
   import PalIcon from './PalIcon.svelte';
 
   const PAD = 6;
-  let rect = $state(null);   // the spotlight: { x, y, w, h } in viewport pixels, or null for a stop with no target
+  let rect = $state(null);
+  let topPad = $state(12);   // a card up top sits under the strip when it's stuck to the top, so the lit step stays in sight   // the spotlight: { x, y, w, h } in viewport pixels, or null for a stop with no target
   let nextBtn = $state();
   let lastKey = '';
 
@@ -31,9 +32,12 @@
     return null;
   }
 
-  /* Door 1 lives inside Explore: it only shows while the page is handed back mid-cook. */
-  const showing = $derived(tour.active && tour.door === 'explore' && ui.exploring && ui.cookPill);
-  const orderUp = $derived(showing && cook.done);
+  /* Door 1 lives inside Explore: it only shows while the page is handed back mid-cook.
+     Door 2 (D2): the first-run tutorial's last level walks the real first screen (FirstRun.svelte hands off). */
+  const first = $derived(tour.door.startsWith('firstrun'));
+  const showing = $derived(tour.active && (first || tour.door === 'explore' && ui.exploring && ui.cookPill));
+  const orderUp = $derived(showing && !first && cook.done);
+  const last = $derived(tour.at === tour.stops.length - 1);
   const stop = $derived(tour.stop);
 
   /* Leaving Explore: a plated prompt ends the tour, otherwise (the questions, Back to Pal) it waits for the next Explore. */
@@ -45,6 +49,8 @@
   $effect(() => { cook.run; untrack(() => { if (tour.door === 'explore') tour.end(); }); });
 
   function measure() {
+    const tr = byId('trail')?.getBoundingClientRect();
+    topPad = tr && tr.height && tr.top <= 4 && tr.bottom > 0 ? Math.round(tr.bottom) + 8 : 12;
     if (!showing || orderUp || !stop) { rect = null; return; }
     const el = find(stop);
     if (!el) { rect = null; return; }
@@ -67,6 +73,8 @@
       if (!tour.stop) return;
       lastKey = tour.door + ':' + tour.at;
       tour.stamp(tour.stop.key);
+      /* Door 2: reaching the last stop finishes the tutorial, passport stamp #1. */
+      if (tour.door.startsWith('firstrun') && tour.at === tour.stops.length - 1) tour.stamp(FIRST_STAMP);
       if (el && getComputedStyle(el).position !== 'fixed') {
         const r = el.getBoundingClientRect();
         if (r.top < 70 || r.bottom > innerHeight - 220) el.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -118,7 +126,7 @@
         style="left: {Math.min(innerWidth - 46, Math.max(4, rect.x + rect.w - 22))}px; top: {Math.max(4, rect.y - 36)}px"><PalIcon name="pal-peek" size={40} /></span>
     {/key}
   {/if}
-  <div class="tourcard" id="tourCard" class:top={onTop} class:still={reduceMotion} role="dialog" aria-label="Pal's tour" aria-modal="false">
+  <div class="tourcard" id="tourCard" class:top={onTop} class:still={reduceMotion} role="dialog" aria-label="Pal's tour" aria-modal="false" style={onTop && topPad > 12 ? `top: ${topPad}px` : undefined}>
     {#if orderUp}
       <div class="head">
         <span class="face" aria-hidden="true"><PalIcon name="pal-chef-cheer" size={40} /></span>
@@ -141,13 +149,17 @@
           {#each BELT_PREVIEW as [sym, word]}<span class="tool"><span aria-hidden="true">{sym}</span> {word}</span>{/each}
         </div>
       {/if}
+      {#if first}
+        {#if last}<p class="pass first" id="tourFirstStamp"><span class="stamp on" aria-hidden="true">🎓</span> 🛂 Passport stamp #1: tutorial done. You're a pro.</p>{/if}
+      {:else}
       <div class="pass" id="tourPassport" aria-label="Passport, {stamped} of {count} stamped">
         <span class="plbl" aria-hidden="true">🛂</span>
         {#each tour.stops as s (s.key)}<span class="stamp" class:on={tour.stamps.includes(s.key)} title={s.name} aria-hidden="true">{s.icon}</span>{/each}
       </div>
+      {/if}
       <div class="acts">
         <button type="button" class="ghost" id="tourSkip" onclick={skip}>Skip</button>
-        <button type="button" class="go" id="tourNext" bind:this={nextBtn} onclick={next}>{tour.at < count - 1 ? 'Next' : 'Done'}</button>
+        <button type="button" class="go" id="tourNext" bind:this={nextBtn} onclick={next}>{!last ? 'Next' : first ? "Let's go" : 'Done'}</button>
       </div>
     {/if}
   </div>
@@ -171,6 +183,7 @@
   .tool { padding: 4px 9px; border-radius: var(--r-pill); border: 1.5px solid var(--card-edge); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
   .pass { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
   .plbl { font-size: 15px; margin-right: 2px; }
+  .pass.first { gap: 8px; margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 600; }
   .stamp { width: 26px; height: 26px; display: grid; place-items: center; font-size: 13px; border-radius: 50%; border: 1.5px dashed var(--card-edge); opacity: 0.4; }
   .stamp.on { opacity: 1; border-style: solid; border-color: var(--coral); rotate: -8deg; }
   .acts { display: flex; justify-content: flex-end; gap: 8px; }

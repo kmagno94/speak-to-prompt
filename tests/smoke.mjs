@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'first run (D2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -131,6 +131,9 @@ async function page(opts = {}) {
   if (!opts.fresh && !opts.firstBig) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firsttime-got', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   /* v2.1.33: a returning visitor has also built a few prompts (the time strip shows) and had their first pro prompt.
      opts.newbie keeps Start here off but starts with neither, for the first-timer checks. */
+  /* D2 (12/10): Pal's first-run tutorial opens on a true first visit. Checks written before it start past it, even fresh
+     ones (they test Start here and First time?, which still play after the tutorial is skipped); opts.firstRun keeps it. */
+  if (!opts.firstRun) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firstrun', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   if (!opts.fresh && !opts.newbie) await ctx.addInitScript((stg) => { try { const k = stg ? 'stg:' : ''; if (!localStorage.getItem(k + 'stp-runs')) localStorage.setItem(k + 'stp-runs', '3'); if (!localStorage.getItem(k + 'stp-pro')) localStorage.setItem(k + 'stp-pro', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   const p = await ctx.newPage();
   p.errors = [];
@@ -7440,6 +7443,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json', svg: 'image/svg+xml' };
     const site = async (opts = {}) => {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
+      await ctx.addInitScript(() => { try { localStorage.setItem('stp-firstrun', '1'); localStorage.setItem('stg:stp-firstrun', '1'); } catch (e) {} });   /* D2: past the first-run tutorial */
       await ctx.route(/fonts\.(googleapis|gstatic)\.com|generativelanguage|relay\.test/, (r) => r.abort());
       /* The test build's files sit at the site root (/assets/...), so the whole jumblepal.com address is served. */
       await ctx.route(/^https:\/\/(staging\.)?jumblepal\.com\//, (r) => {
@@ -10000,6 +10004,104 @@ await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', as
   expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'the page is tappable after Skip');
   if (p.releaseSlow) p.releaseSlow();
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* D2 (12/10): Pal's first-run tutorial, Door 2 of Pal's tours. */
+const lsGet = (p, k) => p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k);
+await check('first run (D2): a first visit opens Pal\'s tutorial after the title snap: Let\'s go, Mad Libs chips type a messy note, one question with You pick, the demo cook, Order up! with your picks glowing and Copy, then Pal walks the real page to the box and Write my prompt, stamp #1, under 60s with no key and no calls', async () => {
+  const p = await page({ fresh: true, firstRun: true });
+  await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  const t0 = Date.now();
+  expect(await p.isVisible('#frGo') && await p.isVisible('#frSkip') && await p.isVisible('#frGot'), 'level 0: Let\'s go, Skip and I\'ve got this');
+  expect(/45 seconds/.test(await p.textContent('#frHello')), 'Pal: 45 seconds and you\'re a pro');
+  expect(!(await p.$('#startHere')), 'Start here waits behind the tutorial');
+  await p.click('#frGo'); await p.waitForSelector('#frRamble');
+  await p.click('#frRamble .frchip[data-row="who"]:has-text("Mom")');
+  expect(/Moms deserve/.test(await p.textContent('#frReact')), 'Pal reacts to a pick');
+  await p.click('#frRamble .frchip[data-row="budget"]:has-text("$20")');
+  await p.waitForFunction(() => /mom's birthday/.test(document.getElementById('frNote').textContent) && /\$20/.test(document.getElementById('frNote').textContent), null, { timeout: 4000 });
+  expect(await p.isVisible('#frGot'), 'I\'ve got this stays on every level');
+  await p.click('#frWrite'); await p.waitForSelector('#frAsk');
+  expect(await p.isVisible('#frAsk .frchip.pick'), '🤷 You pick is there');
+  await p.click('#frAsk .frchip.pick'); await p.waitForSelector('#frCook', { timeout: 3000 });
+  const acts = new Set();
+  for (let i = 0; i < 80 && !(await p.$('#frPlate')); i++) { const a = await p.$eval('#frAct', (e) => e.dataset.act + ' ' + e.textContent).catch(() => null); if (a) acts.add(a); await p.waitForTimeout(100); }
+  expect(['1 Into the pot', '2 Fish out the junk', '3 Steam rises', '4 Taste test'].every((a) => acts.has(a)), 'the demo cook plays the show\'s 4 acts: ' + [...acts].join(', '));
+  await p.waitForSelector('#frPlate');
+  const marks = await p.$$eval('#frPrompt mark', (l) => l.map((m) => m.textContent));
+  expect(['mom', '$20', 'Saturday afternoon'].every((m) => marks.includes(m)), 'your picks glow on the plate: ' + marks.join(', '));
+  await p.click('#frCopy');
+  expect(/Plan a birthday surprise for my mom/.test(await p.evaluate(() => navigator.clipboard.readText())), 'Copy prompt copies the practice prompt');
+  expect(/paste it/.test(await p.textContent('#frPoint')), 'Pal points at Copy');
+  await p.click('#frTurn');
+  await p.waitForSelector('#firstRun[open]', { state: 'detached' }).catch(() => {});
+  await p.waitForSelector('#tourCard');
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'the card steps aside for the real page');
+  const seen = [];
+  for (let i = 0; i < 5; i++) {
+    const st = await p.$eval('#tourStop', (e) => e.dataset.stop).catch(() => null);
+    if (!st) break;
+    seen.push(st);
+    if (st === 'fr-go') break;
+    await p.click('#tourNext'); await p.waitForTimeout(150);
+  }
+  await p.waitForTimeout(450);   /* the ring slides 0.3s to its new stop */
+  expect(seen.join(',') === 'fr-belt,fr-box,fr-go', 'Pal hops the belt, lands on the box, then the dock: ' + seen.join(','));
+  const end = await p.evaluate(() => {
+    const ring = document.getElementById('tourRing').getBoundingClientRect(), b = document.getElementById('build').getBoundingClientRect();
+    return { onBuild: Math.abs(ring.left + 6 - b.left) < 3 && Math.abs(ring.top + 6 - b.top) < 3, jumble: document.querySelector('#trail li[data-step="jumble"]').getAttribute('aria-current') === 'step', orange: getComputedStyle(document.getElementById('build')).backgroundColor };
+  });
+  expect(end.onBuild && end.jumble, 'the last stop spotlights Write my prompt with Jumble lit in the strip: ' + JSON.stringify(end));
+  expect(await p.isVisible('#tourFirstStamp') && /#1/.test(await p.textContent('#tourFirstStamp')), 'passport stamp #1 on finish');
+  expect(JSON.parse((await lsGet(p, 'stp-passport')) || '[]').includes('firstrun'), 'stamp #1 is saved (a stop name only)');
+  await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  const secs = (Date.now() - t0) / 1000;
+  expect(secs < 60, 'under 60 seconds, took ' + secs);
+  expect(await lsGet(p, 'stp-firstrun') === '1' && await lsGet(p, 'stp-started') === '1', 'done for good, and it counts as the first action');
+  expect(!p.calls.length && !p.grades.length, 'no AI calls: the practice run is all templates');
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(1500);
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && !(await p.$('#startHere')), 'next open: no tutorial, no halo');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('first run (D2): Skip and I\'ve got this end it for good and Start here plays after; Escape too; returning visitors and starter links never see it; 🛟 Help replays it; big and simple mode gets 3 levels', async () => {
+  const p = await page({ fresh: true, firstRun: true });
+  await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  await p.click('#frSkip');
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(p, 'stp-firstrun') === '1', 'Skip closes it for good');
+  await p.waitForSelector('#startHere', { timeout: 6000 });
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(1500);
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'it never comes back by itself');
+  /* I've got this mid-way, and Escape. */
+  const g = await page({ fresh: true, firstRun: true });
+  await g.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  await g.click('#frGo'); await g.waitForSelector('#frRamble'); await g.click('#frGot');
+  expect(!(await g.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(g, 'stp-firstrun') === '1', 'I\'ve got this ends it from any level');
+  const e = await page({ fresh: true, firstRun: true });
+  await e.waitForSelector('#firstRun[open]', { timeout: 4000 }); await e.keyboard.press('Escape'); await e.waitForTimeout(200);
+  expect(!(await e.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(e, 'stp-firstrun') === '1', 'Escape counts as Skip');
+  /* Starter links and returning visitors skip it. */
+  const s = await page({ fresh: true, firstRun: true, hash: '#start=scam' }); await s.waitForTimeout(1800);
+  expect(!(await s.evaluate(() => document.getElementById('firstRun').open)), 'a #start= starter link skips it');
+  const r = await page({ firstRun: true }); await r.waitForSelector('#thoughts'); await r.waitForTimeout(1800);
+  expect(!(await r.evaluate(() => document.getElementById('firstRun').open)), 'someone who already used the app never sees it');
+  /* 🛟 Help replays it. */
+  await r.click('#helpFooter'); await r.waitForSelector('#firstRun[open] #frHello');
+  await r.click('#frGot');
+  expect(!(await r.evaluate(() => document.getElementById('firstRun').open)), 'and closes again');
+  /* Big and simple mode: Pal, Ramble, Plate, then a short landing. */
+  const b = await page({ fresh: true, firstRun: true, hash: '#simple' });
+  await b.waitForSelector('#firstRun[open]', { timeout: 4000 });
+  expect(await b.$$eval('#frLevel i', (l) => l.length) === 3, 'big mode: 3 levels');
+  await b.click('#frGo'); await b.click('#frWrite'); await b.waitForSelector('#frPlate', { timeout: 2000 });
+  await b.click('#frTurn'); await b.waitForSelector('#tourCard');
+  expect(await b.$eval('#tourStop', (x) => x.dataset.stop) === 'fr-box' && await b.isVisible('#tourFirstStamp'), 'one landing stop, stamp #1');
+  await b.click('#tourNext'); await b.waitForSelector('#tourCard', { state: 'detached' });
+  /* Reduce Motion: the note is there at once. */
+  const m = await page({ fresh: true, firstRun: true, reduced: true });
+  await m.waitForSelector('#firstRun[open]', { timeout: 4000 }); await m.click('#frGo');
+  expect(/birthday/.test(await m.textContent('#frNote')), 'Reduce Motion: no typing, the note is just there');
+  for (const x of [p, g, e, s, r, b, m]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
 await check('cooking show (Package E1): the crumple takes 2s with a Plop!, then the acts follow the real steps (Pal spotted, Tossed N ums, steam spells Role Task Context Format), tap the pot to stir, Plated! shows the recipe line', async () => {

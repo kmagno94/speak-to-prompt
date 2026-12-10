@@ -2,6 +2,45 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.151",
+      "date": "2026-12-10",
+      "title": "Package D2: Pal's first-run tutorial. New people get a 45 second practice run with Pal, then land on the real box",
+      "items": [
+        "👋 On a first visit, Pal pops out of the title: 45 seconds and you're a pro. Let's go or Skip, and I've got this sits on top of every level.",
+        "🎉 Level 1: tap Mad Libs chips (Who, Vibe, Budget, Weird detail) for a pretend birthday surprise and a messy note types itself. Pal reacts to every pick. 81 combos, all templates, no AI, works with no key.",
+        "❓ Level 2: one question, answer it or tap 🤷 You pick. Level 3: the cooking show in demo mode with the same 4 acts. Level 4: 🍽️ Order up! with your picks glowing in the prompt and Pal pointing at Copy prompt.",
+        "👇 Your turn: Pal hops along the real page, the tool belt, the real box with Jumble lit in the strip, then the orange Write my prompt in the dock. Passport stamp #1 when you finish.",
+        "Never shows again after Skip or finishing, never for people who already used the app, and never on starter links or shortcut hand-offs. Replay it from 🛟 Help at the bottom of the page. Big and simple mode gets a 3-level version.",
+        "Only a yes/no flag is saved, never anything you picked."
+      ],
+      "checks": [
+        {
+          "say": "Open staging in a private tab on your phone",
+          "see": "After the title snaps in, Pal pops up: 45 seconds and you're a pro, with Let's go, Skip, and I've got this"
+        },
+        {
+          "say": "Tap Let's go and tap a few chips",
+          "see": "Pal reacts to each pick and the messy note retypes itself with your picks"
+        },
+        {
+          "say": "Tap Write my prompt, then 🤷 You pick",
+          "see": "The demo cook plays Into the pot, Fish out the junk, Steam rises, Taste test, then Order up! with your picks glowing"
+        },
+        {
+          "say": "Tap Your turn and Next through Pal's stops",
+          "see": "Tool belt, the real box (Jumble lit up top), then the orange Write my prompt, with Passport stamp #1 on the last card"
+        },
+        {
+          "say": "Reload the page",
+          "see": "No tutorial and no white halo, you're straight in"
+        },
+        {
+          "say": "Scroll to the very bottom and tap 🛟 Help · replay Pal's tutorial",
+          "see": "The tutorial opens again at the start"
+        }
+      ]
+    },
+    {
       "version": "2.1.150",
       "date": "2026-12-10",
       "title": "Package D1: Pal's tour while you wait. Explore now has Pal hop stop to stop with a spotlight, one line each, and a passport",
