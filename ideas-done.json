@@ -38,6 +38,7 @@
     { "id": "mwk245csqohp", "commit": "899b9bf", "version": "2.1.43", "note": "Write my prompt now shows inside the questions card right after the last answer, and Skip all questions sits at the top; the dock button stays" },
     { "id": "mwmevd3e9pix", "commit": "81ed97e", "version": "2.1.48", "note": "My context editor shows pieces as pills and opens one at a time, with Revert changes and an Undo after Delete" },
     { "id": "mwmew9f943qi", "commit": "4de53fa", "version": "2.1.48", "note": "My context moved to the top of the Options panel, and opening Options scrolls down to it, so its chips are on screen right away" },
-    { "id": "mwmf8i543klj", "commit": "69c53da", "version": "2.1.48", "note": "Shared ideas without a server: Copy my ideas makes one message to text, Paste shared ideas adds them marked with who sent them, and fixes close them by id" }
+    { "id": "mwmf8i543klj", "commit": "69c53da", "version": "2.1.48", "note": "Shared ideas without a server: Copy my ideas makes one message to text, Paste shared ideas adds them marked with who sent them, and fixes close them by id" },
+    { "id": "mxfcjfj9cg63", "commit": "f68f2fb", "version": "2.1.139", "note": "New prompt is now ↻ New in the dock beside Copy prompt, out of the ⋯ menu (Undo stays), and every paste says Pasted with an Undo" }
   ]
 }

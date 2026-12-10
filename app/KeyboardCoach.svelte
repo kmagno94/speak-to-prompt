@@ -26,6 +26,9 @@
   const a = $derived(assess(text));
   const tip = $derived(a.checks.find((c) => !c.hit) || null);
   const show = $derived(kb.open && kb.typing && (a.words >= 5 || stuck.show));
+  /* B3: the shapeshifting dock rides on top of this bar while the keyboard is up, so it needs its height. */
+  let coachH = $state(0);
+  $effect(() => { kb.coach = show ? coachH : 0; return () => { kb.coach = 0; }; });
   /* The bar keeps the cursor in the box: no focus change on press. */
   const keep = (e) => e.preventDefault();
   /* The floating 💡 / 🧪 buttons tuck away while the bar is up, so they never cover it. */
@@ -36,7 +39,7 @@
 </script>
 
 {#if show}
-  <div class="kbcoach" id="kbCoach" role="group" aria-label="Prompt coach" style="bottom: {kb.inset}px" transition:fly={{ y: 20, duration: ms(180) }}>
+  <div class="kbcoach" id="kbCoach" role="group" aria-label="Prompt coach" style="bottom: {kb.inset}px" bind:offsetHeight={coachH} transition:fly={{ y: 20, duration: ms(180) }}>
     <div class="meter" role="meter" aria-label="Prompt strength" aria-valuemin="0" aria-valuemax="5" aria-valuenow={a.score} aria-valuetext="{a.score} of 5: {LEVELS[a.score]}">
       <span class="ghost" aria-hidden="true">👻</span>
       <span class="bars" aria-hidden="true">{#each [0, 1, 2, 3, 4] as i}<i class:on={i < a.score}></i>{/each}</span>

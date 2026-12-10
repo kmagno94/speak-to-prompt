@@ -21,6 +21,7 @@ class ChatSession {
   current = $state(-1);     // question being asked; questions.length when all are done
   typing = $state(false);   // the "..." bubble before the next question
   busy = $state(false);     // a prompt is being written
+  draft = $state('');       // the typed answer in the card's box (ChatBuilder), so the dock's Next can send it (B3)
 
   done = $derived(this.questions.length > 0 && this.current >= this.questions.length);
   /* What the person has told us so far, in question order, for the live summary. */
@@ -63,7 +64,7 @@ class ChatSession {
     this.title = this.need = this.plan = this.readGoal = '';
     this.goalEdited = false;
     this.questions = []; this.answers = []; this.tapped = []; this.messages = [];
-    this.current = -1; this.typing = false;
+    this.current = -1; this.typing = false; this.draft = '';
   }
 
   /* tapped: the answer came from a suggested option. Those are often only close,
@@ -108,6 +109,24 @@ class ChatSession {
     if (this.busy || !this.onFinish) return;
     const answers = this.questions.map((q, i) => ({ question: q.question, answer: this.answers[i] || '', tapped: !!(this.answers[i] && this.tapped[i]) }));
     this.onFinish(answers, !!quick);
+  }
+
+  /* B3 shapeshifting dock: the question Next moves on to (the first one still open after this one), or -1
+     when this is the last, so Next writes the prompt. */
+  get upNext() {
+    if (this.current < 0 || this.done) return -1;
+    return this.answers.findIndex((a, k) => a === null && k !== this.current);
+  }
+
+  /* The dock's Next: sends what you typed in the card's box, or skips this question, then asks the next one.
+     On the last question (or once all are answered) it writes the prompt with what you gave. */
+  next() {
+    if (this.busy || this.typing) return;
+    if (this.done) { this.finish(false); return; }
+    if (this.current < 0) return;
+    const last = this.upNext === -1, typed = this.draft.trim();
+    if (typed) { this.draft = ''; this.reply(typed); } else this.skip();
+    if (last) this.finish(false);
   }
 
   #nextOpen() {

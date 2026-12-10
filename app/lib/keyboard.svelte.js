@@ -6,7 +6,7 @@
    - kb.open: a real keyboard is up (more than 120px).
    - kb.typing: the thoughts box has the cursor.
    Nothing is saved. Used by the floating Done in My context and the keyboard coach bar. */
-export const kb = $state({ inset: 0, open: false, typing: false });
+export const kb = $state({ inset: 0, open: false, typing: false, coach: 0 });   // coach: the keyboard coach bar's height while it shows (B3: the dock rides on top of it)
 
 let started = false;
 export function watchKeyboard() {

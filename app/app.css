@@ -90,7 +90,7 @@ textarea#thoughts { resize: none; }
 /* Idea strip: silly but real requests float on frosted glass over the ruled box,
    and clear the moment you tap in to type. */
 .ideabox { position: relative; }
-.ideabox #thoughts { min-height: 240px; }
+.ideabox #thoughts { min-height: 240px; padding-bottom: 28px; }   /* room for the strength bar on the edge (B2) */
 .ideas { position: absolute; inset: 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s; }
 .ideas.gone { opacity: 0; transform: translateY(-4px); visibility: hidden; transition: opacity 0.15s ease-out, transform 0.15s ease-out, visibility 0s 0.15s; }
 .ideas .blob { position: absolute; border-radius: 50%; }
@@ -143,7 +143,7 @@ textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px sol
 button { font: inherit; cursor: pointer; border-radius: var(--r-sm); padding: var(--sp-3) 18px; min-height: var(--tap); border: 1px solid var(--line); background: var(--surface); color: var(--ink); transition: transform var(--dur-fast) var(--ease); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 25%, transparent); }
 /* The main next step (Build my prompt, Write my prompt in the questions card) wears the orange spark (v2.1.92). */
-button.primary#build, button.primary#qaGoCard { background: var(--spark); color: var(--spark-ink); border-color: var(--spark); }
+button.primary#qaGoCard { background: var(--spark); color: var(--spark-ink); border-color: var(--spark); }
 /* Tap feedback: everything you can press gives a little under your finger. */
 button:active:not(:disabled), .btnlink:active, .filelink:active, .openrow a:active, .mode:active { transform: scale(0.97); }
 .btnlink, .filelink, .openrow a, .mode { transition: transform var(--dur-fast) var(--ease); }
@@ -319,6 +319,8 @@ html.cooking-asking #qaList { order: 1; }
 html.cooking-asking #qa .composer { order: 2; }
 html.cooking-asking #qa .cardgo { order: 3; }
 html.cooking-asking #qa #qaSkip { order: 4; }
+/* B3: on the cooking screen the dock holds Skip all (Skip all · Next), so the card's own bar steps aside. */
+html.cooking-asking body.dock-on #qa #qaSkip { display: none; }
 html.cooking-asking #qa #qaNeed, html.cooking-asking #qa #qaGoalEdit { order: 5; margin: 0; }
 html.cooking-asking #qa #qaGoalHint { order: 6; margin: 0; }
 html.cooking-asking #qa .brief { order: 7; }
@@ -366,8 +368,6 @@ button.getlink { color: var(--brand); font-weight: 700; text-decoration: underli
    (Reading your thoughts...) wraps inside the button instead of crushing the picker. */
 /* #29 (v2.1.42): one column. The Options chip, then (when open) Mode, the sliders and My context, then Build my prompt. */
 .buildrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
-.buildrow #build { padding: 10px 10px; line-height: 1.2; text-wrap: balance; min-height: 64px; }   /* room for a 2-line label, so the row never jumps */
-.buildrow:has(> #build[hidden]) { grid-template-columns: minmax(0, 1fr); }   /* questions or a finished prompt: the dock holds the next step (#17) */
 .buildrow .starterwrap { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
 @media (max-width: 379px) { .buildrow { grid-template-columns: minmax(0, 1fr); } }
 /* Mode picker beside Build: Quick or Normal. Each radio fills its segment so a tap anywhere picks it. */
@@ -579,7 +579,7 @@ details.key[open] summary { margin-bottom: 10px; }
 
 /* The floating 💡 Ideas and 🧪 Test lab buttons tuck away while a bottom bar needs the space:
    the My context Done bar (ContextRow.svelte) and the keyboard coach bar (KeyboardCoach.svelte). */
-body:is(.fabs-away, .fabs-away-kb, .fabs-away-mic, .fabs-away-ctx) :is(#ideaTab, #labTab) { opacity: 0; pointer-events: none; translate: 0 16px; }
+body:is(.fabs-away, .fabs-away-kb, .fabs-away-mic, .fabs-away-ctx, .fabs-away-foot) :is(#ideaTab, #labTab) { opacity: 0; pointer-events: none; translate: 0 16px; }
 @media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab { transition: opacity 0.2s ease, translate 0.2s ease, transform 0.15s ease-out; } }
 
 /* Next step dock (#17): while it shows, the page ends above it, and the floating buttons and
@@ -633,7 +633,7 @@ html.simple .report, html.simple #fixRow { display: none !important; }   /* hidd
 html.simple #thoughts { font-size: 24px; line-height: 36px; min-height: 7.5em;
   background-image: repeating-linear-gradient(to bottom, transparent 0 35px, var(--rule) 35px 36px); }   /* ruled lines match the bigger text */
 html.simple #micBtn { min-height: 64px; min-width: 64px; font-size: 22px; }
-html.simple button.primary, html.simple #build { min-height: 64px; font-size: 22px; }
+html.simple button.primary { min-height: 64px; font-size: 22px; }
 html.simple .dock button, html.simple .dock a { min-height: 64px; font-size: 22px; }
 html.simple #output { font-size: 20px; line-height: 32px;
   background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px); }
@@ -654,8 +654,12 @@ html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-
 #footerLinks { display: flex; margin: 0 0 4px -2px; }
 /* Calmer helpers (v2.1.110): First time? sits on the first line (Not sure what to ask? merged into Not sure where to start? in v2.1.113); the utility links sit on one
    quiet, smaller line under them 36px taps (above the 24px minimum) so the two quiet lines sit close. */
-.quietlinks { order: 4; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); margin-top: -8px; }
-.quietlinks button.getlink { color: var(--muted); font-weight: 600; font-size: 14px; min-height: 36px; padding: 4px 2px; }
+.quietlinks { order: 4; flex-basis: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 8px; min-width: 0; }
+/* Package B2: one quiet footer row, symbol over one word, same shape as the belt but muted and smaller. */
+.quietlinks .qtool { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 44px; padding: 4px 0;
+  color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.1; text-decoration: none; }
+.quietlinks .qtool span { font-size: 16px; line-height: 1; }
+.quietlinks .qtool b { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Run log pass (AGT-251, staging dev tools only) */
 .runpass { display: block; font-weight: 700; margin-top: 8px; }
@@ -753,8 +757,8 @@ details.key[open] > summary::after { transform: none; }
 #footerLinks button.getlink { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--card-edge); background: var(--card); color: var(--ink); text-decoration: none; font-size: 14px; }
 footer { font-size: 13px; color: var(--muted); }
 /* Build my prompt: a bold coral bar, white Fredoka (ink in Night desk), with a coral shadow under it. */
-button.primary#build { background: var(--cta); border-color: var(--cta); color: var(--on-cta); font-family: var(--font-head); font-size: 20px; box-shadow: 0 5px 0 var(--cta-shadow); margin-bottom: 5px; }
-button.primary#build:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--cta-shadow); }
+/* B3: the button itself lives in the dock now (NextDock.svelte draws the coral bar); it keeps its press. */
+.dock[data-moment='input'] button.primary#build:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--cta-shadow); }
 
 /* ===================== Crumple Pal rebrand, Build 2 (v2.1.127) ===================== */
 
@@ -823,6 +827,8 @@ html.simple[data-big='say'] #thoughts:not([data-listening]) { border: 2px solid 
 html.simple[data-big='say'] .hero .voice:not(:has(#thoughts[data-listening])) { display: none; }
 html.simple[data-big='say'] .hero:has(#thoughts[data-listening]) .voice { display: flex; }
 html.simple[data-big='say'] #build { width: 100%; min-height: 68px; }
+/* B3: big mode's first step is Pal's two giant choices, so the dock's Write my prompt waits for the box. */
+html.simple[data-big='start'] .dock[data-moment='input'] { display: none; }
 /* 3. Questions: one per screen, full-width answers 68px tall, Skip as a link. */
 html.simple[data-big='ask'] #form, html.simple[data-big='cook'] #form > :not(.tracker):not(#buildStatus), html.simple[data-big='done'] #form { display: none !important; }
 html.simple[data-big='ask'] #qa { border: 0; box-shadow: none; background: transparent; padding: 0; }
@@ -849,3 +855,11 @@ html.simple[data-big='done'] #output { border: 2px solid var(--coral); border-ra
 /* ---- Part F: Hear it karaoke, Glow-Up, X-ray (HearIt, GlowUp, PromptXray) ---- */
 /* While Hear it reads, the follow-along card stands in for the prompt box. */
 #result:has(#hearPlayer) #output { display: none; }
+
+/* Results plate pouches (Package C1): 📝 Notes and 🧠 Remember open right under the results belt (XrayBar.svelte). */
+#notesPouch, #rememberPouch { display: grid; gap: 10px; padding: 12px; margin: -2px 0 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+#notesPouch .keep { padding-top: 10px; }
+#rememberPouch #memorySuggest { margin-top: 0; }
+#rememberPouch .rmline { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+#rememberPouch #rememberOn { justify-self: start; }
+#notesPouch #keepStatus:empty { display: none; }

@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { startApp } from './lib/app.js';
-  import OptionsChip from './OptionsChip.svelte';
+  import ToolBelt from './ToolBelt.svelte';
   import XrayBar from './XrayBar.svelte';
   import ChatBuilder from './ChatBuilder.svelte';
   import StartHelper from './StartHelper.svelte';
@@ -42,12 +42,12 @@
   import Notice from './Notice.svelte';
   import JourneyStrip from './JourneyStrip.svelte';
   import OutputMore from './OutputMore.svelte';
+  import RecipeCard from './RecipeCard.svelte';
   import MoveCard from './MoveCard.svelte';
   import CantSee from './CantSee.svelte';
   import FixChips from './FixChips.svelte';
   import WalkThrough from './WalkThrough.svelte';
   import GoesTo from './GoesTo.svelte';
-  import FoodCard from './FoodCard.svelte';
   import FoodMaps from './FoodMaps.svelte';
   import HoldCard from './HoldCard.svelte';
   import InAppCard from './InAppCard.svelte';
@@ -125,11 +125,17 @@
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
+    /* Package B2: the floating 💡 / 🧪 buttons tuck away while the quiet footer row is on screen, so they
+       never sit on top of 🆘 Report (Something went wrong?) or the other holsters there. */
+    const row = document.getElementById('quietRow');
+    const footIo = row && 'IntersectionObserver' in window
+      ? new IntersectionObserver(([e]) => document.body.classList.toggle('fabs-away-foot', e.isIntersecting), { rootMargin: '-88% 0px 0px 0px' }) : null;   /* only the bottom band, where the 💡 button floats */
+    footIo?.observe(row);
     /* Staging only: #cookdemo plays the prompt cooking preview (lib/cook.svelte.js). */
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 
@@ -202,8 +208,11 @@
       </div>
     </div>
     <RoundBanner place="form" />
+    <DraftNote />
     <div class="ideabox">
       <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
+      <!-- 👻 Prompt strength as a bar on the box's bottom edge (Package B2); takes no room of its own. -->
+      <div class="sx"><GhostCoach /></div>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
@@ -217,33 +226,32 @@
       <button type="button" class="ideas-show sxh" id="ideasShow" hidden>💡 Show ideas</button>
       <div class="sx"><StartHere /></div>
     </div>
-    <!-- 🍜 Find food (#103): a slim Quick go row right under the box. -->
-    <div class="sx"><FoodCard /></div>
-    <DraftNote />
+    <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
+    <div class="sx"><ToolBelt ontour={() => tutorial.open()} /></div>
     <div class="sx"><StuckNudge /></div>
-    <div class="sx"><GhostCoach /></div>
     <div class="sx"><ThreadCard /></div>
     <div class="sx"><PasteCard /></div>
     <div class="sx"><GrabSniff /></div>
     <SecretCard />
-    <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Build my prompt.</p>
+    <p id="handoff" class="handoff" hidden>Your transcript came in from the shortcut. Check it, then tap Write my prompt.</p>
     <Notice where="form" />
     <div class="row buildrow">
-      <!-- #29 Calm first screen: Mode and the sliders sit behind the Options chip, My context behind its own chip next to it (OptionsChip.svelte, v2.1.133). They open inline, and Build my prompt moves down with them. -->
-      <div class="sx"><OptionsChip /></div>
-      <!-- Build my prompt sits right under the box; the Next step dock (NextDock.svelte, #17) shows its own copy only once this one is out of view. -->
-      <button type="submit" class="primary" id="build">Build my prompt</button>
+      <!-- B3 shapeshifting dock: the mid-page Build my prompt button is gone. Write my prompt (#build) lives in the dock at the bottom (NextDock.svelte). -->
       <div class="sx"><CoreToggle /></div>
       <div class="sx"><WriterPicker /></div>
       <div class="starterwrap sxh"><StartHelper /><AskDoor /></div>
     </div>
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
-      {#if !firstTime.big}<button type="button" class="getlink" id="firstTime" onclick={() => tutorial.open()}>First time?</button>{/if}
-      <!-- Calmer helpers (v2.1.110, Kevin 12/5 "a little crowded"): First time? gets the first line (Not sure what to ask? now lives inside Not sure where to start?, v2.1.113),
-           and Big and simple mode, Your privacy and Share JumblePal drop to one quiet, smaller line
-           under them. Nothing is hidden. Your privacy and Share JumblePal stay a pair (v2.1.105). -->
-      <span class="quietlinks"><button type="button" class="getlink" id="simpleDoor" onclick={simpleDoor}>🔍 Big and simple mode</button><button type="button" class="getlink" id="moveDeviceBtn" onclick={() => moveDev.open()}>📲 Move to another device</button><span class="linkpair"><button type="button" class="getlink" id="privacyLink" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareLinkBtn" onclick={() => share.open()}>📤 Share JumblePal</button></span></span>
+      <!-- 🧰 Quiet footer row (Package B2, #29): Big, Move, Privacy, Share and Something went wrong? as one row of
+           symbol + one word. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
+      <div class="quietlinks" id="quietRow" role="group" aria-label="More on this page">
+        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Big and simple mode" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Big</b></button>
+        <button type="button" class="getlink qtool" id="moveDeviceBtn" aria-label="Move to another device" onclick={() => moveDev.open()}><span aria-hidden="true">📲</span><b>Move</b></button>
+        <button type="button" class="getlink qtool" id="privacyLink" aria-label="Your privacy" onclick={() => privacy.open()}><span aria-hidden="true">🛡️</span><b>Privacy</b></button>
+        <button type="button" class="getlink qtool" id="shareLinkBtn" aria-label="Share JumblePal" onclick={() => share.open()}><span aria-hidden="true">📤</span><b>Share</b></button>
+        <ReportIssue place="front" />
+      </div>
     </div>
     <div class="tracker" id="buildTrack" hidden>
       <ol aria-label="Progress"><li data-step="prep">Prep</li><li data-step="ask">Ask</li><li data-step="write">Write</li><li data-step="finish" hidden>Finish</li></ol>
@@ -257,7 +265,6 @@
     <p id="stayTip" class="staytip" role="note" hidden><span aria-hidden="true">✋</span> <b>Stay on this page until it's done.</b> Refreshing or leaving stops your prompt.</p>
     <p id="buildStatus" class="buildstatus" role="status"></p>
     <p id="wakeTip" class="hint" hidden>Keep this tab open while it works, so your screen doesn't lock and pause it.</p>
-    <ReportIssue place="front" />
   </form>
 
   <section class="card" id="qa" hidden>
@@ -295,11 +302,46 @@
     <p id="gradeNote" class="gradenote" role="status" hidden></p>
     <p id="chatName" class="chatname" hidden></p>
     <p id="categoryLine" class="chatname" hidden>Category: <b id="categoryName"></b></p>
-    <!-- Hear it, Glow-Up and X-ray sit right on top of the prompt, in plain view (Kevin, Test lab 11/15: #33's closed row "will never be looked at"). -->
+    <!-- Results plate (Package C1, SPEC LOCKED 12/08): your note up top as a collapsible with its title, then the results belt
+         (🔊 Hear · ✨ Glow · 🩻 X-ray · 🧠 Remember · 📝 Notes, XrayBar.svelte), the prompt as a preview with Show the whole prompt,
+         then the recipe card. Hear, Glow and X-ray stay in plain view (Kevin, Test lab 11/15: #33's closed row "will never be looked at"). -->
+    <div class="sx"><NoteCard /></div>
     <div class="sx"><XrayBar /></div>
+    <!-- 📝 Notes pouch: both ways to copy your note and Save to Notes. Always in the page (app.js wires its buttons at start), shown when its holster is open. -->
+    <div class="rpouch sxh" id="notesPouch" hidden={ui.resultPouch !== 'notes'}>
+      <div class="finish">
+        <div class="row secondary">
+          <button type="button" id="copyNote">Copy prompt + my note</button>
+          <button type="button" id="copyNoteOnly">Copy my note only</button>
+        </div>
+        <p class="hint notehint" id="noteHint">Prompt + my note gives your AI the full picture: your prompt first, then your note as background. Handy when you want it thorough.</p>
+      </div>
+      <div class="keep" id="keepBox">
+        <p class="keephead">Want a record of this?</p>
+        <div class="row">
+          <button type="button" id="saveNote">Save to Notes</button>
+          <button type="button" id="saveShare" class="linkish" hidden>Share instead</button>
+          <a id="shortcutLink" href="shortcuts://" hidden aria-hidden="true" tabindex="-1">Run shortcut</a>
+        </div>
+        <p id="keepStatus" class="status"></p>
+      </div>
+    </div>
+    <!-- 🧠 Remember pouch: "Remember for next time?" when there's something new (it opens by itself), otherwise what Remember is. -->
+    <div class="rpouch sxh" id="rememberPouch" hidden={ui.resultPouch !== 'remember'}>
+      {#if memory.active && memory.suggestions.length}
+        <MemorySuggest />
+      {:else if memory.active}
+        <p class="rmline" id="rememberNone">🧠 Nothing new to remember from this one. {memory.facts.length ? `You've got ${memory.facts.length} saved; change them in ⚙️ More options.` : 'Next time, things you keep explaining show up here to save.'}</p>
+      {:else}
+        <p class="rmline">🧠 Remember lets JumblePal keep a few facts about you (on this phone only), so you stop explaining them every time.</p>
+        <button type="button" id="rememberOn" onclick={() => memory.setOn(true)}>Turn on Remember</button>
+      {/if}
+    </div>
     <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
     <div class="sx"><OutputMore /></div>
+    <!-- 📋 Recipe card + 🔧 Under the hood (Package E1), under the prompt (C1) -->
+    <div class="sx"><RecipeCard /></div>
     <div class="sx"><MoveCard /></div>
     <div class="sx"><CantSee /></div>
     <!-- Walk me through it (AGT-169): only for hands-on jobs. -->
@@ -310,22 +352,13 @@
     <div class="sx"><FoodMaps /></div>
     <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
-    <div class="finish sxh">
-      <!-- Your note (v2.1.118): the note every build makes, on screen, with both ways to copy it right under. -->
-      <div class="sx"><NoteCard /></div>
-      <div class="row secondary">
-        <button type="button" id="copyNote">Copy prompt + my note</button>
-        <button type="button" id="copyNoteOnly">Copy my note only</button>
-      </div>
-      <p class="hint notehint" id="noteHint">Prompt + my note gives your AI the full picture: your prompt first, then your note as background. Handy when you want it thorough.</p>
-    </div>
+    <!-- Your note, both ways to copy it and Save to Notes moved up into the results plate (C1). -->
     <p id="status" class="status openstatus" role="status"></p>
     <!-- Answer was off? (AGT-62): shows after a copy or Open in. -->
     <FixChips />
     <!-- The prompt finished before the offer was answered: it waits here, under the result (#50). -->
     <ContextNudge place="done" />
     <ReportIssue />
-    <div class="sx"><MemorySuggest /></div>
     <!-- Tip jar (AGT-18): last of the result extras, so Something went wrong? stays right under the copy row. -->
     <TipBanner />
     {#if DEV}
@@ -337,15 +370,6 @@
       </div>
     </div>
     {/if}
-    <div class="keep sxh" id="keepBox">
-      <p class="keephead">Want a record of this?</p>
-      <div class="row">
-        <button type="button" id="saveNote">Save to Notes</button>
-        <button type="button" id="saveShare" class="linkish" hidden>Share instead</button>
-        <a id="shortcutLink" href="shortcuts://" hidden aria-hidden="true" tabindex="-1">Run shortcut</a>
-      </div>
-      <p id="keepStatus" class="status"></p>
-    </div>
   </section>
 
   <details class="key sxh" id="keyPanel">

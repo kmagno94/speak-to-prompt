@@ -19,8 +19,10 @@
 </script>
 
 {#if draft.restored}
-  <p class="draftnote" id="draftNote" role="status" transition:slide={{ duration: ms(180) }}>
-    <span>{#if draft.built}↩️ Your words from your last build are back (the prompt isn't kept). Change anything and build again. Kept in this tab only, for 30 minutes.{:else}↩️ Your words are back from before the page reloaded. Kept in this tab only, for 30 minutes.{/if}</span>
+  <!-- Package B2: one thin line on top of the box (was 3 lines under it). The full sentence is the line's title. -->
+  {@const full = draft.built ? "Your words from your last build are back (the prompt isn't kept). Change anything and build again. Kept in this tab only, for 30 minutes." : 'Your words are back from before the page reloaded. Kept in this tab only, for 30 minutes.'}
+  <p class="draftnote" id="draftNote" role="status" title={full} transition:slide={{ duration: ms(180) }}>
+    <span aria-hidden="true">↩️</span><span class="dtext"><span class="sr">{full}</span><span aria-hidden="true">{draft.built ? 'Words from your last build are back · this tab only' : 'Words back from before the page reloaded · this tab only'}</span></span>
     <button type="button" id="draftFresh" onclick={startFresh}>Start fresh</button>
   </p>
 {:else if draft.last}
@@ -39,9 +41,12 @@
 {/if}
 
 <style>
-  .draftnote { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; padding: 8px 12px; border-radius: 12px;
-    font-size: 14px; color: var(--ink); background: var(--accent-soft); }
-  .draftnote span { flex: 1 1 200px; }
+  .draftnote { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 2px 4px 2px 10px; border-radius: 999px;
+    font-size: 13px; line-height: 1.2; color: var(--ink); background: var(--accent-soft); min-width: 0; }
+  .dtext { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .draftnote #draftFresh { position: relative; min-height: 36px; padding: 2px 12px; font-size: 13px; }
+  .draftnote #draftFresh::after { content: ''; position: absolute; inset: -4px 0; }   /* a 44px tap area, same look */
   .draftnote button, .lastbtns button:not(.link) { flex: none; min-height: 36px; padding: 4px 14px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 14px;
     color: var(--accent); background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); cursor: pointer; }
   .lastnote { display: grid; gap: 8px; margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 14px; color: var(--ink);

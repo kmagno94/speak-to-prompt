@@ -2,6 +2,306 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.147",
+      "date": "2026-12-10",
+      "title": "The Crumple Pal colors check knows 🔍 Big is a quiet footer tool now",
+      "items": [
+        "Behind the scenes only, nothing changes in the app. Since B2 (v2.1.144) 🔍 Big sits in the quiet footer row in the softer gray, on purpose, but the Crumple Pal colors smoke check still expected the old dark link color, so it stayed red on every full test run and would have blocked the promote. It now expects the softer gray in both Paper and Night desk."
+      ],
+      "checks": [
+        {
+          "say": "After pushing to staging, open GitHub Actions and look at the Test and deploy run for it",
+          "see": "All three Full tests (staging, background) parts finish green, Crumple Pal colors included"
+        }
+      ]
+    },
+    {
+      "version": "2.1.146",
+      "date": "2026-12-10",
+      "title": "Package C1: the results plate (note on top, a five-tool belt, the prompt as a preview, the recipe card under it)",
+      "items": [
+        "📝 Your note moved above the prompt as a fold with its title on it (the note's headline, or the first few words you said when there's no key). Tap it to open the whole note, tap again to close.",
+        "A results belt sits right on top of the prompt with five tools, all in view: 🔊 Hear · ✨ Glow · 🩻 X-ray · 🧠 Remember · 📝 Notes. Symbol on top, one word under it, fits a small phone.",
+        "Each tool opens its pouch, one at a time: Hear reads it out loud, Glow opens the Glow-Up, X-ray shows in the prompt's place, Notes holds Copy prompt + my note, Copy my note only and Save to Notes, Remember holds Remember for next time?.",
+        "🧠 Remember opens by itself when there's something new to remember (with a count on it when another pouch is open). With Remember off, its pouch says what it is and has a Turn on Remember button.",
+        "Show the whole prompt now sits right under the prompt, and the 📋 recipe card comes after it.",
+        "Hear it and Glow-Up are now Hear and Glow on the belt."
+      ],
+      "checks": [
+        {
+          "say": "With a key in, write a prompt and answer or skip the questions",
+          "paste": "ok so um game night friday, like 6 people maybe, cheap snacks under 40 bucks, and my friend Rae hates loud games so nothing with yelling lol",
+          "see": "📝 and the note's title (like Friday game night plan) sit above the tool belt. Tap it: the whole note opens. Tap again: it closes"
+        },
+        {
+          "say": "Look at the row of tools right on top of the prompt",
+          "see": "Five tools, all in view on your phone, nothing cut off: 🔊 Hear · ✨ Glow · 🩻 X-ray · 🧠 Remember · 📝 Notes"
+        },
+        {
+          "say": "Tap 📝 Notes, then Save to Notes",
+          "see": "Copy prompt + my note, Copy my note only and Save to Notes show under the belt, and Save to Notes still saves"
+        },
+        {
+          "say": "With Remember off in ⚙️, tap 🧠 Remember",
+          "see": "A short line about what Remember is and a Turn on Remember button that turns it on right there"
+        },
+        {
+          "say": "With Remember on, write a prompt that mentions something about you (like I study at WGU)",
+          "see": "The Remember pouch opens by itself with Remember for next time?"
+        },
+        {
+          "say": "Tap 🩻 X-ray, then Done, then tap ✨ Glow",
+          "see": "X-ray shows in the prompt's place and Done brings the prompt and belt back; Glow opens the Glow-Up"
+        },
+        {
+          "say": "Turn on Quick mode (no key) and write a long prompt",
+          "paste": "ok so um game night friday, like 6 people maybe, cheap snacks under 40 bucks, and my friend Rae hates loud games so nothing with yelling lol",
+          "see": "The note title is your first few words, Show the whole prompt sits right under the prompt, and the 📋 recipe card comes after it"
+        }
+      ]
+    },
+    {
+      "version": "2.1.145",
+      "date": "2026-12-10",
+      "title": "Package B3: one shapeshifting dock at the bottom for the whole trip",
+      "items": [
+        "One dock pinned at the bottom in every stage, with the main button always in the same spot. It changes shape as you go: Write my prompt, then Skip all · Next on the questions, then ⚡ Quick version while it cooks, then ↻ New · Copy prompt · ⋯ on the result.",
+        "The Write my prompt button in the middle of the page is gone. The one Write my prompt is the full-width coral bar in the dock (it used to say Build my prompt). 🎤 Talk it out stays by the words box.",
+        "Questions: the dock shows Skip all and Next, and Next is named after the next question (Next: Budget for snacks). It sends what you typed in the answer box, or skips the question. On the last question it says Write my prompt. On the cooking screen the card's own Skip all bar steps aside, since the dock has it.",
+        "⚡ Quick version moved off the pot into the dock while it cooks, same spot as Write my prompt.",
+        "While you type with the iPhone keyboard up, the dock rides on top of the keyboard (and the strength bar) instead of hiding.",
+        "Big and simple mode: Pal's two giant choices come first with no dock button, then the big Write my prompt bar sits in the dock."
+      ],
+      "checks": [
+        {
+          "say": "Open the page, type or paste the note, and look at the bottom",
+          "paste": "ok so um my roommate and i want to do a game night friday, like 6 people maybe, cheap snacks under 40 bucks, and my friend Rae hates loud games so nothing with yelling lol",
+          "see": "A full-width coral Write my prompt bar pinned at the bottom, and no Write my prompt button in the middle of the page"
+        },
+        {
+          "say": "On your iPhone, tap into the words box so the keyboard comes up",
+          "see": "Write my prompt rides right on top of the keyboard (above the strength bar when it shows) instead of disappearing"
+        },
+        {
+          "say": "With a key in, tap Write my prompt and watch the bottom while it cooks",
+          "see": "The dock shows ⚡ Quick version in the same spot, over the cooking screen"
+        },
+        {
+          "say": "When the questions come up",
+          "see": "Skip all · Next: and the name of the next question in the dock, and no second Skip all bar above it"
+        },
+        {
+          "say": "Type your own answer in the box and tap Next",
+          "see": "Your answer lands as your bubble and the next question shows; on the last question Next says Write my prompt"
+        },
+        {
+          "say": "Let the prompt finish",
+          "see": "↻ New · Copy prompt · ⋯ in the same spot at the bottom"
+        },
+        {
+          "say": "Open #simple (big and simple mode), tap Type it, type a few words, then scroll to the bottom",
+          "see": "No dock button on Pal's two choices; after Type it the big Write my prompt bar is in the dock and nothing at the bottom hides under it"
+        }
+      ]
+    },
+    {
+      "version": "2.1.144",
+      "date": "2026-12-09",
+      "title": "Package B2: the rest of the first screen tucks into the tool belt, and the footer is one quiet row",
+      "items": [
+        "Not sure where to start? and First time? only live in 🧭 Start now. The loose pill and the small link under Build are gone.",
+        "Stuck? Finish this, 🎲 and the make it stronger chips live in ✨ Boost. When a sentence to finish is waiting, Boost gets a little ✍️ badge.",
+        "The strength meter is a thin bar inside the bottom edge of the words box (👻 Getting there and so on), so nothing below it jumps when it shows.",
+        "After a reload, the your words are back note is one thin line on top of the box with Start fresh, instead of 3 lines under it.",
+        "⚙️ has a 🔑 Unlock smarter prompts door that opens the key panel (hidden once a key is in).",
+        "Big, Move, Privacy, Share and Something went wrong? are one quiet row of symbol + one word at the bottom: 🔍 Big · 📲 Move · 🛡️ Privacy · 📤 Share · 🆘 Report. The 💡 Ideas button tucks away while that row is in its corner, so it never covers Report.",
+        "Training wheels: a tiny hint under each tool until you tap it once. Long-press a tool to see its hint again."
+      ],
+      "checks": [
+        {
+          "say": "Open the page fresh and tap 🧭 Start",
+          "see": "Two doors: 💡 Not sure where to start? and 👋 First time? Take the tour. Nothing like that loose under Build anymore"
+        },
+        {
+          "say": "Type a note, wait about 6 seconds without typing, then tap ✨ Boost",
+          "paste": "need help planning a game night for like 6 people friday",
+          "see": "Boost shows a ✍️ badge first, then inside: Stuck? Finish this with 🎲, and 👻 Make it stronger chips"
+        },
+        {
+          "say": "Keep typing in the box and watch under it",
+          "see": "A thin strength bar shows up inside the bottom edge of the box with its level word, and the tool belt doesn't move"
+        },
+        {
+          "say": "Type a few words, wait a second, then refresh the page",
+          "see": "One thin line on top of the box: Words back from before the page reloaded · this tab only, with Start fresh"
+        },
+        {
+          "say": "Tap ⚙️, then 🔑 Unlock smarter prompts",
+          "see": "The settings pouch closes and the page scrolls to the open key panel"
+        },
+        {
+          "say": "Scroll to the bottom of the first screen",
+          "see": "One row: 🔍 Big · 📲 Move · 🛡️ Privacy · 📤 Share · 🆘 Report, each opens what it used to, and the 💡 button isn't on top of Report"
+        },
+        {
+          "say": "Look under the tool belt on a first visit, tap a tool, then long-press it",
+          "see": "A tiny hint under each tool, the tapped one fades, and a long-press brings it back for a couple seconds without opening the pouch"
+        }
+      ]
+    },
+    {
+      "version": "2.1.143",
+      "date": "2026-12-09",
+      "title": "Cooking screen never sticks over a finished prompt, and ⚡ Quick version is there from the start",
+      "items": [
+        "The cooking show times its acts on the phone's steady timer instead of the wall clock. Before, a clock that stood still or jumped back (a time sync, or a frozen test clock) could stall the acts, so Plated! never came and the cooking screen sat on top of a finished prompt, blocking Copy.",
+        "⚡ Quick version now shows on the cooking screen for the whole cook, not just past a minute. During Read it skips the questions for this prompt, during Write the quick model takes over. Before, the cooking screen covered the old Quick version button, so a Normal build had no way to go quick for the first minute."
+      ],
+      "checks": [
+        {
+          "say": "Type any note and tap Write my prompt, then wait for the crumple to finish",
+          "paste": "help me plan a yard sale this weekend, we have a ton of kids stuff and old furniture",
+          "see": "Right under the line under the timer there's a ⚡ Quick version chip in the first few seconds, no waiting a minute"
+        },
+        {
+          "say": "On a build that would ask you questions, tap ⚡ Quick version while it's still Into the pot",
+          "see": "No questions, it goes straight on and Plated! comes up quicker"
+        },
+        {
+          "say": "Let a normal build finish without tapping anything",
+          "see": "Plated!, then the cooking screen steps aside and Copy prompt works on the first tap"
+        }
+      ]
+    },
+    {
+      "version": "2.1.142",
+      "date": "2026-12-09",
+      "title": "Cooking show fixes from the Test lab: a real, quick scrunch and plain act lines",
+      "items": [
+        "Scrunch! is quick and real now: the note buckles and crushes into a ball in jerky little crunches with creases snapping in, done in under half a second, then the ball goes straight into the pot. The whole crumple is about 2 seconds instead of 3.",
+        "The line under the timer just says what's happening, like Into the pot · Pal spotted: Friday, $60 or Fish out the junk · Tossed 3 ums. No more Act 1, Act 2 and so on."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy note with a name, a number and a day in it, then tap Write my prompt and watch the start",
+          "paste": "ok um so i need to plan a little surprise thing for Dana on Saturday, like, maybe 8 people? budget is around $120 lol and she hates loud places so somewhere chill, um, can you help me figure out food and a spot",
+          "see": "The note crumples like real paper into a ball in under half a second (Scrunch!), then Pal lobs it Into the pot! and it Plops in. About 2 seconds total"
+        },
+        {
+          "say": "Keep watching the line under the timer until it's done",
+          "see": "Into the pot · Pal spotted: ..., then Fish out the junk · Tossed N ums, then Steam rises, then Taste test. No Act word or numbers anywhere"
+        }
+      ]
+    },
+    {
+      "version": "2.1.141",
+      "date": "2026-12-09",
+      "title": "The tool belt: 5 tools under the words box, symbol and one word each",
+      "items": [
+        "Right under the words box there's now a tool belt with 5 tools that never move: 🧭 Start, 🍜 Food, ✨ Boost, 📎 Context and ⚙️ Auto. Tap one and its pouch opens right under the belt. Only one pouch opens at a time, and tapping the tool again closes it.",
+        "Tools say their state while closed: ⚙️ shows the mode you're on (Auto, Quick or Normal) and 📎 Context shows how many pieces are on. 🍜 Food shows a little on badge in food mode, and the Food mode pill with ✕ stays right under the belt.",
+        "The Context and Options chips and the Quick go row with Find food moved into the belt. Same panels and steps inside, nothing removed.",
+        "🧭 Start opens Not sure where to start? or the First time? tour. ✨ Boost gives you a sentence to finish right away (🎲 for another), no waiting for the box to sit still. The rest of the first screen moves into Start and Boost next (B2)."
+      ],
+      "checks": [
+        {
+          "say": "Open staging on your phone and look right under the words box",
+          "see": "One row of 5 tools: 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto (or Quick with no key), symbol on top, one word under it, nothing cut off. No more Quick go row or Context and Options chips"
+        },
+        {
+          "say": "Tap ⚙️, then tap 📎 Context, then 🍜 Food",
+          "see": "Each tap opens that pouch under the belt and closes the one before. The 5 tools never move"
+        },
+        {
+          "say": "In 📎 Context, turn on 2 pieces, then tap 📎 again to close it",
+          "see": "The 📎 tool shows a little 2 badge"
+        },
+        {
+          "say": "Type a few words in the box, then tap ✨ Boost",
+          "paste": "help me write an email to my landlord about the broken heater",
+          "see": "✍️ Stuck? Finish this: with a sentence and 🎲. 🎲 swaps the sentence, tapping it starts a new line in the box and closes the pouch"
+        },
+        {
+          "say": "Tap 🧭 Start, then Not sure where to start?",
+          "see": "The Not sure where to start? card opens. 🧭 Start then First time? Take the tour opens the tour"
+        },
+        {
+          "say": "Tap 🍜 Food, then Talk it out",
+          "see": "Food mode turns on: the 🍜 tool gets an on badge and the Food mode pill with ✕ shows under the belt"
+        }
+      ]
+    },
+    {
+      "version": "2.1.140",
+      "date": "2026-12-09",
+      "title": "The cooking show: a 3 second crumple, 4 acts that follow the real steps, and a recipe card",
+      "items": [
+        "The crumple now takes 3 seconds and has a third beat: Scrunch!, Into the pot!, then Plop! with a splash and a wobbly lid while Pal cheers. If the prompt is already done, the crumple hurries through so it never holds you up. Reduce Motion skips the scenes and just fades in.",
+        "While it cooks, a line under the timer follows what's really happening: Act 1 Into the pot (Pal spots names, numbers and dates from your words as little tiles, on screen only), Act 2 Fish out the junk (Tossed N ums, into a tiny trash can), Act 3 Steam rises (Role, Task, Context, Format), Act 4 Taste test (chef's kiss, Order up!). Each act shows at least 1.4s, and a prompt that finishes early zips through the rest at half a second each. Questions still show up on the cooking screen right after Act 1.",
+        "Tap the pot and Pal stirs. Past a minute, Pal rotates one-line prompt tips with a ⚡ Quick version chip.",
+        "Plated! shows a 📋 recipe line, and the same recipe card sits under your finished prompt with real counts (facts kept, asks, ums tossed, counted on your phone, nothing saved). Tap 🔧 Under the hood for the model, whether Polish reworked it, the grade and the total time. No key says Wrapper prompt, no key, and a keyed build that fell back to the quick version says Gemini couldn't help this time.",
+        "Reviewer polish: Pal now cheers on the Plop! beat too (he was missing for that half second), and the act line keeps a fixed 3 line box so the screen doesn't jump when acts change."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy note with a name, a number and a day in it (try the Try it note), then tap Write my prompt and watch",
+          "paste": "ok um so i need to plan a little surprise thing for Dana on Saturday, like, maybe 8 people? budget is around $120 lol and she hates loud places so somewhere chill, um, can you help me figure out food and a spot",
+          "see": "Scrunch!, Into the pot!, then Plop! with a splash and Pal cheering, about 3 seconds total, then Act 1 · Into the pot with Pal spotted: and your name, number or day as tiles"
+        },
+        {
+          "say": "Keep watching the line under the timer until it's done",
+          "see": "Act 2 · Fish out the junk · Tossed N ums, then Act 3 · Steam rises with Role Task Context Format, then Act 4 and Plated! with a 📋 recipe line. The acts only go forward"
+        },
+        {
+          "say": "While it cooks, tap the pot",
+          "see": "The pot wobbles and Stir, stir! shows for a moment"
+        },
+        {
+          "say": "On the finished prompt, find the 📋 Recipe card under it and tap 🔧 Under the hood",
+          "see": "Real counts (facts kept, asks, ums tossed), then the model, Reworked, Grade and Total time"
+        },
+        {
+          "say": "Open https://staging.jumblepal.com/#cookdemo",
+          "see": "One full fake cook that walks Act 1 to 4, a boil-over and Plated!, with no Gemini call"
+        },
+        {
+          "say": "Turn on Reduce Motion on your phone and build again",
+          "see": "No Scrunch, toss or Plop scenes, the screen fades in, and the acts still play"
+        },
+        {
+          "say": "Open https://staging.jumblepal.com/#chaos and build a note with a question or two",
+          "see": "The questions still pop up on the cooking screen after Act 1, then Acts 2 to 4, and it still finishes even when calls are slow or fail"
+        }
+      ]
+    },
+    {
+      "version": "2.1.139",
+      "date": "2026-12-09",
+      "title": "↻ New sits next to Copy prompt, and Paste says Pasted with an Undo",
+      "items": [
+        "Starting over is out in the open now. On a finished prompt the bottom pill reads ↻ New · Copy prompt · ⋯, with New on the left so your thumb never hits it on the way to Copy. New prompt is gone from the ⋯ menu (Open in ChatGPT, Claude, Gemini stays there). With the questions and on Rebuild it's just the ↻ symbol so the main button keeps its room. The 6 second Undo still catches a mis-tap.",
+        "Every tap on 📋 Paste now shows a Pasted note with an Undo, so if the wrong thing lands in the box one tap puts the box back exactly how it was. Paste reads your clipboard fresh on every tap (a test now proves it after a refresh). The older transcript reported on 12/08 did not show up in testing, so if it happens again, note what was on the clipboard."
+      ],
+      "checks": [
+        {
+          "say": "Build any note, then look at the bottom pill on the finished prompt (also try it in Big and simple mode)",
+          "see": "↻ New · Copy prompt · ⋯ in one row, nothing wrapped or cut off, and the ⋯ menu has Open in but no New prompt"
+        },
+        {
+          "say": "Tap ↻ New, then tap Undo on the note that pops up",
+          "see": "The box empties with a Prompt cleared note, and Undo brings back your words and the prompt"
+        },
+        {
+          "say": "Copy some text from another app, tap 📋 Paste, then tap Undo on the Pasted note",
+          "see": "The text lands in the box with a green Pasted note, and Undo puts the box back how it was"
+        },
+        {
+          "say": "Refresh the page, copy something new, and tap 📋 Paste",
+          "see": "The NEW text lands in the box, not anything older"
+        }
+      ]
+    },
+    {
       "version": "2.1.138",
       "date": "2026-12-09",
       "title": "Two date checks in the tests no longer fail in the evening",

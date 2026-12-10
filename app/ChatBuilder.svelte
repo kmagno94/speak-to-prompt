@@ -4,7 +4,6 @@
   import { chat, GOAL_MAX, HANDOFF } from './lib/chat.svelte.js';
   import { ms } from './lib/motion.js';
 
-  let draft = $state('');
   /* Clarity mirror (AGT-13): fix the goal line before the prompt gets written. */
   let editingGoal = $state(false);
   let goalDraft = $state('');
@@ -28,14 +27,15 @@
   function change(i) {
     const was = chat.tapped[i] ? chat.answers[i] : '';
     chat.edit(i);
-    draft = was || '';
+    chat.draft = was || '';
     if (was) setTimeout(() => own?.focus(), 0);
   }
 
   function send(e) {
     e.preventDefault();
-    chat.reply(draft);
-    draft = '';
+    const t = chat.draft;
+    chat.draft = '';
+    chat.reply(t);
   }
 
   /* Keep the newest message in view. Reading length and typing here is what
@@ -108,9 +108,9 @@
 
 {#if chat.current >= 0 && !chat.done}
   <form class="composer" onsubmit={send}>
-    <input id="qaOwn" bind:this={own} bind:value={draft} placeholder="Your answer" autocomplete="off"
+    <input id="qaOwn" bind:this={own} bind:value={chat.draft} placeholder="Your answer" autocomplete="off"
            enterkeyhint="send" aria-label="Type your own answer" disabled={chat.busy || chat.typing}>
-    <button type="submit" disabled={!draft.trim() || chat.busy || chat.typing}>Send</button>
+    <button type="submit" disabled={!chat.draft.trim() || chat.busy || chat.typing}>Send</button>
   </form>
 {/if}
 
@@ -120,7 +120,8 @@
     <ul>
       {#each chat.brief as a (a.i)}
         <li animate:flip={{ duration: ms(250) }}>
-          <button type="button" disabled={chat.busy} onclick={() => change(a.i)}>
+          <!-- B3: guarded like the bubbles, so the second tap of a double tap (landing here once the card's Skip all bar steps aside for the dock's) never reopens a question -->
+          <button type="button" disabled={chat.busy} onclick={() => { if (!chat.typing) change(a.i); }}>
             <span>{a.question}{#if a.tapped}<em class="tapped"> (suggested, tap to say it your way)</em>{/if}</span><b>{a.answer === HANDOFF ? 'You pick (your AI chooses)' : a.answer}</b>
           </button>
         </li>

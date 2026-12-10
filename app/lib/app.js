@@ -13,6 +13,7 @@ import { ui, notify, saveMode, manualModes } from "./ui.svelte.js";
 import { startHere } from './starthere.svelte.js';
 import { inApp } from './inapp.svelte.js';   /* AGT-147 */
 import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
+import { recipeFor } from './show.js';
 import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
@@ -330,6 +331,7 @@ export function startApp() {
     var act = e.detail && e.detail.act;
     if (act === "idea") { if (typeof ideasTry !== "undefined" && DECK.length) { ideasTry.click(); } thoughts.focus(); notify("form"); }
     else if (act === "paste") pasteBtn.click();
+    else if (act === "pasteundo") undoPaste();
     else if (act === "pasteanyway" && pendingPaste) pasteFromClipboard(pendingPaste.fromShortcut, pendingPaste.wrap, true);
     else if (act === "retry") retryBuild();
     else if (act === "key") { var kp = document.getElementById("keyPanel"); kp.open = true; kp.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -474,6 +476,9 @@ export function startApp() {
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
+    /* Package E1: the 📋 recipe card's counts (on the phone, counts only). A keyed write adds Under the hood below;
+       a keyed build that fell back to the quick version says so instead of waiting on stats that never come. */
+    cook.recipe = Object.assign(recipeFor(session ? session.raw : thoughts.value, text, session && session.answers ? ownAnswers(session.answers).length : 0), { nokey: !ui.hasKey || /no Gemini key/.test(madeBy || ""), fallback: ui.hasKey && /^Quick version/.test(madeBy || ""), model: "", reworked: false, grade: null, secs: null });
     if (typeof resetKeep === "function") resetKeep();
     report.reset();
     noteSync(); xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(ownAnswers(session.answers)) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
@@ -802,16 +807,26 @@ export function startApp() {
       /* From the shortcut, the transcript replaces whatever was in the box
          (a fresh run). Tapped by hand, it adds to what's already typed. */
       var current = fromShortcut ? "" : thoughts.value.trim();
+      pasteUndo = { box: thoughts.value, handoff: handoff.hidden };   /* A1: "Pasted · Undo" puts the box back, in memory only */
       if (wrap) text = wrap(text);
       thoughts.value = current ? current + "\n\n" + text : text;
       thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
       /* The 📋 Paste button tells the paste helper cards: the long text card offers Keep it to my text, the group chat card scrolls into view. A shortcut transcript doesn't. */
       if (!fromShortcut && !wrap) thoughts.dispatchEvent(new CustomEvent("stp:pasted", { detail: text }));
-      notify("form");
+      notify("form", "success", "Pasted", "Your clipboard went into the box. Not the one you meant?", [{ label: "Undo", act: "pasteundo", primary: true }]);
       setShortcutMode(false);
       if (fromShortcut) handoff.hidden = false;
       ideasSync();
     }, pasteFailed);
+  }
+  /* A1: Undo for every paste (the box and the hand-off line go back as they were). */
+  var pasteUndo = null;
+  function undoPaste() {
+    if (!pasteUndo) return;
+    thoughts.value = pasteUndo.box; handoff.hidden = pasteUndo.handoff; pasteUndo = null;
+    thoughts.dispatchEvent(new Event("stp:changed"));
+    notify("form");
+    ideasSync();
   }
   pasteBtn.addEventListener("click", function () { pasteFromClipboard(pasteWrap.classList.contains("banner")); });
   /* Dev tools: the same paste, already wrapped for Improve this app (the button is Svelte-owned, so listen on the wrapper). */
@@ -1364,7 +1379,7 @@ export function startApp() {
     busy = on;
     buildBtn.disabled = on;
     chat.busy = on;
-    buildBtn.textContent = on ? (label || "Working...") : "Build my prompt";
+    ui.buildLabel = on ? (label || "Working...") : "";   /* B3: #build lives in the dock now (NextDock.svelte), which shows this label */
     if (!on) ui.reading = false;   /* Switch to Quick (QuickSwitch.svelte) only shows while Read runs */
     if (on) wakeOn(); else wakeOff();
     if (stayTip) stayTip.hidden = !(on && appleTouchNow);
@@ -2395,6 +2410,7 @@ export function startApp() {
   var GROUPS = ["prep", "ask", "write", "finish", "done"];
   function setSteps(track, active, skipAsk) {
     var at = GROUPS.indexOf(GROUP[active] || active), cs = prepStatus();
+    cook.step = active;   /* Package E1: the cooking show's act follows the real step */
     Array.prototype.forEach.call(track.querySelectorAll(":scope > ol > li"), function (li) {
       var g = li.getAttribute("data-step"), i = GROUPS.indexOf(g);
       var cls = g === "ask" && skipAsk ? "skip" : i < at ? "done" : i === at ? "active" : "";
@@ -3362,7 +3378,7 @@ export function startApp() {
     setBuild("");
     ui.build = "";
     result.hidden = true;
-    notify("form", "info", "The shortcut hand-off ended here", "It finished in the tab the shortcut opened, or 30 minutes passed. Your words are still in the box: tap Build my prompt to go again.");
+    notify("form", "info", "The shortcut hand-off ended here", "It finished in the tab the shortcut opened, or 30 minutes passed. Your words are still in the box: tap Write my prompt to go again.");
   });
 
   function writeFinal(answers, quick) {
@@ -3581,6 +3597,7 @@ export function startApp() {
           showResult(extras(finalPrompt), techOn()   /* core */
             ? (offset ? "Round " + session.round + " built" : "Built") + " with " + (bySc || "Gemini (" + r.model + ", " + depthWords(depth, r.model) + ")") + " in " + secs + total + detour + ". Your AI can start working right away."
             : (offset ? "Round " + session.round + " ready in " : "Ready in ") + secs + total + (bySc ? ", written by " + bySc : "") + ". Your AI can start working right away.", session.title);
+          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(r.ms / 1000 + more + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
           if (session.round >= 2 && ui.round) roundBuilt(session.round);
           /* Left mid-build and came back before it finished: say it picked back up. */
           if (!doneAway("prompt") && (session.intakeAway || 0) + (r.away || 0) >= 3000) notify("result", "info", "Picked back up", "You left mid-build, so it paused and finished when you came back. Nothing was lost.");
@@ -3941,6 +3958,7 @@ export function startApp() {
       if (run !== writeRun) return;
       session.grades = [g];
       session.gradeFields = fields;
+      if (cook.recipe) cook.recipe.grade = g.craft;   /* Package E1: Under the hood */
       var el = document.getElementById("gradeNote");
       el.textContent = gradeText(g, fields, "");
       el.hidden = !testLog.on();   /* the full grader line is for run stats; Auto shows the card only */
