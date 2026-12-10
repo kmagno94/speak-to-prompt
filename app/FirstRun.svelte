@@ -110,7 +110,8 @@
     tour.start(big ? 'firstrunBig' : 'firstrun');
   }
   $effect(() => {
-    if (!handedOff || tour.door) return;
+    const door = tour.door;   /* read first, so this re-runs when the walk ends */
+    if (!handedOff || door) return;
     handedOff = false;
     firstTime.dismiss();   /* the old First time? big button tucks back into its small link */
     firstRun.end('done');
