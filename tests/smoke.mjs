@@ -5052,6 +5052,8 @@ await check('back means back (C3): mid-cook Back goes to the words box while it 
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
   await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
   await p.waitForSelector('#cookScreen');
+  /* 12/10: wait for the cooking stage's Back step (pushed within about 250ms) so a slow CI runner never swipes first. */
+  await p.waitForFunction(() => window.__back && window.__back().view === 'cook' && window.__back().idx >= window.__back().needed, null, { timeout: 3000 }).catch(() => {});
   await swipeBack(p);
   expect(!(await p.$('#cookScreen')) && await p.isVisible('#cookPill') && !left(p), 'Back mid-cook steps aside to the page, the pill shows');
   expect(/Still cooking/.test(await p.textContent('#cookPill')) && /Jump back/.test(await p.textContent('#cookBack')), 'the chip says Still cooking · Jump back: ' + await p.textContent('#cookPill'));
