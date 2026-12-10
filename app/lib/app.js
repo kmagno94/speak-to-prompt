@@ -1379,7 +1379,7 @@ export function startApp() {
     busy = on;
     buildBtn.disabled = on;
     chat.busy = on;
-    buildBtn.textContent = on ? (label || "Working...") : "Build my prompt";
+    ui.buildLabel = on ? (label || "Working...") : "";   /* B3: #build lives in the dock now (NextDock.svelte), which shows this label */
     if (!on) ui.reading = false;   /* Switch to Quick (QuickSwitch.svelte) only shows while Read runs */
     if (on) wakeOn(); else wakeOff();
     if (stayTip) stayTip.hidden = !(on && appleTouchNow);
@@ -3378,7 +3378,7 @@ export function startApp() {
     setBuild("");
     ui.build = "";
     result.hidden = true;
-    notify("form", "info", "The shortcut hand-off ended here", "It finished in the tab the shortcut opened, or 30 minutes passed. Your words are still in the box: tap Build my prompt to go again.");
+    notify("form", "info", "The shortcut hand-off ended here", "It finished in the tab the shortcut opened, or 30 minutes passed. Your words are still in the box: tap Write my prompt to go again.");
   });
 
   function writeFinal(answers, quick) {

@@ -130,7 +130,10 @@
   /* ⚡ Quick version stays on the cooking screen from Build to Ready (#51, SPEC LOCKED 11/08), not only past a
      minute: during Read it forwards to Switch to Quick (skip the questions), during Write to the quick model.
      The screen covers both of those, so without this a Normal build had no way to go quick for the first minute. */
-  function quick() { (byId('quickSwitch') || byId('quickChip'))?.click(); }
+  /* B3 (shapeshifting dock): the ⚡ Quick version button moved off the screen into the dock (NextDock.svelte,
+     #cookQuick), which rides above the cooking screen in the same spot as Write my prompt. */
+  $effect(() => { ui.cookQuick = quickOk; });
+  $effect(() => { ui.cookPill = pill; return () => { ui.cookPill = false; }; });
 
   /* Ready while watching: Plated! for a beat, then the result. */
   $effect(() => {
@@ -156,7 +159,7 @@
   }
   function seePrompt() { ended = cook.run; ui.exploring = false; toResult(); }
 
-  $effect(() => { document.documentElement.classList.toggle('cooking-screen', screen); return () => document.documentElement.classList.remove('cooking-screen'); });
+  $effect(() => { document.documentElement.classList.toggle('cooking-screen', screen); ui.cookScreen = screen; return () => { document.documentElement.classList.remove('cooking-screen'); ui.cookScreen = false; }; });
   /* The question card sits right under the title: its top follows the title's bottom. */
   let capEl = $state();
   $effect(() => {
@@ -268,7 +271,6 @@
           <p class="act" id="cookAct" data-act={act}><b>{ACT_NAMES[act]}</b> · {actLine}</p>
           {#if stir}<p class="stirline" aria-hidden="true">Stir, stir!</p>{/if}
           {#if tipOn}<p class="tip" id="cookTip">{tipAt(secs)}</p>{/if}
-          {#if quickOk}<button type="button" class="qchip" id="cookQuick" onclick={quick}>⚡ Quick version</button>{/if}
         </div>
       {/if}
       <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
@@ -359,7 +361,8 @@
   .act { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); width: 100%; min-height: 4.05em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .act b { font-family: var(--font-head); font-weight: 600; color: var(--coral); }
   .tip, .stirline { margin: 0; font-size: 15px; color: var(--muted); }
-  .qchip { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--card-edge); background: var(--card); color: var(--ink); font: 600 15px var(--font-body); }
+  /* B3: the dock (⚡ Quick version, or Skip all · Next) rides over the bottom of this screen, so the screen keeps room for it. */
+  :global(body.dock-on) .cookscreen { padding-bottom: calc(var(--dock-lift) + 8px); }
   .recipe { grid-row: 4; align-self: start; margin: 12px 0 0; font-size: 16px; color: var(--ink); }
   .tiles { position: absolute; left: 0; right: 0; top: 2%; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
   .tile { padding: 4px 10px; border-radius: 10px; background: var(--card); border: 1.5px solid var(--tip-note); color: var(--ink); font: 600 14px var(--font-body);

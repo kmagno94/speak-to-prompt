@@ -2,24 +2,31 @@
   /* Next step dock (#17, spec locked 10/28, with the #28 motion kit). A floating pill at the
      bottom that holds the one button you need right now, and it's the only place that button
      lives:
-       - Writing your thoughts: Build my prompt sits right under the box (#build, in the form),
-         and joins the dock (#dockBuild) only once you scroll past it, so it's never on screen
-         twice (Kevin, 10/28). No ⋯ here, nothing to start over yet.
-       - Questions: ↻ New, Write my prompt (N of 3), which works at 0 of 3. ⋯ has Share. Since v2.1.34 ⚡ Quick sits in the bar itself,
-         always in view, so a person in a rush never has to dig for it (Kevin, Test lab 11/08).
+       - Writing your thoughts, and the questions: see Package B3 below (until B3 Build sat under the box and
+         the dock only showed its copy once you scrolled past it; the questions had ↻ New · Write my prompt (N of 3) · ⋯).
        - Result: ↻ New · Copy prompt · ⋯ (A1, v2.1.139: New left the menu). ⋯ has Open in ChatGPT, Claude, Gemini.
      Change your words (or Quick or Normal, Use my core, My context) after a build and the next
      step is to build again. On a finished prompt that's the 'redo' moment: Copy prompt stays
      (so an accidental word never takes it away) next to Rebuild, and ⋯ still has Open in and
      New prompt (Kevin, 10/28).
-     Always on, on every screen. It tucks away while the keyboard is up (it fades back in at
-     150ms when the keyboard closes), and while X-ray, the Tutorial, or a panel is open.
+     Always on, on every screen. It tucks away while X-ray, the Tutorial, or a panel is open (B3: no longer for
+     the keyboard, it rides on top of it).
      These are the real buttons app.js wires up by id (build, copy, reset, the .openrow links),
      so they stay in the page the whole time; only the moment decides which ones show.
      New prompt (#19) shows a 6 second Undo just above the dock (or the keyboard) that brings
      everything back: your words, and the questions or the finished prompt (app.js keeps that
      snapshot and restores it on "stp-undo"). In memory only.
-     Ctrl or ⌘ + Enter in the box builds (#27), for iPad keyboards and computers. */
+     Ctrl or ⌘ + Enter in the box builds (#27), for iPad keyboards and computers.
+     Package B3, the shapeshifting dock (SPEC LOCKED 12/08): one dock pinned at the bottom for the whole trip,
+     the main button always in the same spot. It changes shape with the stage:
+       - Jumble: Write my prompt, full width. It's the one #build now (the mid-page button under the box is
+         gone; app.js still wires it by id and puts its busy label in ui.buildLabel). 🎤 Talk it out stays by the box.
+       - Questions: Skip all · Next, Next named after the next question (lib/qname.js), on the cooking screen
+         while the pot simmers. On the last question Next is Write my prompt.
+       - Cooking: ⚡ Quick version (#cookQuick, moved here off the pot).
+       - Result: ↻ New · Copy prompt · ⋯ (A1).
+     It rides on top of the iPhone keyboard (and the keyboard coach bar) while you type, instead of tucking away.
+     Exploring mid-cook it steps aside for the cooking pill (Back to Pal). */
   import { onMount } from 'svelte';
   import { kb } from './lib/keyboard.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -28,10 +35,14 @@
   import { lab } from './lib/testlab.svelte.js';
   import { context } from './lib/context.svelte.js';
   import { savectx } from './lib/savectx.svelte.js';
+  import { ui } from './lib/ui.svelte.js';
+  import { questionName } from './lib/qname.js';
+  import { cook } from './lib/cook.svelte.js';
 
-  let moment = $state('input');   // 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
-  let inlineSeen = $state(true);  // the Build my prompt under the box isn't scrolled past yet
-  let busy = $state(false), busyLabel = $state('');   // mirrors the inline Build (app.js sets its text and disabled)
+  let read0 = $state('input');    // what the page shows: 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
+  /* B3: the cooking screen covers the page, so its stage wins: the questions on it, else the cooking. Once the
+     prompt is plated the dock is already the Result one, so Copy prompt never waits on the Plated! beat. */
+  const moment = $derived(ui.cookScreen && read0 === 'qa' ? 'qa' : ui.cookScreen && !(cook.done && read0 === 'result') ? 'cooking' : read0);
   let menu = $state(false);       // the ⋯ menu
   let tutorial = $state(false);   // the First time? Start here sheet is open
   let more, sheet;
@@ -39,15 +50,20 @@
   let undoTimer = 0;
   const UNDO_MS = 6000;
 
-  const away = $derived(kb.open || xray.open || tutorial || ideas.open || lab.open || context.open || savectx.open);
+  /* B3: the keyboard no longer sends it away; it rides on top of the keyboard instead (see lift below). */
+  const away = $derived(xray.open || tutorial || ideas.open || lab.open || context.open || savectx.open || ui.cookPill);
   const building = $derived(moment === 'input' || moment === 'redo');   // the next step is Build
-  const showBuild = $derived(building && !inlineSeen);
+  const showBuild = $derived(building);
   const showCopy = $derived(moment === 'result' || moment === 'redo');
-  /* Nothing to show: the box is in view with its own Build under it. The pill steps aside but the
-     page keeps its bottom room, so nothing jumps while you scroll. */
-  const idle = $derived(!showBuild && !showCopy && moment !== 'qa');
-  const total = $derived(chat.questions.length);
-  const answered = $derived(chat.answers.filter((a) => a).length);
+  const showQuick = $derived(moment === 'cooking' && ui.cookQuick);
+  /* Nothing to show (cooking with no Quick version to switch to, or Plated!): the pill steps aside but the
+     page keeps its bottom room, so nothing jumps. */
+  const idle = $derived(!showBuild && !showCopy && !showQuick && moment !== 'qa');
+  /* Questions: Next is named after the next open question; the last one (or all answered) writes the prompt. */
+  const nextIdx = $derived(chat.upNext);
+  const nextLabel = $derived(chat.done || nextIdx < 0 ? 'Write my prompt' : 'Next: ' + questionName(chat.questions[nextIdx]?.question));
+  /* While you type: on top of the keyboard (and the keyboard coach bar when it shows). */
+  const lift = $derived(kb.open ? kb.inset + kb.coach + 8 : 0);
 
   onMount(() => {
     const el = (id) => document.getElementById(id);
@@ -56,7 +72,7 @@
        My context) means the next step is to build again, even with the same words. */
     let built = false, edited = false;
     const read = () => {
-      moment = !result.hidden ? (edited ? 'redo' : 'result') : !edited && !qa.hidden ? 'qa' : 'input';
+      read0 = !result.hidden ? (edited ? 'redo' : 'result') : !edited && !qa.hidden ? 'qa' : 'input';
       tutorial = !!(tut && tut.open);
     };
     const onSubmit = () => { built = true; edited = false; queueMicrotask(read); };
@@ -93,23 +109,6 @@
     };
     window.addEventListener('stp-ready', ran);
 
-    /* Build my prompt under the box: shows only while Build is the next step, and the dock's
-       copy of it shows only once you've scrolled past that one. */
-    const inline = el('build');
-    /* "Past" = scrolled up and out of view (its middle above the top edge). Below the fold at the
-       start doesn't count: that's where you are, right at the box (Kevin, 10/28). */
-    const seen = new IntersectionObserver(([e]) => { const r = e.boundingClientRect; inlineSeen = !(r.height && r.top + r.height / 2 < (e.rootBounds?.top || 0)); }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
-    seen.observe(inline);
-    inlineEl = inline;
-    /* v2.1.41: the observer still missed it on slow runs (the 11/11 staging runs read the pill
-       without Rebuild while Build was far above), so a scroll re-measures too, once per frame. */
-    let scrollRaf = 0;
-    const onScroll = () => { if (scrollRaf) return; scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if (building) measure(); }); };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    const mirror = () => { busy = inline.disabled; busyLabel = inline.textContent.trim(); };
-    const mo = new MutationObserver(mirror);
-    mo.observe(inline, { attributes: true, attributeFilter: ['disabled'], childList: true, characterData: true, subtree: true });
-    mirror();
     stopContext = () => { if (built) { edited = true; queueMicrotask(read); } };
 
     /* New prompt: keep the words for 6 seconds, in memory only. This runs before app.js
@@ -140,8 +139,7 @@
     };
     document.addEventListener('keydown', keys);
     return () => {
-      window.removeEventListener('scroll', onScroll); cancelAnimationFrame(scrollRaf);
-      seen.disconnect(); mo.disconnect(); revealWatch.disconnect(); clearTimeout(pulseTimer);
+      revealWatch.disconnect(); clearTimeout(pulseTimer);
       copyBtn.removeEventListener('animationend', endPulse); window.removeEventListener('stp-ready', ran);
       reset.removeEventListener('click', snap, true); window.removeEventListener('stp-undo', undone); box.removeEventListener('input', typed); document.removeEventListener('keydown', keys);
       clearTimeout(undoTimer);
@@ -152,13 +150,6 @@
   });
   /* Picking a My context chip changes what goes in too. */
   let stopContext = null, lastPicks = null;
-  let inlineEl = $state(null);
-  /* v2.1.36 promote run: when the Build under the box comes back while it's already off screen above
-     (a change landing while you're scrolled down on the result), the IntersectionObserver never fires
-     (hidden and off screen both read as 0 in view), so the pill kept thinking it was in view and left
-     out Rebuild. Measure it ourselves on the next frame whenever Build becomes the next step. */
-  const measure = () => { if (!inlineEl) return; const r = inlineEl.getBoundingClientRect(); inlineSeen = !(r.height && r.top + r.height / 2 < 0); };
-  $effect(() => { if (!inlineEl) return; inlineEl.hidden = !building; if (building) requestAnimationFrame(measure); });
   $effect(() => {
     const picks = context.picked.join(',');
     if (lastPicks !== null && picks !== lastPicks) stopContext?.();
@@ -212,8 +203,10 @@
     document.body.classList.toggle('undo-on', !!undo);
     return () => document.body.classList.remove('undo-on');
   });
-  /* Above the keyboard when it's up, else above the dock (or the bottom edge when the dock is away). */
-  const undoBottom = $derived(kb.open ? kb.inset + 12 + 'px' : away ? 'calc(16px + env(safe-area-inset-bottom, 0px))' : 'calc(var(--dock-lift) + 12px)');
+  /* Above the dock (on the keyboard when it's up), or the bottom edge when the dock is away. */
+  const undoBottom = $derived(away ? (kb.open ? kb.inset + 12 + 'px' : 'calc(16px + env(safe-area-inset-bottom, 0px))') : kb.open ? lift + 76 + 'px' : 'calc(var(--dock-lift) + 12px)');
+  /* ⚡ Quick version: forwards to the Switch to Quick (Read) or the quick chip (Write), like the pot's chip did. */
+  function quick() { (document.getElementById('quickSwitch') || document.getElementById('quickChip'))?.click(); }
 </script>
 
 {#if undo}
@@ -226,8 +219,8 @@
   {/key}
 {/if}
 
-<div class="dock" id="nextDock" class:away class:idle={idle && !away} data-moment={moment} role="group" aria-label="Next step" aria-hidden={away} inert={away}>
-  <div class="sheet" id="dockMenu" bind:this={sheet} hidden={!menu || moment === 'input'} role="menu" aria-label="More">
+<div class="dock" id="nextDock" class:away class:idle={idle && !away} class:kb={!!lift} data-moment={moment} role="group" aria-label="Next step" aria-hidden={away} inert={away} style={lift ? `bottom: ${lift}px` : undefined}>
+  <div class="sheet" id="dockMenu" bind:this={sheet} hidden={!menu || !showCopy} role="menu" aria-label="More">
     <div class="openrow" hidden={!showCopy}>
       <span class="ghead" id="dockOpenHead">Open in</span>
       <!-- Keyed so a reorder moves the same links (app.js wired them once, and sets Gemini's href). -->
@@ -250,11 +243,15 @@
   <!-- #56 (v2.1.43): the ⚡ Quick version chip moved to the top of the questions card as Skip all questions. -->
   <div class="bar">
     <!-- A1 (v2.1.139): New prompt left the ⋯ menu. ↻ New sits left of Copy prompt (never above it) and shows with the questions and the finished prompt; the 6s Undo covers a mis-tap. It's the one #reset (app.js and the Undo snapshot hang on it); on the questions and Rebuild screens it's just the symbol so the main button keeps its room. -->
-    <button type="button" class="newbtn" class:compact={moment !== 'result'} id="reset" hidden={moment === 'input'} aria-label="New prompt" title="New prompt"><span aria-hidden="true">↻</span><span class="w">New</span></button>
+    <!-- B3: ↻ New shows with the finished prompt (and Rebuild); the questions get Skip all · Next instead. -->
+    <button type="button" class="newbtn" class:compact={moment !== 'result'} id="reset" hidden={!showCopy} aria-label="New prompt" title="New prompt"><span aria-hidden="true">↻</span><span class="w">New</span></button>
     <button type="button" class="primary main copybig" class:alt={showBuild} id="copy" hidden={!showCopy}>Copy prompt</button>
-    <button type="submit" form="form" class="primary main" id="dockBuild" hidden={!showBuild} disabled={busy}>{busy ? busyLabel : moment === 'redo' ? 'Rebuild' : 'Build my prompt'}</button>
-    <button type="button" class="primary main" id="qaGo" class:ready={chat.done && !chat.busy} hidden={moment !== 'qa'} disabled={chat.busy} onclick={() => chat.finish(false)}>Write my prompt{total ? ` (${answered} of ${total})` : ''}</button>
-    <button type="button" class="more" id="dockMore" hidden={moment === 'input'} aria-haspopup="menu" aria-expanded={menu} aria-controls="dockMenu" aria-label="More" bind:this={more} onclick={() => (menu = !menu)}>⋯</button>
+    <!-- B3: the one Write my prompt (#build). app.js sets disabled and the busy label (ui.buildLabel), so Svelte leaves disabled alone. -->
+    <button type="submit" form="form" class="primary main" id="build" hidden={!showBuild}>{ui.buildLabel || (moment === 'redo' ? 'Rebuild' : 'Write my prompt')}</button>
+    <button type="button" class="skipq" id="qaSkipDock" hidden={moment !== 'qa' || chat.done} disabled={chat.busy} aria-label="Skip all questions and write my prompt now" onclick={() => chat.finish(true)}>Skip all</button>
+    <button type="button" class="primary main" id="qaGo" class:ready={chat.done && !chat.busy} hidden={moment !== 'qa'} disabled={chat.busy || (chat.typing && !chat.done)} onclick={() => chat.next()}>{nextLabel}</button>
+    <button type="button" class="primary main" id="cookQuick" hidden={!showQuick} onclick={quick}>⚡ Quick version</button>
+    <button type="button" class="more" id="dockMore" hidden={!showCopy} aria-haspopup="menu" aria-expanded={menu} aria-controls="dockMenu" aria-label="More" bind:this={more} onclick={() => (menu = !menu)}>⋯</button>
   </div>
 </div>
 
@@ -293,7 +290,8 @@
      Night desk), a 5px coral shadow under it, and the page fades out behind it. */
   .dock[data-moment='input']::before { content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); height: calc(100% + 56px);
     background: linear-gradient(to bottom, transparent, var(--dock-fade) 45%, var(--bg)); pointer-events: none; }
-  .dock[data-moment='input'] .bar { padding: 0 0 5px; background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* B3: 9px under it (its 5px shadow plus 4), so its bottom edge lines up with the main button in every other shape. */
+  .dock[data-moment='input'] .bar { padding: 0 0 9px; background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .dock[data-moment='input'] .bar button.main { min-height: 56px; font-size: 20px; border-radius: var(--radius-row); background: var(--cta); border-color: var(--cta); color: var(--on-cta); box-shadow: 0 5px 0 var(--cta-shadow); }
   /* Every question answered (#1, idea mvu5bffsox6n): Write my prompt wears the Start here white
      halo, so the next tap is obvious. The ring itself never animates; it pops in once (transform
@@ -320,6 +318,13 @@
   .bar button.newbtn:hover { background: var(--accent-soft); }
   .bar button.newbtn.compact { width: 48px; padding: 0; }
   .bar button.newbtn.compact .w { display: none; }
+  /* B3 questions: Skip all is the quiet button left of Next (Next is the main, orange one). */
+  .bar button.skipq { flex: none; padding: 8px 16px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
+  .bar button.skipq:hover:not(:disabled) { background: var(--accent-soft); }
+  /* B3: on the cooking screen (questions or the cook) the dock rides above it. */
+  :global(html.cooking-screen) .dock { z-index: 67; }
+  /* Riding on the keyboard: no slide, it follows the keyboard's edge. */
+  .dock.kb { transition: opacity var(--dur-fast) var(--ease); }
   .more { flex: none; width: 48px; padding: 0; font-size: 22px; line-height: 1; font-weight: 700; color: var(--ink); }
   .more[aria-expanded='true'] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 
