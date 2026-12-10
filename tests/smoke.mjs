@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -9937,6 +9937,68 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.waitForSelector('#cookPill.ready', { timeout: 8000 });
   await p.click('#cookSee');
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done', null, { timeout: 4000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D1): Explore opens Pal\'s tour over the page while it cooks: a spotlight on each stop (Start, Boost, Context, Options, the strip, the dock) with one line, Next and Skip, a passport stamp per stop, the results belt preview, and Order up! with Jump to my prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore');
+  await p.waitForSelector('#cookPill'); await p.waitForSelector('#tourCard');
+  const seen = [];
+  for (let i = 0; i < 10; i++) {
+    const st = await p.$eval('#tourStop', (e) => e.dataset.stop).catch(() => null);
+    if (!st) break;
+    seen.push(st);
+    const s = await p.evaluate(() => {
+      const ring = document.getElementById('tourRing'), card = document.getElementById('tourCard').getBoundingClientRect();
+      const r = ring && ring.getBoundingClientRect();
+      const mid = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { ring: !!r, overlap: !!r && !(card.bottom <= r.top || card.top >= r.bottom), tapThrough: !r || !mid || !mid.closest('#tourRing'), line: document.getElementById('tourLine').textContent.trim(), stamps: document.querySelectorAll('#tourPassport .stamp.on').length, next: document.getElementById('tourNext').getBoundingClientRect().height, skip: !!document.getElementById('tourSkip') };
+    });
+    expect(s.line.length > 10 && !/—/.test(s.line) && s.skip && s.next >= 44, st + ': one line, Next and Skip: ' + JSON.stringify(s));
+    expect(s.stamps >= seen.length, st + ': each stop stamps the passport: ' + s.stamps);
+    if (st === 'belt') expect(!s.ring && (await p.textContent('#tourBelt')).replace(/\s+/g, ' ').includes('Hear') && (await p.textContent('#tourBelt')).includes('Notes'), 'the results belt preview shows the 5 tools in the card');
+    else expect(s.ring && !s.overlap && s.tapThrough, st + ': a spotlight the card never covers, and it never catches a tap: ' + JSON.stringify(s));
+    if (st === 'belt') break;
+    await p.click('#tourNext'); await p.waitForTimeout(150);
+  }
+  expect(['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'].every((k) => seen.includes(k)), 'the stops: ' + seen.join(', '));
+  expect((await p.evaluate(() => JSON.parse(localStorage.getItem('stp-passport') || localStorage.getItem('stg:stp-passport') || '[]'))).length >= 7, 'the passport is saved (stop names only)');
+  /* Back to the start: Back closes the tour like a pouch, and the page stays in Explore. */
+  await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'Explore again starts the tour over');
+  await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('#tourCard', { state: 'detached', timeout: 6000 }).catch(() => {});
+  expect(!(await p.$('#tourCard')) && !!(await p.$('#cookPill')) && p.url().startsWith(BASE), 'Back ends the tour first, still exploring');
+  /* Skip ends it, and Order up! shows when the prompt lands mid-tour. */
+  await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.click('#tourNext');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  expect(!(await p.$('#tourRing')), 'no spotlight on Order up!');
+  await p.click('#tourJump');
+  await p.waitForSelector('#tourCard', { state: 'detached', timeout: 12000 });
+  await p.waitForSelector('#cookPill', { state: 'detached', timeout: 12000 });
+  expect(await p.isVisible('#result') && await p.evaluate(() => document.getElementById('result').getBoundingClientRect().top < innerHeight), 'Jump to my prompt lands on the result');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.click('#tourNext'); await p.click('#tourNext');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'two Nexts land on Context');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  expect(!!(await p.$('#cookPill')) && !(await p.$('#tourRing')), 'Skip ends the tour, still exploring with the pill');
+  await p.click('#moreOpts summary');
+  expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'the page is tappable after Skip');
+  if (p.releaseSlow) p.releaseSlow();
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

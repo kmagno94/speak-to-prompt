@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.150",
+      "date": "2026-12-10",
+      "title": "Package D1: Pal's tour while you wait. Explore now has Pal hop stop to stop with a spotlight, one line each, and a passport",
+      "items": [
+        "🧭 Tap Explore the app while you wait and Pal takes you on a quick tour while your prompt keeps cooking: Start, Boost, Context, Options, the map strip at the top, the dock at the bottom, then a peek at the results belt.",
+        "Each stop gets a spotlight and Pal perched on its corner, one funny line, and Next or Skip. The card always sits on the other half of the screen so it never covers what Pal is pointing at, and the rest of the page stays tappable.",
+        "🛂 Every stop you see stamps Pal's passport. Only the stop names are saved, never anything you typed.",
+        "If the prompt lands mid-tour, the card turns into 🍽️ Order up! with Jump to my prompt.",
+        "Back (or swipe) ends the tour first and leaves you exploring. If Pal has a question mid-tour, the question takes the screen, and the next Explore picks the tour up where it stopped."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, type a few words, tap Write my prompt, then tap Explore the app while you wait",
+          "see": "The page comes back with a spotlight on 🧭 Start, Pal on its corner, and a card with one line, Next and Skip"
+        },
+        {
+          "say": "Tap Next all the way through",
+          "see": "Boost, Context, Options, the strip at the top, the pill at the bottom (the dock), then the results belt preview. A passport stamp lights for each"
+        },
+        {
+          "say": "Start a tour again and press Back (or swipe from the left edge)",
+          "see": "The tour closes, you stay on the page with the Simmering pill"
+        },
+        {
+          "say": "Start a tour and wait for the prompt to finish",
+          "see": "The card says 🍽️ Order up! and Jump to my prompt takes you to it"
+        }
+      ]
+    },
+    {
       "version": "2.1.149",
       "date": "2026-12-10",
       "title": "Package C3: Back means back. Back closes an open pouch first, then steps one stage back, and only leaves from Jumble",
