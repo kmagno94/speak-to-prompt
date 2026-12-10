@@ -6325,10 +6325,12 @@ await check('paste A1 (v2.1.139): after a refresh Paste reads the clipboard fres
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('new prompt: a 6 second Undo brings back your words and the prompt (or the questions), typing makes it go away; Copy prompt + my note sits right under the prompt', async () => {
+await check('new prompt: a 6 second Undo brings back your words and the prompt (or the questions), typing makes it go away; Copy prompt + my note is one tap away in the Notes pouch (C1)', async () => {
   const p = await page();
   await p.fill('#thoughts', 'plan my garden for spring'); await p.click('#build'); await done(p);
-  expect(await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('copyNote'), r = document.querySelector('#result .reportbtn'); return !!(o.compareDocumentPosition(c) & 4) && !!(c.compareDocumentPosition(r) & 4); }), 'Copy prompt + my note should come right after the prompt, before Report');
+  /* C1: Copy prompt + my note lives in the 📝 Notes pouch on the results belt, right above the prompt; Report stays under it. */
+  expect(await p.evaluate(() => { const o = document.getElementById('output'), c = document.getElementById('copyNote'), r = document.querySelector('#result .reportbtn'); return !!c.closest('#notesPouch') && !!(c.compareDocumentPosition(o) & 4) && !!(o.compareDocumentPosition(r) & 4); }), 'Copy prompt + my note should sit in the Notes pouch above the prompt, with Report after the prompt');
+  await notesPouch(p); expect(await p.isVisible('#copyNote'), 'one tap on Notes shows Copy prompt + my note');
   const before = { out: await p.inputValue('#output'), made: await p.textContent('#madeBy') };
   await menuTap(p, '#reset'); await p.waitForTimeout(150);
   expect(await p.inputValue('#thoughts') === '' && !(await p.isVisible('#result')) && await p.isVisible('#undoToast') && /Prompt cleared/.test(await p.textContent('#undoToast')), 'New prompt should clear everything and offer Undo');
