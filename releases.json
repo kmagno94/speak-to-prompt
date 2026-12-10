@@ -2,6 +2,51 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.146",
+      "date": "2026-12-10",
+      "title": "Package C1: the results plate (note on top, a five-tool belt, the prompt as a preview, the recipe card under it)",
+      "items": [
+        "📝 Your note moved above the prompt as a fold with its title on it (the note's headline, or the first few words you said when there's no key). Tap it to open the whole note, tap again to close.",
+        "A results belt sits right on top of the prompt with five tools, all in view: 🔊 Hear · ✨ Glow · 🩻 X-ray · 🧠 Remember · 📝 Notes. Symbol on top, one word under it, fits a small phone.",
+        "Each tool opens its pouch, one at a time: Hear reads it out loud, Glow opens the Glow-Up, X-ray shows in the prompt's place, Notes holds Copy prompt + my note, Copy my note only and Save to Notes, Remember holds Remember for next time?.",
+        "🧠 Remember opens by itself when there's something new to remember (with a count on it when another pouch is open). With Remember off, its pouch says what it is and has a Turn on Remember button.",
+        "Show the whole prompt now sits right under the prompt, and the 📋 recipe card comes after it.",
+        "Hear it and Glow-Up are now Hear and Glow on the belt."
+      ],
+      "checks": [
+        {
+          "say": "With a key in, write a prompt and answer or skip the questions",
+          "paste": "ok so um game night friday, like 6 people maybe, cheap snacks under 40 bucks, and my friend Rae hates loud games so nothing with yelling lol",
+          "see": "📝 and the note's title (like Friday game night plan) sit above the tool belt. Tap it: the whole note opens. Tap again: it closes"
+        },
+        {
+          "say": "Look at the row of tools right on top of the prompt",
+          "see": "Five tools, all in view on your phone, nothing cut off: 🔊 Hear · ✨ Glow · 🩻 X-ray · 🧠 Remember · 📝 Notes"
+        },
+        {
+          "say": "Tap 📝 Notes, then Save to Notes",
+          "see": "Copy prompt + my note, Copy my note only and Save to Notes show under the belt, and Save to Notes still saves"
+        },
+        {
+          "say": "With Remember off in ⚙️, tap 🧠 Remember",
+          "see": "A short line about what Remember is and a Turn on Remember button that turns it on right there"
+        },
+        {
+          "say": "With Remember on, write a prompt that mentions something about you (like I study at WGU)",
+          "see": "The Remember pouch opens by itself with Remember for next time?"
+        },
+        {
+          "say": "Tap 🩻 X-ray, then Done, then tap ✨ Glow",
+          "see": "X-ray shows in the prompt's place and Done brings the prompt and belt back; Glow opens the Glow-Up"
+        },
+        {
+          "say": "Turn on Quick mode (no key) and write a long prompt",
+          "paste": "ok so um game night friday, like 6 people maybe, cheap snacks under 40 bucks, and my friend Rae hates loud games so nothing with yelling lol",
+          "see": "The note title is your first few words, Show the whole prompt sits right under the prompt, and the 📋 recipe card comes after it"
+        }
+      ]
+    },
+    {
       "version": "2.1.145",
       "date": "2026-12-10",
       "title": "Package B3: one shapeshifting dock at the bottom for the whole trip",

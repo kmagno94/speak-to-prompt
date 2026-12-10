@@ -28,7 +28,8 @@ export const ui = $state({
   buildLabel: '',     // B3: the busy label app.js puts on Write my prompt (#build, in the dock) while a build runs; '' when idle
   cookScreen: false,  // B3: the cooking screen covers the page (CookPot.svelte), so the dock shows ⚡ Quick version (or the questions)
   cookQuick: false,
-  cookPill: false,    // B3: exploring mid-cook, the cooking pill (Back to Pal) holds the bottom, so the dock steps aside   // B3: a ⚡ Quick version switch is on the page for the dock to forward a tap to
+  cookPill: false,
+  resultPouch: '',    // C1 results belt: the open pouch under it ('' | 'remember' | 'notes' | 'hear' when the browser can't read aloud)    // B3: exploring mid-cook, the cooking pill (Back to Pal) holds the bottom, so the dock steps aside   // B3: a ⚡ Quick version switch is on the page for the dock to forward a tap to
   exploring: false,   // FIX 12/08: Explore the app while you wait was tapped, so the cooking screen steps aside (CookPot.svelte)
   ready: false,       // FIX 12/08: a finished prompt is on screen (app.js setReady); the tip card waits for it   // v2.1.127: big mode's Type it was tapped, so the box shows (BigGuide.svelte)
   simplePreview: false, // v2.1.76: big mode came from More options > Preview it, so the bar offers Go back

@@ -186,7 +186,7 @@
 </script>
 
 {#if xray.prompt}
-  <button type="button" id="glowBtn" class="glow" onclick={open}>✨ Glow-Up</button>
+  <button type="button" id="glowBtn" class="glow" aria-label="Glow-Up" onclick={open}><span class="sym" aria-hidden="true">✨</span><span class="word">Glow</span></button>
 {/if}
 
 <dialog class="glowup" id="glowup" bind:this={dialog} onclick={backdrop} aria-labelledby="glowTitle">
