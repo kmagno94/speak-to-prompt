@@ -7,11 +7,17 @@
      other half of the screen from the spotlight so it never covers what Pal is pointing at.
      The questions take the screen back: the tour pauses and picks up where it was on the next Explore.
      The prompt lands mid-tour: the card turns into "🍽️ Order up!" with Jump to my prompt (the pill's See my prompt).
-     Back closes it like a pouch (back.svelte.js). Escape does too. Reduce Motion: no hop, no fades. */
+     Back closes it like a pouch (back.svelte.js). Escape does too. Reduce Motion: no hop, no fades.
+     D3 (SPEC LOCKED 12/10): Door 1 also opens from 🛂 Tour in the footer and "Take Pal's tour" in the 🧭 Start pouch,
+     before, during or after a cook, so it shows whenever the cooking screen isn't covering the page. A question that
+     arrives mid-tour shows inside this card ("🙋 Quick one so I can keep cooking": the answers, 🤷 You pick, Skip all),
+     then the tour keeps going (replaces D1's "questions pause the tour"). The card makes room for itself at the
+     bottom of the page (footer) and the 💡 Ideas button tucks away while it shows. */
   import { tick, untrack } from 'svelte';
   import { tour, BELT_PREVIEW, FIRST_STAMP } from './lib/tour.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { cook } from './lib/cook.svelte.js';
+  import { chat } from './lib/chat.svelte.js';
   import { reduceMotion } from './lib/motion.js';
   import PalIcon from './PalIcon.svelte';
 
@@ -35,23 +41,52 @@
   /* Door 1 lives inside Explore: it only shows while the page is handed back mid-cook.
      Door 2 (D2): the first-run tutorial's last level walks the real first screen (FirstRun.svelte hands off). */
   const first = $derived(tour.door.startsWith('firstrun'));
-  const showing = $derived(tour.active && (first || tour.door === 'explore' && ui.exploring && ui.cookPill));
-  const orderUp = $derived(showing && !first && cook.done);
+  const showing = $derived(tour.active && (first || tour.door === 'explore' && !ui.cookScreen));
+  /* D3: the question stop. Shows while the questions are open, then the tour picks up where it was. */
+  const asking = $derived(showing && !first && !cook.done && cook.asking && chat.questions.length > 0 && chat.current >= 0 && !chat.done);
+  const orderUp = $derived(showing && !first && cook.done && ui.cookPill);   /* D3: only mid-cook; a tour opened after a cook walks the stops */
   const last = $derived(tour.at === tour.stops.length - 1);
   const stop = $derived(tour.stop);
 
-  /* Leaving Explore: a plated prompt ends the tour, otherwise (the questions, Back to Pal) it waits for the next Explore. */
+  /* Leaving Explore (only the step from exploring back to the cooking screen counts, so a tour opened before or
+     after a cook isn't touched): a plated prompt ends the tour, Back to Pal leaves it waiting for the next Explore.
+     A fresh build ends it (CookPot.svelte). */
+  let wasExploring = false;
   $effect(() => {
-    if (!tour.door || tour.door !== 'explore') return;
-    if (!ui.exploring) untrack(() => { if (cook.done || !cook.place) tour.end(); else tour.pause(); });
+    const on = ui.exploring;
+    untrack(() => {
+      if (wasExploring && !on && tour.door === 'explore') { if (cook.done || !cook.place) tour.end(); else tour.pause(); }
+      wasExploring = on;
+    });
   });
-  /* A new run starts fresh. */
-  $effect(() => { cook.run; untrack(() => { if (tour.door === 'explore') tour.end(); }); });
+  /* D3: answers given in the card write the prompt once the last one is in (the questions card waits for Write my
+     prompt; here there's no dock, so it keeps cooking on its own). */
+  let answeredHere = false;
+  $effect(() => {
+    if (!(chat.done && cook.asking && !chat.busy && answeredHere)) return;
+    untrack(() => { answeredHere = false; chat.finish(false); });
+  });
+  $effect(() => { if (!cook.asking) answeredHere = false; });
+  function answer(c) { answeredHere = true; chat.reply(c, true); }
+  function youPick() { answeredHere = true; chat.handOff(); }
+  function skipAll() { answeredHere = false; chat.finish(true); }
+  /* The card makes room for itself under the page (so the footer can scroll above it) and the 💡 Ideas button tucks away. */
+  let cardEl = $state();
+  $effect(() => {
+    const body = document.body;
+    if (!showing) { body.classList.remove('tour-on'); return; }
+    body.classList.add('tour-on');
+    const set = () => cardEl && document.documentElement.style.setProperty('--tour-h', Math.round(cardEl.getBoundingClientRect().height + 96) + 'px');
+    set();
+    const ro = cardEl ? new ResizeObserver(set) : null;
+    if (cardEl) ro.observe(cardEl);
+    return () => { ro?.disconnect(); body.classList.remove('tour-on'); };
+  });
 
   function measure() {
     const tr = byId('trail')?.getBoundingClientRect();
     topPad = tr && tr.height && tr.top <= 4 && tr.bottom > 0 ? Math.round(tr.bottom) + 8 : 12;
-    if (!showing || orderUp || !stop) { rect = null; return; }
+    if (!showing || orderUp || asking || !stop) { rect = null; return; }
     const el = find(stop);
     if (!el) { rect = null; return; }
     const r = el.getBoundingClientRect();
@@ -61,7 +96,7 @@
   /* A new stop: skip it if it isn't on screen (the results belt preview never has a target), bring it into view,
      stamp the passport, and put focus on Next. */
   $effect(() => {
-    if (!showing || orderUp || !stop) { lastKey = ''; return; }
+    if (!showing || orderUp || asking || !stop) { lastKey = ''; return; }
     const key = tour.door + ':' + tour.at;
     if (key === lastKey) return;
     untrack(async () => {
@@ -132,8 +167,29 @@
         style="left: {Math.min(innerWidth - 46, Math.max(4, rect.x + rect.w - 22))}px; top: {Math.max(4, rect.y - 36)}px"><PalIcon name="pal-peek" size={40} /></span>
     {/key}
   {/if}
-  <div class="tourcard" id="tourCard" class:top={onTop} class:still={reduceMotion} role="dialog" aria-label="Pal's tour" aria-modal="false" style={onTop && topPad > 12 ? `top: ${topPad}px` : undefined}>
-    {#if orderUp}
+  <div class="tourcard" id="tourCard" bind:this={cardEl} class:ask={asking} class:top={onTop} class:still={reduceMotion} role="dialog" aria-label="Pal's tour" aria-modal="false" style={onTop && topPad > 12 ? `top: ${topPad}px` : undefined}>
+    {#if asking}
+      <!-- D3: the question stop. The same chat as the questions card (lib/chat.svelte.js), so both always agree. -->
+      <div class="head">
+        <span class="face" aria-hidden="true"><PalIcon name="pal-ask" size={40} /></span>
+        <p class="ttl" id="tourAsk">🙋 Quick one so I can keep cooking</p>
+        {#if chat.questions.length > 1}<span class="n" id="tourAskCount">{Math.min(chat.current + 1, chat.questions.length)} of {chat.questions.length}</span>{/if}
+      </div>
+      {#if chat.typing}
+        <p class="line dots" aria-label="Writing the next question"><span></span><span></span><span></span></p>
+      {:else}
+        <p class="line q" id="tourQ" aria-live="polite">{chat.questions[chat.current]?.question}</p>
+        <div class="answers" id="tourAnswers" role="group" aria-label="Quick answers">
+          {#each chat.questions[chat.current]?.choices || [] as c}
+            <button type="button" class="ans" disabled={chat.busy} onclick={() => answer(c)}>{c}</button>
+          {/each}
+          <button type="button" class="ans pick" id="tourPick" disabled={chat.busy} onclick={youPick}>🤷 You pick</button>
+        </div>
+      {/if}
+      <div class="acts">
+        <button type="button" class="ghost" id="tourSkipAll" disabled={chat.busy} onclick={skipAll}>Skip all</button>
+      </div>
+    {:else if orderUp}
       <div class="head">
         <span class="face" aria-hidden="true"><PalIcon name="pal-chef-cheer" size={40} /></span>
         <p class="ttl" id="tourOrderUp" role="status">🍽️ Order up!</p>
@@ -196,6 +252,17 @@
   .acts button { min-height: 44px; padding: 8px 18px; border-radius: var(--r-pill); font: 600 15px var(--font-body); }
   .ghost { background: none; border: 1.5px solid var(--card-edge); color: var(--ink); }
   .go { background: var(--coral); border: 0; color: #fff; }
+  /* D3: the question stop. */
+  .tourcard.ask { max-height: calc(100vh - 120px); overflow-y: auto; }
+  .q { font-weight: 600; font-size: var(--fs-md); }
+  .answers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .ans { min-height: 44px; padding: 8px 14px; border-radius: var(--r-pill); border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); font: 600 15px var(--font-body); text-align: left; }
+  .ans.pick { border-style: dashed; }
+  .dots { display: flex; gap: 5px; min-height: 22px; align-items: center; }
+  .dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  /* The page keeps room under it for the card (the footer scrolls above it); the 💡 Ideas button tucks away. */
+  :global(body.tour-on) { padding-bottom: var(--tour-h, 200px); }
+  :global(body.tour-on) :global(:is(#ideaTab, #labTab)) { opacity: 0; pointer-events: none; translate: 0 16px; }
   .still, .still :global(*) { animation: none !important; transition: none !important; }
   @keyframes hop { 0% { transform: translateY(14px) scale(0.6); opacity: 0; } 60% { transform: translateY(-10px); opacity: 1; } 100% { transform: none; } }
   @keyframes cardin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

@@ -3,6 +3,8 @@
   import { flip } from 'svelte/animate';
   import { chat, GOAL_MAX, HANDOFF } from './lib/chat.svelte.js';
   import { ms } from './lib/motion.js';
+  import { untrack } from 'svelte';
+  import { ui } from './lib/ui.svelte.js';
 
   /* Clarity mirror (AGT-13): fix the goal line before the prompt gets written. */
   let editingGoal = $state(false);
@@ -42,6 +44,7 @@
      makes this re-run whenever a message lands or the "..." bubble shows. */
   $effect(() => {
     chat.messages.length; chat.typing;
+    if (untrack(() => ui.exploring)) return;   /* D3: exploring, the questions are answered from Pal's tour card or the pill; never yank the page */
     thread?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
   });
 </script>

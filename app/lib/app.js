@@ -2903,7 +2903,7 @@ export function startApp() {
     qaStatus.textContent = "";
     cook.asking = true;   /* 12/08: the questions show inside the cooking screen (CookPot.svelte), so the cooking never stops */
     qa.hidden = false;
-    qa.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!ui.exploring) qa.scrollIntoView({ behavior: "smooth", block: "start" });   /* D3: exploring keeps your place (the tour card or the pill asks) */
     doneAway("questions");
   }
   chat.onFinish = function (answers, quick) {
