@@ -71,6 +71,7 @@
   import FirstTime from './FirstTime.svelte';
   import MoveDevice from './MoveDevice.svelte';
   import NoteCard from './NoteCard.svelte';
+  import CopyBoth from './CopyBoth.svelte';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
   import { watchDraft } from './lib/draft.svelte.js';
@@ -148,7 +149,7 @@
     <div class="toprow">
       <!-- The save chip is also the first-screen door to Your privacy (AGT-246). -->
       {#if memory.active}
-        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>🧠 Tailored to you · this browser only <span class="chipgo" aria-hidden="true">›</span></button>
+        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">🧠 Tailored to you ·</span> <span class="nw">this browser only <span class="chipgo" aria-hidden="true">›</span></span></button>
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
@@ -184,6 +185,7 @@
     </div>
   </header>
 
+  <!-- 🧭 The trail (Package C2): Jumble → Questions → Cooking → Prompt → Extras, a strip at the top on phones, a left rail on iPad and computer. -->
   <div class="sx"><JourneyStrip /></div>
   <BigGuide />
 
@@ -340,6 +342,8 @@
     <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
     <div class="sx"><OutputMore /></div>
+    <!-- ☑️ Copy both (Package C2): long notes only, Copy prompt adds your original note under the prompt. -->
+    <div class="sx"><CopyBoth /></div>
     <!-- 📋 Recipe card + 🔧 Under the hood (Package E1), under the prompt (C1) -->
     <div class="sx"><RecipeCard /></div>
     <div class="sx"><MoveCard /></div>
