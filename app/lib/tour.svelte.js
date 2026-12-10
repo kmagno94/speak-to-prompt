@@ -21,14 +21,28 @@ export const EXPLORE_STOPS = [
   { key: 'belt', sel: [], icon: '🍽️', name: 'Results belt', line: "When your prompt lands, this belt shows up right under it. Tap any of them, nothing's hidden." }
 ];
 export const BELT_PREVIEW = [['🔊', 'Hear'], ['✨', 'Glow'], ['🩻', 'X-ray'], ['🧠', 'Remember'], ['📝', 'Notes']];
-const DOORS = { explore: EXPLORE_STOPS };
+/* Door 2 (D2), the first-run tutorial's last level, "Your turn": after the practice plate Pal hops along the real
+   page and lands on the real Jumble box, with the strip showing Jumble lit, then points at the orange Write my
+   prompt in the dock (Kevin 12/08: "I still like new users to be pushed to this section in order to learn how to
+   actually use the app"). Keys start with fr- so they never stamp Door 1's passport. Finishing stamps 'firstrun',
+   passport stamp #1. Big and simple mode gets its own short landing (its box sits behind Talk it out and Type it). */
+export const FIRSTRUN_STOPS = [
+  { key: 'fr-belt', sel: ['#toolBelt'], icon: '🧰', name: 'Your tool belt', line: "Everything's on this belt, nothing's hidden. Tap one and a pouch opens. Little hints sit under each until you've tried it." },
+  { key: 'fr-box', sel: ['#thoughts'], icon: '✍️', name: 'The real box', line: "Your turn! This is the real box. Talk or type, messy is fine. See Jumble lit up top? That's you, right now." },
+  { key: 'fr-go', sel: ['#nextDock:not([aria-hidden="true"]) #build:not([hidden])'], icon: '👇', name: 'Write my prompt', line: "When you're done rambling, tap the orange Write my prompt. I'll take it from there." }
+];
+export const FIRSTRUN_BIG_STOPS = [
+  { key: 'fr-box', sel: ['#voiceRow'], icon: '✍️', name: 'Your turn', line: "Tap Talk it out and say it, or Type it. Messy is fine. Then tap the big orange button." }
+];
+export const FIRST_STAMP = 'firstrun';
+const DOORS = { explore: EXPLORE_STOPS, firstrun: FIRSTRUN_STOPS, firstrunBig: FIRSTRUN_BIG_STOPS };
 
 function loadStamps() {
   try { const v = JSON.parse(localStorage.getItem(PASSPORT) || '[]'); return Array.isArray(v) ? v.filter((k) => typeof k === 'string').slice(0, 40) : []; } catch (e) { return []; }
 }
 
 class TourState {
-  door = $state('');        // '' (no tour) | 'explore'
+  door = $state('');        // '' (no tour) | 'explore' (Door 1) | 'firstrun' | 'firstrunBig' (Door 2's last level)
   at = $state(0);           // the stop on screen, an index into stops
   paused = $state(false);   // Door 1: the questions took the screen back; tapping Explore again picks up here
   stamps = $state(loadStamps());

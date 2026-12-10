@@ -67,6 +67,8 @@ function openPouch() {
   if (xray.show) return () => { xray.show = false; };
   /* D1: Pal's tour counts as a pouch: Back ends it first, and the page stays in Explore. */
   if (tour.active && ui.cookPill) return () => tour.end();
+  /* D2: so does Door 2's walk along the real page at the end of the first-run tutorial. */
+  if (tour.active && tour.door.startsWith('firstrun')) return () => tour.end();
   /* The belts' pouches count on their own stage only: a belt pouch left open up top while you cook or read the
      prompt is out of sight, so Back there steps back a stage instead of closing something you can't see. */
   if (ui.resultPouch && landed() && view !== 'jumble') return () => { ui.resultPouch = ''; };
