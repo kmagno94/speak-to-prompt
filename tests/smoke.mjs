@@ -3578,6 +3578,7 @@ await check('one relay address: no answer goes to the share sheet, never a secon
 });
 
 await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wordmark with coral Pal, coral Build bar, cream pill', async () => {
+  // 🔍 Big (#simpleDoor) is a quiet footer tool since B2 (v2.1.144), so it uses the muted token (--muted), not ink.
   const p = await page();
   const look = () => p.evaluate(() => {
     const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'missing'; };
@@ -3586,7 +3587,7 @@ await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wor
       dock: cs('#build', 'backgroundColor'), link: cs('#simpleDoor', 'color'), font: cs('h1', 'fontFamily'), body: cs('body', 'fontFamily'), soft: v('--spark-soft'), warn: v('--warn-soft'), mascot: v('--mascot') };
   });
   const light = await look();
-  expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(31, 42, 68)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
+  expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(91, 98, 117)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
   expect(light.build === 'rgb(232, 85, 62)' && light.buildInk === 'rgb(255, 255, 255)' && light.dock === 'rgb(232, 85, 62)', 'Build should be coral with white text: ' + JSON.stringify(light));
   expect(/Fredoka/.test(light.font) && /Nunito/.test(light.body) && light.mascot === 'full', 'Fredoka headings, Nunito body, full Pal: ' + JSON.stringify(light));
   const tab = await p.$eval('.journey li[aria-current="step"]', (el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('.line')).color]);
@@ -3596,7 +3597,7 @@ await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wor
   if (pill) expect(await pill.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(255, 244, 226)', 'Latest pill should be cream');
   await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'night'));
   const dark = await look();
-  expect(dark.bg === 'rgb(18, 26, 43)' && dark.h1 === 'rgb(251, 247, 241)' && dark.pal === 'rgb(240, 122, 102)' && dark.build === 'rgb(240, 122, 102)' && dark.buildInk === 'rgb(31, 42, 68)' && dark.link === 'rgb(251, 247, 241)', 'Night desk colors wrong: ' + JSON.stringify(dark));
+  expect(dark.bg === 'rgb(18, 26, 43)' && dark.h1 === 'rgb(251, 247, 241)' && dark.pal === 'rgb(240, 122, 102)' && dark.build === 'rgb(240, 122, 102)' && dark.buildInk === 'rgb(31, 42, 68)' && dark.link === 'rgb(183, 189, 204)', 'Night desk colors wrong: ' + JSON.stringify(dark));
   const head = await p.evaluate(() => [...document.querySelectorAll('meta[name=theme-color]')].map(m => m.content).join(' '));
   expect(head === '#F6F1E8 #121A2B', 'theme-color should follow the new grounds: ' + head);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));

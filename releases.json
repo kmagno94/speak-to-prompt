@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.147",
+      "date": "2026-12-10",
+      "title": "The Crumple Pal colors check knows 🔍 Big is a quiet footer tool now",
+      "items": [
+        "Behind the scenes only, nothing changes in the app. Since B2 (v2.1.144) 🔍 Big sits in the quiet footer row in the softer gray, on purpose, but the Crumple Pal colors smoke check still expected the old dark link color, so it stayed red on every full test run and would have blocked the promote. It now expects the softer gray in both Paper and Night desk."
+      ],
+      "checks": [
+        {
+          "say": "After pushing to staging, open GitHub Actions and look at the Test and deploy run for it",
+          "see": "All three Full tests (staging, background) parts finish green, Crumple Pal colors included"
+        }
+      ]
+    },
+    {
       "version": "2.1.146",
       "date": "2026-12-10",
       "title": "Package C1: the results plate (note on top, a five-tool belt, the prompt as a preview, the recipe card under it)",
