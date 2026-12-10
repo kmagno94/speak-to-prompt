@@ -26,6 +26,7 @@
   let runPass = $state(DEV ? (() => { try { return localStorage.getItem('stp-run-pass') || ''; } catch (e) { return ''; } })() : '');
   function saveRunPass(v) { runPass = String(v || '').trim(); try { if (runPass) localStorage.setItem('stp-run-pass', runPass); else localStorage.removeItem('stp-run-pass'); } catch (e) {} }
   import { watchKeyboard } from './lib/keyboard.svelte.js';
+  import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
   import Tutorial from './Tutorial.svelte';
@@ -120,6 +121,7 @@
     window.addEventListener('hashchange', syncSimple);
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
+    const stopBack = watchBack();   /* C3 Back means back: Back closes a pouch, then steps back a stage (lib/back.svelte.js) */
     const stopPal = startPal();   /* Crumple Pal (v2.1.125): hops to the active step */
     const stopCameo = startCameo();   /* Classic theme: Pal surfs the waveform, then peeks over the card */
     /* The Big Crumple (Scrunch! and Into the pot!) plays on the cooking screen itself (CookPot.svelte, 12/08). */
@@ -136,7 +138,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 

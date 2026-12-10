@@ -2,6 +2,49 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.149",
+      "date": "2026-12-10",
+      "title": "Package C3: Back means back. Back closes an open pouch first, then steps one stage back, and only leaves from Jumble",
+      "items": [
+        "⬅️ The phone's Back (the button or Safari's edge swipe) now follows your trip instead of leaving the site.",
+        "An open pouch closes first: Glow-Up or any other popup, X-ray, the Remember or Notes pouch, or a tool belt pouch (Start, Food, Boost, Context, Options).",
+        "Then one stage back at a time: Prompt, then Questions (your note opens with your answers), then Jumble. Nothing is cleared: your words, answers and prompt all stay. Forward walks the same steps back up.",
+        "Mid-cook, Back steps aside to the words box while Pal keeps cooking. The pill at the bottom says Still cooking (or Pal has a question) with Jump back; Forward does the same.",
+        "Only from the Jumble stage, with nothing open, does Back leave the site. After a refresh you're on Jumble, so one Back leaves.",
+        "Nothing about your words goes into the browser's history, only a step number. No swipes of our own anywhere."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, build a prompt, open 📝 Notes, then press Back (or swipe from the left edge)",
+          "see": "The Notes pouch closes and you stay on the prompt"
+        },
+        {
+          "say": "Press Back again",
+          "see": "Your note opens near the top with your answers (the Questions stage)"
+        },
+        {
+          "say": "Press Back again",
+          "see": "The words box, with your words still in it; the prompt is still there if you scroll down"
+        },
+        {
+          "say": "Press Forward twice (or tap Jumble then Prompt on the trail)",
+          "see": "Back to your note, then the prompt"
+        },
+        {
+          "say": "Start a new build and press Back while Pal cooks",
+          "see": "The page with the words box, and a pill at the bottom: Still cooking · Jump back. Jump back (or Forward) returns to the pot"
+        },
+        {
+          "say": "From the words box with nothing open, press Back",
+          "see": "You leave JumblePal (to wherever you were before)"
+        },
+        {
+          "say": "Refresh on the prompt, then press Back once",
+          "see": "The page comes back on Jumble and one Back leaves"
+        }
+      ]
+    },
+    {
       "version": "2.1.148",
       "date": "2026-12-10",
       "title": "Package C2: the trail at the top (Jumble, Questions, Cooking, Prompt, Extras), copy both on long notes, tidier top pills",

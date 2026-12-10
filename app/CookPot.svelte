@@ -134,6 +134,7 @@
      #cookQuick), which rides above the cooking screen in the same spot as Write my prompt. */
   $effect(() => { ui.cookQuick = quickOk; });
   $effect(() => { ui.cookPill = pill; return () => { ui.cookPill = false; }; });
+  $effect(() => { if (!ui.exploring) untrack(() => { ui.backCook = false; }); });
   /* C2 trail (TrailStrip.svelte): where the show is, so the strip at the top lights Questions during the crumple, Act 1
      and the questions, and counts Acts 2 to 4 on Cooking. Numbers and flags only. */
   $effect(() => { ui.trail = { going, act, intro: !!intro, asking, ready }; });
@@ -289,8 +290,14 @@
       <b class="ptext">🍽️ Plated!</b>
       <button type="button" class="pbtn" id="cookSee" onclick={seePrompt}>See my prompt</button>
     {:else}
-      <span class="ptext"><b>Simmering your prompt</b><small id="cookPillClock">{cook.el}</small></span>
-      <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Back to Pal</button>
+      {#if ui.backCook}
+        <!-- C3: you pressed Back mid-cook, so it says so: still cooking, one tap (or Forward) jumps back. -->
+        <span class="ptext"><b id="cookStill">{asking ? 'Pal has a question' : 'Still cooking'}</b><small id="cookPillClock">{cook.el}</small></span>
+        <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Jump back</button>
+      {:else}
+        <span class="ptext"><b>Simmering your prompt</b><small id="cookPillClock">{cook.el}</small></span>
+        <button type="button" class="pbtn" id="cookBack" onclick={backToPal}>Back to Pal</button>
+      {/if}
     {/if}
   </div>
 {/if}
