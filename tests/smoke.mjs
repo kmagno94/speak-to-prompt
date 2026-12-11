@@ -146,6 +146,8 @@ async function page(opts = {}) {
      opts.newbie keeps Start here off but starts with neither, for the first-timer checks. */
   /* D2 (12/10): Pal's first-run tutorial opens on a true first visit. Checks written before it start past it, even fresh
      ones (they test Start here and First time?, which still play after the tutorial is skipped); opts.firstRun keeps it. */
+  /* #87 slice 4: the one-time Add to Home Screen card floats above the dock; checks start past it unless opts.homeCard. */
+  if (!opts.homeCard) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'jp.homecard.v1', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   if (!opts.firstRun) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firstrun', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   if (!opts.fresh && !opts.newbie) await ctx.addInitScript((stg) => { try { const k = stg ? 'stg:' : ''; if (!localStorage.getItem(k + 'stp-runs')) localStorage.setItem(k + 'stp-runs', '3'); if (!localStorage.getItem(k + 'stp-pro')) localStorage.setItem(k + 'stp-pro', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   const p = await ctx.newPage();
@@ -770,6 +772,50 @@ await check('safari mic: once this Safari version went deaf, every page after it
   await r.click('#micBtn'); await r.click('#micStop');
   expect(/Talk it out/.test(await r.textContent('#micBtn')), 'a Safari update tries the real mic again');
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
+});
+
+await check('keep your stuff safe (#87, 12/10 slice 4): a one-time 📲 Add to Home Screen card after the first saved key or My context piece, with the right steps; never twice, never on a key that was already saved; storage.persist() asked silently on every load', async () => {
+  const H = await import('../app/lib/homecard.svelte.js').catch(() => null);
+  const p = await page({ calm: true, homeCard: true });
+  await p.addInitScript(() => { window.__persist = 0; try { const s = navigator.storage; if (s) s.persist = () => { window.__persist++; return Promise.resolve(true); }; } catch (e) {} });
+  await p.reload();
+  expect(await p.evaluate(() => window.__persist) === 1, 'persist() is asked on load');
+  expect(!(await p.$('#homeCard')), 'no card before anything is saved');
+  /* first saved key */
+  if (!(await p.evaluate(() => document.getElementById('keyPanel').open))) await p.click('#keyPanel summary');
+  await p.fill('#gkey', 'FAKE');
+  if (!(await p.isChecked('#remember'))) await p.check('#remember');
+  await p.waitForSelector('#homeCard');
+  expect(/Keep your key safe/.test(await p.textContent('#homeCard')) && /Home Screen/.test(await p.textContent('#homeCard')) && /about a week/.test(await p.textContent('#homeCard')), 'the card says why: ' + await p.textContent('#homeCard'));
+  expect(await p.isVisible('#homeCard img') && /icons\/(live|staging)-192\.png$/.test(await p.getAttribute('#homeCard img', 'src')), 'it reuses the home screen icon');
+  expect(await p.isVisible('#homeHow') || await p.isVisible('#homeInstall'), 'steps for this device');
+  expect(!/—/.test(await p.textContent('#homeCard')), 'no em dashes');
+  const r = await p.evaluate(() => { const c = document.getElementById('homeCard').getBoundingClientRect(), d = document.getElementById('build')?.getBoundingClientRect(); return { cb: Math.round(c.bottom), dt: d ? Math.round(d.top) : 9999, w: document.documentElement.scrollWidth <= innerWidth }; });
+  expect(r.cb <= r.dt && r.w, 'it sits above the dock, no sideways scroll: ' + JSON.stringify(r));
+  await p.click('#homeGot');
+  expect(!(await p.$('#homeCard')) && await lsRead(p, 'jp.homecard.v1') === '1', 'Got it closes it; only that it showed is saved');
+  /* never twice: a first My context piece later shows nothing */
+  await p.click('#contextChip'); await p.waitForSelector('#contextRow');
+  await p.reload(); await p.waitForTimeout(300);
+  expect(!(await p.$('#homeCard')), 'once per browser');
+  /* iPhone steps; a key that was already saved never offers it */
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 } });
+  const i = await ctx.newPage();
+  await i.addInitScript(() => { localStorage.setItem('stp-firstrun', '1'); localStorage.setItem('stp-started', '1'); localStorage.setItem('stp-firsttime-got', '1'); });
+  await i.goto(BASE);
+  expect(H ? H.platform('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5) === 'ios' && H.platform('Mozilla/5.0 (Linux; Android 14)', 5) === 'android' : true, 'platform');
+  await i.evaluate(() => { localStorage.setItem('stp-context-keep', '1'); });
+  await i.evaluate(() => localStorage.setItem('stp-gemini-key', 'ALREADY'));
+  await i.reload(); await i.waitForTimeout(500);
+  expect(!(await i.$('#homeCard')), 'a key saved before never offers it');
+  await i.evaluate(() => localStorage.removeItem('stp-gemini-key'));
+  await i.reload();
+  if (!(await i.evaluate(() => document.getElementById('keyPanel').open))) await i.click('#keyPanel summary');
+  await i.fill('#gkey', 'FAKE');
+  if (!(await i.isChecked('#remember'))) await i.check('#remember');
+  await i.waitForSelector('#homeCard');
+  expect(/tap Share/.test(await i.textContent('#homeHow')) && /Add to Home Screen/.test(await i.textContent('#homeHow')), 'iPhone: Share, then Add to Home Screen');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('find anything (#103 round 3, 12/10 slice 3): the box at the top of ⚡ Quick Find reads your words on the phone (no AI call); a match opens and pre-fills the right find; no match offers Pick one or Build a prompt with this', async () => {

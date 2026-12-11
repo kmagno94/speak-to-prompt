@@ -1,4 +1,5 @@
 import { food } from './food.svelte.js';
+import { homeCard } from './homecard.svelte.js';
 import { withFindRead, searchPrompt } from './finds.js';
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
@@ -1178,7 +1179,7 @@ export function startApp() {
     keyStatus.className = kind || "";
   }
   function storeGet() { try { return localStorage.getItem(KEY_NAME) || ""; } catch (e) { return ""; } }
-  function storeSet(v) { try { localStorage.setItem(KEY_NAME, v); } catch (e) {} }
+  function storeSet(v) { try { var first = v && !localStorage.getItem(KEY_NAME); localStorage.setItem(KEY_NAME, v); if (first) homeCard.offer("key"); } catch (e) {} }   /* #87: a first saved key offers the Add to Home Screen card, once */
   function storeDel() { try { localStorage.removeItem(KEY_NAME); } catch (e) {} }
   /* Which key the counters belong to (v2.1.28, idea mw4h2n0fwm08). Each Google account's key has
      its own daily limits, so a different key must not inherit "Flash is used up" or the old

@@ -36,6 +36,7 @@
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
   import Tutorial from './Tutorial.svelte';
+  import HomeCard from './HomeCard.svelte';
   import { recents } from './lib/recents.svelte.js';
   import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
@@ -558,6 +559,8 @@
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
+  <!-- 📲 Keep your stuff safe (#87, slice 4): one-time Add to Home Screen card after a first save. -->
+  <HomeCard />
   <KeyboardCoach />
   <NextDock />
 
