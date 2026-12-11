@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.160",
+      "date": "2026-12-11",
+      "title": "📖 User's guide: a written version next to the tour",
+      "items": [
+        "In 🧭 Start, First time? is now a dual button: 👋 Take the tour and 📖 User's guide. Same job, two styles.",
+        "👋 Take the tour opens Pal's tutorial, exactly as before. A first visit still plays the tutorial on its own.",
+        "📖 User's guide is the full written walkthrough, back and up to date: one example from messy note to finished prompt, what a free key adds, and the extras (⚡ Find, 🧭 Start, 📎 Context, X-ray, 🆘 Report).",
+        "Put this note in the box drops the example note into the words box, ready for Write my prompt. Your own words stay under it.",
+        "Reaching the end of the guide counts as Got it, so the big First time? button tucks away. Nothing new is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start",
+          "see": "First time? with two equal buttons: 👋 Take the tour and 📖 User's guide"
+        },
+        {
+          "say": "Tap 📖 User's guide and scroll to the bottom",
+          "see": "The written guide, mentioning ⚡ Find and ✨ Boost, with Put this note in the box and I'm ready"
+        },
+        {
+          "say": "Tap Put this note in the box",
+          "see": "The guide closes and the example note is in the words box"
+        },
+        {
+          "say": "Open #fresh in a private tab",
+          "see": "Pal's tutorial still plays first, not the guide"
+        }
+      ]
+    },
+    {
       "version": "2.1.159",
       "date": "2026-12-11",
       "title": "⚡ Quick Find: five one-tap searches on one engine",

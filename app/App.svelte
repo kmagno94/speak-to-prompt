@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { startApp } from './lib/app.js';
   import ToolBelt from './ToolBelt.svelte';
   import XrayBar from './XrayBar.svelte';
@@ -35,6 +35,7 @@
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
+  import Tutorial from './Tutorial.svelte';
   import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
   import { core } from './lib/core.svelte.js';
@@ -88,6 +89,9 @@
   import { startCameo } from './lib/cameo.js';
   import { startPal, palState } from './lib/pal.js';
   let privacy, share, moveDev, fieldNotes;
+  /* 📖 User's guide (v2.1.160): the written guide, mounted the first time it's asked for. */
+  let guideOn = $state(false), tutorial = $state();
+  async function openGuide() { guideOn = true; await tick(); tutorial?.open(); }
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
@@ -240,7 +244,7 @@
     <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
     <div class="sx"><GhostCoach /></div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · ⚡ Find · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
-    <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} /></div>
+    <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} onguide={openGuide} /></div>
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><ThreadCard /></div>
     <div class="sx"><PasteCard /></div>
@@ -541,6 +545,7 @@
   </details>
   {/if}
 
+  {#if guideOn}<Tutorial bind:this={tutorial} />{/if}
   <MoveDevice bind:this={moveDev} />
   <PrivacyCard bind:this={privacy} />
   <ShareCard bind:this={share} />

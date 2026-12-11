@@ -772,6 +772,37 @@ await check('safari mic: once this Safari version went deaf, every page after it
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
+await check('user\'s guide (v2.1.160): 🧭 Start has a dual First time? button, 👋 Take the tour and 📖 User\'s guide; the guide is the written sheet, up to date, its note goes into the box, and reaching the end counts as Got it; a first visit still plays Pal\'s tutorial', async () => {
+  const fresh = await page({ fresh: true, firstRun: true });
+  await fresh.waitForSelector('#firstRun[open] #frHello', { timeout: 5000 });
+  expect(!(await fresh.$('#tutorial')), 'a first visit still opens Pal\'s tutorial, not the guide');
+  const p = await page({ calm: true, firstBig: true });
+  expect(await lsRead(p, 'stp-firsttime-got') == null, 'not Got it yet');
+  await p.fill('#thoughts', 'my own words');
+  await p.click('#startTool'); await p.waitForSelector('#startDuo');
+  const halves = await p.$$eval('#startDuo button', (l) => l.map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, t: b.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), y: Math.round(r.top), fit: b.scrollWidth <= b.clientWidth + 1 }; }));
+  expect(halves.map((h) => h.t).join(' | ') === '👋 Take the tour | 📖 User\'s guide' && halves[0].w === halves[1].w && halves[0].y === halves[1].y && halves.every((h) => h.h >= 44 && h.fit), 'two equal halves side by side: ' + JSON.stringify(halves));
+  expect(!(await p.$('#tutorial')), 'the guide is not loaded until asked for');
+  await p.click('#startGuide'); await p.waitForSelector('#tutorial[open]');
+  expect(!(await p.isVisible('#startPouch')), 'the pouch closes');
+  const text = await p.textContent('#tutorial');
+  expect(/User's guide/.test(text) && /⚡ Find/.test(text) && /✨ Boost/.test(text) && !/strength meter/.test(text) && !/Something went wrong\?/.test(text) && !/—/.test(text), 'the written guide, up to date, no em dashes');
+  const note = (await p.textContent('#tutNote')).trim();
+  await p.click('#tutTry');
+  await p.waitForFunction(() => !document.getElementById('tutorial').open);
+  expect(await p.inputValue('#thoughts') === note + '\nmy own words', 'the practice note goes into the box, your words kept under it: ' + await p.inputValue('#thoughts'));
+  expect(await lsRead(p, 'stp-firsttime-got') === '1', 'reaching the end counts as Got it');
+  expect(!(await p.$('#guide')), 'no retired guide bar');
+  await p.click('#startTool'); await p.click('#startTour'); await p.waitForSelector('#firstRun[open] #frHello');
+  expect(!(await p.isVisible('#tutorial')), '👋 Take the tour still opens Pal\'s tutorial');
+  await frClose(p);
+  await p.setViewportSize({ width: 320, height: 700 });
+  await p.click('#startTool'); await p.waitForSelector('#startDuo');
+  const small = await p.$$eval('#startDuo button', (l) => l.every((b) => b.scrollWidth <= b.clientWidth + 1));
+  expect(small && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a 320 phone');
+  expect(!p.errors.length && !fresh.errors.length, 'page errors: ' + p.errors.concat(fresh.errors).join('; '));
+});
+
 await check('first-time door (F1): 👋 First time? Take the tour opens Pal\'s tutorial, never the old sheet, with a mic and without one, and closing it starts nothing', async () => {
   const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
   const p = await page({ ua: IPHONE });
@@ -7139,7 +7170,7 @@ await check('old tour retired (F1): no scroll-and-read sheet or guide bar on a f
   for (const x of pages) { await x.waitForTimeout(600); expect(!(await x.$('#tutorial')) && !(await x.$('#guide')) && !(await x.$('#tutTry')), 'no old sheet or guide bar'); }
   const p = pages[1];
   await p.click('#startTool');
-  expect(/First time\? Take the tour/.test(await p.textContent('#startTour')), 'the 👋 door keeps its words');
+  expect(/Take the tour/.test(await p.textContent('#startTour')) && /First time\?/.test(await p.textContent('#startFirstLbl')), 'the 👋 door keeps its words (v2.1.160: First time? over the dual button)');
   for (const x of pages) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
