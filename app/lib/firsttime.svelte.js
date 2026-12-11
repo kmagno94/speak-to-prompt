@@ -6,7 +6,9 @@
    ("stp-firsttime-got"), never anything typed. FirstTime.svelte draws it.
    v2.1.119 (Kevin 12/6, "reduce friction"): when Start here plays all the way through without a tap,
    the walkthrough opens by itself, once per browser ("stp-firsttime-auto"). Following it all the way
-   (since v2.1.120, reaching the guide's Copy prompt step, copied or not) counts as Got it, so the big button tucks itself away. */
+   (since v2.1.120, reaching the guide's Copy prompt step, copied or not) counts as Got it, so the big button tucks itself away.
+   F1 (12/10): the button opens Pal's first-run tutorial now and never opens by itself (autoOnce is no longer called);
+   finishing the tutorial counts as Got it (FirstRun.svelte). */
 const KEY = 'stp-firsttime-got';
 const AUTO = 'stp-firsttime-auto';
 

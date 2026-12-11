@@ -15,6 +15,7 @@
   import { ms } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
   import FoodCard from './FoodCard.svelte';
+  import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
 
   let { ontour = () => {} } = $props();
 
@@ -34,20 +35,13 @@
   });
   function addNote(c) { const box = document.getElementById('thoughts'); if (box) addLine(box, c.starter); }
 
-  /* Training wheels (Package B2): a one-line hint under each tool until it's tapped once, then it fades.
-     Long-press a tool to see its hint again. The tapped list stays on this browser (no words, just which
-     tools). The hint row keeps its height for this visit, so nothing jumps when one fades. */
+  /* Tool hints (Package B2, changed by Kevin 12/10): a one-line hint under each tool says what it's for. They used
+     to fade once a tool was tapped; now they stay, so you always have a general idea of what each one does.
+     More options > Show tool hints turns them off (ui.beltHints, saved on this browser). With them off, a
+     long-press on a tool still shows its hint for a moment. */
   const HINTS = { start: 'how to begin', food: 'places to eat', boost: 'make it better', context: 'about you', options: 'settings' };
-  const SEEN_KEY = 'stp-belt-seen';
-  let seen = $state((() => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch (e) { return []; } })());
-  const wheels = Object.keys(HINTS).some((k) => !untrack(() => seen).includes(k));   /* this visit only */
   let peek = $state('');
   let peekTimer, pressTimer, pressed = false;
-  function markSeen(k) {
-    if (seen.includes(k)) return;
-    seen = [...seen, k];
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
-  }
   function pressStart(k) {
     pressed = false;
     clearTimeout(pressTimer);
@@ -55,8 +49,8 @@
   }
   function pressEnd() { clearTimeout(pressTimer); }
   /* A long-press shows the hint only: the click that follows it doesn't open the pouch. */
-  function tool(k, fn) { return (e) => { if (pressed) { pressed = false; e.preventDefault(); return; } markSeen(k); fn(); }; }
-  const showHint = (k) => peek === k || !seen.includes(k);
+  function tool(k, fn) { return (e) => { if (pressed) { pressed = false; e.preventDefault(); return; } fn(); }; }
+  const showHint = (k) => ui.beltHints || peek === k;
   const press = (k) => ({ onpointerdown: () => pressStart(k), onpointerup: pressEnd, onpointerleave: pressEnd, onpointercancel: pressEnd, oncontextmenu: (e) => e.preventDefault() });
 
   /* Start and Boost pouches are the belt's own (memory only, closed on every load like the rest). */
@@ -119,7 +113,9 @@
     await tick();
     document.getElementById('starter')?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
   }
+  /* F1 (12/10): 👋 First time? Take the tour opens Pal's first-run tutorial (D2), the one front door. */
   function openTour() { startOpen = false; ontour(); }
+  function palTour() { startOpen = false; takeTour(); }
   function useLine() { stuck.use(); boostOpen = false; }
 </script>
 
@@ -140,7 +136,7 @@
     <span class="sym" aria-hidden="true">⚙️</span><span class="word" id="optionsMode">{modeWord}</span>
   </button>
 </div>
-{#if wheels}
+{#if ui.beltHints || peek}
   <div class="wheels" id="beltHints" aria-hidden="true">
     {#each Object.keys(HINTS) as k}<small class:off={!showHint(k)} data-tool={k}>{HINTS[k]}</small>{/each}
   </div>
@@ -150,6 +146,8 @@
   <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(180) }}>
     <button type="button" class="door" id="starterBtn" aria-expanded={starter.open || starter.ideas} onclick={openStarter}><span aria-hidden="true">💡</span> Not sure where to start?</button>
     <button type="button" class="door" id="startTour" onclick={openTour}><span aria-hidden="true">👋</span> First time? Take the tour</button>
+    <!-- D3: Pal's tour (Door 1) from here too, before, during or after a cook; stamps carry over. -->
+    <button type="button" class="door" id="startPalTour" onclick={palTour}><span aria-hidden="true">🛂</span> Take Pal's tour{#if !tour.exploreDone}<small class="stamps" id="startPalStamps"> · {tour.exploreStamped}/{EXPLORE_STOPS.length}</small>{/if}</button>
   </div>
 {/if}
 
@@ -200,6 +198,7 @@
   .pouch { display: grid; gap: 8px; padding: 12px; margin-top: 4px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
   .door { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 15px; font-weight: 600; text-align: left; color: var(--ink); background: var(--accent-soft); border: 1px solid transparent; }
   .door:active, .mini:active { transform: scale(0.97); }
+  .stamps { font-weight: 500; color: var(--muted); }
   .wheels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; min-height: 24px; margin-top: 2px; }
   .wheels small { font-size: 10.5px; line-height: 1.1; text-align: center; color: var(--muted); transition: opacity 0.3s ease; overflow-wrap: anywhere; }
   .wheels small.off { opacity: 0; }

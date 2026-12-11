@@ -2,8 +2,8 @@
    drops all of it, since __DEV_OK__ is false there). Kevin's Test lab note 12/7: "every time I open
    in a private tab I need to copy key again. If I already have a session open in private tab give
    me reset link instead".
-     #fresh       forgets the first-visit flags (Start here, First time?, first build, pro prompt,
-                  tip) and reloads, keeping the key: a saved key stays saved, and a key that was only
+     #fresh       forgets the first-visit flags (Pal's first-run tutorial since F1, Start here, First time?,
+                  first build, pro prompt, tip) and reloads, keeping the key: a saved key stays saved, and a key that was only
                   typed in (not remembered) rides along through the reload in this tab's
                   sessionStorage, read once and deleted.
      #freshnokey  the same, but the key is left out for that one load, so the no-key parts (like
@@ -11,7 +11,7 @@
                   the next reload.
    Never touches words, context, ideas, Test lab marks, or settings. main.js imports this right after
    channel.js, so a #fresh link opened from the address bar is handled before anything reads storage. */
-export const FRESH_KEYS = ['stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip'];
+export const FRESH_KEYS = ['stp-firstrun', 'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip'];
 const CARRY = 'stp-key-carry';
 const NOKEY = 'stp-nokey-once';
 

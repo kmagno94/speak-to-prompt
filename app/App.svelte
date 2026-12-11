@@ -19,8 +19,11 @@
   import KeyboardCoach from './KeyboardCoach.svelte';
   import CookPot from './CookPot.svelte';
   import PalTour from './PalTour.svelte';
+  import FieldNotes from './FieldNotes.svelte';
   import FirstRun from './FirstRun.svelte';
   import { firstRun } from './lib/firstrun.svelte.js';
+  /* D3: 🛂 Tour in the footer, next to 🛟 Help, opens Pal's tour (Door 1) any time, with its stamps until 7/7. */
+  import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
   import { cookDemo } from './lib/cook.svelte.js';
   import { IS_STAGING } from './lib/channel.js';
   /* Dev tools ship on staging only (AGT-251): __DEV_OK__ is false in the live build, so these parts are left out of its files. */
@@ -32,10 +35,8 @@
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
-  import Tutorial from './Tutorial.svelte';
   import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
-  import Guide from './Guide.svelte';
   import { core } from './lib/core.svelte.js';
   import { memory } from './lib/memory.svelte.js';
   import MemorySuggest from './MemorySuggest.svelte';
@@ -86,8 +87,7 @@
   import ThemePicker from './ThemePicker.svelte';
   import { startCameo } from './lib/cameo.js';
   import { startPal, palState } from './lib/pal.js';
-  let tutorial;
-  let privacy, share, moveDev;
+  let privacy, share, moveDev, fieldNotes;
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
@@ -148,7 +148,10 @@
 <PalSprite />
 <CookPot />
 <PalTour />
-<!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. -->
+<!-- F2: 📓 Pal's Field Notes, one page per tour stop, opened next to 🛂 Tour in the footer. -->
+<FieldNotes bind:this={fieldNotes} />
+<!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. F1 (12/10): it's the only front door now,
+     so First time? Start here and 👋 First time? Take the tour in 🧭 Start open it too (the old scroll-and-read sheet retired). -->
 <FirstRun />
 <div class="wrap">
   <SimpleBar />
@@ -199,7 +202,7 @@
 
   <form id="form" class="field hero" novalidate>
     <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
-    <div class="sx"><FirstTime onopen={() => tutorial.open()} /></div>
+    <div class="sx"><FirstTime onopen={() => firstRun.start(true)} /></div>
     <label for="thoughts" class="herolabel">What's on your mind?</label>
     <div class="voice" id="voiceRow">
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
@@ -221,8 +224,6 @@
     <DraftNote />
     <div class="ideabox">
       <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
-      <!-- 👻 Prompt strength as a bar on the box's bottom edge (Package B2); takes no room of its own. -->
-      <div class="sx"><GhostCoach /></div>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
@@ -236,8 +237,10 @@
       <button type="button" class="ideas-show sxh" id="ideasShow" hidden>💡 Show ideas</button>
       <div class="sx"><StartHere /></div>
     </div>
+    <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
+    <div class="sx"><GhostCoach /></div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
-    <div class="sx"><ToolBelt ontour={() => tutorial.open()} /></div>
+    <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} /></div>
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><ThreadCard /></div>
     <div class="sx"><PasteCard /></div>
@@ -445,6 +448,10 @@
       </div>
       {/if}
       <div class="stats">
+        <label class="check"><input type="checkbox" id="beltHintsToggle" bind:checked={ui.beltHints} onchange={() => { try { localStorage.setItem('stp-belt-hints', ui.beltHints ? '1' : '0'); } catch (e) {} }}> Show tool hints</label>
+        <p class="hint">The small line under each tool on the belt (how to begin, places to eat...). Turn it off once you know your way around. With it off, press and hold a tool to see its hint.</p>
+      </div>
+      <div class="stats">
         <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
         <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to JumblePal (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
       </div>
@@ -534,14 +541,12 @@
   </details>
   {/if}
 
-  <Tutorial bind:this={tutorial} />
   <MoveDevice bind:this={moveDev} />
   <PrivacyCard bind:this={privacy} />
   <ShareCard bind:this={share} />
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
-  <Guide />
   <KeyboardCoach />
   <NextDock />
 
@@ -549,5 +554,5 @@
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
   <TipBanner place="foot" />
-  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in More options.</span>{/if}</footer>
+  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in More options.</span>{/if}</footer>
 </div>

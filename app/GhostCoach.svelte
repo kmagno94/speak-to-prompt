@@ -25,10 +25,10 @@
   });
 </script>
 
-<!-- Sits inside the box's bottom edge (pulled up with a negative margin), so showing it never moves anything (no layout shift). -->
+<!-- Sits just under the words box in a slim row that's always there, so showing it never moves anything (no layout shift). -->
 <div class="edge">
 {#if show}
-  <!-- Package B2: the meter is a thin bar on the box's bottom edge; its "make it stronger" notes live in ✨ Boost on the belt. -->
+  <!-- The meter is a thin bar under the box; its "make it stronger" notes live in ✨ Boost on the belt (B2). -->
   <div class="coach" id="coach" class:kbaway={kb.open && kb.typing} transition:fade={{ duration: ms(200) }}>
     <div class="meter" role="meter" aria-label="Prompt strength" aria-valuemin="0" aria-valuemax="5"
          aria-valuenow={a.score} aria-valuetext="{a.score} of 5: {LEVELS[a.score]}{covered.length ? '. Has ' + covered.join(', ') : ''}">
@@ -40,9 +40,9 @@
 </div>
 
 <style>
-  .edge { position: relative; height: 16px; margin: -26px 1px 10px; pointer-events: none; }   /* -26 + 16 + 10 = 0: no room of its own */
-  /* Hugs the words box: a slim bar right on its bottom edge with the level word at the end. */
-  .coach { display: flex; align-items: center; gap: 8px; height: 16px; margin: 0 12px; min-width: 0; }
+  .edge { position: relative; height: 18px; margin: -12px 1px -2px; pointer-events: none; }   /* a fixed slot under the box, filled or not; the negative margins eat the form gap so it hugs the box */
+  /* A slim bar under the words box with the level word at the end. */
+  .coach { display: flex; align-items: center; gap: 8px; height: 18px; margin: 0 4px; min-width: 0; }
   .coach.kbaway { visibility: hidden; }   /* the keyboard coach bar has it while you type */
   .level { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; transition: color 0.2s ease; }
   .level.max { color: var(--ok); }

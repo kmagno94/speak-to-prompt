@@ -9,7 +9,7 @@
      step is to build again. On a finished prompt that's the 'redo' moment: Copy prompt stays
      (so an accidental word never takes it away) next to Rebuild, and ⋯ still has Open in and
      New prompt (Kevin, 10/28).
-     Always on, on every screen. It tucks away while X-ray, the Tutorial, or a panel is open (B3: no longer for
+     Always on, on every screen. It tucks away while X-ray or a panel is open (B3: no longer for
      the keyboard, it rides on top of it).
      These are the real buttons app.js wires up by id (build, copy, reset, the .openrow links),
      so they stay in the page the whole time; only the moment decides which ones show.
@@ -26,7 +26,10 @@
        - Cooking: ⚡ Quick version (#cookQuick, moved here off the pot).
        - Result: ↻ New · Copy prompt · ⋯ (A1).
      It rides on top of the iPhone keyboard (and the keyboard coach bar) while you type, instead of tucking away.
-     Exploring mid-cook it steps aside for the cooking pill (Back to Pal). */
+     Exploring mid-cook it steps aside for the cooking pill (Back to Pal).
+     E2 (SPEC LOCKED 12/10, dev tools only): the sous-chef act. While the write waits on the STP Flash Backup shortcut
+     the cooking dock is 🛠️ Run STP Flash Backup (copies and opens the shortcut, exactly like the old card's
+     button), then 📥 Paste result once it's been run (a fresh clipboard read on every tap), with Run again beside it. */
   import { onMount } from 'svelte';
   import { kb } from './lib/keyboard.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -44,21 +47,24 @@
      prompt is plated the dock is already the Result one, so Copy prompt never waits on the Plated! beat. */
   const moment = $derived(ui.cookScreen && read0 === 'qa' ? 'qa' : ui.cookScreen && !(cook.done && read0 === 'result') ? 'cooking' : read0);
   let menu = $state(false);       // the ⋯ menu
-  let tutorial = $state(false);   // the First time? Start here sheet is open
   let more, sheet;
   let undo = $state(null);        // { at } for 6 seconds after New prompt; the snapshot itself lives in app.js
   let undoTimer = 0;
   const UNDO_MS = 6000;
 
   /* B3: the keyboard no longer sends it away; it rides on top of the keyboard instead (see lift below). */
-  const away = $derived(xray.open || tutorial || ideas.open || lab.open || context.open || savectx.open || ui.cookPill);
+  const away = $derived(xray.open || ideas.open || lab.open || context.open || savectx.open || ui.cookPill);
   const building = $derived(moment === 'input' || moment === 'redo');   // the next step is Build
   const showBuild = $derived(building);
   const showCopy = $derived(moment === 'result' || moment === 'redo');
-  const showQuick = $derived(moment === 'cooking' && ui.cookQuick);
+  /* E2: the sous-chef act's buttons take the cooking dock (they send the old hand-off card's own acts to app.js). */
+  const showSous = $derived(moment === 'cooking' && !!cook.sous && !cook.done);
+  const sousSent = $derived(!!cook.sous?.sent);
+  const sousAct = (a) => window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: a, where: 'result' } }));
+  const showQuick = $derived(moment === 'cooking' && ui.cookQuick && !showSous);
   /* Nothing to show (cooking with no Quick version to switch to, or Plated!): the pill steps aside but the
      page keeps its bottom room, so nothing jumps. */
-  const idle = $derived(!showBuild && !showCopy && !showQuick && moment !== 'qa');
+  const idle = $derived(!showBuild && !showCopy && !showQuick && !showSous && moment !== 'qa');
   /* Questions: Next is named after the next open question; the last one (or all answered) writes the prompt. */
   const nextIdx = $derived(chat.upNext);
   const nextLabel = $derived(chat.done || nextIdx < 0 ? 'Write my prompt' : 'Next: ' + questionName(chat.questions[nextIdx]?.question));
@@ -67,13 +73,12 @@
 
   onMount(() => {
     const el = (id) => document.getElementById(id);
-    const box = el('thoughts'), form = el('form'), result = el('result'), qa = el('qa'), tut = el('tutorial');
+    const box = el('thoughts'), form = el('form'), result = el('result'), qa = el('qa');
     /* After a Build, any change to what goes in (your words, Quick or Normal, Use my core,
        My context) means the next step is to build again, even with the same words. */
     let built = false, edited = false;
     const read = () => {
       read0 = !result.hidden ? (edited ? 'redo' : 'result') : !edited && !qa.hidden ? 'qa' : 'input';
-      tutorial = !!(tut && tut.open);
     };
     const onSubmit = () => { built = true; edited = false; queueMicrotask(read); };
     /* Deferred: a field removed while it has the cursor fires "change" in the middle of a redraw. */
@@ -84,7 +89,6 @@
     box.addEventListener('stp:changed', onChange);
     const watch = new MutationObserver(read);
     [result, qa].forEach((n) => watch.observe(n, { attributes: true, attributeFilter: ['hidden'] }));
-    if (tut) watch.observe(tut, { attributes: true, attributeFilter: ['open'] });
     read();
 
     /* Result reveal (#31, spec locked 10/28): the prompt card slides up (250ms, the motion kit's
@@ -251,6 +255,9 @@
     <button type="button" class="skipq" id="qaSkipDock" hidden={moment !== 'qa' || chat.done} disabled={chat.busy} aria-label="Skip all questions and write my prompt now" onclick={() => chat.finish(true)}>Skip all</button>
     <button type="button" class="primary main" id="qaGo" class:ready={chat.done && !chat.busy} hidden={moment !== 'qa'} disabled={chat.busy || (chat.typing && !chat.done)} onclick={() => chat.next()}>{nextLabel}</button>
     <button type="button" class="primary main" id="cookQuick" hidden={!showQuick} onclick={quick}>⚡ Quick version</button>
+    <button type="button" class="skipq" id="sousAgain" hidden={!showSous || !sousSent} onclick={() => sousAct('scrun')}>Run again</button>
+    <button type="button" class="primary main" id="sousRun" hidden={!showSous || sousSent} onclick={() => sousAct('scrun')}>🛠️ Run {cook.sous?.name || 'shortcut'}</button>
+    <button type="button" class="primary main" id="sousPaste" hidden={!showSous || !sousSent} onclick={() => sousAct('scpaste')}>📥 Paste result</button>
     <button type="button" class="more" id="dockMore" hidden={!showCopy} aria-haspopup="menu" aria-expanded={menu} aria-controls="dockMenu" aria-label="More" bind:this={more} onclick={() => (menu = !menu)}>⋯</button>
   </div>
 </div>

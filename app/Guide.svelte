@@ -1,4 +1,6 @@
 <script>
+  /* RETIRED in F1 (12/10): only the old scroll-and-read sheet (Tutorial.svelte) started this guide, and that sheet
+     retired, so it's no longer mounted. Nothing imports it. */
   /* First-run guide: a bar along the bottom that walks a brand new person through
      their first prompt with the practice note, and glows around whatever to tap
      next: Paste, Build, a question, Copy. It reads the page as it goes, so it

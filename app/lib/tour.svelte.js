@@ -5,7 +5,10 @@
    If the prompt lands mid-tour, the card turns into "Order up!" with Jump to my prompt.
    D2 (Door 2, the first-run tutorial) reuses this engine with its own stops.
    The only thing saved is the passport: which stop names were stamped ("stp-passport"), never anything typed.
-   PalTour.svelte draws it; CookPot.svelte opens it; back.svelte.js lets Back close it like a pouch. */
+   PalTour.svelte draws it; CookPot.svelte opens it; back.svelte.js lets Back close it like a pouch.
+   D3 (SPEC LOCKED 12/10): two more doors to Door 1, 🛂 Tour in the footer (with the stamps, "🛂 Tour 3/7") and
+   "Take Pal's tour" in the 🧭 Start pouch, both working before, during and after a cook; stamps carry over.
+   Explore on the cooking screen only auto-starts it until all 7 are stamped. */
 
 const PASSPORT = 'stp-passport';
 
@@ -27,7 +30,7 @@ export const BELT_PREVIEW = [['🔊', 'Hear'], ['✨', 'Glow'], ['🩻', 'X-ray'
    actually use the app"). Keys start with fr- so they never stamp Door 1's passport. Finishing stamps 'firstrun',
    passport stamp #1. Big and simple mode gets its own short landing (its box sits behind Talk it out and Type it). */
 export const FIRSTRUN_STOPS = [
-  { key: 'fr-belt', sel: ['#toolBelt'], icon: '🧰', name: 'Your tool belt', line: "Everything's on this belt, nothing's hidden. Tap one and a pouch opens. Little hints sit under each until you've tried it." },
+  { key: 'fr-belt', sel: ['#toolBelt'], icon: '🧰', name: 'Your tool belt', line: "Everything's on this belt, nothing's hidden. Tap one and a pouch opens. The little hint under each one says what it's for." },
   { key: 'fr-box', sel: ['#thoughts'], icon: '✍️', name: 'The real box', line: "Your turn! This is the real box. Talk or type, messy is fine. See Jumble lit up top? That's you, right now." },
   { key: 'fr-go', sel: ['#nextDock:not([aria-hidden="true"]) #build:not([hidden])'], icon: '👇', name: 'Write my prompt', line: "When you're done rambling, tap the orange Write my prompt. I'll take it from there." }
 ];
@@ -44,12 +47,16 @@ function loadStamps() {
 class TourState {
   door = $state('');        // '' (no tour) | 'explore' (Door 1) | 'firstrun' | 'firstrunBig' (Door 2's last level)
   at = $state(0);           // the stop on screen, an index into stops
-  paused = $state(false);   // Door 1: the questions took the screen back; tapping Explore again picks up here
+  paused = $state(false);   // Door 1: Back to Pal took the screen back; tapping Explore again picks up here (D3: questions no longer pause it)
   stamps = $state(loadStamps());
+  unread = $state([]);      // F2: Door 1 stamps earned since 📓 Field Notes was last opened (this tab only, never saved)
 
   get stops() { return DOORS[this.door] || []; }
   get stop() { return this.stops[this.at] || null; }
   get active() { return !!this.door && !this.paused; }
+  /* D3: Door 1's stamps, for the footer's "🛂 Tour 3/7". */
+  get exploreStamped() { return EXPLORE_STOPS.filter((s) => this.stamps.includes(s.key)).length; }
+  get exploreDone() { return this.exploreStamped >= EXPLORE_STOPS.length; }
 
   /* Open a door. The same door, paused, picks up where it stopped. */
   start(door) {
@@ -60,6 +67,7 @@ class TourState {
   stamp(key) {
     if (!key || this.stamps.includes(key)) return;
     this.stamps = [...this.stamps, key];
+    if (EXPLORE_STOPS.some((s) => s.key === key)) this.unread = [...this.unread, key];
     try { localStorage.setItem(PASSPORT, JSON.stringify(this.stamps)); } catch (e) {}
   }
   /* Next stop, or the end. Returns false when the tour is over. */
@@ -68,8 +76,17 @@ class TourState {
     this.end();
     return false;
   }
+  /* F2: Field Notes opened, so the new pages have been seen. Returns the ones that should play their unfold. */
+  readNotes() { const u = this.unread; this.unread = []; return u; }
   pause() { if (this.door) this.paused = true; }
   end() { this.door = ''; this.at = 0; this.paused = false; }
 }
 
 export const tour = new TourState();
+
+/* D3: the footer's 🛂 Tour and the Start pouch's "Take Pal's tour" open Door 1 the same way, whenever: before a
+   cook, while exploring mid-cook, or after. A paused tour picks up where it was; a running first-run walk ends. */
+export function takeTour() {
+  if (tour.door.startsWith('firstrun')) tour.end();
+  tour.start('explore');
+}

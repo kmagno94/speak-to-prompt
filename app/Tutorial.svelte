@@ -1,4 +1,7 @@
 <script>
+  /* RETIRED in F1 (Package F, SPEC LOCKED 12/10): no longer mounted. Pal's first-run tutorial (D2) is the only
+     front door, and the tour (D1/D3) teaches in context. This file stays as the source for F2, Pal's Field Notes
+     (one page per tour stop, written from this sheet's content). Nothing imports it. */
   /* First time? Start here: a short walkthrough for brand new people. One practice
      note, picked at random from realistic everyday asks (lib/examples.js), travels
      through every step (messy note, Build, a question, the finished prompt), the

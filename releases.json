@@ -2,6 +2,165 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.158",
+      "date": "2026-12-11",
+      "title": "📓 Pal's Field Notes: one page per tour stop",
+      "items": [
+        "📓 Field Notes sits next to 🛂 Tour in the footer, with your count (Field Notes 3/7). It opens Pal's notebook: one crumpled-paper page per tour stop, 7 in all.",
+        "Each page is a short, casual tip written from the old First time? sheet: Talk it out, the 👻 bar, saving context, the free key, your map, the dock and the extras under your prompt.",
+        "A page unfolds once you earn its stamp on Pal's tour. When you earn a new one, Field Notes gets a ✨ and the page plays its unfold the first time you open it. Locked pages say Earn this stamp and which stop gets it, with a 🛂 Take the tour button.",
+        "Big and simple mode gets bigger text and one short line per page.",
+        "Nothing new is saved: it just reads your passport stamps."
+      ],
+      "checks": [
+        {
+          "say": "Tap 📓 Field Notes in the footer",
+          "see": "7 pages, the ones you've stamped unfolded, the rest say Earn this stamp and where"
+        },
+        {
+          "say": "Close it, tap 🛂 Tour, see one stop, then Skip",
+          "see": "Field Notes shows a ✨ and that stop's page unfolds when you open it"
+        },
+        {
+          "say": "Open Field Notes in big and simple mode",
+          "see": "Bigger words, one line per page"
+        }
+      ]
+    },
+    {
+      "version": "2.1.157",
+      "date": "2026-12-11",
+      "title": "One front door: both First time? buttons open Pal's tutorial",
+      "items": [
+        "👋 First time? Take the tour in the 🧭 Start pouch and the big First time? Start here button now both open Pal's first-run tutorial (the Mad Libs practice run), the same one 🛟 Help replays.",
+        "The old scroll-and-read sheet (New here? Here's the whole thing) and the guide bar it started are retired. Their words become Pal's Field Notes next (F2).",
+        "First time? no longer pops anything open by itself after Start here plays. If you skipped the tutorial, it just waits up top until you tap it or Got it.",
+        "Finishing the tutorial from First time? tucks the big button back into the small link, same as Got it.",
+        "Staging's #fresh reset link replays the tutorial too, then Start here."
+      ],
+      "checks": [
+        {
+          "say": "Open 🧭 Start and tap 👋 First time? Take the tour",
+          "see": "Pal's tutorial opens (45 seconds and you're a pro), not the long sheet"
+        },
+        {
+          "say": "On a fresh visit, skip the tutorial and let Start here play out",
+          "see": "The big First time? button shows up top and nothing opens by itself"
+        },
+        {
+          "say": "Tap First time? Start here and play the tutorial to the end",
+          "see": "Pal walks you to Write my prompt, then the big button tucks away"
+        }
+      ]
+    },
+    {
+      "version": "2.1.156",
+      "date": "2026-12-10",
+      "title": "👻 Prompt strength moves back under the words box",
+      "items": [
+        "👻 The Prompt strength bar (Weak to Ready to shine) sits just under the words box again, in its own slim row. It used to ride on the box's bottom edge, where it could cover your last line.",
+        "The row is saved even before you've typed, so the tool belt never jumps when the bar shows up at 5 words."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, type a long ramble that fills the box",
+          "see": "The 👻 bar sits under the box and never covers your last line"
+        },
+        {
+          "say": "Clear the box and type 5 words",
+          "see": "The bar fades in under the box and the tool belt doesn't move"
+        }
+      ]
+    },
+    {
+      "version": "2.1.155",
+      "date": "2026-12-10",
+      "title": "The little hints under the tool belt stay put, with a switch to hide them",
+      "items": [
+        "🧰 The one-line hints under 🧭 Start, 🍜 Food, ✨ Boost, 📎 Context and ⚙️ Options (how to begin, places to eat, make it better, about you, settings) now stay on, so you always know what each tool is for. They used to fade once you'd tapped a tool.",
+        "⚙️ More options has a new Show tool hints switch to turn them off. It's remembered on this browser. With them off, press and hold a tool to see its hint for a moment.",
+        "Pal's first-run tutorial line about the belt now matches (the hint under each tool says what it's for)."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, tap 🧭 Start, then reload",
+          "see": "All 5 hints still sit under the belt"
+        },
+        {
+          "say": "Open More options and turn off Show tool hints",
+          "see": "The hint row disappears and stays off after a reload"
+        },
+        {
+          "say": "With hints off, press and hold 🍜 Food",
+          "see": "Just its hint (places to eat) shows for a moment and the pouch doesn't open"
+        }
+      ]
+    },
+    {
+      "version": "2.1.154",
+      "date": "2026-12-10",
+      "title": "Dev tools: the shortcut writer gets its own act in the cooking show (Pal's sous-chef)",
+      "items": [
+        "🛠️ Dev tools only. With a shortcut writer picked in Write with, the cooking show runs Into the pot and Fish out the junk, then Act 3 is the sous-chef act: Pal holds an order ticket (\"Sending this one to STP Flash Backup\"), the pot goes on low and the strip stays on Cooking. The old hand-off card was hiding under the cooking show since it arrived (v2.1.140).",
+        "The dock does the hand-off now: 🛠️ Run STP Flash Backup copies and opens the shortcut exactly like before (the shortcut itself is unchanged), then 📥 Paste result reads your clipboard fresh on every tap and plates the prompt with Order up!. Run again sits beside it. Leaving for the shortcut and coming back keeps the cook going.",
+        "🧯 Rescue with shortcut shows on the cooking screen once a write boils over (a model handed off). One tap drops that write and sends the same note to the shortcut, straight into the sous-chef act.",
+        "D3 touch-up: Explore now lands at the top of the page before Pal's tour starts, so the tour's first spotlight (🧭 Start) never ends up under the tour card.",
+        "With dev tools off, and on the live site, nothing changes. Behind the scenes: 3 new smoke checks (the paste return, Rescue, and dev tools off)."
+      ],
+      "checks": [
+        {
+          "say": "With dev tools on, set Write with to Cloud, write a prompt and watch the cooking show",
+          "see": "After Into the pot and Fish out the junk, Pal holds an order ticket for STP Flash Backup and the dock says 🛠️ Run STP Flash Backup"
+        },
+        {
+          "say": "Tap Run STP Flash Backup, let the shortcut finish, come back",
+          "see": "The dock says 📥 Paste result; tapping it plates the prompt with Order up!"
+        },
+        {
+          "say": "With dev tools on and Write with on Flash, build during a busy hour until you see Boiled over!",
+          "see": "🧯 Rescue with shortcut shows; tapping it jumps into the sous-chef act with the same note"
+        },
+        {
+          "say": "Turn dev tools off and build normally",
+          "see": "The cooking show is exactly like before, no ticket, no Rescue"
+        }
+      ]
+    },
+    {
+      "version": "2.1.153",
+      "date": "2026-12-10",
+      "title": "Pal's tour has its own doors, and a question mid-tour shows right in the tour card",
+      "items": [
+        "🛂 Tour now sits in the footer next to 🛟 Help, with your stamps (\"🛂 Tour 3/7\") until you've seen all 7, and there's a \"Take Pal's tour\" door in the 🧭 Start pouch. Both work before, during and after a cook, and your stamps carry over.",
+        "🙋 A question that shows up while Pal is touring you around now pops up inside the tour card (\"Quick one so I can keep cooking\"): tap an answer, 🤷 You pick, or Skip all, and the tour keeps going while your prompt cooks. Before, the question pulled you back to the cooking screen and paused the tour.",
+        "Exploring with no tour running, a question just turns the cooking pill into \"🙋 Pal has a question · Answer\" with a little Pal hop. No more screen takeover.",
+        "Explore the app while you wait starts Pal's tour only until you've stamped all 7 stops. After that it just hands the page back. And it lands you at the top of the page now, not the very bottom.",
+        "Behind the scenes: 5 new smoke checks for the tour doors, the question stop, big and simple mode, and the 7/7 rule."
+      ],
+      "checks": [
+        {
+          "say": "On a phone, scroll to the footer and tap 🛂 Tour",
+          "see": "Pal's tour opens on 🧭 Start, and the footer shows your stamps like 🛂 Tour 2/7 after you Skip"
+        },
+        {
+          "say": "Open 🧭 Start and tap Take Pal's tour",
+          "see": "The same tour opens, with the same stamps"
+        },
+        {
+          "say": "With a key, write a prompt that gets a question, tap Explore the app while you wait right away",
+          "see": "The question shows inside the tour card with the answers, 🤷 You pick and Skip all; answering keeps the tour going and the prompt cooking"
+        },
+        {
+          "say": "Once all 7 are stamped, tap Explore on the cooking screen",
+          "see": "The page comes back at the top, no tour; a question turns the pill into 🙋 Pal has a question · Answer"
+        },
+        {
+          "say": "Try it in big and simple mode at phone size",
+          "see": "The tour card never covers the footer or the 💡 Ideas button"
+        }
+      ]
+    },
+    {
       "version": "2.1.152",
       "date": "2026-12-10",
       "title": "Two trail fixes: the finished prompt glides into view again, and Delete on a context piece clears the Done bar on small phones",

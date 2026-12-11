@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'first run (D2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'field notes (F2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -67,7 +67,18 @@ async function writeNow(p) {
     if (last) return;
   }
 }
-async function tourDoor(p) { if (!(await p.isVisible('#startTour'))) await p.click('#startTool'); await p.click('#startTour'); }
+/* F1 (12/10): 👋 First time? Take the tour opens Pal's first-run tutorial (D2), the one front door. */
+async function tourDoor(p) { if (!(await p.isVisible('#startTour'))) await p.click('#startTool'); await p.click('#startTour'); await p.waitForSelector('#firstRun[open] #frHello'); }
+function lsRead(p, k) { return p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k); }
+async function frClose(p) { await p.click('#frGot'); await p.waitForFunction(() => !document.getElementById('firstRun').open); }
+/* Plays Pal's tutorial to the end: Mad Libs, You pick, the demo cook, the plate, then Pal's walk on the real page. */
+async function frThrough(p) {
+  await p.click('#frGo'); await p.waitForSelector('#frWrite:not([disabled])', { timeout: 6000 }); await p.click('#frWrite');
+  await p.waitForSelector('#frAsk .frchip.pick', { timeout: 4000 }); await p.click('#frAsk .frchip.pick');
+  await p.waitForSelector('#frPlate', { timeout: 12000 }); await p.click('#frTurn'); await p.waitForSelector('#tourCard');
+  for (let i = 0; i < 6 && await p.$('#tourCard'); i++) { await p.click('#tourNext').catch(() => {}); await p.waitForTimeout(200); }
+  await p.waitForSelector('#tourCard', { state: 'detached' });
+}
 /* SHARD=2/3: run only every third check, starting with the second, so CI can split the full
    suite across parallel jobs. Each check keeps its slot whatever ONLY or QUICK skip. */
 const SHARD = /^(\d+)\/(\d+)$/.exec(process.env.SHARD || '');
@@ -759,22 +770,20 @@ await check('safari mic: once this Safari version went deaf, every page after it
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
-await check('first-time tutorial: explains Talk it out where the mic works, and Show me where glows the mic without starting it (v2.1.28)', async () => {
+await check('first-time door (F1): 👋 First time? Take the tour opens Pal\'s tutorial, never the old sheet, with a mic and without one, and closing it starts nothing', async () => {
   const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
   const p = await page({ ua: IPHONE });
   await p.addInitScript(FAKE_SPEECH); await p.reload();
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  const t = await p.textContent('#tutTalk');
-  expect(/Talk it out/.test(t) && /show up in the box/.test(t) && /Tap to stop/.test(t) && !/\u2014/.test(t), 'the card explains tap, talk, and how to stop, got: ' + t);
-  expect(!(await p.$('#tutShortcut')), 'still no shortcut card with dev tools off');
-  await p.click('#tutShowMic'); await p.waitForSelector('#tutorial', { state: 'hidden' });
-  expect(await p.$('#micBtn.sh-halo'), 'Show me where should glow the mic');
-  expect((await p.getAttribute('#micBtn', 'aria-pressed')) === 'false' && await p.evaluate(() => window.__recs.length) === 0, 'Show me where must not start the mic');
-  // No speech engine: no explainer card
+  await tourDoor(p);
+  expect(!(await p.$('#tutorial')) && !(await p.$('#guide')), 'the old scroll-and-read sheet and its guide bar are gone');
+  expect(/45 seconds/.test(await p.textContent('#frHello')) && !(await p.isVisible('#startPouch')), 'Pal\'s tutorial opens and the 🧭 Start pouch closes behind it');
+  await frClose(p);
+  expect((await p.getAttribute('#micBtn', 'aria-pressed')) === 'false' && await p.evaluate(() => window.__recs.length) === 0, 'closing it never starts the mic');
+  /* No speech engine: same door, same tutorial. */
   const f = await page({ ua: IPHONE });
   await f.addInitScript(() => { for (const k of ['webkitSpeechRecognition', 'SpeechRecognition']) Object.defineProperty(window, k, { value: undefined, configurable: true, writable: true }); }); await f.reload();
-  await tourDoor(f); await f.waitForSelector('#tutorial[open]');
-  expect(!(await f.$('#tutTalk')) && await f.$('#tutShortcut'), 'no mic: the shortcut card instead of the Talk it out explainer');
+  await tourDoor(f);
+  expect(!(await f.$('#tutorial')), 'no mic: still Pal\'s tutorial');
   expect(!p.errors.length && !f.errors.length, 'page errors: ' + p.errors.concat(f.errors).join('; '));
 });
 
@@ -3163,45 +3172,22 @@ await check('my Notes shortcuts switch: off keeps the share sheet; on runs Save 
   expect(await p.evaluate(() => window.__shared && window.__shared.text.startsWith('Pre-Sleep Focus Setup')), 'Share instead should open the share sheet with the note');
 });
 
-await check('first-time tutorial: opens from First time?, example fills the box, key and shortcut links work', async () => {
+await check('first-time tutorial (F1): the 🧭 Start door opens Pal\'s tutorial on an iPhone and a computer, nothing opens by itself, and dev tools still bring the shortcut back', async () => {
   const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
   let p = await page({ ua: IPHONE });
   expect(await p.isVisible('#startTool') && await p.isVisible('#micBtn') && !(await p.isVisible('#talkLink')), 'iPhone with speech: the Talk it out mic and First time? show, the shortcut tucks away');
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  expect(!(await p.$('#tutShortcut')), 'the mic needs no shortcut, so no shortcut card (v2.1.27)');
-  await p.click('#tutClose');
+  await tourDoor(p); await frClose(p);
+  expect(await lsRead(p, 'stp-firstrun') === '1', 'closing a replay keeps it done (a yes/no flag only)');
   await devOn(p);
   expect(await p.isVisible('#talkLink') && /Voice Memos shortcut/.test(await p.textContent('#talkLink')), 'dev tools bring the shortcut back, named so it is not a second Talk it out');
-  expect(!(await p.isVisible('#tutorial')), 'tutorial should not open by itself');
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  expect((await p.getAttribute('#tutShortcut', 'href')).startsWith('https://www.icloud.com/shortcuts/'), 'shortcut link should be at the top of the tutorial');
-  const txt = await p.textContent('#tutorial');
-  expect(!/\u2014/.test(txt) && (await p.$$eval('#tutorial .flow > li', l => l.length)) === 4, 'tutorial should have 4 steps and no em dashes');
-  // A random realistic practice note, with why-messy-is-fine tags and a shuffle
-  const note1 = await p.textContent('#tutNote');
-  expect(note1.length > 40 && (await p.$$eval('#tutorial .whyok span', l => l.length)) === 3, 'practice note with 3 tags');
-  for (let i = 0; i < 5 && (await p.textContent('#tutNote')) === note1; i++) await p.click('#tutShuffle');
-  const note = await p.textContent('#tutNote');
-  expect(note !== note1, 'Another one should change the note');
-  // Copy this note and try it: copies, closes, and the guide walks through paste
-  await p.click('#tutTry'); await p.waitForSelector('#tutorial', { state: 'hidden' });
-  expect(await p.evaluate(() => navigator.clipboard.readText()) === note, 'the note should be on the clipboard');
-  await p.waitForSelector('#guide');
-  expect(/Paste/.test(await p.textContent('#guideText')) && await p.evaluate(() => document.getElementById('bannerPaste').classList.contains('guide-target')), 'guide should point at Paste');
-  await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
-  expect(await p.inputValue('#thoughts') === note && await p.evaluate(() => document.getElementById('build').classList.contains('guide-target')), 'after pasting, guide should point at Build');
-  await p.click('#guideSkip'); await p.waitForSelector('#guide', { state: 'detached' });
-  expect(!(await p.$('.guide-target')), 'skipping should clear the glow');
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  await p.click('#tutKey'); await p.waitForSelector('#tutorial', { state: 'hidden' });
-  expect(await p.evaluate(() => document.getElementById('keyPanel').open), 'Set up my key should open the key panel');
-  // Computers: no shortcut, but First time? still shows and the tutorial has no shortcut card
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'the tutorial should not open by itself');
+  await tourDoor(p); await frClose(p);
+  /* Computers: First time? still shows and opens the same tutorial. */
   p = await page();
   expect(await p.isVisible('#startTool') && !(await p.isVisible('#talkLink')), 'computer: First time? shows, Talk it out does not');
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  expect(!(await p.$('#tutShortcut')), 'computer: no shortcut card');
-  await p.click('#tutDone'); await p.waitForSelector('#tutorial', { state: 'hidden' });
+  await tourDoor(p);
+  expect(!(await p.$('#tutorial')), 'computer: Pal\'s tutorial, not the old sheet');
+  await frClose(p);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3833,21 +3819,13 @@ await check('busy models: a busy model is tried again next time (no rest), and a
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('first-run guide: follows a whole run (build, answer, copy) to the finish', async () => {
+await check('first-run door (F1): a replay from 🧭 Start runs all the way through (Mad Libs, the demo cook, the plate, Pal\'s walk) with no AI calls', async () => {
   const p = await page();
   await withKey(p);
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  await p.click('#tutTry'); await p.waitForSelector('#guide');
-  await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
-  await p.click('#build');
-  await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
-  if (process.env.SHOTDIR) { await p.waitForTimeout(1200); await p.screenshot({ path: process.env.SHOTDIR + '/guide-ask.png' }); }
-  await p.click('#qaList .chips button'); await writeNow(p);
-  await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
-  expect(await p.evaluate(() => document.getElementById('copy').classList.contains('guide-target')), 'guide should point at Copy');
-  await p.click('#copy');
-  await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent));
+  await tourDoor(p); await frThrough(p);
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && !(await p.$('#tourCard')), 'it finishes and gets out of the way');
+  expect(JSON.parse((await lsRead(p, 'stp-passport')) || '[]').includes('firstrun'), 'stamp #1 is on the passport');
+  expect(!p.calls.length, 'no AI calls, even with a key: the practice run is all templates');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -5052,6 +5030,8 @@ await check('back means back (C3): mid-cook Back goes to the words box while it 
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
   await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
   await p.waitForSelector('#cookScreen');
+  /* 12/10: wait for the cooking stage's Back step (pushed within about 250ms) so a slow CI runner never swipes first. */
+  await p.waitForFunction(() => window.__back && window.__back().view === 'cook' && window.__back().idx >= window.__back().needed, null, { timeout: 3000 }).catch(() => {});
   await swipeBack(p);
   expect(!(await p.$('#cookScreen')) && await p.isVisible('#cookPill') && !left(p), 'Back mid-cook steps aside to the page, the pill shows');
   expect(/Still cooking/.test(await p.textContent('#cookPill')) && /Jump back/.test(await p.textContent('#cookBack')), 'the chip says Still cooking · Jump back: ' + await p.textContent('#cookPill'));
@@ -7066,97 +7046,78 @@ await check('first time up top: a big First time? pops in at the top of the card
   expect(!(await p.$('.sh-halo')), 'Start here has ended');
   await p.waitForTimeout(500);
   expect(await p.isVisible('#firstTimeBig') && await p.isVisible('#firstTimeGot'), 'then the big First time? and Got it pop in');
-  await p.waitForSelector('#tutorial[open]', { timeout: 3000 });
-  expect(true, 'Start here played all the way through, so the walkthrough opens by itself (v2.1.119)');
-  await p.click('#tutClose'); await p.waitForTimeout(300);
+  await p.waitForTimeout(1500);
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'F1: nothing opens by itself after Start here, the big button just waits');
   expect(!(await p.$('#firstTime')) && await p.isVisible('#startTool'), 'no small link while the big one shows, the tour door is in 🧭 Start (B2)');
   const order = await p.evaluate(() => { const c = document.getElementById('firstTimeCard'), l = document.querySelector('.herolabel'); return !!(c.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); });
   expect(order, 'it sits at the top of the card, above What is on your mind?');
   const h = await p.$eval('#firstTimeBig', el => el.getBoundingClientRect().height);
   expect(h >= 56, 'it is a big button, got ' + h + 'px');
-  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
-  await p.click('#tutClose'); await p.waitForTimeout(300);
-  expect(await p.isVisible('#firstTimeBig'), 'opening it is not Got it: it stays until they say so');
+  await p.click('#firstTimeBig'); await p.waitForSelector('#firstRun[open] #frHello');
+  expect(!(await p.$('#tutorial')), 'F1: First time? Start here opens Pal\'s tutorial, not the old sheet');
+  await frClose(p); await p.waitForTimeout(300);
+  expect(await p.isVisible('#firstTimeBig'), 'closing it early is not Got it: it stays until they say so');
   await p.focus('#thoughts'); await p.waitForTimeout(200);
   await p.reload(); await p.waitForTimeout(1200);
-  expect(!(await p.$('#tutorial[open]')), 'it opens by itself only once per browser');
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'it never opens by itself');
   expect(!(await p.$('.sh-halo')) && await p.isVisible('#firstTimeBig'), 'after Start here is done for good, the big one shows right away on the next open');
   await p.click('#firstTimeGot'); await p.waitForTimeout(600);
   expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#startTool'), 'Got it tucks it back to the small First time? link');
   expect(await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'Got it is remembered (a yes/no flag only)');
   await p.reload(); await p.waitForTimeout(600);
   expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#startTool'), 'and it stays small after that');
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
+  await tourDoor(p);
   const s = await page({ firstBig: true, hash: '#simple' }); await s.waitForTimeout(600);
   expect(!(await s.isVisible('#firstTimeBig')), 'Big and simple mode keeps its own calm screen');
 });
 
-await check('first time opens by itself: only when Start here plays through untouched; tapping in first leaves just the big button; the whole guide tucks it away, at Copy prompt even with no copy (v2.1.119, v2.1.120)', async () => {
+await check('first time never pops open (F1): tapping in first or a returning visitor leaves just the big button; finishing Pal\'s tutorial from it tucks it into the small link', async () => {
   const q = await page({ fresh: true });
   await q.waitForTimeout(2500); await q.focus('#thoughts'); await q.waitForTimeout(1500);
-  expect(await q.isVisible('#firstTimeBig') && !(await q.$('#tutorial[open]')), 'they tapped in first: the big button waits up top, nothing pops open');
+  expect(await q.isVisible('#firstTimeBig') && !(await q.evaluate(() => document.getElementById('firstRun').open)), 'they tapped in first: the big button waits up top, nothing pops open');
   const p = await page({ firstBig: true });
-  await withKey(p);
-  expect(await p.isVisible('#firstTimeBig') && !(await p.$('#tutorial[open]')), 'a returning visitor (no Start here this time) is never popped at');
-  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
-  await p.click('#tutTry'); await p.waitForSelector('#guide');
-  await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
-  expect(await p.isVisible('#firstTimeBig'), 'still big partway through');
-  await p.click('#build');
-  await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
-  await p.click('#qaList .chips button'); await writeNow(p);
-  await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
-  await p.waitForTimeout(600);
-  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#startTool') && await p.evaluate(() => localStorage.getItem('stp-firsttime-got')) === '1', 'reaching Copy prompt counts as done, copied or not: the big button tucks back into the small First time? link (v2.1.120)');
-  await p.click('#copy');
-  await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent));
-  expect(!(await p.isVisible('#firstTimeBig')), 'and it stays tucked away after copying');
-  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  expect(await p.isVisible('#firstTimeBig') && !(await p.evaluate(() => document.getElementById('firstRun').open)), 'a returning visitor (no Start here this time) is never popped at');
+  await p.click('#firstTimeBig'); await p.waitForSelector('#firstRun[open] #frHello');
+  expect(await p.isVisible('#firstTimeBig'), 'still big while the tutorial runs');
+  await frThrough(p); await p.waitForTimeout(700);   /* the big button scales out */
+  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#startTool') && await lsRead(p, 'stp-firsttime-got') === '1', 'finishing the tutorial counts as Got it: the big button tucks back into the small First time? link');
+  await p.reload(); await p.waitForTimeout(600);
+  expect(!(await p.isVisible('#firstTimeBig')), 'and it stays tucked away');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
-await check('first time sells the key: the walkthrough shows what a free key adds side by side, one tap opens the key panel, and it goes once a key is in (v2.1.120)', async () => {
+await check('first time with no key (F1): the door opens Pal\'s tutorial, which needs no key, makes no calls, and leaves the key panel alone', async () => {
   const p = await page({ newbie: true });
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  await p.locator('#tutKeyWhy').scrollIntoViewIfNeeded();
-  expect(await p.isVisible('#tutKeyWhy'), 'with no key, the walkthrough has a What a free key adds card');
-  const t = await p.textContent('#tutKeyWhy');
-  expect(/What a free key adds/.test(t) && /No key/.test(t) && /Free key/.test(t), 'it compares no key with a free key');
-  expect(/Questions/.test(t) && /Your prompt/.test(t) && /Quality check/.test(t) && /Still free/.test(t), 'row by row: questions, the prompt, the Quality check, and the cost');
-  expect(/\$0, no card/.test(t) && /About 1 minute/.test(t) && /never to this site/.test(t), 'free, quick, and private, so it is an easy yes');
-  const order = await p.evaluate(() => { const k = document.getElementById('tutKeyWhy'), f = document.querySelector('#tutorial .flow'); return !!(f.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING); });
-  expect(order, 'it comes right after the example, so they have just seen what the full version does');
-  await p.click('#tutKeyGo'); await p.waitForSelector('#tutorial', { state: 'hidden' });
-  expect(await p.evaluate(() => document.getElementById('keyPanel').open), 'Get my free key closes the walkthrough and opens the key panel');
-  await p.fill('#gkey', 'FAKE'); await p.waitForTimeout(200);
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]');
-  expect(!(await p.$('#tutKeyWhy')), 'once a key is in, the card is gone');
+  await tourDoor(p);
+  expect(!(await p.$('#tutKeyWhy')) && !(await p.$('#tutorial')), 'the old sheet (and its key table) is gone');
+  await frThrough(p);
+  expect(!p.calls.length && !(await p.evaluate(() => document.getElementById('keyPanel').open)), 'no calls, and no key panel popping open');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('reset link: #fresh replays a first visit on the open page and keeps the key (saved or only typed); #freshnokey leaves the key out for one load so the key card shows (v2.1.121)', async () => {
-  const p = await page({ fresh: true });   /* no test flags put back on each reload: this page's storage is its own */
+  const p = await page({ fresh: true, firstRun: true });   /* no test flags put back on each reload: this page's storage is its own */
+  await p.waitForSelector('#firstRun[open]', { timeout: 4000 }); await frClose(p);   /* a true first visit opens Pal's tutorial first */
   /* Once the page is up, staging's storage adds its own stg: prefix (channel.js), so these use plain names. */
   const stg = '';
-  /* A saved key survives #fresh, and the first visit plays again: Start here, then First time? opens by itself. */
+  /* A saved key survives #fresh, and the first visit plays again: Pal's tutorial (F1), then Start here. */
   await p.evaluate((k) => { ['stp-started', 'stp-firsttime-auto', 'stp-firsttime-got', 'stp-ideas-on'].forEach((n) => localStorage.setItem(k + n, '1')); localStorage.setItem(k + 'stp-runs', '3'); localStorage.setItem(k + 'stp-gemini-key', 'SAVEDKEY'); }, stg);
   await p.reload(); await p.waitForTimeout(400);
   expect(!(await p.$('.sh-halo')) && await p.isVisible('#startTool'), 'a returning visitor: no Start here, the small First time? link');
   await p.evaluate(() => { location.hash = '#fresh'; });
-  await p.waitForSelector('.sh-halo', { timeout: 8000 });
-  expect(true, 'the tapped link reloads into a first visit: Start here plays');
+  await p.waitForSelector('#firstRun[open]', { timeout: 8000 });
+  expect(true, 'the tapped link reloads into a first visit: Pal\'s tutorial opens again (F1)');
   expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'the saved key is still in');
   expect(!/#fresh/.test(await p.evaluate(() => location.href)), 'the link takes itself out of the address');
-  await p.waitForSelector('#tutorial[open]', { timeout: 15000 });
-  expect(!(await p.$('#tutKeyWhy')), 'First time? opens by itself; with the key in, no key card');
+  await frClose(p);
+  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  expect(true, 'then Start here plays');
   expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-ideas-on'), stg) === '1', 'settings like the Ideas tab are left alone');
-  await p.click('#tutClose');
   /* #freshnokey: the key sits out this one load, so the no-key card shows; a reload brings it back. */
   await p.evaluate(() => { location.hash = '#freshnokey'; });
-  await p.waitForSelector('.sh-halo', { timeout: 8000 });
-  expect(await p.inputValue('#gkey') === '', 'no key on this load');
-  await p.waitForSelector('#tutorial[open]', { timeout: 15000 });
-  expect(await p.isVisible('#tutKeyWhy'), 'so What a free key adds shows');
+  await p.waitForSelector('#firstRun[open]', { timeout: 8000 });
+  expect(await p.inputValue('#gkey') === '', 'no key on this load, and the tutorial still opens');
+  await frClose(p);
   expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-gemini-key'), stg) === 'SAVEDKEY', 'the saved key stays saved');
   await p.reload(); await p.waitForTimeout(400);
   expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'and is back on the next reload');
@@ -7165,32 +7126,19 @@ await check('reset link: #fresh replays a first visit on the open page and keeps
   await p.reload(); await p.waitForTimeout(400);
   await p.evaluate(() => { document.getElementById('keyPanel').open = true; }); await p.fill('#gkey', 'TYPEDKEY');
   await p.evaluate(() => { location.hash = '#fresh'; });
-  await p.waitForSelector('.sh-halo', { timeout: 8000 });
+  await p.waitForSelector('#firstRun[open]', { timeout: 8000 });
   expect(await p.inputValue('#gkey') === 'TYPEDKEY', 'a typed key comes along through the reset');
   expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-gemini-key') === null && sessionStorage.getItem(k + 'stp-key-carry') === null, stg), 'without being saved, and the carry is gone once read');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('guide finishes by itself: a couple of seconds on Tap Copy prompt, then 🎉 That\'s it with no copy, Copy prompt still glowing (v2.1.121)', async () => {
-  const p = await page({ firstBig: true });
-  await withKey(p);
-  await p.click('#firstTimeBig'); await p.waitForSelector('#tutorial[open]');
-  await p.click('#tutTry'); await p.waitForSelector('#guide');
-  await p.click('#bannerPaste');
-  await p.waitForFunction(() => /Write my prompt/.test(document.getElementById('guideText').textContent));
-  await p.click('#build');
-  await p.waitForFunction(() => /Answer with a tap/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
-  await p.click('#qaList .chips button'); await writeNow(p);
-  await p.waitForFunction(() => /Tap Copy prompt/.test(document.getElementById('guideText').textContent), null, { timeout: 15000 });
-  const t0 = Date.now();
-  await p.waitForFunction(() => /That's it/.test(document.getElementById('guideText').textContent), null, { timeout: 6000 });
-  const waited = Date.now() - t0;
-  expect(waited > 1500 && waited < 5000, 'it waits a couple of seconds on Copy prompt first (' + waited + 'ms)');
-  expect(/Tap Copy prompt whenever/.test(await p.textContent('#guideText')), 'the done card still says how to copy it');
-  expect(await p.evaluate(() => document.getElementById('copy').classList.contains('guide-target')), 'Copy prompt keeps its glow');
-  expect(await p.isVisible('#guideSkip') && /Done/.test(await p.textContent('#guideSkip')), 'the button says Done');
-  expect(!(await p.isVisible('#firstTimeBig')) && await p.isVisible('#startTool'), 'and First time? is back as the small link');
-  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+await check('old tour retired (F1): no scroll-and-read sheet or guide bar on a first visit, a returning visit, or big and simple mode; the 👋 door stays in 🧭 Start', async () => {
+  const pages = [await page({ fresh: true, firstRun: true }), await page(), await page({ hash: '#simple' })];
+  for (const x of pages) { await x.waitForTimeout(600); expect(!(await x.$('#tutorial')) && !(await x.$('#guide')) && !(await x.$('#tutTry')), 'no old sheet or guide bar'); }
+  const p = pages[1];
+  await p.click('#startTool');
+  expect(/First time\? Take the tour/.test(await p.textContent('#startTour')), 'the 👋 door keeps its words');
+  for (const x of pages) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
 await check('start here: title and description pulse first, then it scrolls to Talk it out and the box, holds the ideas, shows each open until the first action, then never again', async () => {
@@ -9297,10 +9245,10 @@ await check('tap size: the first-time tour and the report panel give every butto
     return { t: e.id || e.textContent.trim().slice(0, 30), h: up + down + 1 };
   }).filter((x) => x.h < 44), scope);
   const p = await page({ reduced: true });
-  await tourDoor(p); await p.waitForSelector('#tutorial[open]'); await p.waitForTimeout(500);
-  let bad = await short(p, '#tutClose, #tutShowMic, #tutShuffle, #tutKey, #tutKeyGo, #tutorial summary');
+  await tourDoor(p); await p.waitForTimeout(500);
+  let bad = await short(p, '#frGo, #frSkip, #frGot');
   expect(!bad.length, 'tour: ' + JSON.stringify(bad));
-  await p.click('#tutClose'); await p.click('#frontReportBtn'); await p.waitForSelector('#frontReportBox'); await p.waitForTimeout(500);
+  await frClose(p); await p.click('#frontReportBtn'); await p.waitForSelector('#frontReportBox'); await p.waitForTimeout(500);
   bad = await short(p, '#frontReportBox .chips button, #frontReportBox summary');
   expect(!bad.length, 'report: ' + JSON.stringify(bad));
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
@@ -9974,13 +9922,16 @@ await check('pal tour (D1): Explore opens Pal\'s tour over the page while it coo
   /* Back to the start: Back closes the tour like a pouch, and the page stays in Explore. */
   await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
   await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
-  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
-  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'Explore again starts the tour over');
+  /* D3 (12/10): with all 7 stamped, Explore just hands the page back; 🛂 Tour in the footer starts it over. */
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
+  expect(!(await p.$('#tourCard')), 'D3: at 7/7 Explore no longer auto-starts the tour');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', '🛂 Tour starts the tour over');
   await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('#tourCard', { state: 'detached', timeout: 6000 }).catch(() => {});
   expect(!(await p.$('#tourCard')) && !!(await p.$('#cookPill')) && p.url().startsWith(BASE), 'Back ends the tour first, still exploring');
   /* Skip ends it, and Order up! shows when the prompt lands mid-tour. */
   await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
-  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
   await p.click('#tourNext');
   if (p.releaseSlow) p.releaseSlow();
   await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
@@ -10007,8 +9958,261 @@ await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', as
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+/* E2 (SPEC LOCKED 12/10, dev only, #53): the sous-chef act. The hand-off card sat under the cooking show, so the
+   show itself hands the write to the shortcut: Act 3 is the sous-chef act and the dock shows Run, then Paste result. */
+async function actsSeen(p) {
+  const seen = new Set();
+  const iv = setInterval(async () => { const a = await p.$eval('#cookAct', (e) => e.dataset.act + (e.dataset.sous ? 's' : '')).catch(() => null); if (a) seen.add(a); }, 80);
+  return { seen, stop: () => clearInterval(iv) };
+}
+await check('sous-chef act (E2): with dev tools on and a shortcut writer, Acts 1 and 2 run, Act 3 is the sous-chef act (order ticket, strip on Cooking), the dock runs STP Flash Backup, survives leaving, then Paste result plates it with Order up!', async () => {
+  const p = await scPage('cloud', { calm: true });
+  await p.fill('#thoughts', SC_NOTE); await p.click('#build');
+  await p.waitForSelector('#cookScreen', { timeout: 8000 });
+  const acts = await actsSeen(p);
+  await p.waitForSelector('#cookTicket', { timeout: 15000 });
+  expect(acts.seen.has('1') && acts.seen.has('2'), 'Acts 1 and 2 ran first: ' + [...acts.seen].join(','));
+  expect((await p.textContent('#cookTicket')).includes('Sending this one to STP Flash Backup') && (await p.textContent('#cookAct')).startsWith('Sous-chef'), 'Pal holds the order ticket: ' + await p.textContent('#cookTicket'));
+  expect(await p.$('#cookScreen .stage.low'), 'the pot is on low');
+  expect(await p.$eval('#trail [aria-current="step"]', (e) => e.dataset.step).catch(() => '') === 'cooking', 'the strip stays on Cooking');
+  expect(await p.isVisible('#sousRun') && (await p.textContent('#sousRun')).trim() === '🛠️ Run STP Flash Backup' && !(await p.isVisible('#sousPaste')) && !(await p.isVisible('#cookQuick')), 'the dock shows Run STP Flash Backup');
+  expect(!p.calls.some((c) => !c.intake), 'nothing sent to a Flash writer');
+  await p.locator('#sousRun').click();
+  await p.waitForFunction(() => window.__scOpens.length === 1);
+  expect((await p.evaluate(() => window.__scOpens[0])).startsWith('shortcuts://run-shortcut?name=STP%20Flash%20Backup&input=text&text='), 'opens the shortcut exactly as before');
+  expect(/MY NOTES:/.test(await p.evaluate(() => navigator.clipboard.readText())), 'copies the short writer text, as before');
+  await p.waitForSelector('#sousPaste:not([hidden])');
+  expect(!(await p.isVisible('#sousRun')) && await p.isVisible('#sousAgain'), 'after Run: Paste result, with Run again');
+  /* Leave for the shortcut and come back (tab hidden, then visible): the cook is still here. */
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForTimeout(300);
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await p.evaluate(() => { location.hash = '#stpback=cloud.STP-CLIPBOARD'; });
+  await p.waitForTimeout(300);
+  expect(await p.$('#cookTicket') && await p.isVisible('#sousPaste'), 'back from the shortcut: still the sous-chef act, Paste result in the dock');
+  /* A1: a fresh clipboard read on the tap, so the shortcut's answer (copied just now) is what lands. */
+  await p.evaluate((t) => navigator.clipboard.writeText(t), SC_PROMPT);
+  await p.locator('#sousPaste').click();
+  await p.waitForFunction(() => /Plated!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 15000 });
+  acts.stop();
+  expect(acts.seen.has('3s') && acts.seen.has('4'), 'Acts 3 and 4 finish: ' + [...acts.seen].join(','));
+  await served(p);
+  expect(await p.inputValue('#output') === SC_PROMPT, 'the pasted prompt is plated: ' + await p.inputValue('#output'));
+  expect(/STP Flash Backup \(Cloud\)/.test(await p.textContent('#madeBy')), 'made by the shortcut');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('sous-chef act (E2): 🧯 Rescue with shortcut on a Boiled over! write (dev tools on) hands the same note to the shortcut and jumps into the sous-chef act', async () => {
+  const p = await scPage('', { hold: 'gemini-3.8-flash', slow: ['gemini-3.7-flash', 'gemini-3.6-flash'], calm: true });
+  await p.fill('#thoughts', SC_NOTE); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
+  for (let i = 0; i < 100 && !p.release; i++) await p.waitForTimeout(100);
+  expect(!!p.release, 'the first Flash write is out');
+  expect(!(await p.$('#cookRescue')), 'no Rescue before anything boils over');
+  p.release();
+  await p.waitForSelector('#cookRescue', { timeout: 10000 });
+  await p.locator('#cookRescue').click();
+  await p.waitForSelector('#cookTicket', { timeout: 8000 });
+  expect(!(await p.$('#cookRescue')) && await p.isVisible('#sousRun'), 'straight into the sous-chef act, Run in the dock');
+  await p.locator('#sousRun').click();
+  await p.waitForFunction(() => window.__scOpens.length === 1);
+  expect(/taco night/i.test(await p.evaluate(() => navigator.clipboard.readText())), 'the same note goes to the shortcut');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), SC_PROMPT);
+  await p.locator('#sousPaste').click();
+  await served(p);
+  expect(await p.inputValue('#output') === SC_PROMPT, 'the shortcut\'s prompt is plated, never the boiled-over write: ' + await p.inputValue('#output'));
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForTimeout(400);
+  expect(await p.inputValue('#output') === SC_PROMPT, 'a late Gemini answer never replaces it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('sous-chef act (E2): dev tools off, nothing changes: no ticket, no Run or Paste in the dock, no Rescue on a boil-over, Flash writes it', async () => {
+  const p = await page({ intake: SC_INTAKE, hold: 'gemini-3.8-flash', calm: true });
+  await p.evaluate(() => { localStorage.setItem('stp-writer', 'cloud'); localStorage.setItem('stp-gemini-key', 'FAKE'); localStorage.removeItem('stp-dev'); });
+  await p.reload();
+  await p.fill('#thoughts', SC_NOTE); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
+  for (let i = 0; i < 100 && !p.release; i++) await p.waitForTimeout(100);
+  let seen = false;
+  const iv = setInterval(async () => { if (await p.$('#cookTicket, #cookRescue, #sousRun:not([hidden]), #sousPaste:not([hidden])').catch(() => null)) seen = true; }, 80);
+  p.release && p.release();
+  await done(p);
+  clearInterval(iv);
+  expect(!seen, 'no sous-chef act, no Rescue with dev tools off');
+  expect(await p.inputValue('#output') !== SC_PROMPT && p.calls.some((c) => !c.intake), 'Flash wrote it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* D3 (SPEC LOCKED 12/10): tour doors + the question stop. */
+const TOUR_ASK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] };
+const ALL_STAMPS = ['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'];
+async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp-passport', JSON.stringify(k)); localStorage.setItem('stg:stp-passport', JSON.stringify(k)); }, ALL_STAMPS); await p.reload(); }
+async function footerTourText(p) { return (await p.textContent('#tourFooter')).replace(/\s+/g, ' ').trim(); }
+/* The tour card never sits on the footer or the 💡 Ideas button: scrolled all the way down, the footer ends above the card. */
+async function tourClear(p) {
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(250);
+  return p.evaluate(() => {
+    const c = document.getElementById('tourCard').getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect();
+    const tab = document.getElementById('ideaTab'), t = tab && getComputedStyle(tab);
+    return { footer: f.bottom <= c.top + 1, ideas: !tab || t.opacity === '0' || t.pointerEvents === 'none', cardTop: c.top, footBottom: f.bottom };
+  });
+}
+
+await check('pal tour (D3): 🛂 Tour sits in the footer next to 🛟 Help with its stamps, Take Pal\'s tour sits in 🧭 Start, both open the tour before a cook and stamps carry over; at 7/7 the footer just says 🛂 Tour', async () => {
+  const p = await page({ calm: true });
+  expect(/^🛂 Tour 0\/7$/.test(await footerTourText(p)), 'footer shows stamps: ' + await footerTourText(p));
+  expect(await p.evaluate(() => document.getElementById('helpFooter').nextElementSibling?.id === 'tourFooter'), '🛂 Tour sits right next to 🛟 Help');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start' && !!(await p.$('#tourRing')), 'opens on Start with a spotlight, no cook needed');
+  await p.click('#tourNext'); await p.waitForTimeout(150);
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  expect(/^🛂 Tour 2\/7$/.test(await footerTourText(p)), 'stamps carry over: ' + await footerTourText(p));
+  await p.click('#startTool');
+  expect((await p.textContent('#startPalTour')).includes("Take Pal's tour") && (await p.textContent('#startPalTour')).includes('2/7'), 'the Start pouch door shows the stamps too');
+  await p.click('#startPalTour'); await p.waitForSelector('#tourCard');
+  const clear = await tourClear(p);
+  expect(clear.footer && clear.ideas, 'no overlap with the footer or 💡 Ideas at 390px: ' + JSON.stringify(clear));
+  await stampAll(p);
+  expect(await footerTourText(p) === '🛂 Tour' && !(await p.$('#startPalStamps')), 'at 7/7 the footer just says 🛂 Tour: ' + await footerTourText(p));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): in big and simple mode 🛂 Tour opens the tour and the card never covers the footer', async () => {
+  const p = await page({ calm: true });
+  await p.goto(BASE + '#simple'); await p.waitForSelector('#tourFooter');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  const clear = await tourClear(p);
+  expect(clear.footer && clear.ideas, 'big mode: ' + JSON.stringify(clear));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): a question mid-tour shows inside the tour card (Quick one so I can keep cooking), no screen takeover; answering it keeps the tour going and the prompt cooking', async () => {
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'the tour is on Start when the question comes');
+  await p.waitForSelector('#tourAsk', { timeout: 15000 });
+  expect((await p.textContent('#tourAsk')).includes('Quick one so I can keep cooking') && !(await p.$('#cookScreen')) && !!(await p.$('#cookPill')), 'the question shows in the tour card, still exploring');
+  await p.waitForSelector('#tourQ');
+  expect((await p.textContent('#tourQ')).includes('Who is coming?') && !!(await p.$('#tourPick')) && !!(await p.$('#tourSkipAll')) && !(await p.$('#tourRing')), 'question, answers, 🤷 You pick and Skip all, no spotlight');
+  await p.click('#tourAnswers button:has-text("Friends")');
+  await p.waitForSelector('#tourAsk', { state: 'detached', timeout: 6000 });
+  await p.waitForSelector('#tourStop', { timeout: 6000 });
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'the tour picks up where it was');
+  await p.click('#tourNext'); await p.waitForTimeout(150);
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'boost', 'and keeps going');
+  expect(!(await p.$('#cookScreen')) && !!(await p.$('#cookPill')), 'still exploring while the prompt writes');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  const w = p.calls.find((c) => /ANSWERS TO FOLLOW-UP/.test(c.text));
+  expect(w && /Friends/.test(w.text), 'the answer reaches the writer');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): Skip all in the tour card writes the prompt with no screen takeover, and after the cook 🛂 Tour walks the stops', async () => {
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.waitForSelector('#tourSkipAll', { timeout: 15000 });
+  await p.click('#tourSkipAll');
+  /* Skip all writes the quick version, so it may plate right away: the card goes back to a stop or straight to Order up!. */
+  await p.waitForSelector('#tourStop, #tourOrderUp', { timeout: 8000 });
+  expect(!(await p.$('#cookScreen')) && !!(await p.$('#cookPill')) && !(await p.$('#tourAsk')), 'still exploring, no screen takeover');
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  expect(p.calls.some((c) => /ANSWERS TO FOLLOW-UP/.test(c.text)), 'the prompt got written');
+  /* After the cook, 🛂 Tour walks the stops again (no stale Order up!). */
+  await p.click('#tourJump'); await p.waitForSelector('#cookPill', { state: 'detached', timeout: 12000 });
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start' && !(await p.$('#tourOrderUp')), 'after a cook the tour starts on Start');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a question only turns the pill into 🙋 Pal has a question · Answer, and Answer opens it', async () => {
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  await stampAll(p);
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week');
+  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
+  expect(!(await p.$('#tourCard')), 'no tour at 7/7');
+  expect(await p.evaluate(() => scrollY) < 5, 'Explore lands at the top of the page: ' + await p.evaluate(() => scrollY));
+  await p.waitForSelector('#cookAsk', { timeout: 15000 });
+  expect((await p.textContent('#cookAsk')).includes('Pal has a question') && (await p.textContent('#cookBack')).trim() === 'Answer' && !(await p.$('#cookScreen')), 'the pill asks, no takeover');
+  await p.click('#cookBack');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 6000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 /* D2 (12/10): Pal's first-run tutorial, Door 2 of Pal's tours. */
 const lsGet = (p, k) => p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k);
+/* Package F2 (SPEC LOCKED 12/10): 📓 Pal's Field Notes, one crumpled-paper page per tour stop, unfolded by its stamp. */
+const fnPages = (p) => p.$$eval('#fieldNotes .page', (l) => l.map((x) => ({ key: x.dataset.key, open: x.classList.contains('open'), fresh: x.classList.contains('fresh'), t: x.textContent.replace(/\s+/g, ' ').trim() })));
+await check('field notes (F2): 📓 Field Notes sits next to 🛂 Tour with N/7; earned pages are unfolded paper with short casual tips, locked ones say Earn this stamp and where; Take the tour starts the tour; no em dashes', async () => {
+  const p = await page();
+  await p.evaluate(() => { const k = JSON.stringify(['firstrun', 'start', 'boost', 'options']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await p.reload();
+  expect(await p.evaluate(() => document.getElementById('tourFooter').nextElementSibling?.id === 'notesFooter'), '📓 Field Notes sits right after 🛂 Tour');
+  expect(/📓 Field Notes 3\/7/.test(await p.textContent('#notesFooter')) && !(await p.$('#notesNew')), 'it counts the 3 tour stamps (the tutorial stamp is not a page), nothing new yet');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const pages = await fnPages(p);
+  expect(pages.map((x) => x.key).join() === 'start,boost,context,options,strip,dock,belt', 'one page per tour stop, in tour order: ' + pages.map((x) => x.key).join());
+  expect(pages.filter((x) => x.open).map((x) => x.key).join() === 'start,boost,options', 'earned stamps unfold their pages');
+  expect(pages.filter((x) => !x.open).every((x) => /Earn this stamp/.test(x.t) && /Take Pal's tour and stop at/.test(x.t)), 'locked pages say Earn this stamp and where: ' + JSON.stringify(pages.filter((x) => !x.open)));
+  expect(/Talk it out/.test(pages[0].t) && /free Gemini key/.test(pages[3].t) && /never to this site/.test(pages[3].t), 'written from the old sheet: Talk it out, and the free key lines');
+  expect(!pages.some((x) => x.fresh), 'no unfold replay for pages earned before this visit');
+  expect(/3\/7 pages unfolded/.test(await p.textContent('#fnCount')), 'the count up top');
+  expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
+  await p.click('#fnTour'); await p.waitForSelector('#tourCard');
+  expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Take the tour closes the notes and starts the tour');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  await stampAll(p);
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect((await fnPages(p)).every((x) => x.open) && !(await p.$('#fnTour')) && /You found them all/.test(await p.textContent('#fnCount')), '7/7: every page open, no Take the tour');
+  await p.click('#fnDone');
+  expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Done closes it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('field notes (F2): a stamp earned on the tour unfolds its page: ✨ on 📓 Field Notes, the page plays its unfold once, then it is just open', async () => {
+  const p = await page();
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect((await fnPages(p)).every((x) => !x.open) && /0\/7/.test(await p.textContent('#fnCount')), 'no stamps: every page is still a crumpled ball');
+  await p.click('#fnClose');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  expect(await p.isVisible('#notesNew') && /1\/7/.test(await p.textContent('#notesFooter')), 'the footer shows a new page');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  let pages = await fnPages(p);
+  expect(pages[0].open && pages[0].fresh && pages.slice(1).every((x) => !x.open), 'the Start page unfolds, playing its unfold');
+  expect(!(await p.$('#notesNew')), 'opening the notes clears the ✨');
+  await p.click('#fnClose'); await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  pages = await fnPages(p);
+  expect(pages[0].open && !pages[0].fresh, 'next time it is simply open');
+  const saved = await p.evaluate(() => Object.keys(localStorage).filter((k) => /notes/i.test(k)));
+  expect(!saved.length, 'nothing new is saved for the notes: ' + saved.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('field notes (F2): big and simple mode gets bigger text and fewer words, and the sheet fits at 320 with no sideways scroll', async () => {
+  const n = await page();
+  await n.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await n.reload();
+  await n.click('#notesFooter'); await n.waitForSelector('#fieldNotes[open]');
+  const small = await n.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  const b = await page({ hash: '#simple' });
+  await b.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await b.reload();
+  await b.waitForSelector('#notesFooter'); await b.click('#notesFooter'); await b.waitForSelector('#fieldNotes[open]');
+  const big = await b.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  expect(big.size >= small.size + 4 && big.words < small.words / 2, 'bigger text, fewer words: ' + JSON.stringify({ small, big }));
+  await b.setViewportSize({ width: 320, height: 640 }); await b.waitForTimeout(200);
+  const fit = await b.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  expect(fit, 'no sideways scroll at 320');
+  expect(!n.errors.length && !b.errors.length, 'page errors: ' + n.errors.concat(b.errors).join('; '));
+});
+
 await check('first run (D2): a first visit opens Pal\'s tutorial after the title snap: Let\'s go, Mad Libs chips type a messy note, one question with You pick, the demo cook, Order up! with your picks glowing and Copy, then Pal walks the real page to the box and Write my prompt, stamp #1, under 60s with no key and no calls', async () => {
   const p = await page({ fresh: true, firstRun: true });
   await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
@@ -10304,7 +10508,7 @@ await check('tool belt (B1): 5 fixed holsters under the box, symbol + one word, 
   expect(!(await p.isVisible('#startPouch')), 'the Start pouch steps aside for the helper');
   await starterDoor(p);
   await p.click('#startTool'); await p.click('#startTour');
-  await p.waitForSelector('#tutorial[open]', { timeout: 4000 });
+  await p.waitForSelector('#firstRun[open]', { timeout: 4000 });   /* F1: Pal's tutorial, the one front door */
   await p.keyboard.press('Escape'); await p.reload();
   /* ✨ Boost: an empty box says what to do; with words, a sentence to finish and 🎲 for another. */
   await p.click('#boostTool');
@@ -10455,30 +10659,41 @@ await check('results plate (C1): 📝 note above the prompt with its title (tap 
   await q.context().close();
 });
 
-await check('tool belt (B2): Start and Boost hold the old first-screen helpers, the meter is a bar on the box edge, a thin restore line, one quiet footer row, the 💡 button stays off Report, and training-wheel hints', async () => {
+await check('tool belt (B2): Start and Boost hold the old first-screen helpers, the meter is a bar just under the box, a thin restore line, one quiet footer row, the 💡 button stays off Report, and training-wheel hints', async () => {
   const p = await page({ calm: true }); await p.setViewportSize({ width: 390, height: 844 });
   /* Old copies are gone, their doors live in the pouches. */
   expect(!(await p.$('#firstTime')) && !(await p.$('#starterBtn')) && !(await p.$('#stuck')), 'no First time? link, no loose Not sure where to start?, no nudge under the box');
   await p.click('#startTool');
   expect(await p.isVisible('#startPouch #starterBtn') && await p.isVisible('#startPouch #startTour'), '🧭 Start holds Not sure where to start? and First time?');
   await p.click('#startTool');
-  /* Training wheels: one hint under each tool on a first visit; a tapped tool's hint fades and stays faded. */
-  const hints = () => p.$$eval('#beltHints small', (l) => l.map((s) => (s.classList.contains('off') ? '-' : s.textContent)));
-  expect((await hints()).join('|') === '-|places to eat|make it better|about you|settings', 'a hint under each untapped tool (Start was tapped): ' + JSON.stringify(await hints()));
+  /* Tool hints (Kevin 12/10): a hint under every tool, and it stays after a tap and a reload. */
+  const hints = () => p.$$eval('#beltHints small', (l) => l.map((s) => (s.classList.contains('off') ? '-' : s.textContent))).catch(() => []);
+  const ALL = 'how to begin|places to eat|make it better|about you|settings';
+  expect((await hints()).join('|') === ALL, 'a hint under each tool, tapped or not: ' + JSON.stringify(await hints()));
   await p.reload();
-  expect((await hints())[0] === '-' && (await hints())[2] === 'make it better', 'the tapped one stays faded after a reload');
-  /* Long-press shows a hint again and doesn't open the pouch. */
+  expect((await hints()).join('|') === ALL, 'still there after a reload');
+  /* More options > Show tool hints turns them off (saved), and on again. */
+  await p.click('#moreOpts summary'); await p.uncheck('#beltHintsToggle');
+  expect(!(await p.$('#beltHints')), 'off: no hint row');
+  await p.reload();
+  expect(!(await p.$('#beltHints')) && await p.evaluate(() => localStorage.getItem('stp-belt-hints') === '0' || localStorage.getItem('stg:stp-belt-hints') === '0'), 'off is remembered');
+  /* With hints off, a long-press shows that tool's hint and doesn't open the pouch. */
+  await p.evaluate(() => document.getElementById('startTool').scrollIntoView({ block: 'center' })); await p.waitForTimeout(150);
   const s = await p.$eval('#startTool', (b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await p.mouse.move(s.x, s.y); await p.mouse.down(); await p.waitForTimeout(650);
-  expect((await hints())[0] === 'how to begin', 'long-press shows the hint again');
+  expect((await hints()).join('|') === 'how to begin|-|-|-|-', 'long-press shows just that hint: ' + JSON.stringify(await hints()));
   await p.mouse.up(); await p.waitForTimeout(150);
   expect(!(await p.isVisible('#startPouch')), 'a long-press does not open the pouch');
-  /* Meter on the box edge: reserved space, so the belt never moves when it shows. */
+  if (!(await p.evaluate(() => document.getElementById('moreOpts').open))) await p.click('#moreOpts summary');
+  await p.check('#beltHintsToggle');
+  expect((await hints()).join('|') === ALL, 'on again: every hint back');
+  await p.evaluate(() => { document.getElementById('moreOpts').open = false; scrollTo(0, 0); });
+  /* Meter just under the box (12/10 fold-in): reserved space, so the belt never moves when it shows. */
   const beltY = () => p.evaluate(() => Math.round(document.getElementById('toolBelt').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom));   /* the belt's place under the box */
   const y0 = await beltY();
   await p.fill('#thoughts', 'help me plan a birthday party for my mom'); await p.waitForSelector('#coach');
-  const edge = await p.evaluate(() => { const c = document.getElementById('coach').getBoundingClientRect(), t = document.getElementById('thoughts').getBoundingClientRect(), b = document.getElementById('toolBelt').getBoundingClientRect(); return { gap: Math.round(t.bottom - c.bottom), h: Math.round(c.height), under: c.bottom <= b.top }; });
-  expect(edge.gap >= 0 && edge.gap <= 10 && edge.h <= 16 && edge.under, 'the meter is a slim bar right on the box edge: ' + JSON.stringify(edge));
+  const edge = await p.evaluate(() => { const c = document.getElementById('coach').getBoundingClientRect(), t = document.getElementById('thoughts').getBoundingClientRect(), b = document.getElementById('toolBelt').getBoundingClientRect(); return { gap: Math.round(c.top - t.bottom), h: Math.round(c.height), under: c.bottom <= b.top }; });
+  expect(edge.gap >= 0 && edge.gap <= 14 && edge.h <= 18 && edge.under, 'the meter is a slim bar just under the box, off the words: ' + JSON.stringify(edge));
   const y1 = await beltY();
   expect(Math.abs(y1 - y0) <= 1, 'the belt does not move under the box when the meter shows: ' + y0 + ' vs ' + y1);
   /* ✨ Boost: the strength notes and the sentence to finish. */
