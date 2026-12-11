@@ -2,6 +2,47 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.164",
+      "date": "2026-12-11",
+      "title": "🧰 Ending tool belt: 📝 Save copies and saves in one tap, plus More options tabs",
+      "items": [
+        "On a finished prompt the bottom pill is ↻ New · 📝 Save · Copy prompt · ⋯ (#114).",
+        "📝 Save copies your prompt AND saves a note in one tap: the share sheet opens with a note titled from your first few words and the date (like Herb garden on my balcony · Dec 11), your prompt, then your own words under it. The title is made on your phone, no AI call.",
+        "With Use my Notes shortcuts on (#mine), 📝 Save runs Save Voice Note like Save to Notes does, and your prompt stays copied.",
+        "Close the share sheet and your prompt is still copied (Copied ✓, save cancelled). No share sheet: it copies and says to paste it into your notes.",
+        "After Save or Copy prompt, a strip over the pill says Saved and copied (or Copied) with ChatGPT, Claude and Gemini buttons, until a new prompt or ✕ (AGT-255).",
+        "Pal folds into a little note and slides into 📝 Save; with Reduce Motion he just fades.",
+        "More options has tabs: Everyday, Look, and 🛠️ Dev (only with dev tools on). The last tab is remembered. Nothing changed how it works, the settings just moved; Use my Notes shortcuts is in 🛠️ Dev.",
+        "Only the last More options tab is saved on this browser. The note is never saved by the page."
+      ],
+      "checks": [
+        {
+          "say": "Build any prompt and look at the bottom pill",
+          "see": "↻ New · 📝 Save · Copy prompt · ⋯ (📝 only on a small phone)"
+        },
+        {
+          "say": "Tap 📝 Save, pick Notes",
+          "see": "A note titled with your first words and today's date, your prompt, then your words; the strip says Saved and copied"
+        },
+        {
+          "say": "Paste in ChatGPT from the strip",
+          "see": "Your prompt pastes (it was copied by Save)"
+        },
+        {
+          "say": "Tap 📝 Save, then close the share sheet",
+          "see": "Copied ✓, save cancelled, prompt still copied"
+        },
+        {
+          "say": "With #mine and Use my Notes shortcuts on, tap 📝 Save",
+          "see": "Save Voice Note runs, prompt still copied"
+        },
+        {
+          "say": "Open More options, pick Look, reload, open it again",
+          "see": "Look is still picked; Dev shows only with dev tools on"
+        }
+      ]
+    },
+    {
       "version": "2.1.163",
       "date": "2026-12-11",
       "title": "📲 Keep your stuff safe: Add to Home Screen, once",

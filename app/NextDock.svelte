@@ -29,7 +29,12 @@
      Exploring mid-cook it steps aside for the cooking pill (Back to Pal).
      E2 (SPEC LOCKED 12/10, dev tools only): the sous-chef act. While the write waits on the STP Flash Backup shortcut
      the cooking dock is 🛠️ Run STP Flash Backup (copies and opens the shortcut, exactly like the old card's
-     button), then 📥 Paste result once it's been run (a fresh clipboard read on every tap), with Run again beside it. */
+     button), then 📥 Paste result once it's been run (a fresh clipboard read on every tap), with Run again beside it.
+     #114 Ending tool belt (SPEC LOCKED 12/11): on a finished prompt the pill is ↻ New · 📝 Save · Copy prompt · ⋯.
+     📝 Save (#dockSave, wired in app.js) copies the prompt AND saves the note in one tap. Rule from #33: Save stays out
+     in the open, never inside ⋯. 320px phones show 📝 only. Then the AGT-255 strip (#afterCopy) floats just above the
+     pill: "Saved and copied" after Save, "Copied" after Copy prompt, with ChatGPT · Claude · Gemini buttons. It stays
+     until a new prompt, ✕, one of its buttons, the questions, Share JumblePal, or the Undo toast. */
   import { onMount } from 'svelte';
   import { kb } from './lib/keyboard.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -195,6 +200,46 @@
   function shareApp() { menu = false; window.dispatchEvent(new CustomEvent('stp-share')); }
   function saveCtx() { menu = false; window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'savectx', where: 'result' } })); }
 
+  /* AGT-255 + #114: the after-copy strip. app.js (and GoesTo) fire "stp-copied" once a copy has worked, with how:
+     'copy' (Copy prompt, Copy prompt + my note, Copy paste-ready version), 'saved' (📝 Save shared or ran the shortcut),
+     'cancelled' (the share sheet was closed: the prompt is still copied) or 'nosheet' (no share sheet here). */
+  const STRIP = {
+    copy: '✅ Copied. Now paste it into your AI:',
+    saved: '✅ Saved and copied. Paste into:',
+    cancelled: 'Copied ✓, save cancelled. Paste into:',
+    nosheet: '✅ Copied. Paste it into your notes, then into your AI:'
+  };
+  let strip = $state(null);       // { how, run } while the strip shows
+  let geminiHref = $state(AIS[2].href);
+  const stripText = $derived(strip ? STRIP[strip.how] || STRIP.copy : '');
+  const hideStrip = () => { strip = null; };
+  function stripOpened(name) { setTimeout(() => { lastAI = name; strip = null; }, 0); }
+  onMount(() => {
+    const copied = (e) => {
+      if (!xray.prompt) return;
+      geminiHref = document.getElementById('geminiLink')?.getAttribute('href') || AIS[2].href;   /* the same iPhone app swap */
+      strip = { how: e.detail?.how || 'copy', run: xray.run };
+    };
+    window.addEventListener('stp-copied', copied);
+    window.addEventListener('stp-share', hideStrip);
+    window.addEventListener('stp-ready', hideStrip);
+    return () => { window.removeEventListener('stp-copied', copied); window.removeEventListener('stp-share', hideStrip); window.removeEventListener('stp-ready', hideStrip); };
+  });
+  /* Gone with a new prompt, the questions, a new moment that isn't the finished prompt, or the Undo toast. */
+  $effect(() => { if (strip && (xray.run !== strip.run || !xray.prompt || !showCopy || undo)) strip = null; });
+  /* It steps aside while the ⋯ menu is open (the menu opens in the same spot), and comes back after. */
+  const stripOn = $derived(!!strip && !away && !menu);
+  $effect(() => {
+    document.body.classList.toggle('aftercopy-on', stripOn);
+    return () => document.body.classList.remove('aftercopy-on');
+  });
+  $effect(() => {
+    if (!stripOn) return;
+    const esc = (e) => { if (e.key === 'Escape' && !menu) strip = null; };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  });
+
   /* Undo: app.js puts back your words and whatever was on screen (questions or the prompt). */
   function undoReset() {
     if (!undo) return;
@@ -223,6 +268,18 @@
   {/key}
 {/if}
 
+{#if stripOn}
+  <div class="aftercopy" id="afterCopy" data-how={strip.how} role="status" aria-live="polite" style="bottom: {undoBottom}">
+    <p class="atext" id="afterCopyText">{stripText}</p>
+    <div class="ais">
+      {#each openList as ai (ai.name)}
+        <a class="openai stripai" href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}</a>
+      {/each}
+      <button type="button" class="ax" id="afterCopyClose" aria-label="Close" onclick={hideStrip}>✕</button>
+    </div>
+  </div>
+{/if}
+
 <div class="dock" id="nextDock" class:away class:idle={idle && !away} class:kb={!!lift} data-moment={moment} role="group" aria-label="Next step" aria-hidden={away} inert={away} style={lift ? `bottom: ${lift}px` : undefined}>
   <div class="sheet" id="dockMenu" bind:this={sheet} hidden={!menu || !showCopy} role="menu" aria-label="More">
     <div class="openrow" hidden={!showCopy}>
@@ -249,6 +306,8 @@
     <!-- A1 (v2.1.139): New prompt left the ⋯ menu. ↻ New sits left of Copy prompt (never above it) and shows with the questions and the finished prompt; the 6s Undo covers a mis-tap. It's the one #reset (app.js and the Undo snapshot hang on it); on the questions and Rebuild screens it's just the symbol so the main button keeps its room. -->
     <!-- B3: ↻ New shows with the finished prompt (and Rebuild); the questions get Skip all · Next instead. -->
     <button type="button" class="newbtn" class:compact={moment !== 'result'} id="reset" hidden={!showCopy} aria-label="New prompt" title="New prompt"><span aria-hidden="true">↻</span><span class="w">New</span></button>
+    <!-- #114: 📝 Save copies the prompt and saves the note in one tap (app.js wires it). Out in the open, never in ⋯ (#33). -->
+    <button type="button" class="savebtn" id="dockSave" hidden={moment !== 'result'} aria-label="Save: copy the prompt and save it as a note" title="Save a note (your prompt stays copied)"><span class="si" aria-hidden="true">📝</span><span class="w">Save</span></button>
     <button type="button" class="primary main copybig" class:alt={showBuild} id="copy" hidden={!showCopy}>Copy prompt</button>
     <!-- B3: the one Write my prompt (#build). app.js sets disabled and the busy label (ui.buildLabel), so Svelte leaves disabled alone. -->
     <button type="submit" form="form" class="primary main" id="build" hidden={!showBuild}>{ui.buildLabel || (moment === 'redo' ? 'Rebuild' : 'Write my prompt')}</button>
@@ -327,6 +386,17 @@
   .bar button.newbtn.compact .w { display: none; }
   /* Under 360 (iPhone SE and smaller): tighter buttons so Copy prompt fits beside ↻ New and ⋯ instead of cutting to Copy pro... (C1 screenshot check). */
   @media (max-width: 359px) { .bar { gap: 6px; } .bar button.main, .bar button.alt + button.main { padding: 8px 10px; font-size: 16px; } .bar button.newbtn { padding: 8px 10px; font-size: 16px; } }
+  /* #114 📝 Save: the quiet button next to ↻ New, same shape. 320px phones: just the 📝. */
+  .bar button.savebtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 12px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
+  .bar button.savebtn:hover { background: var(--accent-soft); }
+  .bar button.savebtn:global(.landed) { background: var(--accent-soft); border-color: var(--accent); }
+  /* With Save beside it, ↻ New and Save give up a little padding so Copy prompt keeps its words. */
+  .bar button.newbtn:not(.compact):has(+ .savebtn:not([hidden])) { padding: 8px 12px; }
+  @media (max-width: 400px) { .bar button.newbtn:not(.compact):has(+ .savebtn:not([hidden])) { width: 48px; padding: 0; } .bar button.newbtn:has(+ .savebtn:not([hidden])) .w { display: none; } }
+  .bar button.savebtn:not([hidden]) + button.main { padding: 8px 12px; }
+  /* Under 380 (360 Androids, 375 iPhones, 320): Save is just the 📝, so Copy prompt keeps its words. */
+  @media (max-width: 379px) { .bar button.savebtn { width: 48px; padding: 0; } .bar button.savebtn .w { display: none; } }
+  @media (max-width: 359px) { .bar button.savebtn:not([hidden]) + button.main { padding: 8px 6px; } }
   /* B3 questions: Skip all is the quiet button left of Next (Next is the main, orange one). */
   .bar button.skipq { flex: none; padding: 8px 16px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
   .bar button.skipq:hover:not(:disabled) { background: var(--accent-soft); }
@@ -358,6 +428,27 @@
   }
   .sheet a:hover, .sheet button:hover:not(:disabled) { background: var(--accent-soft); }
   .sheet small { font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
+
+  /* AGT-255 + #114: the after-copy strip, just above the pill (same spot as the Undo), centered up to 480px.
+     The AI buttons stay city blue and outlined, so the orange Copy prompt stays the one loud thing. */
+  .aftercopy {
+    position: fixed; z-index: 36; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+    max-width: 480px; margin: 0 auto; box-sizing: border-box;
+    display: grid; gap: 6px; padding: 10px 10px 10px 14px; border-radius: 18px;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+    box-shadow: 0 14px 34px -14px color-mix(in srgb, var(--ink) 55%, transparent);
+    transition: bottom var(--dur-reveal) var(--ease);
+  }
+  .aftercopy .atext { margin: 0; font-weight: 700; font-size: var(--fs-sm); line-height: 1.3; }
+  .aftercopy .ais { display: flex; gap: 6px; align-items: center; }
+  .aftercopy .stripai { flex: 1 1 0; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; border-radius: 999px;
+    border: 1.5px solid var(--accent); color: var(--accent); background: transparent; font-weight: 700; font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
+  .aftercopy .stripai:hover { background: var(--accent-soft); }
+  .aftercopy .ax { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 18px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .aftercopy { animation: stripin var(--dur-reveal) var(--ease); }
+    @keyframes stripin { from { opacity: 0; translate: 0 12px; } }
+  }
 
   /* The 6 second Undo after New prompt (#19): a small dark pill above the dock, centered. */
   .undo {

@@ -19,6 +19,7 @@ const mode0 = savedMode();
    directly, so they start with Options open. Nothing sets this on the real site. */
 export function rowsOpen() { return typeof window !== 'undefined' && !!window.__openRows; }
 
+const MORE_TAB_KEY = 'stp-more-tab';
 export const ui = $state({
   mode: mode0 || 'quick',   // 'quick', 'normal' or 'auto' (#56: the only mode with a key). Quick until a key exists (ModePicker), unless picked
   modePicked: !!mode0,      // the person chose a mode themselves (now or on an earlier visit), so it no longer follows the key
@@ -35,6 +36,8 @@ export const ui = $state({
   /* Belt hints (Kevin 12/10): the one-line hint under each tool stays on until More options > Show tool hints is
      turned off. A setting on this browser, never your words. */
   beltHints: (() => { try { return localStorage.getItem('stp-belt-hints') !== '0'; } catch (e) { return true; } })(),
+  /* #114 More options tabs (SPEC LOCKED 12/11): 'everyday' | 'look' | 'dev', the last one picked, remembered on this browser. */
+  moreTab: (() => { try { const t = localStorage.getItem(MORE_TAB_KEY); return t === 'look' || t === 'dev' ? t : 'everyday'; } catch (e) { return 'everyday'; } })(),
   backCook: false,   // C3 Back means back: Back mid-cook went to the words box, so the cooking pill reads Still cooking · Jump back
   exploring: false,   // FIX 12/08: Explore the app while you wait was tapped, so the cooking screen steps aside (CookPot.svelte)
   ready: false,       // FIX 12/08: a finished prompt is on screen (app.js setReady); the tip card waits for it   // v2.1.127: big mode's Type it was tapped, so the box shows (BigGuide.svelte)
@@ -69,4 +72,12 @@ export const ui = $state({
    countdown (optional): { until, total, label, done } shows a live m:ss timer and a draining bar. */
 export function notify(where, kind, title, text, actions, countdown) {
   ui.notices[where] = kind ? { kind, title, text: text || '', actions: actions || [], countdown: countdown || null, at: Date.now() } : null;
+}
+
+/* #114: pick a More options tab. remember=false for doors that jump to a card (No shortcut?, Big mode, the bench
+   builder): they show the card's tab without changing the one you left it on. */
+export function setMoreTab(t, remember = true) {
+  if (t !== 'everyday' && t !== 'look' && t !== 'dev') return;
+  ui.moreTab = t;
+  if (remember) { try { localStorage.setItem(MORE_TAB_KEY, t); } catch (e) {} }
 }

@@ -61,7 +61,9 @@
     const top = (document.getElementById('status')?.textContent ? document.getElementById('status') : row) || row;
     if (!keep || !top || keep.closest('[hidden]')) return;
     const dock = document.getElementById('nextDock');
-    const floor = (dock && !dock.classList.contains('away') ? dock.getBoundingClientRect().top : innerHeight) - 12;
+    /* AGT-255: while the after-copy strip floats over the dock, its top is the floor. */
+    const strip = document.getElementById('afterCopy');
+    const floor = (strip ? strip.getBoundingClientRect().top : dock && !dock.classList.contains('away') ? dock.getBoundingClientRect().top : innerHeight) - 12;
     const t = top.getBoundingClientRect().top, b = keep.getBoundingClientRect().bottom;
     if (t >= 0 && b <= floor) return;
     const by = Math.min(b - floor, t - 12);   // never push the top of the help off the screen
@@ -81,7 +83,7 @@
 
   onMount(() => {
     const tapped = (e) => {
-      const hit = e.target.closest?.('#copy, #copyNote, #goesCopy, .openrow a');
+      const hit = e.target.closest?.('#copy, #copyNote, #goesCopy, #dockSave, .openrow a');
       if (!hit || !xray.prompt) return;
       askedFor = xray.run;
       away = true;

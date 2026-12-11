@@ -10,7 +10,7 @@ import { numberTokens, normalizeSpokenTimes, numberIssuesFor, numberFlags, flagT
 import { PREFILL_ON, prefillLink } from './openlink.js';
 import { assess } from './coach.js';
 import { IDEAS as IDEA_LIST } from './ideas.js';
-import { ui, notify, saveMode, manualModes } from "./ui.svelte.js";
+import { ui, notify, saveMode, manualModes, setMoreTab } from "./ui.svelte.js";
 import { startHere } from './starthere.svelte.js';
 import { inApp } from './inapp.svelte.js';   /* AGT-147 */
 import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
@@ -27,6 +27,7 @@ import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
 import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
+import { noteTitle, beltNote } from './notetitle.js';   /* #114: the 📝 Save note, made on the phone */
 
 export function startApp() {
   /* What you copy is the prompt only. Nothing is tacked onto the end any more: the writer
@@ -469,7 +470,7 @@ export function startApp() {
   var countedFor = null, copyCounted = false;
   document.addEventListener("click", function (e) {
     if (copyCounted || !countedFor || !e.target || !e.target.closest) return;
-    if (e.target.closest("#copy, #copyNote, .openrow a, .openai")) { copyCounted = true; count("copied"); }
+    if (e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai")) { copyCounted = true; count("copied"); }
   }, true);
   function showResult(text, madeBy, title) {
     notify("result");
@@ -552,6 +553,8 @@ export function startApp() {
     clearTimeout(btn._flash);
     btn._flash = setTimeout(function () { btn.classList.remove("copied"); btn.textContent = btn.dataset.label; }, 2200);
   }
+  /* AGT-255 + #114: the after-copy strip over the dock (NextDock.svelte) shows once a copy has worked. */
+  function stripAfter(how) { window.dispatchEvent(new CustomEvent("stp-copied", { detail: { how: how } })); }
   function selectFallback() {
     signal("copy-failed", "Copy prompt");
     output.focus();
@@ -635,7 +638,7 @@ export function startApp() {
   }
   document.getElementById("copyNote").addEventListener("click", function () {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) { selectFallback(); return; }
-    navigator.clipboard.writeText(promptWithNote()).then(function () { promptCopied = true; status.textContent = "Copied your prompt with your note under it. Now paste it into your AI."; }, selectFallback);
+    navigator.clipboard.writeText(promptWithNote()).then(function () { promptCopied = true; status.textContent = "Copied your prompt with your note under it. Now paste it into your AI."; stripAfter("copy"); }, selectFallback);
   });
   if (__DEV_OK__) {   /* Copy for grader check, Copy full result: left out of the live build (AGT-251) */
   document.getElementById("copyGrader").addEventListener("click", function () {
@@ -663,6 +666,7 @@ export function startApp() {
         status.textContent = both ? "Copied your prompt with your original note under it. Paste it into your AI." : "Copied. Paste it into your AI and take the first step.";
         copiedFlash(document.getElementById("copy"));
         promptCopied = true;
+        stripAfter("copy");
         if (!noteSaved) {
           keepStatus.textContent = "Want a note of this too? Save it now. Your prompt stays copied.";
           saveBtn.classList.add("primary");
@@ -2354,6 +2358,7 @@ export function startApp() {
     if (!bbState) return;
     if (bbState.phase !== "sent") { bbState.phase = "sent"; bbSave(); }
     bbButtons();
+    setMoreTab("dev", false);   /* #114: the Bench builder lives on the 🛠️ Dev tab */
     var more = document.getElementById("moreOpts"); if (more) more.open = true;
     document.getElementById("bbInfo").textContent = BB_SC + " is back. Tap Paste results.";
     setTimeout(function () { var p = document.getElementById("bbPaste"); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: "smooth", block: "center" }); }, 300);
@@ -4370,6 +4375,40 @@ export function startApp() {
     keepDone("Sent to your " + SAVE_SHORTCUT + " shortcut. It lands in \ud83d\udcaaProcess Voice Note\ud83d\udcaa. Tap Copy prompt again before pasting into your AI. Nothing happened? Tap Share instead.");
   }
   saveBtn.addEventListener("click", function () { if (mineOn()) runSaveShortcut(); else shareNote(); });
+
+  /* #114 Ending tool belt (SPEC LOCKED 12/11): 📝 Save in the dock copies the prompt AND saves the note, one tap.
+     The copy starts first and is not awaited, then the share sheet opens in the same tap (iPhone needs both
+     inside the tap). The note (rounds 3 and 4, lib/notetitle.js): a title made here from the first few words and
+     the date, the prompt, then the person's original words under it. With Use my Notes shortcuts on (#mine,
+     AGT-263) it runs Save Voice Note with today's Save to Notes note instead, and the prompt stays on the clipboard.
+     Share closed: the prompt is still copied (Copied ✓, save cancelled). No share sheet: copy, and say so. */
+  document.getElementById("dockSave").addEventListener("click", function () {
+    if (!output.value) return;
+    window.dispatchEvent(new Event("jp:save"));   /* Pal folds into a note and slides into Save (lib/pal.js) */
+    var text = withOriginal() || output.value;
+    var copying = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"));
+    copying.then(function () { promptCopied = true; }, function () { signal("copy-failed", "Save"); });
+    var copiedThen = function (how) { copying.then(function () { stripAfter(how); }, selectFallback); };
+    if (mineOn()) {
+      var md = buildNote("md", true);
+      var link = document.getElementById("shortcutLink");
+      link.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(SAVE_SHORTCUT) + "&input=text&text=" + encodeURIComponent(md);
+      link.click();
+      keepDone("Sent to your " + SAVE_SHORTCUT + " shortcut. It lands in \ud83d\udcaaProcess Voice Note\ud83d\udcaa. Your prompt is copied, so paste it into your AI.");
+      copiedThen("saved");
+      return;
+    }
+    var raw = (session && session.raw) || thoughts.value;
+    var note = beltNote(output.value, raw);
+    if (navigator.share) {
+      navigator.share({ title: noteTitle(raw), text: note }).then(function () {
+        keepDone("Saved. Your prompt is copied too, so paste it into your AI.");
+        copiedThen("saved");
+      }, function () { copiedThen("cancelled"); });
+    } else {
+      copiedThen("nosheet");
+    }
+  });
   shareBtn.addEventListener("click", shareNote);
 
   /* AI app links. claude.ai/new and chatgpt.com are https links the apps claim
@@ -4467,7 +4506,7 @@ export function startApp() {
     var t = e.target;
     if (t.closest("#xrayBtn")) { pendingRun.xray_opened = true; return; }
     var ai = t.closest(".openai");
-    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : t.closest("#copyNoteOnly") ? "copied note" : ai ? "opened " + ai.textContent.trim() : t.closest("#saveNote, #saveShare") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
+    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : t.closest("#copyNoteOnly") ? "copied note" : ai ? "opened " + ai.textContent.trim() : t.closest("#saveNote, #saveShare, #dockSave") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
       : t.closest("#reset") ? "started over" : t.closest("#reportSend, #reportIssue") ? "reported" : t.closest("#build, #dockBuild") ? "rebuilt" : "";
     if (a) flushRun(a);
   }, true);
