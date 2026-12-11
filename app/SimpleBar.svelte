@@ -6,7 +6,7 @@
   import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { ms } from './lib/motion.js';
-  import { ui } from './lib/ui.svelte.js';
+  import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { keepSimple, exitSimple } from './lib/simple.js';
   let hidden = $state(false), saved = $state(false);
   /* v2.1.127: the Saved note is a small toast that fades on its own (copy-check: words can be shorter). */
@@ -17,7 +17,9 @@
     ui.simple = false; ui.simplePreview = false; ui.simpleKept = false;
     await tick();
     const more = document.getElementById('moreOpts'), card = document.getElementById('simplePick');
+    setMoreTab('look', false);   /* #114: Big and simple mode lives on the Look tab */
     if (more) more.open = true;
+    await tick();
     card?.scrollIntoView({ block: 'center' });
   }
   /* A new big mode visit (Exit, then Preview again) starts with the bar showing. */

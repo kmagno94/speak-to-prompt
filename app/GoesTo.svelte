@@ -37,6 +37,7 @@
     if (!navigator.clipboard?.writeText) return byHand();
     navigator.clipboard.writeText(text).then(() => {
       clearCopied(); copied = true; note = 'Copied. Paste it into your AI.';
+      window.dispatchEvent(new CustomEvent('stp-copied', { detail: { how: 'copy' } }));   /* AGT-255: the after-copy strip */
       timer = setTimeout(() => { copied = false; }, 2200);
     }, byHand);
   }

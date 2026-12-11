@@ -160,6 +160,45 @@ function onIdea(e) {
   reacting = setTimeout(() => { reacting = 0; bubble.classList.remove('pop'); if (stop === 'title') setMood('pal-idle'); check(); }, 1000);
 }
 
+/* #114 round 5 (SPEC LOCKED 12/11): on 📝 Save, Pal folds into a little note and slides into the Save button
+   (about 0.8s), then pops back on the prompt. Reduce Motion: he fades out and back, and Save lights up.
+   Pal off screen, or a cameo theme: just the Save light. Decorative only. */
+const FOLD_MS = 760;
+function onSave() {
+  const btn = $('dockSave');
+  if (!btn) return;
+  const land = () => { btn.classList.remove('landed'); void btn.offsetWidth; btn.classList.add('landed'); setTimeout(() => btn.classList.remove('landed'), 450); };
+  const from = pal && !pal.hidden && !intro && mascotFull() ? pal.getBoundingClientRect() : null;
+  const to = btn.getBoundingClientRect();
+  if (!from || !from.width || !to.width || from.bottom < 0 || from.top > innerHeight) return land();
+  palRec('fold', 'into Save');
+  if (!pal.animate) return land();
+  if (calm()) {
+    pal.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+    return land();
+  }
+  const note = document.createElement('div');
+  note.className = 'palfold'; note.id = 'palFold'; note.setAttribute('aria-hidden', 'true'); note.textContent = '\ud83d\udcdd';
+  const cx = from.left + from.width / 2, cy = from.top + from.height / 2;
+  note.style.cssText = 'position:fixed;z-index:70;pointer-events:none;width:32px;height:32px;line-height:32px;text-align:center;font-size:26px;left:' + (cx - 16) + 'px;top:' + (cy - 16) + 'px';
+  document.body.appendChild(note);
+  const dx = to.left + to.width / 2 - cx, dy = to.top + to.height / 2 - cy;
+  pal.animate([
+    { transform: 'scale(1)', opacity: 1 },
+    { transform: 'scale(0.6, 0.15) rotate(-12deg)', opacity: 0, offset: 0.3 },
+    { transform: 'scale(0.6, 0.15)', opacity: 0, offset: 0.85 },
+    { transform: 'scale(1)', opacity: 1 }
+  ], { duration: FOLD_MS + 300, easing: 'ease-in-out' });
+  const fly = note.animate([
+    { transform: 'scale(0.3) rotate(-30deg)', opacity: 0 },
+    { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: 0.3 },
+    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 48}px) scale(0.95) rotate(10deg)`, opacity: 1, offset: 0.65 },
+    { transform: `translate(${dx}px, ${dy}px) scale(0.45)`, opacity: 0.3 }
+  ], { duration: FOLD_MS, easing: 'cubic-bezier(.4,0,.3,1)' });
+  const done = () => { note.remove(); land(); };
+  fly.onfinish = done; fly.oncancel = done;
+}
+
 /* The Snap (Part A.4): the title letters start scattered and spring into JumblePal (about 0.95s,
    40ms apart), then Pal pops out of the title as a crumpled ball into his seat. Once per visit. */
 function snap() {
@@ -216,8 +255,9 @@ export function startPal() {
   window.addEventListener('resize', check);
   window.addEventListener('jp:theme', check);
   window.addEventListener('jp:talk', onTalk);
+  window.addEventListener('jp:save', onSave);
   check();
-  return () => { mo.disconnect(); document.removeEventListener('click', onMic, true); window.removeEventListener('jp:idea', onIdea); window.removeEventListener('resize', check); window.removeEventListener('jp:theme', check); window.removeEventListener('jp:talk', onTalk); clearInterval(talkIv); };
+  return () => { window.removeEventListener('jp:save', onSave); mo.disconnect(); document.removeEventListener('click', onMic, true); window.removeEventListener('jp:idea', onIdea); window.removeEventListener('resize', check); window.removeEventListener('jp:theme', check); window.removeEventListener('jp:talk', onTalk); clearInterval(talkIv); };
 }
 
 /* For tests and the Test lab: where Pal is and how he looks. */

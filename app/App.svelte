@@ -68,7 +68,7 @@
   import QuickSwitch from './QuickSwitch.svelte';
   import ContextNudge from './ContextNudge.svelte';
   import SaveContext from './SaveContext.svelte';
-  import { ui } from './lib/ui.svelte.js';
+  import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { fromHash, exitSimple, isKept } from './lib/simple.js';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
@@ -105,9 +105,20 @@
   /* v2.1.27: where the browser has speech-to-text, Talk it out is the mic and the shortcut hides
      unless Show my dev tools is on (kept for anyone who still likes the Voice Memos way). */
   const shortcutAway = $derived(hasSpeech && !core.dev);
+  /* #114 More options tabs: Dev only counts while dev tools are on; otherwise a remembered Dev shows Everyday. */
+  const moreTabNow = $derived(ui.moreTab === 'dev' && !(DEV && core.dev) ? 'everyday' : ui.moreTab);
+  /* Arrow keys move between the tabs (the usual tablist keys). */
+  function tabKeys(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+    const tabs = [...e.currentTarget.parentElement.querySelectorAll('[role=tab]:not([hidden])')];
+    const i = tabs.indexOf(e.currentTarget);
+    const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    e.preventDefault(); next.click(); next.focus();
+  }
   /* No shortcut yet: open the Voice Memos by-hand steps in More options. */
   function noShortcut() {
     const more = document.getElementById('moreOpts'), memo = document.getElementById('memoGuide');
+    setMoreTab('everyday', false);
     more.open = true; memo.open = true;
     memo.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -121,6 +132,7 @@
   /* v2.1.76: the first screen's door to big mode opens More options at its card (Preview it, Copy link). */
   function simpleDoor() {
     const more = document.getElementById('moreOpts'), card = document.getElementById('simplePick');
+    setMoreTab('look', false);
     more.open = true;
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -426,113 +438,132 @@
   <details class="key sxh" id="moreOpts">
     <summary>More options</summary>
     <div class="morebody">
-      <SimplePick />
-      <ThemePicker />
-      <div class="how">
-        <p class="sub">How it works</p>
+      <!-- #114 (SPEC LOCKED 12/11): tabs so More options stops being one long scroll. Everyday · Look · 🛠️ Dev (Dev only with
+           dev tools on), the last tab remembered. Every control is in the page the whole time (app.js wires several by id
+           once), so a tab only hides the others; nothing about how a control works changed, they just moved. -->
+      <div class="moretabs" role="tablist" aria-label="More options">
+        <button type="button" role="tab" id="moreTabEveryday" aria-selected={moreTabNow === 'everyday'} aria-controls="morePanelEveryday" tabindex={moreTabNow === 'everyday' ? 0 : -1} onclick={() => setMoreTab('everyday')} onkeydown={tabKeys}>Everyday</button>
+        <button type="button" role="tab" id="moreTabLook" aria-selected={moreTabNow === 'look'} aria-controls="morePanelLook" tabindex={moreTabNow === 'look' ? 0 : -1} onclick={() => setMoreTab('look')} onkeydown={tabKeys}>Look</button>
+        {#if DEV}<button type="button" role="tab" id="moreTabDev" hidden={!core.dev} aria-selected={moreTabNow === 'dev'} aria-controls="morePanelDev" tabindex={moreTabNow === 'dev' ? 0 : -1} onclick={() => setMoreTab('dev')} onkeydown={tabKeys}>🛠️ Dev</button>{/if}
+      </div>
+      <div class="morepanel" role="tabpanel" id="morePanelEveryday" aria-labelledby="moreTabEveryday" hidden={moreTabNow !== 'everyday'}>
+        <div class="how">
+          <p class="sub">How it works</p>
+          <ol>
+            <li><b>Dump it.</b> Type or talk. No need to be clear.</li>
+            <li><b>Answer a few taps.</b> With a key, Gemini asks what's missing.</li>
+            <li><b>Paste it.</b> Copy your prompt into ChatGPT, Claude, Gemini, or any AI.</li>
+          </ol>
+          <p class="hint">Talk it out runs the Speak to Prompt shortcut: record in Voice Memos, copy the transcript, and it brings you back here to paste. Afterward it takes you back to Voice Memos to move or delete the recording.</p>
+        </div>
+        <details class="memo" id="memoGuide">
+        <summary>No shortcut? Use Voice Memos by hand</summary>
         <ol>
-          <li><b>Dump it.</b> Type or talk. No need to be clear.</li>
-          <li><b>Answer a few taps.</b> With a key, Gemini asks what's missing.</li>
-          <li><b>Paste it.</b> Copy your prompt into ChatGPT, Claude, Gemini, or any AI.</li>
+          <li>Open <b>Voice Memos</b> and tap the red button. Ramble as long as you want, then tap it again to stop.</li>
+          <li>Tap the <b>three dots</b> on your recording (or press and hold it), then <b>Copy Transcript</b>. If it isn't there yet, wait a few seconds for the transcript to finish.</li>
+          <li>Come back here, press and hold the text box, and tap <b>Paste</b>.</li>
         </ol>
-        <p class="hint">Talk it out runs the Speak to Prompt shortcut: record in Voice Memos, copy the transcript, and it brings you back here to paste. Afterward it takes you back to Voice Memos to move or delete the recording.</p>
+        <p>Needs iOS 18 or later on an iPhone 12 or newer. The transcript is made on your phone.</p>
+      </details>
+        <HearSpeed />
+        {#if DEV}
+        <div class="stats">
+          <label class="check"><input type="checkbox" id="devTools" bind:checked={core.dev} onchange={() => core.saveDev()}> Show my dev tools</label>
+          <p class="hint">Adds <b>Your core</b> and <b>Improve this app</b> to Not sure where to start?, the Use my core switch, and <b>Write with</b> under Build my prompt. For building the app, not for everyday users.</p>
+        </div>
+        {/if}
+        <!-- 🧭 Launchpad recents (#109): Clear recents. -->
+        <div class="stats">
+          <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
+          <p class="hint">The tiles in 🧭 Start: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
+        </div>
+        <div class="stats">
+          <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
+          <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to JumblePal (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
+        </div>
+        <MemoryPanel />
+        {#if DEV}
+        <div class="stats">
+          <label class="check"><input type="checkbox" id="statsToggle"> Show run stats and daily usage</label>
+          <p class="hint">For testing. Saves timings and counts on this device, never your words. Turning it off deletes them.</p>
+          <label class="runpass" for="runPass">Run log pass</label>
+          <input type="password" id="runPass" autocomplete="off" spellcheck="false" placeholder="Paste your run log pass" value={runPass}
+                 onchange={(e) => saveRunPass(e.currentTarget.value)}>
+          <p class="hint" id="runPassInfo">{runPass ? 'Pass saved on this browser only. Runs go to your run log.' : 'The run log only takes runs that carry your pass (the RUN_TOKEN secret in Cloudflare). Paste it once; it stays on this browser only.'}</p>
+        </div>
+        {/if}
+        <!-- Live has no dev tools, so Use my Notes shortcuts (#mine only, AGT-263) stays here there. -->
+        {#if !DEV}{@render mineRow()}{/if}
       </div>
-      <details class="memo" id="memoGuide">
-      <summary>No shortcut? Use Voice Memos by hand</summary>
-      <ol>
-        <li>Open <b>Voice Memos</b> and tap the red button. Ramble as long as you want, then tap it again to stop.</li>
-        <li>Tap the <b>three dots</b> on your recording (or press and hold it), then <b>Copy Transcript</b>. If it isn't there yet, wait a few seconds for the transcript to finish.</li>
-        <li>Come back here, press and hold the text box, and tap <b>Paste</b>.</li>
-      </ol>
-      <p>Needs iOS 18 or later on an iPhone 12 or newer. The transcript is made on your phone.</p>
-    </details>
-      <HearSpeed />
-      {#if DEV}
-      <div class="stats">
-        <label class="check"><input type="checkbox" id="devTools" bind:checked={core.dev} onchange={() => core.saveDev()}> Show my dev tools</label>
-        <p class="hint">Adds <b>Your core</b> and <b>Improve this app</b> to Not sure where to start?, the Use my core switch, and <b>Write with</b> under Build my prompt. For building the app, not for everyday users.</p>
-      </div>
-      {/if}
-      <div class="stats">
-        <label class="check"><input type="checkbox" id="beltHintsToggle" bind:checked={ui.beltHints} onchange={() => { try { localStorage.setItem('stp-belt-hints', ui.beltHints ? '1' : '0'); } catch (e) {} }}> Show tool hints</label>
-        <p class="hint">The small line under each tool on the belt (how to begin, quick searches...). Turn it off once you know your way around. With it off, press and hold a tool to see its hint.</p>
-      </div>
-      <!-- 🧭 Launchpad recents (#109): Clear recents. -->
-      <div class="stats">
-        <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
-        <p class="hint">The tiles in 🧭 Start: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
-      </div>
-      <div class="stats">
-        <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
-        <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to JumblePal (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
-      </div>
-      {#if DEV}
-      <div class="stats gradersrc" id="graderSrc" hidden={!core.dev}>
-        <p class="srchead">Grader on this device</p>
-        <div class="seg" role="group" aria-label="Grader source">
-          <button type="button" id="srcLive" aria-pressed="true">Live</button>
-          <button type="button" id="srcDraft" aria-pressed="false" disabled>Draft</button>
+      <div class="morepanel" role="tabpanel" id="morePanelLook" aria-labelledby="moreTabLook" hidden={moreTabNow !== 'look'}>
+        <SimplePick />
+        <ThemePicker />
+        <div class="stats">
+          <label class="check"><input type="checkbox" id="beltHintsToggle" bind:checked={ui.beltHints} onchange={() => { try { localStorage.setItem('stp-belt-hints', ui.beltHints ? '1' : '0'); } catch (e) {} }}> Show tool hints</label>
+          <p class="hint">The small line under each tool on the belt (how to begin, quick searches...). Turn it off once you know your way around. With it off, press and hold a tool to see its hint.</p>
         </div>
-        <p class="hint" id="srcInfo">Using Live.</p>
-        <div class="row">
-          <button type="button" id="draftPaste">Paste draft link</button>
-          <button type="button" id="draftCopy" disabled>Copy draft link</button>
-          <button type="button" id="draftClear" class="linkish" disabled>Clear draft</button>
-        </div>
-        <p class="hint">For grading sessions: a draft link from Claude swaps in new lessons and grader rules here only, with no push. Everyone else keeps Live.</p>
-        <p class="srchead">Grader bench</p>
-        <div class="row">
-          <button type="button" id="benchRun">Run grader bench</button>
-          <button type="button" id="benchCopy" disabled>Copy bench results</button>
-        </div>
-        <p class="hint" id="benchInfo">Grades the same fixed prompts with the grader above and compares with Claude's answer key. Uses your Gemini key, a few small calls.</p>
-        <div id="benchOut" class="benchout" hidden></div>
-        <!-- Flow bench folds away (Kevin 11/14: "compress this since it isn't being actively used"). Closed on every load; the row shows the last run's date. -->
-        <details class="benchfold" id="flowFold">
-        <summary><span class="srchead">Flow bench</span> <small id="flowSum">Not in use. Tap to open.</small></summary>
-        <div class="benchbody">
-        <div class="row">
-          <button type="button" id="flowRun">Run flow bench</button>
-          <button type="button" id="flowCopy" disabled>Copy for Claude</button>
-          <button type="button" id="flowReveal" class="linkish" disabled>Copy reveal</button>
-          <button type="button" id="flowRetry" class="linkish" disabled>Rerun failed notes</button>
-        </div>
-        <p class="hint" id="flowInfo">Runs the 5 hardest notes through the old flow and the new flow, then gives Claude the pairs blind. About 10 Flash writes and 5 minutes; keep this screen open. Rerun failed notes redoes only the ticked notes.</p>
-        <div id="flowOut" class="benchout" hidden></div>
-        </div>
-        </details>
-        <p class="srchead">Bench builder</p>
-        <div class="row">
-          <button type="button" id="bbBuild">Build bench cases</button>
-          <button type="button" id="bbRunSc" disabled>Run bench shortcut</button>
-          <button type="button" id="bbPaste" disabled>Paste results</button>
-        </div>
-        <div class="row">
-          <button type="button" id="bbCopy" disabled>Copy for answer key</button>
-          <button type="button" id="bbRetry" class="linkish" disabled>Rerun failed</button>
-        </div>
-        <p class="hint" id="bbInfo">Makes new grader bench cases: 6 notes get Read, Clean, and the fact ledger here, then one tap hands every write to the STP Bench Runner shortcut (ChatGPT, Cloud, On-Device). Paste results brings them back for Polish, the phone adds 2 seeded flaws, and Copy for answer key shows up at 8 of 8.</p>
-        <div id="bbOut" class="benchout" hidden></div>
-      </div>
-      {/if}
-      {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
-      <MemoryPanel />
-      <div class="stats" id="myShortcutsRow" hidden>
-        <label class="check"><input type="checkbox" id="myShortcuts"> Use my Notes shortcuts</label>
-        <p class="hint">Save to Notes runs <b>Save Voice Note</b>, and a <b>File voice note</b> button shows up top to send a saved note to Claude. Turn on only if both shortcuts are in this browser.</p>
       </div>
       {#if DEV}
-      <div class="stats">
-        <label class="check"><input type="checkbox" id="statsToggle"> Show run stats and daily usage</label>
-        <p class="hint">For testing. Saves timings and counts on this device, never your words. Turning it off deletes them.</p>
-        <label class="runpass" for="runPass">Run log pass</label>
-        <input type="password" id="runPass" autocomplete="off" spellcheck="false" placeholder="Paste your run log pass" value={runPass}
-               onchange={(e) => saveRunPass(e.currentTarget.value)}>
-        <p class="hint" id="runPassInfo">{runPass ? 'Pass saved on this browser only. Runs go to your run log.' : 'The run log only takes runs that carry your pass (the RUN_TOKEN secret in Cloudflare). Paste it once; it stays on this browser only.'}</p>
+      <div class="morepanel" role="tabpanel" id="morePanelDev" aria-labelledby="moreTabDev" hidden={moreTabNow !== 'dev'}>
+        <div class="stats gradersrc" id="graderSrc" hidden={!core.dev}>
+          <p class="srchead">Grader on this device</p>
+          <div class="seg" role="group" aria-label="Grader source">
+            <button type="button" id="srcLive" aria-pressed="true">Live</button>
+            <button type="button" id="srcDraft" aria-pressed="false" disabled>Draft</button>
+          </div>
+          <p class="hint" id="srcInfo">Using Live.</p>
+          <div class="row">
+            <button type="button" id="draftPaste">Paste draft link</button>
+            <button type="button" id="draftCopy" disabled>Copy draft link</button>
+            <button type="button" id="draftClear" class="linkish" disabled>Clear draft</button>
+          </div>
+          <p class="hint">For grading sessions: a draft link from Claude swaps in new lessons and grader rules here only, with no push. Everyone else keeps Live.</p>
+          <p class="srchead">Grader bench</p>
+          <div class="row">
+            <button type="button" id="benchRun">Run grader bench</button>
+            <button type="button" id="benchCopy" disabled>Copy bench results</button>
+          </div>
+          <p class="hint" id="benchInfo">Grades the same fixed prompts with the grader above and compares with Claude's answer key. Uses your Gemini key, a few small calls.</p>
+          <div id="benchOut" class="benchout" hidden></div>
+          <!-- Flow bench folds away (Kevin 11/14: "compress this since it isn't being actively used"). Closed on every load; the row shows the last run's date. -->
+          <details class="benchfold" id="flowFold">
+          <summary><span class="srchead">Flow bench</span> <small id="flowSum">Not in use. Tap to open.</small></summary>
+          <div class="benchbody">
+          <div class="row">
+            <button type="button" id="flowRun">Run flow bench</button>
+            <button type="button" id="flowCopy" disabled>Copy for Claude</button>
+            <button type="button" id="flowReveal" class="linkish" disabled>Copy reveal</button>
+            <button type="button" id="flowRetry" class="linkish" disabled>Rerun failed notes</button>
+          </div>
+          <p class="hint" id="flowInfo">Runs the 5 hardest notes through the old flow and the new flow, then gives Claude the pairs blind. About 10 Flash writes and 5 minutes; keep this screen open. Rerun failed notes redoes only the ticked notes.</p>
+          <div id="flowOut" class="benchout" hidden></div>
+          </div>
+          </details>
+          <p class="srchead">Bench builder</p>
+          <div class="row">
+            <button type="button" id="bbBuild">Build bench cases</button>
+            <button type="button" id="bbRunSc" disabled>Run bench shortcut</button>
+            <button type="button" id="bbPaste" disabled>Paste results</button>
+          </div>
+          <div class="row">
+            <button type="button" id="bbCopy" disabled>Copy for answer key</button>
+            <button type="button" id="bbRetry" class="linkish" disabled>Rerun failed</button>
+          </div>
+          <p class="hint" id="bbInfo">Makes new grader bench cases: 6 notes get Read, Clean, and the fact ledger here, then one tap hands every write to the STP Bench Runner shortcut (ChatGPT, Cloud, On-Device). Paste results brings them back for Polish, the phone adds 2 seeded flaws, and Copy for answer key shows up at 8 of 8.</p>
+          <div id="bbOut" class="benchout" hidden></div>
+        </div>
+        {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
+        {@render mineRow()}
       </div>
       {/if}
     </div>
   </details>
+  {#snippet mineRow()}
+      <div class="stats" id="myShortcutsRow" hidden>
+        <label class="check"><input type="checkbox" id="myShortcuts"> Use my Notes shortcuts</label>
+        <p class="hint">Save to Notes runs <b>Save Voice Note</b>, and a <b>File voice note</b> button shows up top to send a saved note to Claude. Turn on only if both shortcuts are in this browser.</p>
+      </div>
+  {/snippet}
 
   {#if DEV}
   <details class="key" id="testLog" hidden>
