@@ -10761,7 +10761,7 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   await p.click('#startTool');
   /* Tool hints (Kevin 12/10): a hint under every tool, and it stays after a tap and a reload. */
   const hints = () => p.$$eval('#beltHints small', (l) => l.map((s) => (s.classList.contains('off') ? '-' : s.textContent))).catch(() => []);
-  const ALL = 'how to begin|places to eat|make it better|about you|settings';
+  const ALL = 'how to begin|quick searches|make it better|about you|settings';
   expect((await hints()).join('|') === ALL, 'a hint under each tool, tapped or not: ' + JSON.stringify(await hints()));
   await p.reload();
   expect((await hints()).join('|') === ALL, 'still there after a reload');

@@ -2,6 +2,42 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.159",
+      "date": "2026-12-11",
+      "title": "⚡ Quick Find: five one-tap searches on one engine",
+      "items": [
+        "The 🍜 Food tool on the belt is now ⚡ Find. It opens ⚡ Quick Find: 🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby and ▶️ YouTube.",
+        "The same five chips show in 🧭 Start too, so there are two ways in.",
+        "Every one works like Find food: 🎤 Talk it out or 👆 Guide me, the words box fills in as you tap, and ✏️ you can type your own answer on every step.",
+        "Each ends with a one-tap link as the main button, with ✨ Go deeper with AI under it. With a key, your own key writes the best search; with no key, it's built on your phone.",
+        "Amazon finishes with 🛒 Open in Amazon plus 🔍 Compare on Google Shopping, and its Go deeper prompt stays under 500 characters.",
+        "Activity opens a Google Maps search, Find it nearby searches for it in stock nearby plus a map of stores that carry it, and YouTube opens a YouTube search.",
+        "The last Quick Find you used goes first. Only which one is saved on this browser, never what you said. #start=eat still opens Food."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find on the tool belt",
+          "see": "Five chips: Food, Amazon, Activity, Find it nearby, YouTube"
+        },
+        {
+          "say": "Pick Amazon, tap Guide me, type your own item, then tap a budget and skip the rest",
+          "see": "The box fills as you go, then 🛒 Open in Amazon and 🔍 Compare on Google Shopping open searches for your words"
+        },
+        {
+          "say": "Tap ✨ Go deeper with AI on Amazon",
+          "see": "A prompt under 500 characters, with both links under it"
+        },
+        {
+          "say": "Pick YouTube, tap Talk it out and say what you want to learn",
+          "see": "▶️ Open in YouTube with a short search for it"
+        },
+        {
+          "say": "Open ⚡ Find again, then 🧭 Start",
+          "see": "The one you used last is first in both rows"
+        }
+      ]
+    },
+    {
       "version": "2.1.158",
       "date": "2026-12-11",
       "title": "📓 Pal's Field Notes: one page per tour stop",
