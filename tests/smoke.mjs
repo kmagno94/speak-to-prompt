@@ -790,6 +790,8 @@ await check('keep your stuff safe (#87, 12/10 slice 4): a one-time 📲 Add to H
   expect(await p.isVisible('#homeCard img') && /icons\/(live|staging)-192\.png$/.test(await p.getAttribute('#homeCard img', 'src')), 'it reuses the home screen icon');
   expect(await p.isVisible('#homeHow') || await p.isVisible('#homeInstall'), 'steps for this device');
   expect(!/—/.test(await p.textContent('#homeCard')), 'no em dashes');
+  /* FIX 12/11: the card flies in 16px over 250ms; measure once it has landed, not mid-flight (staging CI caught it 1px low) */
+  await p.waitForFunction(() => { const c = document.getElementById('homeCard'); return c && !c.getAnimations().length; }, null, { timeout: 3000 });
   const r = await p.evaluate(() => { const c = document.getElementById('homeCard').getBoundingClientRect(), d = document.getElementById('build')?.getBoundingClientRect(); return { cb: Math.round(c.bottom), dt: d ? Math.round(d.top) : 9999, w: document.documentElement.scrollWidth <= innerWidth }; });
   expect(r.cb <= r.dt && r.w, 'it sits above the dock, no sideways scroll: ' + JSON.stringify(r));
   await p.click('#homeGot');
