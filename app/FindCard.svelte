@@ -1,20 +1,17 @@
 <script>
-  /* 🍜 Find food (#103). A slim Quick go row right under the words box holds one chip. Its card
-     opens with two equal buttons: 🎤 Talk it out (food mode on, straight to the box and the mic)
-     and 👆 Guide me (a few taps: how, craving, budget, an optional vibe, and where). After the
-     last tap the answers go into the box through the starter engine and Build starts, the normal
-     way (Read, questions, write). The result shows 🗺️ Open in Maps (FoodMaps.svelte). JumblePal
-     never asks for location; nothing here is saved.
-     B1 (12/08): opened from the 🍜 Food holster on the tool belt.
-     12/08 adjustment: the words box (right above this card) fills in as you tap and stays yours to
-     edit. Maps is the default finish: after the last tap, or once a Talk it out note is in, one
-     request on your own key writes the best Google Maps search (no key: the on-phone search), and
-     the main button is 🗺️ Open in Maps. ✨ Go deeper with AI under it runs the normal Build with the
-     taps, so Read doesn't ask again. */
+  /* ⚡ Quick Find (#103, SPEC LOCKED 12/10), grown out of 🍜 Find food. The ⚡ Find tool on the belt
+     opens a sheet with five chips (🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby, ▶️ YouTube), last
+     used first. Each opens the same card: 🎤 Talk it out (find mode on, straight to the box and the
+     mic) or 👆 Guide me (a few taps, each with ✏️ Type your own). The words box fills in as you tap
+     and stays yours to edit. The link is the default finish: one request on your own key writes the
+     best search (no key: the on-phone search), the main button opens it (Maps, Amazon, Google,
+     YouTube) and ✨ Go deeper with AI under it runs the normal Build with the taps, so Read doesn't
+     ask again. JumblePal never asks for location; nothing here is saved but the last find's id. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
-  import { FOOD_STEPS, mapsUrl } from './lib/food.js';
+  import FindChips from './FindChips.svelte';
+  import { matchFind } from './lib/finds.js';
   import { isFoodLink } from './lib/startlink.js';
   import { ms } from './lib/motion.js';
 
@@ -24,11 +21,12 @@
   let heard = $state('');   // the line under the box after Talk it out
 
   const shown = (s, a) => s.key === 'where' ? (a === 'near' ? '📍 Near me' : a) : a === '' ? 'Skip' : a;
+  const links = $derived(food.find.links(food.search || food.find.fallback));
 
   /* 🎤 Talk it out: the box, with the mic on where the browser has one. */
   async function talk() {
     food.talk();
-    heard = 'Food mode is on. Say what you\'re craving, where, and your budget, then tap Write my prompt.';
+    heard = food.find.heard;
     await tick();
     const box = document.getElementById('thoughts');
     box?.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
@@ -48,12 +46,12 @@
     food.tap(t);
   }
   function onKey(e) { if (e.key === 'Enter') { e.preventDefault(); goTown(); } }
-  /* Type your own craving (Test lab 12/08): a reply bar under the choices, like answering a text,
-     so nobody has to edit the box by hand. Send counts as a tap. */
+  /* Type your own (Test lab 12/08, every step since 12/10): a reply bar under the choices, like
+     answering a text, so nobody has to edit the box by hand. Send counts as a tap. */
   let said = $state('');
   let saidBox = $state();
   function sendSaid() {
-    const t = said.replace(/\s+/g, ' ').trim().slice(0, 40);
+    const t = said.replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!t) { saidBox?.focus(); return; }
     said = '';
     food.tap(t);
@@ -85,7 +83,7 @@
   $effect(() => { if (finishing) { boxText; ask(lastAsked === '' && guideDone); } else { clearTimeout(waitT); lastAsked = ''; } });
   function readBox() { const b = document.getElementById('thoughts'); boxText = b ? b.value : ''; listening = !!(b && b.dataset.listening); }
 
-  /* ✨ Go deeper with AI: the normal Build (Read, questions, a prompt with 3 picks and why). */
+  /* ✨ Go deeper with AI: the normal Build (Read, questions, a prompt with the find's ask line). */
   async function deeper() {
     const box = document.getElementById('thoughts');
     if (food.path === 'guide') {
@@ -98,15 +96,41 @@
     document.getElementById('form').requestSubmit();
   }
 
-  /* Food mode off: ✕ on the pill, or New prompt (food.clear in app.js). */
+  /* Find mode off: ✕ on the pill, or New prompt (food.clear in app.js). */
   function off() { food.clear(); heard = ''; }
   $effect(() => { if (!food.active) heard = ''; });
+
+  /* 🔎 Find anything (#103 round 3, slice 3): a word list on the phone, no AI call. A match opens and pre-fills
+     the right find; no match offers Pick one (the chips right below), or a prompt with these words instead. */
+  let anyText = $state('');
+  let anyBox = $state();
+  let anyNone = $state('');
+  function findAny() {
+    const t = anyText.replace(/\s+/g, ' ').trim();
+    if (!t) { anyBox?.focus(); return; }
+    const m = matchFind(t);
+    if (!m) { anyNone = t; return; }
+    anyText = ''; anyNone = '';
+    food.prefill(m);
+  }
+  async function buildWith() {
+    const box = document.getElementById('thoughts');
+    const had = box.value.trim();
+    box.value = had ? had + '\n' + anyNone : anyNone;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    anyText = ''; anyNone = '';
+    food.closeSheet();
+    await tick();
+    box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
+    box.focus({ preventScroll: true });
+  }
+  $effect(() => { if (!food.sheet) anyNone = ''; });
 
   /* #start=eat opens this card (the starter's #start=food is Food and cooking). The hash is cleared after. */
   function fromLink() {
     if (!isFoodLink(location.hash)) return;
     setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }, 0);
-    food.begin();
+    food.begin('food');
   }
   onMount(() => {
     fromLink();
@@ -121,42 +145,67 @@
 </script>
 
 {#snippet finish()}
-  <div class="finish" id="foodFinish" in:fly={{ y: 6, duration: ms(200) }}>
+  <div class="finish" id="findFinish" data-find={food.kind} in:fly={{ y: 6, duration: ms(200) }}>
     <p class="fq">
-      {#if food.writing}<span class="writing" id="foodWriting">Writing the best search…</span>{:else}Searches for:{/if}
-      <mark id="foodSearch">{food.search || 'restaurants near me'}</mark>
+      {#if food.writing}<span class="writing" id="findWriting">Writing the best search…</span>{:else}Searches for:{/if}
+      <mark id="findSearch">{food.search || food.find.fallback}</mark>
     </p>
-    <a class="primary go" id="foodOpenMaps" href={mapsUrl(food.search)} target="_blank" rel="noopener noreferrer">🗺️ Open in Maps</a>
-    <button type="button" class="deeper" id="foodDeeper" onclick={deeper}>✨ Go deeper with AI</button>
-    <p class="fine">Maps opens Google Maps with this search. Go deeper asks a few quick questions and writes a prompt with 3 picks and why. You can change the words in the box anytime.</p>
+    {#each links as l, i (l.id)}
+      <a class={i ? 'also' : 'primary go'} id={i ? 'findGo' + (i + 1) : 'findGo'} data-link={l.id} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>
+    {/each}
+    <button type="button" class="deeper" id="findDeeper" onclick={deeper}>✨ Go deeper with AI</button>
+    <p class="fine">{food.find.fine} Go deeper asks a few quick questions and writes a full prompt for your AI. You can change the words in the box anytime.</p>
   </div>
 {/snippet}
 
-<!-- B1 (12/08): the 🍜 Food holster on the tool belt (ToolBelt.svelte) opens this card; the Quick go row is gone.
-     Food mode keeps its pill with ✕ right under the belt. -->
+<!-- The ⚡ Find tool on the belt (ToolBelt.svelte) opens the sheet; a chip opens that find's card.
+     Find mode keeps its pill with ✕ right under the belt. -->
 {#if food.active && !food.open}
   <div class="foodon">
-    <span class="mode" id="foodMode" transition:slide={{ duration: ms(160), axis: 'x' }}>🍜 Food mode<button type="button" class="off" id="foodOff" aria-label="Turn food mode off" onclick={off}>✕</button></span>
+    <span class="mode" id="findMode" transition:slide={{ duration: ms(160), axis: 'x' }}>{food.find.emoji} {food.find.label} mode<button type="button" class="off" id="findOff" aria-label="Turn {food.find.label} mode off" onclick={off}>✕</button></span>
   </div>
 {/if}
-{#if heard && food.active && !food.open && !talkDone}<p class="heard" id="foodHeard" role="status">{heard}</p>{/if}
+{#if heard && food.active && !food.open && !talkDone}<p class="heard" id="findHeard" role="status">{heard}</p>{/if}
 {#if talkDone}{@render finish()}{/if}
 
-{#if food.open}
-  <div class="food" id="foodCard" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
+{#if food.sheet && !food.open}
+  <div class="food" id="findSheet" transition:slide={{ duration: ms(220) }}>
     <div class="head">
-      <b>🍜 Find food</b>
-      <button type="button" class="x" id="foodClose" aria-label="Close" onclick={() => food.close()}>✕</button>
+      <b>⚡ Quick Find</b>
+      <button type="button" class="x" id="findSheetClose" aria-label="Close" onclick={() => food.closeSheet()}>✕</button>
+    </div>
+    <form class="reply any" id="findAnyForm" role="search" onsubmit={(e) => { e.preventDefault(); findAny(); }}>
+      <input id="findAny" bind:this={anyBox} bind:value={anyText} oninput={() => (anyNone = '')} autocomplete="off" maxlength="120" enterkeyhint="search"
+             placeholder="🔎 Find anything: ramen, earbuds, a hike" aria-label="Find anything" />
+      <button type="submit" class="send" id="findAnyGo" disabled={!anyText.trim()}>Go</button>
+    </form>
+    {#if anyNone}
+      <div class="none" id="findAnyNone" role="status" transition:slide={{ duration: ms(160) }}>
+        <p>Not sure which one that is. Pick one below, or</p>
+        <button type="button" class="also" id="findAnyBuild" onclick={buildWith}>✍️ Build a prompt with this</button>
+      </div>
+    {/if}
+    <p class="sub">{anyNone ? 'Pick one:' : 'Or pick one. Each ends with a one-tap search, and you can go deeper with AI after.'}</p>
+    <FindChips id="findChips" onpick={(id) => food.begin(id)} />
+  </div>
+{/if}
+
+{#if food.open}
+  <div class="food" id="findCard" data-find={food.kind} bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
+    <div class="head">
+      <b>{food.find.emoji} {food.find.title}</b>
+      <button type="button" class="x" id="findClose" aria-label="Close" onclick={() => food.close()}>✕</button>
     </div>
     {#if !food.path}
-      <p class="sub">Say it your way, or tap through a few quick picks.</p>
+      <p class="sub">{food.find.sub}</p>
       <div class="two" role="group" aria-label="How do you want to start?">
-        <button type="button" class="big" id="foodTalk" onclick={talk}><span aria-hidden="true">🎤</span>Talk it out</button>
-        <button type="button" class="big" id="foodGuide" onclick={() => food.guide()}><span aria-hidden="true">👆</span>Guide me</button>
+        <button type="button" class="big" id="findTalk" onclick={talk}><span aria-hidden="true">🎤</span>Talk it out</button>
+        <button type="button" class="big" id="findGuide" onclick={() => food.guide()}><span aria-hidden="true">👆</span>Guide me</button>
       </div>
+      <button type="button" class="back" id="findOthers" onclick={() => food.toSheet()}>⚡ Other Quick Finds</button>
     {:else}
       <div class="thread" role="log" aria-live="polite">
-        {#each FOOD_STEPS.slice(0, food.step) as s (s.key)}
+        {#each food.steps.slice(0, food.step) as s (s.key)}
           <div class="msg ai"><p>{s.q}</p></div>
           <div class="msg me"><p>{shown(s, food.taps[s.key])}</p></div>
         {/each}
@@ -170,42 +219,42 @@
         {#key food.step}
           <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(180) }}>
             {#each food.current.choices as c (c)}
-              <button type="button" data-food={c} onclick={() => food.tap(c)}>{c}</button>
+              <button type="button" data-tap={c} onclick={() => food.tap(c)}>{c}</button>
             {/each}
-            {#if food.current.optional}<button type="button" class="skip" id="foodSkip" onclick={() => food.skip()}>Skip</button>{/if}
+            {#if food.current.optional}<button type="button" class="skip" id="findSkip" onclick={() => food.skip()}>Skip</button>{/if}
           </div>
           {#if food.current.type}
-            <form class="reply" id="foodReply" onsubmit={(e) => { e.preventDefault(); sendSaid(); }} in:fly={{ y: 6, duration: ms(180) }}>
-              <input id="foodSaid" bind:this={saidBox} bind:value={said} onkeydown={onSaidKey} autocomplete="off" maxlength="40" enterkeyhint="send"
-                     placeholder={food.current.type} aria-label="Type what you're craving" />
-              <button type="submit" class="send" id="foodSend" disabled={!said.trim()} aria-label="Send">Send</button>
+            <form class="reply" id="findReply" onsubmit={(e) => { e.preventDefault(); sendSaid(); }} in:fly={{ y: 6, duration: ms(180) }}>
+              <input id="findSaid" bind:this={saidBox} bind:value={said} onkeydown={onSaidKey} autocomplete="off" maxlength="60" enterkeyhint="send"
+                     placeholder={'✏️ ' + food.current.type} aria-label="Type your own answer" />
+              <button type="submit" class="send" id="findSend" disabled={!said.trim()} aria-label="Send">Send</button>
             </form>
           {/if}
         {/key}
       {:else if food.current}
         <div class="where" in:fly={{ y: 6, duration: ms(180) }}>
-          <button type="button" class="near" id="foodNear" onclick={() => food.tap('near')}>📍 Near me</button>
+          <button type="button" class="near" id="findNear" onclick={() => food.tap('near')}>📍 Near me</button>
           {#if !food.townOpen}
-            <button type="button" class="else" id="foodElse" onclick={somewhere}>Somewhere else</button>
+            <button type="button" class="else" id="findElse" onclick={somewhere}>Somewhere else</button>
           {:else}
             <div class="town" transition:slide={{ duration: ms(160) }}>
-              <label for="foodTown">Town or neighborhood</label>
+              <label for="findTown">Town or neighborhood</label>
               <div class="townrow">
-                <input id="foodTown" bind:this={townBox} bind:value={town} onkeydown={onKey} autocomplete="off" maxlength="60" placeholder="Like Austin, or Midtown" />
-                <button type="button" class="primary" id="foodTownGo" onclick={goTown}>Go</button>
+                <input id="findTown" bind:this={townBox} bind:value={town} onkeydown={onKey} autocomplete="off" maxlength="60" placeholder="Like Austin, or Midtown" />
+                <button type="button" class="primary" id="findTownGo" onclick={goTown}>Go</button>
               </div>
             </div>
           {/if}
-          <p class="fine">No location needed. Near me goes into the Maps search, and Google works out where you are.</p>
+          <p class="fine">No location needed. Near me goes into the search, and Google works out where you are.</p>
         </div>
       {/if}
       {#if guideDone}
-        <p class="edit" id="foodEditNote">✏️ Your answers are in the box above. Change or add anything.</p>
+        <p class="edit" id="findEditNote">✏️ Your answers are in the box above. Change or add anything.</p>
         {@render finish()}
       {:else}
-        <p class="edit" id="foodEditNote">✏️ Each tap fills in the box above. You can type in it anytime.</p>
+        <p class="edit" id="findEditNote">✏️ Each tap fills in the box above. You can type in it anytime.</p>
       {/if}
-      <button type="button" class="back" id="foodBack" onclick={() => food.back()}>Back</button>
+      <button type="button" class="back" id="findBack" onclick={() => food.back()}>Back</button>
     {/if}
   </div>
 {/if}
@@ -249,12 +298,16 @@
   .townrow button { min-height: 44px; padding: 6px 18px; }
   .fine { margin: 0; font-size: 13px; color: var(--muted); }
   .edit { margin: 0; font-size: 14px; color: var(--muted); }
+  .any { margin-top: 0; }
+  .none { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
+  .none p { margin: 0; font-size: 15px; }
   .finish { display: grid; gap: 10px; padding: 14px; margin-top: 4px; border-radius: 16px; background: var(--accent-soft); min-width: 0; }
   .fq { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
   .fq mark { background: var(--tip-note); color: var(--note-ink); font-weight: 700; border-radius: 4px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .writing { color: var(--muted); }
   .go { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 8px 16px; border-radius: 999px; background: var(--cta); color: var(--on-cta); font-weight: 800; font-size: 18px; text-decoration: none; box-shadow: 0 4px 0 var(--cta-shadow); }
   .go:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--cta-shadow); }
+  .also { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 16px; text-decoration: none; background: var(--surface); color: var(--ink); border: 1.5px solid var(--card-edge); }
   .deeper { min-height: 48px; border-radius: 999px; font-weight: 700; font-size: 16px; background: var(--card); color: var(--ink); border: 1.5px solid var(--card-edge); }
   .back { justify-self: start; min-height: 44px; padding: 4px 2px; border: none; background: none; box-shadow: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
 </style>

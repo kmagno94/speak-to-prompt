@@ -15,6 +15,7 @@
    Budget: picks should stay under BUDGET tokens. Past 100%, a build with a key runs one
    Flash-Lite squeeze (app.js) and keeps the shorter version here in memory only, for these
    exact picks: the saved pieces never change, and a reload or a new pick drops it. */
+import { homeCard } from './homecard.svelte.js';
 import { freeTitle } from './overlap.js';
 import { stampAll } from './grab.js';
 
@@ -30,7 +31,13 @@ export const tokensOf = (t) => (t ? Math.ceil((t.length + 2) / 4) : 0);
 export const blockTokens = (body) => tokensOf(HEAD + '\n\n' + body);
 
 function read() { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-function write(v) { try { if (v.length) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} }
+function write(v) {
+  try {
+    const first = v.length && !localStorage.getItem(KEY);
+    if (v.length) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY);
+    if (first) homeCard.offer('context');   /* #87: the first saved piece offers the Add to Home Screen card, once */
+  } catch (e) {}
+}
 /* Opted in: the flag, or pieces already saved before saving became opt-in. */
 function readKeep() { try { return localStorage.getItem(KEEP_KEY) === '1' || !!localStorage.getItem(KEY); } catch (e) { return false; } }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

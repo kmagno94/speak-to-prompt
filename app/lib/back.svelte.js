@@ -1,7 +1,7 @@
 /* Back means back (Package C3, SPEC LOCKED 12/08, nav research fold-in).
    The phone's Back (the button, or Safari's edge swipe, which is the same history step) follows the trip:
      1. An open pouch closes first: a dialog (Glow-Up, Your privacy, ...), X-ray, a results belt pouch (Remember,
-        Notes), a tool belt pouch (Start, Food, Boost, Context, Options) or the Not sure where to start? helper.
+        Notes), a tool belt pouch (Start, Find, Boost, Context, Options) or the Not sure where to start? helper.
      2. Then one stage back: Prompt → Questions → Jumble, by scrolling there. Nothing is cleared: your words,
         answers and prompt all stay. Forward walks the same steps the other way.
      3. Mid-cook (the cooking screen is up, questions included), Back goes to the words box while it keeps cooking,

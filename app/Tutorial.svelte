@@ -1,7 +1,9 @@
 <script>
-  /* RETIRED in F1 (Package F, SPEC LOCKED 12/10): no longer mounted. Pal's first-run tutorial (D2) is the only
-     front door, and the tour (D1/D3) teaches in context. This file stays as the source for F2, Pal's Field Notes
-     (one page per tour stop, written from this sheet's content). Nothing imports it. */
+  /* 📖 User's guide (v2.1.160, Kevin 12/11): back from retirement as the written, read-at-your-own-pace version
+     of the same job Pal's tutorial does. Opened from the 🧭 Start dual button (👋 Take the tour | 📖 User's guide),
+     mounted only once asked for. Pal's tutorial is still what plays on a first visit. Reaching the end (Put this note
+     in the box, or I'm ready) counts as Got it, so the big First time? button tucks away. F2's Field Notes were
+     written from this sheet too. */
   /* First time? Start here: a short walkthrough for brand new people. One practice
      note, picked at random from realistic everyday asks (lib/examples.js), travels
      through every step (messy note, Build, a question, the finished prompt), the
@@ -9,7 +11,7 @@
      note and try it" copies it, closes, and the guide bar (Guide.svelte) walks
      them through pasting it and building their first prompt. Nothing is saved. */
   import { pick } from './lib/examples.js';
-  import { guide } from './lib/guide.svelte.js';
+  import { firstTime } from './lib/firsttime.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   import { core } from './lib/core.svelte.js';
   import { ui } from './lib/ui.svelte.js';
@@ -27,19 +29,19 @@
   }
   function close() { dialog.close(); }
 
-  /* Copy the note so they practice the real copy and paste. If this browser
-     won't copy, put it in the box for them and the guide picks up from Build. */
-  async function tryExample() {
-    let copied = false;
-    try { await navigator.clipboard.writeText(ex.note); copied = true; } catch (e) {}
+  /* v2.1.160: the old guide bar is retired, so the practice note goes straight into the box, ready for
+     Write my prompt. Your own words already there stay, under it. */
+  function tryExample() {
     const box = document.getElementById('thoughts');
-    if (!copied) {
-      box.value = ex.note;
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    close();
-    guide.start(ex.note, copied);
+    const had = box.value.trim();
+    box.value = ex.note + (had ? '\n' + had : '');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    finish();
+    box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    box.focus({ preventScroll: true });
   }
+  /* The end of the guide counts as Got it. */
+  function finish() { firstTime.dismiss(); close(); }
   function openKey() {
     close();
     const panel = document.getElementById('keyPanel');
@@ -64,10 +66,10 @@
 <dialog class="tutorial" id="tutorial" bind:this={dialog} onclick={backdrop} aria-labelledby="tutTitle">
   <div class="sheet">
     <div class="top">
-      <h2 id="tutTitle">New here? Here's the whole thing.</h2>
+      <h2 id="tutTitle">📖 User's guide</h2>
       <button type="button" class="x" id="tutClose" onclick={close} aria-label="Close">✕</button>
     </div>
-    <p class="intro">You say what's on your mind, messy is fine. The app turns it into one clear prompt you paste into ChatGPT, Claude, or Gemini. Here's one example from start to finish, then you'll try it yourself.</p>
+    <p class="intro">You say what's on your mind, messy is fine. The app turns it into one clear prompt you paste into ChatGPT, Claude, or Gemini. Here's one example from start to finish, then you can try it yourself.</p>
 
     <!-- v2.1.28: where the mic works, explain Talk it out: tap, talk, tap the red Stop. -->
     {#if hasSpeech}
@@ -98,7 +100,7 @@
           {#each ex.tags as t}<span>✓ {t}</span>{/each}
           <button type="button" class="inline" id="tutShuffle" onclick={shuffle}>↻ Another one</button>
         </div>
-        <p class="aside">The strength meter under the box lights up as you add things like who it's for or a budget. Tap a faint note to add what's missing.</p>
+        <p class="aside">The 👻 strength bar under the box fills up as you add things like who it's for or a budget. Tap ✨ Boost on the tool belt for ideas to make it stronger.</p>
       </li>
       <li>
         <h3>Tap Write my prompt</h3>
@@ -154,16 +156,18 @@
       <summary>Extras you can skip for now</summary>
       <ul>
         <li><b>💡 Ideas</b> in the box: swipe for something to try.</li>
-        <li><b>Not sure where to start?</b> Pick a goal and answer a few taps, or tap Give me some ideas.</li>
+        <li><b>⚡ Find</b> on the tool belt: one-tap searches for food, Amazon, things to do, stores nearby and YouTube.</li>
+        <li><b>🧭 Start</b> on the tool belt: Not sure where to start? walks you through a few taps, and 🛂 Pal's tour earns stamps.</li>
+        <li><b>📎 Context</b> on the tool belt: save a few facts about you, so every prompt fits you better.</li>
         <li><b>X-ray</b> on your prompt: see which parts came from your words.</li>
-        <li><b>Something went wrong?</b> Tap it and it tells us what broke. Never your words.</li>
+        <li><b>🆘 Report</b> at the bottom: tells us what broke. Never your words.</li>
       </ul>
     </details>
 
-    <p class="safe">Nothing is saved. Close the tab and it's gone.</p>
+    <p class="safe">What you type stays in this tab only. Close the tab and it's gone.</p>
     <div class="actions">
-      <button type="button" class="primary" id="tutTry" onclick={tryExample}>Copy this note and try it</button>
-      <button type="button" id="tutDone" onclick={close}>I'm ready</button>
+      <button type="button" class="primary" id="tutTry" onclick={tryExample}>Put this note in the box</button>
+      <button type="button" id="tutDone" onclick={finish}>I'm ready</button>
     </div>
   </div>
 </dialog>

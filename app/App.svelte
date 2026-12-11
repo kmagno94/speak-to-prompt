@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { startApp } from './lib/app.js';
   import ToolBelt from './ToolBelt.svelte';
   import XrayBar from './XrayBar.svelte';
@@ -35,6 +35,9 @@
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
+  import Tutorial from './Tutorial.svelte';
+  import HomeCard from './HomeCard.svelte';
+  import { recents } from './lib/recents.svelte.js';
   import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
   import { core } from './lib/core.svelte.js';
@@ -53,7 +56,7 @@
   import FixChips from './FixChips.svelte';
   import WalkThrough from './WalkThrough.svelte';
   import GoesTo from './GoesTo.svelte';
-  import FoodMaps from './FoodMaps.svelte';
+  import FindLinks from './FindLinks.svelte';
   import HoldCard from './HoldCard.svelte';
   import InAppCard from './InAppCard.svelte';
   import ProMoment from './ProMoment.svelte';
@@ -88,6 +91,9 @@
   import { startCameo } from './lib/cameo.js';
   import { startPal, palState } from './lib/pal.js';
   let privacy, share, moveDev, fieldNotes;
+  /* 📖 User's guide (v2.1.160): the written guide, mounted the first time it's asked for. */
+  let guideOn = $state(false), tutorial = $state();
+  async function openGuide() { guideOn = true; await tick(); tutorial?.open(); }
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
@@ -239,8 +245,8 @@
     </div>
     <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
     <div class="sx"><GhostCoach /></div>
-    <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
-    <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} /></div>
+    <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · ⚡ Find · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
+    <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} onguide={openGuide} /></div>
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><ThreadCard /></div>
     <div class="sx"><PasteCard /></div>
@@ -363,8 +369,8 @@
     <div class="sx"><WalkThrough /></div>
     <!-- Where's it going? (AGT-89): only when your words name a text, email, checklist, or spreadsheet. -->
     <div class="sx"><GoesTo /></div>
-    <!-- Open in Maps (#103): only for a prompt built in food mode. -->
-    <div class="sx"><FoodMaps /></div>
+    <!-- ⚡ Quick Find links (#103): only for a prompt built in find mode. -->
+    <div class="sx"><FindLinks /></div>
     <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
     <!-- Your note, both ways to copy it and Save to Notes moved up into the results plate (C1). -->
@@ -449,7 +455,12 @@
       {/if}
       <div class="stats">
         <label class="check"><input type="checkbox" id="beltHintsToggle" bind:checked={ui.beltHints} onchange={() => { try { localStorage.setItem('stp-belt-hints', ui.beltHints ? '1' : '0'); } catch (e) {} }}> Show tool hints</label>
-        <p class="hint">The small line under each tool on the belt (how to begin, places to eat...). Turn it off once you know your way around. With it off, press and hold a tool to see its hint.</p>
+        <p class="hint">The small line under each tool on the belt (how to begin, quick searches...). Turn it off once you know your way around. With it off, press and hold a tool to see its hint.</p>
+      </div>
+      <!-- 🧭 Launchpad recents (#109): Clear recents. -->
+      <div class="stats">
+        <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
+        <p class="hint">The tiles in 🧭 Start: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
       </div>
       <div class="stats">
         <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
@@ -541,12 +552,15 @@
   </details>
   {/if}
 
+  {#if guideOn}<Tutorial bind:this={tutorial} />{/if}
   <MoveDevice bind:this={moveDev} />
   <PrivacyCard bind:this={privacy} />
   <ShareCard bind:this={share} />
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
+  <!-- 📲 Keep your stuff safe (#87, slice 4): one-time Add to Home Screen card after a first save. -->
+  <HomeCard />
   <KeyboardCoach />
   <NextDock />
 

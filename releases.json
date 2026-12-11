@@ -2,6 +2,167 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.163",
+      "date": "2026-12-11",
+      "title": "📲 Keep your stuff safe: Add to Home Screen, once",
+      "items": [
+        "The first time you save your key or a My context piece, a small card asks you to add JumblePal to your Home Screen, with the steps for your phone (on Android, a real Add to Home Screen button when Chrome offers one).",
+        "Why: Safari can clear what you saved (context, key, settings, recents) after about a week without a visit, but not for apps on your Home Screen.",
+        "It shows once per browser, never inside the Home Screen app, and never for a key you'd already saved. It uses the JumblePal home screen icon.",
+        "On every load the app also quietly asks the browser to keep its storage.",
+        "Only that the card showed is saved."
+      ],
+      "checks": [
+        {
+          "say": "In a private tab, tap Unlock, paste your key and tick Remember my key",
+          "see": "📲 Keep your key safe, with Share, then Add to Home Screen on iPhone"
+        },
+        {
+          "say": "Tap Got it, then reload",
+          "see": "The card doesn't come back"
+        },
+        {
+          "say": "Open the app from your Home Screen and save a My context piece",
+          "see": "No card"
+        }
+      ]
+    },
+    {
+      "version": "2.1.162",
+      "date": "2026-12-11",
+      "title": "🔎 Find anything: type it, land in the right Quick Find",
+      "items": [
+        "⚡ Quick Find has a Find anything box at the top. Type what you're after, like spicy ramen, wireless earbuds or phone charger in stock, and tap Go.",
+        "It works out which Quick Find fits right on your phone, with no AI call, and opens it with your words already filled in, on the next question.",
+        "Things to do (like bowling in Austin) open 🎯 Activity with your words in the box.",
+        "No match? It says so and shows the chips to pick one, or ✍️ Build a prompt with this, which puts your words in the main box.",
+        "Nothing new is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, type phone charger in stock near me, tap Go",
+          "see": "🏪 Find it nearby opens on Need it today?, with phone charger filled in"
+        },
+        {
+          "say": "Type spicy ramen near me in Find anything",
+          "see": "🍜 Food opens with spicy ramen as the craving"
+        },
+        {
+          "say": "Type write a cover letter",
+          "see": "Not sure which one that is, the chips, and ✍️ Build a prompt with this"
+        },
+        {
+          "say": "Tap ✍️ Build a prompt with this",
+          "see": "Your words are in the main box"
+        }
+      ]
+    },
+    {
+      "version": "2.1.161",
+      "date": "2026-12-11",
+      "title": "🧭 Start Launchpad: your recent picks, one tap away",
+      "items": [
+        "Tapping 🧭 Start now opens the Launchpad straight away: your recent picks, the ⚡ Quick Find row, 🎤 Just talk, 📚 All starters, and First time? with 👋 Take the tour and 📖 User's guide.",
+        "Recents are every guided pick (starters and Quick Finds), never free talk, so none of your words are stored. A recent opens that starter or Quick Find fresh, nothing pre-picked.",
+        "Up to 8 tiles, 2 wide on phones. Pal deals them out of his paper ball like cards (a gentle fade with Reduce Motion).",
+        "Press and hold a tile to 📌 pin it (up to 4, pins fill the top row; a 5th asks which to swap) or to remove it.",
+        "First visit: 3 faded tiles show where your recents will land, plus 4 popular starters and a bigger First time?, which shrinks after your first pick.",
+        "Saved on this browser only, just each pick's name, emoji, time and pin. More options has 🧹 Clear recents."
+      ],
+      "checks": [
+        {
+          "say": "In a private tab, tap 🧭 Start",
+          "see": "3 faded tiles, 4 popular starters, Quick Find, Just talk, All starters and a big First time?"
+        },
+        {
+          "say": "Tap Writing and messages, close it, then tap 🧭 Start again",
+          "see": "Writing and messages is a tile now, and the faded tiles are gone"
+        },
+        {
+          "say": "Type in the box and tap Write my prompt, then open 🧭 Start",
+          "see": "No new tile: free talk is never saved"
+        },
+        {
+          "say": "Press and hold a tile, tap 📌 Pin to top",
+          "see": "It moves to the top row with a 📌"
+        },
+        {
+          "say": "Pin a 5th tile",
+          "see": "It asks which pin to swap"
+        },
+        {
+          "say": "More options, 🧹 Clear recents",
+          "see": "🧭 Start is back to the first-visit look"
+        }
+      ]
+    },
+    {
+      "version": "2.1.160",
+      "date": "2026-12-11",
+      "title": "📖 User's guide: a written version next to the tour",
+      "items": [
+        "In 🧭 Start, First time? is now a dual button: 👋 Take the tour and 📖 User's guide. Same job, two styles.",
+        "👋 Take the tour opens Pal's tutorial, exactly as before. A first visit still plays the tutorial on its own.",
+        "📖 User's guide is the full written walkthrough, back and up to date: one example from messy note to finished prompt, what a free key adds, and the extras (⚡ Find, 🧭 Start, 📎 Context, X-ray, 🆘 Report).",
+        "Put this note in the box drops the example note into the words box, ready for Write my prompt. Your own words stay under it.",
+        "Reaching the end of the guide counts as Got it, so the big First time? button tucks away. Nothing new is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start",
+          "see": "First time? with two equal buttons: 👋 Take the tour and 📖 User's guide"
+        },
+        {
+          "say": "Tap 📖 User's guide and scroll to the bottom",
+          "see": "The written guide, mentioning ⚡ Find and ✨ Boost, with Put this note in the box and I'm ready"
+        },
+        {
+          "say": "Tap Put this note in the box",
+          "see": "The guide closes and the example note is in the words box"
+        },
+        {
+          "say": "Open #fresh in a private tab",
+          "see": "Pal's tutorial still plays first, not the guide"
+        }
+      ]
+    },
+    {
+      "version": "2.1.159",
+      "date": "2026-12-11",
+      "title": "⚡ Quick Find: five one-tap searches on one engine",
+      "items": [
+        "The 🍜 Food tool on the belt is now ⚡ Find. It opens ⚡ Quick Find: 🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby and ▶️ YouTube.",
+        "The same five chips show in 🧭 Start too, so there are two ways in.",
+        "Every one works like Find food: 🎤 Talk it out or 👆 Guide me, the words box fills in as you tap, and ✏️ you can type your own answer on every step.",
+        "Each ends with a one-tap link as the main button, with ✨ Go deeper with AI under it. With a key, your own key writes the best search; with no key, it's built on your phone.",
+        "Amazon finishes with 🛒 Open in Amazon plus 🔍 Compare on Google Shopping, and its Go deeper prompt stays under 500 characters.",
+        "Activity opens a Google Maps search, Find it nearby searches for it in stock nearby plus a map of stores that carry it, and YouTube opens a YouTube search.",
+        "The last Quick Find you used goes first. Only which one is saved on this browser, never what you said. #start=eat still opens Food."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find on the tool belt",
+          "see": "Five chips: Food, Amazon, Activity, Find it nearby, YouTube"
+        },
+        {
+          "say": "Pick Amazon, tap Guide me, type your own item, then tap a budget and skip the rest",
+          "see": "The box fills as you go, then 🛒 Open in Amazon and 🔍 Compare on Google Shopping open searches for your words"
+        },
+        {
+          "say": "Tap ✨ Go deeper with AI on Amazon",
+          "see": "A prompt under 500 characters, with both links under it"
+        },
+        {
+          "say": "Pick YouTube, tap Talk it out and say what you want to learn",
+          "see": "▶️ Open in YouTube with a short search for it"
+        },
+        {
+          "say": "Open ⚡ Find again, then 🧭 Start",
+          "see": "The one you used last is first in both rows"
+        }
+      ]
+    },
+    {
       "version": "2.1.158",
       "date": "2026-12-11",
       "title": "📓 Pal's Field Notes: one page per tour stop",

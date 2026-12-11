@@ -8,6 +8,7 @@ import './tokens.css';
 import './app.css';
 import App from './App.svelte';
 import { addManifest } from './lib/install.js';
+import { persistStorage } from './lib/homecard.svelte.js';
 
 /* Fonts (v2.1.125): Fredoka and Nunito are self-hosted woff2 files (tokens.css, app/public/fonts),
    with font-display: swap, so nothing goes to Google Fonts and the first screen never waits on them. */
@@ -18,4 +19,6 @@ showStagingBadge();
 /* Staging's own address (v2.1.116): Move my staging data. Staging builds only; the live build drops it. */
 if (__CHANNEL__ === 'staging') import('./lib/move.js').then((m) => m.showMove()).catch(() => {});
 addManifest();
+/* #87 slice 4: ask the browser to keep this site's storage, silently, on every load. */
+persistStorage();
 mount(App, { target: document.getElementById('app') });
