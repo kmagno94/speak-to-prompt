@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.162",
+      "date": "2026-12-11",
+      "title": "🔎 Find anything: type it, land in the right Quick Find",
+      "items": [
+        "⚡ Quick Find has a Find anything box at the top. Type what you're after, like spicy ramen, wireless earbuds or phone charger in stock, and tap Go.",
+        "It works out which Quick Find fits right on your phone, with no AI call, and opens it with your words already filled in, on the next question.",
+        "Things to do (like bowling in Austin) open 🎯 Activity with your words in the box.",
+        "No match? It says so and shows the chips to pick one, or ✍️ Build a prompt with this, which puts your words in the main box.",
+        "Nothing new is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, type phone charger in stock near me, tap Go",
+          "see": "🏪 Find it nearby opens on Need it today?, with phone charger filled in"
+        },
+        {
+          "say": "Type spicy ramen near me in Find anything",
+          "see": "🍜 Food opens with spicy ramen as the craving"
+        },
+        {
+          "say": "Type write a cover letter",
+          "see": "Not sure which one that is, the chips, and ✍️ Build a prompt with this"
+        },
+        {
+          "say": "Tap ✍️ Build a prompt with this",
+          "see": "Your words are in the main box"
+        }
+      ]
+    },
+    {
       "version": "2.1.161",
       "date": "2026-12-11",
       "title": "🧭 Start Launchpad: your recent picks, one tap away",

@@ -48,7 +48,7 @@ export function tapQuery(taps) {
 }
 
 /* Words the spotter knows. Longest first, so "ice cream" wins over "cream" and "fried chicken" over "chicken". */
-const FOODS = ['fried chicken', 'ice cream', 'hot pot', 'gluten free', 'pizza', 'sushi', 'ramen', 'pho', 'tacos', 'taco', 'burritos', 'burrito', 'burgers', 'burger',
+export const FOODS = ['fried chicken', 'ice cream', 'hot pot', 'gluten free', 'pizza', 'sushi', 'ramen', 'pho', 'tacos', 'taco', 'burritos', 'burrito', 'burgers', 'burger',
   'bbq', 'barbecue', 'thai', 'indian', 'chinese', 'mexican', 'italian', 'korean', 'japanese', 'vietnamese', 'mediterranean', 'greek', 'ethiopian', 'caribbean',
   'wings', 'chicken', 'salad', 'sandwiches', 'sandwich', 'deli', 'bagels', 'breakfast', 'brunch', 'coffee', 'dessert', 'donuts', 'seafood', 'steak', 'vegan',
   'vegetarian', 'noodles', 'dumplings', 'curry', 'falafel', 'shawarma', 'poke', 'boba', 'bakery', 'diner', 'halal', 'pasta', 'soup', 'healthy']

@@ -772,6 +772,41 @@ await check('safari mic: once this Safari version went deaf, every page after it
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
+await check('find anything (#103 round 3, 12/10 slice 3): the box at the top of ⚡ Quick Find reads your words on the phone (no AI call); a match opens and pre-fills the right find; no match offers Pick one or Build a prompt with this', async () => {
+  const q = await import('../app/lib/finds.js');
+  const m = (t) => { const r = q.matchFind(t); return r ? r.id + ':' + r.term : 'none'; };
+  expect(m('spicy ramen near me') === 'food:spicy ramen' && m('I want tacos') === 'food:tacos', 'food: ' + m('spicy ramen near me'));
+  expect(m('wireless earbuds under 50') === 'amazon:wireless earbuds under 50' && m('buy a gift for my dad') === 'amazon:gift for my dad', 'amazon: ' + m('buy a gift for my dad'));
+  expect(m('phone charger in stock near me') === 'nearby:phone charger', 'nearby: ' + m('phone charger in stock near me'));
+  expect(m('how to tie a tie video') === 'youtube:how to tie a tie', 'youtube: ' + m('how to tie a tie video'));
+  expect(m('bowling in Austin') === 'activity:' && m('write a cover letter for a barista job') === 'none', 'activity has no what step; a non-search is no match');
+  const p = await page({ calm: true, intake: { questions: [] } });
+  await withKey(p);
+  await p.click('#findBtn'); await p.waitForSelector('#findAny');
+  const top = await p.evaluate(() => document.getElementById('findAny').getBoundingClientRect().top < document.getElementById('findChips').getBoundingClientRect().top);
+  expect(top, 'the box sits at the top of the sheet, above the chips');
+  await p.fill('#findAny', 'phone charger in stock near me'); await p.press('#findAny', 'Enter');
+  await p.waitForSelector('#findCard[data-find="nearby"]');
+  expect(/Phone charger|phone charger/.test(await p.textContent('#findCard .thread')) && /How soon/i.test(await p.textContent('#findCard .q')) === false && /Need it today\?/.test(await p.textContent('#findCard .q')), 'Find it nearby opens with your item filled in, on the next question');
+  expect(/Looking for: phone charger\./.test(await p.inputValue('#thoughts')), 'the box has it too: ' + await p.inputValue('#thoughts'));
+  expect(!p.calls.length && !(p.maps || []).length, 'no AI call to match');
+  await p.click('#findClose'); await p.fill('#thoughts', '');
+  await p.click('#findBtn');
+  await p.fill('#findAny', 'bowling in Austin'); await p.click('#findAnyGo');
+  await p.waitForSelector('#findCard[data-find="activity"]');
+  expect(/bowling in Austin/.test(await p.inputValue('#thoughts')) && await p.isVisible('#findCard [data-tap="Just me"]'), 'Activity: your words go in the box and the taps start');
+  await p.click('#findClose'); await p.fill('#thoughts', 'hi');
+  await p.click('#findBtn');
+  await p.fill('#findAny', 'write a cover letter for a barista job'); await p.click('#findAnyGo');
+  await p.waitForSelector('#findAnyNone');
+  expect(await p.isVisible('#findChips') && /Pick one/.test(await p.textContent('#findSheet')), 'no match: Pick one, with the chips');
+  await p.click('#findAnyBuild');
+  await p.waitForSelector('#findSheet', { state: 'detached' });
+  expect(await p.inputValue('#thoughts') === 'hi\nwrite a cover letter for a barista job', 'Build a prompt with this sends the words to the main box: ' + await p.inputValue('#thoughts'));
+  expect(!p.calls.length, 'still no AI call');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('launchpad (#109, 12/10 slice 2): recents keep id, emoji, label, time and pin only; max 8, newest first, no dupes, up to 4 pins that fill the top; a 5th pin needs a swap', async () => {
   const R = await import('../app/lib/recents.js');
   let l = [];

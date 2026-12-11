@@ -256,3 +256,37 @@ export function compactPrompt(find, raw) {
     .filter((l) => !/^I need help with /i.test(l));
   return capText(find, ['You are a sharp, honest shopping helper. Help me shop on Amazon.', ...lines].join('\n'));
 }
+
+/* 🔎 Find anything (#103 round 3, slice 3): the box at the top of the ⚡ Quick Find sheet. A word list on the
+   phone, no AI call, decides which find your words belong to and what to fill in. A match opens that find
+   with your words in its "what" step (Food: the craving); no match offers the chips, or a prompt instead.
+   Each find's words are weighed; the clearest signal wins ("ramen near me" is food, "charger in stock near me"
+   is nearby, "earbuds video review" is YouTube). */
+import { FOODS } from './food.js';
+const SIGNALS = {
+  youtube: [[/\b(?:youtube|yt|videos?|tutorials?|how to|learn(?:ing)? (?:to|how)|lessons?|watch)\b/, 3], [/\b(?:workout|guitar|piano|yoga|makeup|recipe)\b/, 1]],
+  amazon: [[/\b(?:amazon|buy|buying|order(?:ing)? online|shop(?:ping)? for|gift|present|deal on)\b/, 3],
+    [/\b(?:headphones|earbuds|speaker|case|suitcase|backpack|laptop|keyboard|mouse|monitor|gadget|toy|shoes|blender|vacuum|desk|chair|lamp)\b/, 2]],
+  nearby: [[/\b(?:in stock|nearby store|store near|stores? near|pharmacy|drugstore|hardware store|pick (?:it )?up today|need (?:it )?today)\b/, 3],
+    [/\b(?:batteries|charger|cable|medicine|ink|bandages|tylenol|advil|birthday card|light ?bulbs?)\b/, 2]],
+  activity: [[/\b(?:things? to do|something (?:fun )?to do|activit(?:y|ies)|date night|day out|hang ?out|outing)\b/, 3],
+    [/\b(?:bowling|hike|hiking|museum|park|concert|movie theater|escape room|arcade|mini golf|zoo|beach|trampoline|skating|karaoke|trivia)\b/, 2]],
+  food: [[/\b(?:eat|food|restaurants?|dinner|lunch|breakfast|brunch|hungry|takeout|take out|delivery|craving|snack)\b/, 3]]
+};
+const TRIGGERS = /\b(?:on youtube|youtube|yt|videos?|on amazon|amazon|buy|buying|order(?:ing)? online|shop(?:ping)? for|in stock|nearby|near me|things? to do|something (?:fun )?to do|activit(?:y|ies)|restaurants?|food|hungry|craving|watch|find me|find|search for|search|show me|i want|i need|i'?m looking for|looking for|please)\b/g;
+
+export function matchFind(text) {
+  const raw = String(text || '').slice(0, 200), low = ' ' + raw.toLowerCase() + ' ';
+  if (!raw.trim()) return null;
+  const score = {};
+  for (const [id, sigs] of Object.entries(SIGNALS)) score[id] = sigs.reduce((n, [re, w]) => n + (re.test(low) ? w : 0), 0);
+  const foodWord = FOODS.find((f) => new RegExp(' ' + f + 's? ').test(low.replace(/[^a-z ]+/g, ' ')));
+  if (foodWord) score.food += 2;
+  const best = Object.keys(score).sort((a, b) => score[b] - score[a])[0];
+  if (!score[best]) return null;
+  const find = findOf(best);
+  const term = clean(noPlace(raw).toLowerCase().replace(TRIGGERS, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^(?:(?:a|an|the|some|to|for|me|i)\s+)+/, '').replace(/(?:\s+(?:for|on|to|of|a|the))+$/, ''), 60);
+  const what = find.steps.find((s) => s.key === 'what' || s.key === 'craving');
+  return { id: best, term: what ? (best === 'food' && foodWord && !term ? foodWord : term) : '', key: what ? what.key : '', words: raw.trim() };
+}

@@ -96,10 +96,30 @@ class FindSession {
     if (!s) return;
     this.taps = { ...this.taps, [s.key]: answer };
     this.townOpen = false;
-    this.step++;
+    this.step = this.#next();
     this.#fill(s.key);
   }
-  skip() { if (this.current?.optional) { this.taps = { ...this.taps, [this.current.key]: '' }; this.step++; } }
+  skip() { if (this.current?.optional) { this.taps = { ...this.taps, [this.current.key]: '' }; this.step = this.#next(); } }
+  /* The next step not answered yet (Find anything can answer one ahead of time). */
+  #next() { const i = this.steps.findIndex((st) => !(st.key in this.taps)); return i === -1 ? this.steps.length : i; }
+
+  /* 🔎 Find anything (slice 3): open the matched find on Guide me with your words already in its "what"
+     step (Food: the craving). A find with no such step (Activity) gets your words in the box instead. */
+  prefill(m) {
+    const box = typeof document !== 'undefined' && document.getElementById('thoughts');
+    if (box && (!m.key || !m.term)) {
+      const had = box.value.trim();
+      box.value = had ? had + '\n' + m.words : m.words;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    this.begin(m.id);
+    this.guide();
+    if (m.key && m.term) {
+      this.taps = { [m.key]: m.term };
+      this.step = this.#next();
+      this.#fill(m.key);
+    }
+  }
   back() { if (this.step > 0) { this.step--; this.townOpen = false; this.search = ''; } else this.path = ''; }
 
   /* The link-first finish: the on-phone search right away, so the main button always works, then the

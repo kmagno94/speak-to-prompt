@@ -11,6 +11,7 @@
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
   import FindChips from './FindChips.svelte';
+  import { matchFind } from './lib/finds.js';
   import { isFoodLink } from './lib/startlink.js';
   import { ms } from './lib/motion.js';
 
@@ -99,6 +100,32 @@
   function off() { food.clear(); heard = ''; }
   $effect(() => { if (!food.active) heard = ''; });
 
+  /* 🔎 Find anything (#103 round 3, slice 3): a word list on the phone, no AI call. A match opens and pre-fills
+     the right find; no match offers Pick one (the chips right below), or a prompt with these words instead. */
+  let anyText = $state('');
+  let anyBox = $state();
+  let anyNone = $state('');
+  function findAny() {
+    const t = anyText.replace(/\s+/g, ' ').trim();
+    if (!t) { anyBox?.focus(); return; }
+    const m = matchFind(t);
+    if (!m) { anyNone = t; return; }
+    anyText = ''; anyNone = '';
+    food.prefill(m);
+  }
+  async function buildWith() {
+    const box = document.getElementById('thoughts');
+    const had = box.value.trim();
+    box.value = had ? had + '\n' + anyNone : anyNone;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    anyText = ''; anyNone = '';
+    food.closeSheet();
+    await tick();
+    box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
+    box.focus({ preventScroll: true });
+  }
+  $effect(() => { if (!food.sheet) anyNone = ''; });
+
   /* #start=eat opens this card (the starter's #start=food is Food and cooking). The hash is cleared after. */
   function fromLink() {
     if (!isFoodLink(location.hash)) return;
@@ -147,7 +174,18 @@
       <b>⚡ Quick Find</b>
       <button type="button" class="x" id="findSheetClose" aria-label="Close" onclick={() => food.closeSheet()}>✕</button>
     </div>
-    <p class="sub">Pick one. Each ends with a one-tap search, and you can go deeper with AI after.</p>
+    <form class="reply any" id="findAnyForm" role="search" onsubmit={(e) => { e.preventDefault(); findAny(); }}>
+      <input id="findAny" bind:this={anyBox} bind:value={anyText} oninput={() => (anyNone = '')} autocomplete="off" maxlength="120" enterkeyhint="search"
+             placeholder="🔎 Find anything: ramen, earbuds, a hike" aria-label="Find anything" />
+      <button type="submit" class="send" id="findAnyGo" disabled={!anyText.trim()}>Go</button>
+    </form>
+    {#if anyNone}
+      <div class="none" id="findAnyNone" role="status" transition:slide={{ duration: ms(160) }}>
+        <p>Not sure which one that is. Pick one below, or</p>
+        <button type="button" class="also" id="findAnyBuild" onclick={buildWith}>✍️ Build a prompt with this</button>
+      </div>
+    {/if}
+    <p class="sub">{anyNone ? 'Pick one:' : 'Or pick one. Each ends with a one-tap search, and you can go deeper with AI after.'}</p>
     <FindChips id="findChips" onpick={(id) => food.begin(id)} />
   </div>
 {/if}
@@ -260,6 +298,9 @@
   .townrow button { min-height: 44px; padding: 6px 18px; }
   .fine { margin: 0; font-size: 13px; color: var(--muted); }
   .edit { margin: 0; font-size: 14px; color: var(--muted); }
+  .any { margin-top: 0; }
+  .none { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
+  .none p { margin: 0; font-size: 15px; }
   .finish { display: grid; gap: 10px; padding: 14px; margin-top: 4px; border-radius: 16px; background: var(--accent-soft); min-width: 0; }
   .fq { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
   .fq mark { background: var(--tip-note); color: var(--note-ink); font-weight: 700; border-radius: 4px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
