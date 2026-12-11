@@ -119,6 +119,13 @@ async function menuTap(p, sel) {
 /* The Flow bench is a closed row in dev tools (11/14): open it before tapping anything inside. */
 async function flowOpen(p) { if (!(await p.evaluate(() => document.getElementById('flowFold').open))) await p.click('#flowFold > summary'); }
 async function devOn(p) { await p.evaluate(() => localStorage.setItem('stp-dev', '1')); await p.reload(); }
+/* #114 More options tabs (Everyday · Look · 🛠️ Dev): opens More options if it's closed, then taps the tab. Everyday is
+   the default on a fresh page; Look holds Big and simple mode, Theme and Show tool hints; Dev (dev tools on) holds the
+   grader, the benches, the Mic log and Use my Notes shortcuts. */
+async function moreTab(p, tab) {
+  if (!(await p.evaluate(() => document.getElementById('moreOpts').open))) await p.click('#moreOpts > summary');
+  await p.click({ everyday: '#moreTabEveryday', look: '#moreTabLook', dev: '#moreTabDev' }[tab]);
+}
 /* My context pills (v2.1.48): the editor opens one piece at a time, so read every piece's words by tapping each pill. */
 async function ctxTexts(p) {
   if (!(await p.$('#contextEditor'))) { await p.click('#contextEdit'); await p.waitForSelector('#contextEditor'); }
@@ -11227,6 +11234,148 @@ await check('staging switches: #palog records where Pal hops and his moods, in a
   expect(!/roast week/.test(log), 'none of your words are in it');
   await p.click('#palog summary');
   await p.waitForFunction(() => /pal-done/.test(document.querySelector('#palog pre').textContent), null, { timeout: 3000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* #114 Ending tool belt (SPEC LOCKED 12/11) + AGT-255 after-copy strip. */
+await check('ending tool belt (#114): the finished prompt shows ↻ New · 📝 Save · Copy prompt · ⋯; Save copies the prompt and shares a titled note; the strip says Saved and copied with three AI buttons', async () => {
+  const p = await page();
+  await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
+  await p.fill('#thoughts', 'want to start a little herb garden on my balcony, small space, lots of afternoon sun, no idea where to start');
+  await p.click('#build'); await done(p);
+  const order = await p.$$eval('#nextDock .bar > button:not([hidden])', (l) => l.map((b) => b.id));
+  expect(order.join(',') === 'reset,dockSave,copy,dockMore', 'belt order: ' + order.join(','));
+  expect(!(await p.$('#dockMenu #dockSave')), 'Save is never inside ⋯ (#33)');
+  const fits = await p.evaluate(() => { const c = document.getElementById('copy'); return c.scrollWidth <= c.clientWidth + 1; });
+  expect(fits, 'Copy prompt keeps its words at 390');
+  await p.click('#dockSave');
+  await p.waitForSelector('#afterCopy', { timeout: 3000 });
+  const shared = await p.evaluate(() => window.__shared);
+  const prompt = await p.inputValue('#output');
+  expect(shared && /^Herb garden on my balcony · [A-Z][a-z]{2} \d{1,2}$/.test(shared.title) && shared.text.split('\n')[0] === shared.title, 'note title: first words + date: ' + JSON.stringify(shared && shared.title));
+  expect(shared.text.includes(prompt.trim()) && shared.text.indexOf('My original words:') > shared.text.indexOf(prompt.trim().slice(0, 40)) && shared.text.trim().endsWith('no idea where to start'), 'note is the prompt, then the original words under it');
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'the prompt is on the clipboard already');
+  expect(/Saved and copied/.test(await p.textContent('#afterCopy')), 'strip says Saved and copied');
+  const links = await p.$$eval('#afterCopy a', (l) => l.map((a) => a.textContent.trim() + ' ' + a.getAttribute('href') + ' ' + a.target));
+  expect(links.length === 3 && links.some((x) => x.startsWith('ChatGPT https://chatgpt.com/ _blank')) && links.some((x) => x.startsWith('Claude https://claude.ai/new')) && links.some((x) => x.startsWith('Gemini https://gemini.google.com')), 'three AI buttons: ' + links.join(' | '));
+  const geo = await p.evaluate(() => { const s = document.getElementById('afterCopy').getBoundingClientRect(), d = document.querySelector('#nextDock .bar').getBoundingClientRect(); return { sb: s.bottom, dt: d.top, sl: s.left, sr: s.right }; });
+  expect(geo.sb <= geo.dt + 1 && geo.sl >= 0 && geo.sr <= 390, 'strip sits fully above the dock: ' + JSON.stringify(geo));
+  expect(/Saved/.test(await p.textContent('#keepStatus')), 'the Notes pouch status knows it was saved');
+  // ⋯ still has Open in (locked 10/28)
+  await p.click('#dockMore');
+  expect((await p.$$eval('#dockMenu .openrow a', (l) => l.length)) === 3, '⋯ still has Open in');
+  await p.keyboard.press('Escape');
+  // A link hides it; then Copy prompt brings it back with Copied wording
+  await p.evaluate(() => { document.querySelector('#afterCopy a').addEventListener('click', (e) => e.preventDefault()); });
+  await p.click('#afterCopy a');
+  await p.waitForSelector('#afterCopy', { state: 'detached', timeout: 2000 });
+  await p.click('#copy');
+  await p.waitForSelector('#afterCopy', { timeout: 2000 });
+  expect(/Copied\. Now paste it into your AI/.test(await p.textContent('#afterCopy')) && (await p.getAttribute('#afterCopy', 'data-how')) === 'copy', 'Copy prompt: Copied wording');
+  await p.click('#afterCopyClose');
+  await p.waitForSelector('#afterCopy', { state: 'detached', timeout: 2000 });
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  await p.click('#reset');
+  await p.waitForSelector('#afterCopy', { state: 'detached', timeout: 2000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('ending tool belt (#114): share closed keeps the prompt copied (Copied ✓, save cancelled); no share sheet copies and says paste into your notes; 320px shows 📝 only', async () => {
+  const p = await page({ viewport: { width: 320, height: 640 } });
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.evaluate(() => { navigator.share = () => Promise.reject(Object.assign(new Error('x'), { name: 'AbortError' })); });
+  await p.fill('#thoughts', 'plan a small birthday picnic for my mom'); await p.click('#build'); await done(p);
+  const save = await p.evaluate(() => { const b = document.getElementById('dockSave'); const w = b.querySelector('.w'); return { word: getComputedStyle(w).display !== 'none', width: b.getBoundingClientRect().width }; });
+  expect(!save.word && save.width <= 50, '320px: Save is just 📝: ' + JSON.stringify(save));
+  const fits = await p.evaluate(() => { const c = document.getElementById('copy'); return c.scrollWidth <= c.clientWidth + 1; });
+  expect(fits, 'Copy prompt keeps its words at 320');
+  await p.click('#dockSave');
+  await p.waitForSelector('#afterCopy', { timeout: 3000 });
+  expect(/Copied ✓, save cancelled/.test(await p.textContent('#afterCopy')), 'share closed: ' + await p.textContent('#afterCopy'));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === await p.inputValue('#output'), 'the prompt is still copied');
+  const q = await page();
+  await q.evaluate(() => { delete Navigator.prototype.share; delete navigator.share; });
+  await q.fill('#thoughts', 'plan a small birthday picnic for my mom'); await q.click('#build'); await done(q);
+  await q.click('#dockSave');
+  await q.waitForSelector('#afterCopy', { timeout: 3000 });
+  expect(/Paste it into your notes/.test(await q.textContent('#afterCopy')) && await q.evaluate(() => navigator.clipboard.readText()) === await q.inputValue('#output'), 'no share sheet: copied, paste it into your notes');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('ending tool belt (#114): with Use my Notes shortcuts on (#mine), 📝 Save runs Save Voice Note and the prompt stays copied', async () => {
+  const p = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  await p.evaluate(() => { localStorage.setItem('stp-myshortcuts', '1'); }); await p.reload();
+  await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
+  await p.fill('#thoughts', 'every night I want a wind down routine'); await p.click('#build'); await done(p);
+  await p.click('#dockSave');
+  await p.waitForSelector('#afterCopy', { timeout: 3000 });
+  const href = await p.getAttribute('#shortcutLink', 'href');
+  expect(href.startsWith('shortcuts://run-shortcut?name=Save%20Voice%20Note&input=text&text='), 'runs Save Voice Note: ' + href.slice(0, 80));
+  expect(/Prompt Built/.test(decodeURIComponent(href.split('&text=')[1])), 'same note as Save to Notes');
+  expect(!(await p.evaluate(() => window.__shared)), 'no share sheet with the shortcut on');
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === await p.inputValue('#output'), 'the prompt stays on the clipboard');
+  expect(/Saved and copied/.test(await p.textContent('#afterCopy')), 'strip: Saved and copied');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('ending tool belt (#114): Pal folds into a note and slides into 📝 Save; Reduce Motion fades instead', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  await p.waitForTimeout(800);
+  const pal = await p.evaluate(() => { const e = document.getElementById('pal'); const r = e && e.getBoundingClientRect(); return !!e && !e.hidden && r.width > 0 && r.top >= 0 && r.top < innerHeight; });
+  if (pal) {
+    await p.click('#dockSave');
+    await p.waitForSelector('#palFold', { timeout: 1000 });
+    await p.waitForSelector('#palFold', { state: 'detached', timeout: 3000 });
+  }
+  const r = await page({ reduced: true });
+  await r.fill('#thoughts', 'help me plan a 5k'); await r.click('#build'); await done(r);
+  await r.click('#dockSave'); await r.waitForTimeout(150);
+  expect(!(await r.$('#palFold')), 'Reduce Motion: no flying note');
+  expect(!p.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(r.errors).join('; '));
+});
+
+await check('after-copy strip (AGT-255): shows after Copy prompt + my note, never after Copy my note only; hides for Share JumblePal; the glide stops above it', async () => {
+  const p = await page();
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  await notesPouch(p);
+  await p.click('#copyNoteOnly'); await p.waitForTimeout(300);
+  expect(!(await p.$('#afterCopy')), 'Copy my note only: no strip');
+  await p.click('#copyNote'); await p.waitForSelector('#afterCopy', { timeout: 2000 });
+  await p.waitForTimeout(1300);
+  const g = await p.evaluate(() => { const k = document.getElementById('keepBox').getBoundingClientRect(), s = document.getElementById('afterCopy').getBoundingClientRect(); return { kb: k.bottom, st: s.top }; });
+  expect(g.kb <= g.st + 2, 'the glide parks Want a record of this? above the strip: ' + JSON.stringify(g));
+  await p.click('#dockMore'); await p.click('#dockShare');
+  await p.waitForSelector('#afterCopy', { state: 'detached', timeout: 2000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* #114 More options tabs (SPEC LOCKED 12/11): every control is still there, just sorted. */
+await check('more options tabs (#114): Everyday · Look · 🛠️ Dev (Dev only with dev tools on), last tab remembered, every control on its tab, doors open the right tab', async () => {
+  const p = await page();
+  await p.click('#moreOpts > summary');
+  const tabs = async () => p.$$eval('#moreOpts [role=tab]:not([hidden])', (l) => l.map((b) => b.textContent.trim()));
+  expect((await tabs()).join(',') === 'Everyday,Look', 'dev tools off: two tabs: ' + (await tabs()).join(','));
+  const on = async (sel) => p.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.closest('[hidden]') && e.getClientRects().length > 0; }, sel);
+  for (const s of ['#memoGuide', '#clearRecents', '#ideasToggle', '#memoryPanel', '#statsToggle', '#devTools']) expect(await on(s), 'Everyday shows ' + s);
+  for (const s of ['#simplePick', '#themeRow', '#beltHintsToggle']) expect(!(await on(s)), 'Everyday hides ' + s);
+  await p.click('#moreTabLook');
+  for (const s of ['#simplePick', '#themeRow', '#beltHintsToggle']) expect(await on(s), 'Look shows ' + s);
+  expect(!(await on('#ideasToggle')), 'Look hides Everyday');
+  await p.reload(); await p.click('#moreOpts > summary');
+  expect(await p.getAttribute('#moreTabLook', 'aria-selected') === 'true', 'last tab remembered');
+  await devOn(p); await p.click('#moreOpts > summary');
+  expect((await tabs()).join(',') === 'Everyday,Look,🛠️ Dev', 'dev tools on: three tabs: ' + (await tabs()).join(','));
+  await p.click('#moreTabDev');
+  expect(await on('#graderSrc') && await on('#benchRun') && !(await on('#ideasToggle')), 'Dev shows the grader and benches');
+  expect(await p.evaluate(() => document.getElementById('myShortcutsRow').closest('#morePanelDev') !== null), 'Use my Notes shortcuts lives in Dev');
+  await p.keyboard.press('ArrowRight');
+  expect(await p.getAttribute('#moreTabEveryday', 'aria-selected') === 'true', 'arrow keys move between tabs');
+  await p.evaluate(() => { localStorage.setItem('stp-more-tab', 'dev'); localStorage.setItem('stp-dev', '0'); }); await p.reload(); await p.click('#moreOpts > summary');
+  expect(await p.getAttribute('#moreTabEveryday', 'aria-selected') === 'true', 'a remembered Dev with dev tools off shows Everyday');
+  await p.click('#moreTabLook'); await p.click('#moreOpts > summary');
+  await p.click('#noShortcut').catch(() => p.evaluate(() => document.getElementById('noShortcut').click()));
+  await p.waitForFunction(() => document.getElementById('memoGuide').open && !document.getElementById('memoGuide').closest('[hidden]'));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
