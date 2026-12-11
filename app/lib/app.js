@@ -1,5 +1,5 @@
 import { food } from './food.svelte.js';
-import { withFoodRead, mapsSearchPrompt } from './food.js';
+import { withFindRead, searchPrompt } from './finds.js';
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
@@ -472,6 +472,7 @@ export function startApp() {
   }, true);
   function showResult(text, madeBy, title) {
     notify("result");
+    text = food.cap(text);   /* ⚡ Quick Find: Amazon prompts are held to 500 characters */
     var forWhat = session || text;
     if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; count("built"); tipNudge.built(); }
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
@@ -534,7 +535,7 @@ export function startApp() {
     moves.forEach(function (n) { window.addEventListener(n, stop, { capture: true, passive: true }); });
   }
   function showQuick(raw, reason) {
-    showResult(buildPrompt(raw, quickBackground()),   /* core and My context go inside */
+    showResult(food.compact(raw) || buildPrompt(raw, quickBackground()),   /* core and My context go inside; Amazon's is the short request */
       reason ? "Quick version. " + reason : "Quick version.",   /* the key pitch lives in KeyNudge.svelte now (v2.1.23) */
       "");
     ui.quickResult = true;
@@ -2741,15 +2742,16 @@ export function startApp() {
     ]).then(function () { clearTimeout(timer); if (session === mine) refreshClean(); });
   }
 
-  /* 🍜 Find food, 12/08 adjustment (#103): Maps is the default finish. One small request, on your
-     own key, writes the best Google Maps search from what's in the box. No key, a slow answer or
-     any error: '' back, and the card keeps the on-phone search (lib/food.js). Nothing is saved. */
-  food.searcher = function (text) {
+  /* ⚡ Quick Find (#103, from Find food's 12/08 adjustment): the link is the default finish. One small
+     request, on your own key, writes the best search for that find (Maps, Amazon, Google, YouTube) from
+     what's in the box. No key, a slow answer or any error: '' back, and the card keeps the on-phone
+     search (lib/finds.js). Nothing is saved. */
+  food.searcher = function (text, find) {
     var key = gemini.key || gkey.value.trim();
     if (!key || !String(text || "").trim()) return Promise.resolve("");
     var ready = gemini.plan && gemini.key === key ? Promise.resolve() : verifyKey(key);
     return ready.then(function () {
-      return askGemini(mapsSearchPrompt(text), false, gemini.plan.intake, "quick", null, 12000);
+      return askGemini(searchPrompt(find || food.find, text), false, gemini.plan.intake, "quick", null, 12000);
     }).then(function (r) { return String((r && r.text) || "").split("\n")[0]; }).catch(function () { return ""; });
   };
 
@@ -2771,7 +2773,7 @@ export function startApp() {
     snapTo(document.getElementById("buildTrack"));
     var base = core.dev ? withStackHint(ANALYZE, STACK) : ANALYZE;
     if (memory.active) base = withMemory(base, memory.numbered());   /* memory */
-    if (food.active) base = withFoodRead(base, food.covered());   /* #103: don't re-ask the taps; one more field, a Maps search */
+    if (food.active) base = withFindRead(base, food.find, food.covered());   /* #103: don't re-ask the taps; one more field, the find's search */
     base = withCandidate(base);   /* #50: the same Read call also spots background worth saving, no extra call */
     memory.suggestions = [];
     var intakeText = "";
@@ -2934,6 +2936,7 @@ export function startApp() {
     if (context.active) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + context.block;
     if (core.active) text += "\n\nTHE PERSON'S CORE (their standing context. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: who they are, how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.block;
     if (session.reworkText) text += "\n\nROUND " + session.round + ": THE PERSON REWORKED THE PROMPT FROM ROUND " + (session.reworkOf || 1) + ". Their edited version is below, with what was weak noted at the top. Start from it: keep what works and every change they made, fix what was weak, and follow every rule above. The raw thoughts and answers above stay the source of truth for facts. Never copy the \"What was weak\" line into the prompt.\nEDITED PROMPT:\n\"\"\"\n" + session.reworkText + "\n\"\"\"";
+    text = food.withWrite(text);   /* ⚡ Quick Find: Amazon prompts stay under 500 characters */
     if (session.memFacts && session.memFacts.length) text += "\n\nBACKGROUND THE PERSON SAVED ABOUT THEMSELVES (it matters for this request; work it in where it helps, in their voice, and don't list it back as a block):\n- " + session.memFacts.join("\n- ");   /* memory */
     return text;
   }

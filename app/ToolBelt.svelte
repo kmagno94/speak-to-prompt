@@ -2,8 +2,10 @@
   /* 🧰 Tool belt (Package B1, SPEC LOCKED 12/08, #29): five fixed holsters right under the words box,
      symbol + one word, always visible, never buried in ⋯. Tapping one opens its pouch right under the
      belt; one pouch open at a time. Tools say their state while closed (⚙️ Auto, 📎 Context · 2).
-     The pieces inside are the same ones as before (My context, Mode and the sliders, Find food), so
-     every id and behavior carries over. B2 moves the rest of the first screen into Start and Boost. */
+     The pieces inside are the same ones as before (My context, Mode and the sliders), so every id and
+     behavior carries over. B2 moves the rest of the first screen into Start and Boost.
+     ⚡ Quick Find (#103, 12/10) replaces the 🍜 Food tool: ⚡ Find opens the five-chip sheet, and the same
+     chips show in 🧭 Start (two doors). */
   import { tick, untrack } from 'svelte';
   import { fly } from 'svelte/transition';
   import { ui } from './lib/ui.svelte.js';
@@ -14,7 +16,8 @@
   import { assess } from './lib/coach.js';
   import { ms } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
-  import FoodCard from './FoodCard.svelte';
+  import FindCard from './FindCard.svelte';
+  import FindChips from './FindChips.svelte';
   import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
 
   let { ontour = () => {} } = $props();
@@ -39,7 +42,7 @@
      to fade once a tool was tapped; now they stay, so you always have a general idea of what each one does.
      More options > Show tool hints turns them off (ui.beltHints, saved on this browser). With them off, a
      long-press on a tool still shows its hint for a moment. */
-  const HINTS = { start: 'how to begin', food: 'places to eat', boost: 'make it better', context: 'about you', options: 'settings' };
+  const HINTS = { start: 'how to begin', find: 'quick searches', boost: 'make it better', context: 'about you', options: 'settings' };
   let peek = $state('');
   let peekTimer, pressTimer, pressed = false;
   function pressStart(k) {
@@ -62,10 +65,10 @@
 
   /* One pouch at a time: whichever opens last wins, whether from a holster tap or from elsewhere
      (#start=eat opens Find food, Save as context opens My context). */
-  const flags = () => ({ start: startOpen, food: food.open, boost: boostOpen, context: ui.contextOpen, options: ui.optionsOpen });
+  const flags = () => ({ start: startOpen, find: food.open || food.sheet, boost: boostOpen, context: ui.contextOpen, options: ui.optionsOpen });
   function closeAll(except) {
     if (except !== 'start') startOpen = false;
-    if (except !== 'food' && food.open) food.close();
+    if (except !== 'find' && (food.open || food.sheet)) { food.close(); food.closeSheet(); }
     if (except !== 'boost') boostOpen = false;
     if (except !== 'context') ui.contextOpen = false;
     if (except !== 'options') ui.optionsOpen = false;
@@ -92,11 +95,13 @@
   }
 
   function tapStart() { startOpen = !startOpen; if (startOpen) snap('startPouch'); }
-  function tapFood() {
-    if (food.open) { food.close(); return; }
-    food.begin();
-    snap('foodCard');
+  function tapFind() {
+    if (food.open || food.sheet) { food.close(); food.closeSheet(); return; }
+    food.openSheet();
+    snap('findSheet');
   }
+  /* 🧭 Start's Quick Find row: straight into that find's card. */
+  function startFind(id) { startOpen = false; food.begin(id); snap('findCard'); }
   function tapBoost() {
     boostOpen = !boostOpen;
     if (boostOpen) { stuck.now(); snap('boostPouch'); }
@@ -123,8 +128,8 @@
   <button type="button" class="tool" id="startTool" aria-expanded={startOpen} aria-controls="startPouch" onclick={tool('start', tapStart)} {...press('start')}>
     <span class="sym" aria-hidden="true">🧭</span><span class="word">Start</span>
   </button>
-  <button type="button" class="tool" id="foodBtn" aria-expanded={food.open} aria-controls="foodCard" onclick={tool('food', tapFood)} {...press('food')}>
-    <span class="sym" aria-hidden="true">🍜</span><span class="word">Food</span>{#if food.active}<b class="dot" id="foodOnDot"><i class="sr">{' · '}</i>on</b>{/if}
+  <button type="button" class="tool" id="findBtn" aria-label="Quick Find" aria-expanded={food.open || food.sheet} aria-controls={food.open ? 'findCard' : 'findSheet'} onclick={tool('find', tapFind)} {...press('find')}>
+    <span class="sym" aria-hidden="true">⚡</span><span class="word">Find</span>{#if food.active}<b class="dot" id="findOnDot"><i class="sr">{' · '}</i>on</b>{/if}
   </button>
   <button type="button" class="tool" id="boostTool" aria-expanded={boostOpen} aria-controls="boostPouch" onclick={tool('boost', tapBoost)} {...press('boost')}>
     <span class="sym" aria-hidden="true">✨</span><span class="word">Boost</span>{#if stuck.show && stuck.line && !boostOpen}<b class="dot" id="boostHint" title="A sentence to finish is waiting"><i class="sr">{' · '}</i>✍️</b>{/if}
@@ -144,6 +149,8 @@
 
 {#if startOpen}
   <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(180) }}>
+    <p class="plbl">⚡ Quick Find</p>
+    <FindChips id="startFinds" onpick={startFind} />
     <button type="button" class="door" id="starterBtn" aria-expanded={starter.open || starter.ideas} onclick={openStarter}><span aria-hidden="true">💡</span> Not sure where to start?</button>
     <button type="button" class="door" id="startTour" onclick={openTour}><span aria-hidden="true">👋</span> First time? Take the tour</button>
     <!-- D3: Pal's tour (Door 1) from here too, before, during or after a cook; stamps carry over. -->
@@ -173,7 +180,7 @@
 {/if}
 
 <OptionsChip />
-<FoodCard />
+<FindCard />
 
 <style>
   /* Five fixed holsters, equal width, symbol over one word: fits a 320 phone with nothing cut off. */
@@ -188,7 +195,7 @@
   .tool[aria-expanded='true'] { border-color: var(--coral, var(--accent)); color: var(--coral, var(--accent)); background: var(--surface); }
   .tool:active { transform: scale(0.96); }
   .tool { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }   /* long-press shows the hint, not the phone's copy menu */
-  /* State badge on the symbol's corner: 📎 Context · 2, 🍜 Food · on. */
+  /* State badge on the symbol's corner: 📎 Context · 2, ⚡ Find · on. */
   .dot {
     position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
     border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: #fff; background: var(--coral, var(--accent));

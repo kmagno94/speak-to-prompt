@@ -53,7 +53,7 @@
   import FixChips from './FixChips.svelte';
   import WalkThrough from './WalkThrough.svelte';
   import GoesTo from './GoesTo.svelte';
-  import FoodMaps from './FoodMaps.svelte';
+  import FindLinks from './FindLinks.svelte';
   import HoldCard from './HoldCard.svelte';
   import InAppCard from './InAppCard.svelte';
   import ProMoment from './ProMoment.svelte';
@@ -239,7 +239,7 @@
     </div>
     <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
     <div class="sx"><GhostCoach /></div>
-    <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
+    <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · ⚡ Find · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
     <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} /></div>
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><ThreadCard /></div>
@@ -363,8 +363,8 @@
     <div class="sx"><WalkThrough /></div>
     <!-- Where's it going? (AGT-89): only when your words name a text, email, checklist, or spreadsheet. -->
     <div class="sx"><GoesTo /></div>
-    <!-- Open in Maps (#103): only for a prompt built in food mode. -->
-    <div class="sx"><FoodMaps /></div>
+    <!-- ⚡ Quick Find links (#103): only for a prompt built in find mode. -->
+    <div class="sx"><FindLinks /></div>
     <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
     <!-- Your note, both ways to copy it and Save to Notes moved up into the results plate (C1). -->

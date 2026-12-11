@@ -1,0 +1,152 @@
+/* ⚡ Quick Find (#103, 12/10): the card's state, and find mode for the build it starts. One session
+   for all five finds (lib/finds.js), grown out of the 🍜 Find food session: same steps, same box fill,
+   same link-first finish. Held in memory only, except the last used find's id (so it goes first). */
+import { FINDS, findOf, answersFor, catFor, coveredBy, phoneSearch, clean, capLine, capText, compactPrompt, ordered, LAST_KEY } from './finds.js';
+import { starter } from './starter.svelte.js';
+import { CATEGORIES } from './starters.js';
+
+function readLast() { try { return localStorage.getItem(LAST_KEY) || ''; } catch (e) { return ''; } }
+
+class FindSession {
+  sheet = $state(false);     // the ⚡ Quick Find sheet (the five chips) is showing
+  open = $state(false);      // a find's card is showing
+  kind = $state('food');     // which find
+  last = $state(readLast()); // last used find's id: it goes first
+  path = $state('');         // '' = the two buttons, 'guide' = the taps
+  step = $state(0);          // which tap question is showing
+  taps = $state({});         // key -> what was tapped ('near' or a town for where)
+  townOpen = $state(false);  // Somewhere else: the town box is showing
+  active = $state(false);    // find mode: the next build gets the link card
+  talked = $state(false);    // came in through Talk it out (no taps)
+  readMaps = $state('');     // key users, Talk it out: the search Read sent back
+  tapped = $state('');       // the search built from the taps
+  search = $state('');       // the search on the finish (on-phone first, then the request's)
+  writing = $state(false);   // the search request is out
+  aiSearch = $state(false);  // the search showing came from the request
+  searcher = null;           // set by app.js: (text, find) => Promise of a search, '' when it can't
+  #base = '';                // your own words in the box when Guide me started
+  #put = '';                 // what the taps last put in the box (so an edit is never overwritten)
+  #edited = false;           // you changed the box yourself: from then on taps only add a line
+
+  find = $derived(findOf(this.kind) || FINDS[0]);
+  steps = $derived(this.find.steps);
+  current = $derived(this.steps[this.step]);
+  done = $derived(this.step >= this.steps.length);
+  chips = $derived(ordered(this.last));
+
+  /* ⚡ Quick Find: the sheet with the five chips. */
+  openSheet() { starter.close(); starter.ideas = false; this.open = false; this.sheet = true; }
+  closeSheet() { this.sheet = false; }
+
+  /* Open a find's card (a chip, a Launchpad tile, or #start=eat for Food). */
+  begin(kind = 'food') {
+    starter.close(); starter.ideas = false;
+    if (findOf(kind)) this.kind = kind;
+    this.remember(this.kind);
+    this.sheet = false; this.open = true; this.path = ''; this.step = 0; this.taps = {}; this.townOpen = false;
+  }
+  remember(id) { this.last = id; try { localStorage.setItem(LAST_KEY, id); } catch (e) {} }
+  close() { this.open = false; }
+  /* Back from a find's card to the sheet. */
+  toSheet() { this.open = false; this.path = ''; this.sheet = true; }
+
+  /* 🎤 Talk it out: find mode on, straight to the box (and the mic where there is one). */
+  talk() {
+    this.open = false;
+    this.active = true; this.talked = true; this.tapped = ''; this.readMaps = '';
+    this.search = ''; this.aiSearch = false; this.#put = '';
+  }
+  guide() {
+    this.path = 'guide'; this.step = 0; this.taps = {}; this.townOpen = false;
+    const box = typeof document !== 'undefined' && document.getElementById('thoughts');
+    this.#base = box ? box.value.trim() : ''; this.#put = ''; this.#edited = false;
+    this.search = ''; this.aiSearch = false;
+  }
+
+  #cat() { return catFor(this.find, CATEGORIES); }
+
+  /* The box fills in as you tap, through the starter engine so it reads like a finished starting
+     point. If you changed the box yourself, your words stay put and only the newest tap is added as
+     one line at the end. */
+  #fill(lastKey) {
+    const box = typeof document !== 'undefined' && document.getElementById('thoughts');
+    if (!box) return;
+    const now = box.value.trim();
+    let out;
+    if (this.#put && now !== this.#put) this.#edited = true;
+    if (!this.#edited) {
+      out = starter.useAs(this.#cat(), answersFor(this.find, this.taps), this.#base);
+    } else {
+      const i = this.steps.findIndex((s) => s.key === lastKey), q = this.#cat().questions[i];
+      const a = answersFor(this.find, this.taps)[i];
+      out = a ? now + '\n' + q.say + ': ' + a.replace(/[.\s]+$/, '') + '.' : now;
+    }
+    this.#put = out.trim();
+    box.value = out;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  tap(answer) {
+    const s = this.current;
+    if (!s) return;
+    this.taps = { ...this.taps, [s.key]: answer };
+    this.townOpen = false;
+    this.step++;
+    this.#fill(s.key);
+  }
+  skip() { if (this.current?.optional) { this.taps = { ...this.taps, [this.current.key]: '' }; this.step++; } }
+  back() { if (this.step > 0) { this.step--; this.townOpen = false; this.search = ''; } else this.path = ''; }
+
+  /* The link-first finish: the on-phone search right away, so the main button always works, then the
+     request's search on your own key when it comes back. */
+  #ask = 0;
+  local(text) { this.search = phoneSearch(this.find, this.talked ? {} : this.taps, text); this.aiSearch = false; }
+  refresh(text) {
+    const mine = ++this.#ask;
+    this.local(text);
+    if (!this.searcher || !String(text || '').trim()) { this.writing = false; return; }
+    this.writing = true;
+    this.searcher(text, this.find).then((q) => {
+      if (mine !== this.#ask) return;
+      this.writing = false;
+      const c = clean(q);
+      if (c && c.split(' ').length <= 9) { this.search = c; this.aiSearch = true; }
+    });
+  }
+  stopRefresh() { this.#ask++; this.writing = false; }
+
+  /* Go deeper with AI: find mode on for the build. The box already holds the taps (filled in as you
+     tapped), so it is used as it is; the result's link card keeps the finish's search. */
+  use(box) {
+    this.active = true; this.talked = false; this.readMaps = '';
+    this.tapped = this.search || this.find.query(this.taps) || this.find.fallback;
+    this.open = false; this.path = '';
+    this.stopRefresh();
+    return this.#put ? box : starter.useAs(this.#cat(), answersFor(this.find, this.taps), box);
+  }
+
+  /* For Read: what the taps covered (none on the Talk it out path). */
+  covered() { return this.talked ? [] : coveredBy(this.find, this.taps); }
+
+  /* Each build in find mode asks for the find's answer: a Talk it out note gets the ask line, unless it has one. */
+  withFood(sent) {
+    const t = String(sent || '');
+    if (!this.active || /^What I want back:/im.test(t)) return t;
+    return t + '\n' + this.find.ask;
+  }
+  /* Amazon only: the writer is told the 500 character limit, and the prompt is held to it. */
+  withWrite(text) { return this.active ? text + capLine(this.find) : text; }
+  cap(text) { return this.active ? capText(this.find, text) : text; }
+  /* No key: Amazon's quick version is the short request itself (the wrapper alone runs past 500). */
+  compact(raw) { return this.active && this.find.cap ? compactPrompt(this.find, raw) : ''; }
+
+  newBuild() { this.readMaps = ''; }
+  setRead(q) { if (this.active) this.readMaps = clean(q); }
+
+  /* The search for the result: the taps, else what Read sent, else the on-phone word list. */
+  query(raw) { return this.tapped || this.readMaps || (this.talked && this.aiSearch ? this.search : '') || phoneSearch(this.find, {}, raw); }
+
+  clear() { this.active = false; this.talked = false; this.tapped = ''; this.readMaps = ''; this.open = false; this.sheet = false; this.search = ''; this.aiSearch = false; this.#put = ''; this.stopRefresh(); }
+}
+
+export const finds = new FindSession();

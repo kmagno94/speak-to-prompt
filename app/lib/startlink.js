@@ -11,7 +11,7 @@ export function startCategory(hash) {
   return CATEGORIES.find((c) => c.id === m[1].toLowerCase() && !c.dev && !c.door) || null;
 }
 
-/* #start=eat opens the Find food card (FoodCard.svelte), not the starter. */
+/* #start=eat opens the Find food card (FindCard.svelte), not the starter. */
 export const isFoodLink = (hash) => /^#start=eat$/i.test(String(hash || ''));
 
 export function startLink(cat) {
