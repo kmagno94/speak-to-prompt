@@ -9899,7 +9899,12 @@ await check('quick find (#103, 12/10 slice 1): with a key, each find writes its 
   await p.click('#findBtn'); await p.click('#findSheet [data-find="amazon"]'); await p.click('#findGuide');
   for (const c of ['Headphones', 'Under $50']) await p.click(`#findCard [data-tap="${c}"]`);
   await p.click('#findSkip'); await p.click('#findSkip');
-  await p.waitForSelector('#findDeeper'); await p.click('#findDeeper'); await done(p);
+  /* FIX 12/11: #madeBy still holds the YouTube run's line here, so done(p) alone can pass before the Amazon
+     write is even sent (the v2.1.163 Promote check read the YouTube write). Wait for the Amazon write and its card. */
+  const writes = () => p.calls.filter((c) => !c.intake).length, before = writes();
+  await p.waitForSelector('#findDeeper'); await p.click('#findDeeper');
+  for (const t0 = Date.now(); writes() === before && Date.now() - t0 < 15000;) await p.waitForTimeout(100);
+  await done(p); await p.waitForSelector('#findLinks[data-find="amazon"]');
   const write = p.calls.filter((c) => !c.intake).pop().text;
   expect(/LENGTH LIMIT: the finished prompt must be under 500 characters/.test(write), 'the writer is told the 500 limit');
   const out = await p.inputValue('#output');
