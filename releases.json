@@ -2,6 +2,32 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.157",
+      "date": "2026-12-11",
+      "title": "One front door: both First time? buttons open Pal's tutorial",
+      "items": [
+        "👋 First time? Take the tour in the 🧭 Start pouch and the big First time? Start here button now both open Pal's first-run tutorial (the Mad Libs practice run), the same one 🛟 Help replays.",
+        "The old scroll-and-read sheet (New here? Here's the whole thing) and the guide bar it started are retired. Their words become Pal's Field Notes next (F2).",
+        "First time? no longer pops anything open by itself after Start here plays. If you skipped the tutorial, it just waits up top until you tap it or Got it.",
+        "Finishing the tutorial from First time? tucks the big button back into the small link, same as Got it.",
+        "Staging's #fresh reset link replays the tutorial too, then Start here."
+      ],
+      "checks": [
+        {
+          "say": "Open 🧭 Start and tap 👋 First time? Take the tour",
+          "see": "Pal's tutorial opens (45 seconds and you're a pro), not the long sheet"
+        },
+        {
+          "say": "On a fresh visit, skip the tutorial and let Start here play out",
+          "see": "The big First time? button shows up top and nothing opens by itself"
+        },
+        {
+          "say": "Tap First time? Start here and play the tutorial to the end",
+          "see": "Pal walks you to Write my prompt, then the big button tucks away"
+        }
+      ]
+    },
+    {
       "version": "2.1.156",
       "date": "2026-12-10",
       "title": "👻 Prompt strength moves back under the words box",

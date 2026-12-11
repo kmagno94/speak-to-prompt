@@ -1,7 +1,9 @@
 <script>
   /* First time? up top (lib/firsttime.svelte.js): a big button at the top of the input card
      that pops in once Start here's halo is done, with Got it to tuck it back down to the small
-     First time? link for good. The App's helpers row hides that link while this shows. */
+     First time? link for good. The App's helpers row hides that link while this shows.
+     F1 (12/10): it opens Pal's first-run tutorial (D2), the one front door. It no longer opens anything by itself
+     after Start here: someone who skipped the tutorial already said no, so it just waits up top. */
   import { onMount } from 'svelte';
   import { scale } from 'svelte/transition';
   import { backOut } from 'svelte/easing';
@@ -14,14 +16,6 @@
   let ready = $state(false);
   onMount(() => { const t = setTimeout(() => (ready = true), 0); return () => clearTimeout(t); });
   const show = $derived(ready && firstTime.big && !startHere.active);
-  /* v2.1.119: Start here just played all the way through with no tap, so this is someone looking
-     around: open the walkthrough for them, once per browser. If they tapped in first, they've
-     already started, so it only waits up top. */
-  let sawPlay = false;
-  $effect(() => {
-    if (startHere.active) { sawPlay = true; return; }
-    if (show && sawPlay && startHere.ended === 'time' && firstTime.autoOnce()) setTimeout(() => onopen(), 450);
-  });
 </script>
 
 {#if show}
