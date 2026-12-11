@@ -2,6 +2,32 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.158",
+      "date": "2026-12-11",
+      "title": "📓 Pal's Field Notes: one page per tour stop",
+      "items": [
+        "📓 Field Notes sits next to 🛂 Tour in the footer, with your count (Field Notes 3/7). It opens Pal's notebook: one crumpled-paper page per tour stop, 7 in all.",
+        "Each page is a short, casual tip written from the old First time? sheet: Talk it out, the 👻 bar, saving context, the free key, your map, the dock and the extras under your prompt.",
+        "A page unfolds once you earn its stamp on Pal's tour. When you earn a new one, Field Notes gets a ✨ and the page plays its unfold the first time you open it. Locked pages say Earn this stamp and which stop gets it, with a 🛂 Take the tour button.",
+        "Big and simple mode gets bigger text and one short line per page.",
+        "Nothing new is saved: it just reads your passport stamps."
+      ],
+      "checks": [
+        {
+          "say": "Tap 📓 Field Notes in the footer",
+          "see": "7 pages, the ones you've stamped unfolded, the rest say Earn this stamp and where"
+        },
+        {
+          "say": "Close it, tap 🛂 Tour, see one stop, then Skip",
+          "see": "Field Notes shows a ✨ and that stop's page unfolds when you open it"
+        },
+        {
+          "say": "Open Field Notes in big and simple mode",
+          "see": "Bigger words, one line per page"
+        }
+      ]
+    },
+    {
       "version": "2.1.157",
       "date": "2026-12-11",
       "title": "One front door: both First time? buttons open Pal's tutorial",

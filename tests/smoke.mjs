@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'field notes (F2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -10150,6 +10150,69 @@ await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a ques
 
 /* D2 (12/10): Pal's first-run tutorial, Door 2 of Pal's tours. */
 const lsGet = (p, k) => p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k);
+/* Package F2 (SPEC LOCKED 12/10): 📓 Pal's Field Notes, one crumpled-paper page per tour stop, unfolded by its stamp. */
+const fnPages = (p) => p.$$eval('#fieldNotes .page', (l) => l.map((x) => ({ key: x.dataset.key, open: x.classList.contains('open'), fresh: x.classList.contains('fresh'), t: x.textContent.replace(/\s+/g, ' ').trim() })));
+await check('field notes (F2): 📓 Field Notes sits next to 🛂 Tour with N/7; earned pages are unfolded paper with short casual tips, locked ones say Earn this stamp and where; Take the tour starts the tour; no em dashes', async () => {
+  const p = await page();
+  await p.evaluate(() => { const k = JSON.stringify(['firstrun', 'start', 'boost', 'options']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await p.reload();
+  expect(await p.evaluate(() => document.getElementById('tourFooter').nextElementSibling?.id === 'notesFooter'), '📓 Field Notes sits right after 🛂 Tour');
+  expect(/📓 Field Notes 3\/7/.test(await p.textContent('#notesFooter')) && !(await p.$('#notesNew')), 'it counts the 3 tour stamps (the tutorial stamp is not a page), nothing new yet');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const pages = await fnPages(p);
+  expect(pages.map((x) => x.key).join() === 'start,boost,context,options,strip,dock,belt', 'one page per tour stop, in tour order: ' + pages.map((x) => x.key).join());
+  expect(pages.filter((x) => x.open).map((x) => x.key).join() === 'start,boost,options', 'earned stamps unfold their pages');
+  expect(pages.filter((x) => !x.open).every((x) => /Earn this stamp/.test(x.t) && /Take Pal's tour and stop at/.test(x.t)), 'locked pages say Earn this stamp and where: ' + JSON.stringify(pages.filter((x) => !x.open)));
+  expect(/Talk it out/.test(pages[0].t) && /free Gemini key/.test(pages[3].t) && /never to this site/.test(pages[3].t), 'written from the old sheet: Talk it out, and the free key lines');
+  expect(!pages.some((x) => x.fresh), 'no unfold replay for pages earned before this visit');
+  expect(/3\/7 pages unfolded/.test(await p.textContent('#fnCount')), 'the count up top');
+  expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
+  await p.click('#fnTour'); await p.waitForSelector('#tourCard');
+  expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Take the tour closes the notes and starts the tour');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  await stampAll(p);
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect((await fnPages(p)).every((x) => x.open) && !(await p.$('#fnTour')) && /You found them all/.test(await p.textContent('#fnCount')), '7/7: every page open, no Take the tour');
+  await p.click('#fnDone');
+  expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Done closes it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('field notes (F2): a stamp earned on the tour unfolds its page: ✨ on 📓 Field Notes, the page plays its unfold once, then it is just open', async () => {
+  const p = await page();
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect((await fnPages(p)).every((x) => !x.open) && /0\/7/.test(await p.textContent('#fnCount')), 'no stamps: every page is still a crumpled ball');
+  await p.click('#fnClose');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  expect(await p.isVisible('#notesNew') && /1\/7/.test(await p.textContent('#notesFooter')), 'the footer shows a new page');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  let pages = await fnPages(p);
+  expect(pages[0].open && pages[0].fresh && pages.slice(1).every((x) => !x.open), 'the Start page unfolds, playing its unfold');
+  expect(!(await p.$('#notesNew')), 'opening the notes clears the ✨');
+  await p.click('#fnClose'); await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  pages = await fnPages(p);
+  expect(pages[0].open && !pages[0].fresh, 'next time it is simply open');
+  const saved = await p.evaluate(() => Object.keys(localStorage).filter((k) => /notes/i.test(k)));
+  expect(!saved.length, 'nothing new is saved for the notes: ' + saved.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('field notes (F2): big and simple mode gets bigger text and fewer words, and the sheet fits at 320 with no sideways scroll', async () => {
+  const n = await page();
+  await n.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await n.reload();
+  await n.click('#notesFooter'); await n.waitForSelector('#fieldNotes[open]');
+  const small = await n.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  const b = await page({ hash: '#simple' });
+  await b.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await b.reload();
+  await b.waitForSelector('#notesFooter'); await b.click('#notesFooter'); await b.waitForSelector('#fieldNotes[open]');
+  const big = await b.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  expect(big.size >= small.size + 4 && big.words < small.words / 2, 'bigger text, fewer words: ' + JSON.stringify({ small, big }));
+  await b.setViewportSize({ width: 320, height: 640 }); await b.waitForTimeout(200);
+  const fit = await b.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  expect(fit, 'no sideways scroll at 320');
+  expect(!n.errors.length && !b.errors.length, 'page errors: ' + n.errors.concat(b.errors).join('; '));
+});
+
 await check('first run (D2): a first visit opens Pal\'s tutorial after the title snap: Let\'s go, Mad Libs chips type a messy note, one question with You pick, the demo cook, Order up! with your picks glowing and Copy, then Pal walks the real page to the box and Write my prompt, stamp #1, under 60s with no key and no calls', async () => {
   const p = await page({ fresh: true, firstRun: true });
   await p.waitForSelector('#firstRun[open]', { timeout: 4000 });

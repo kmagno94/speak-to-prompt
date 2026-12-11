@@ -49,6 +49,7 @@ class TourState {
   at = $state(0);           // the stop on screen, an index into stops
   paused = $state(false);   // Door 1: Back to Pal took the screen back; tapping Explore again picks up here (D3: questions no longer pause it)
   stamps = $state(loadStamps());
+  unread = $state([]);      // F2: Door 1 stamps earned since 📓 Field Notes was last opened (this tab only, never saved)
 
   get stops() { return DOORS[this.door] || []; }
   get stop() { return this.stops[this.at] || null; }
@@ -66,6 +67,7 @@ class TourState {
   stamp(key) {
     if (!key || this.stamps.includes(key)) return;
     this.stamps = [...this.stamps, key];
+    if (EXPLORE_STOPS.some((s) => s.key === key)) this.unread = [...this.unread, key];
     try { localStorage.setItem(PASSPORT, JSON.stringify(this.stamps)); } catch (e) {}
   }
   /* Next stop, or the end. Returns false when the tour is over. */
@@ -74,6 +76,8 @@ class TourState {
     this.end();
     return false;
   }
+  /* F2: Field Notes opened, so the new pages have been seen. Returns the ones that should play their unfold. */
+  readNotes() { const u = this.unread; this.unread = []; return u; }
   pause() { if (this.door) this.paused = true; }
   end() { this.door = ''; this.at = 0; this.paused = false; }
 }
