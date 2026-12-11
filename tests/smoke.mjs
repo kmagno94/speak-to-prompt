@@ -9869,6 +9869,8 @@ await check('cooking screen explore (FIX 12/08): Explore brings the page back wh
   expect(!(await p.$('#cookScreen')), 'it does not jump back to the cooking screen on its own');
   await p.click('#cookSee');
   await p.waitForSelector('#cookPill', { state: 'detached' });
+  // The jump is a smooth scroll that can still be moving when the pill leaves (CI race, 12/11): wait for it.
+  await p.waitForFunction(() => document.getElementById('result').getBoundingClientRect().top < innerHeight, null, { timeout: 3000 }).catch(() => {});
   expect(await p.isVisible('#result') && await p.inputValue('#output') === 'FLASH PROMPT' && await p.evaluate(() => document.getElementById('result').getBoundingClientRect().top < innerHeight), 'See my prompt jumps to the result');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
