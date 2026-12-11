@@ -113,6 +113,7 @@
     await tick();
     document.getElementById('starter')?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
   }
+  /* F1 (12/10): 👋 First time? Take the tour opens Pal's first-run tutorial (D2), the one front door. */
   function openTour() { startOpen = false; ontour(); }
   function palTour() { startOpen = false; takeTour(); }
   function useLine() { stuck.use(); boostOpen = false; }

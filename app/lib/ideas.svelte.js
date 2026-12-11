@@ -54,7 +54,7 @@ export const AREAS = [
     topics: [['setup', 'Getting a key', 'Setting up the key '], ['limits', 'Daily limits', 'It ran out of ']] },
   { key: 'dev', label: 'Dev tools and core', group: 'Setup', sel: '#moreOpts, #devRow, #testLog, #coreBtn',
     topics: [['core', 'Your core', 'Your core '], ['grader', 'Grader and bench', 'The grader '], ['stats', 'Run stats', 'Run stats ']] },
-  { key: 'guide', label: 'First time and guide', group: 'Setup', sel: '#tutorial, #guide, #firstTime, #firstTimeCard',
+  { key: 'guide', label: 'First time and guide', group: 'Setup', sel: '#firstRun, #firstTime, #firstTimeCard, #startTour',
     topics: [['tutorial', 'Tutorial', 'The tutorial ']] },
   { key: 'look', label: 'Look and feel', group: 'Anywhere', sel: '',
     topics: [['layout', 'Layout', 'On my phone the '], ['words', 'Wording', 'The words '], ['motion', 'Animation', 'The animation ']] }

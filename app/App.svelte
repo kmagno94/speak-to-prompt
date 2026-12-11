@@ -34,10 +34,8 @@
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
-  import Tutorial from './Tutorial.svelte';
   import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
-  import Guide from './Guide.svelte';
   import { core } from './lib/core.svelte.js';
   import { memory } from './lib/memory.svelte.js';
   import MemorySuggest from './MemorySuggest.svelte';
@@ -88,7 +86,6 @@
   import ThemePicker from './ThemePicker.svelte';
   import { startCameo } from './lib/cameo.js';
   import { startPal, palState } from './lib/pal.js';
-  let tutorial;
   let privacy, share, moveDev;
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
@@ -150,7 +147,8 @@
 <PalSprite />
 <CookPot />
 <PalTour />
-<!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. -->
+<!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. F1 (12/10): it's the only front door now,
+     so First time? Start here and 👋 First time? Take the tour in 🧭 Start open it too (the old scroll-and-read sheet retired). -->
 <FirstRun />
 <div class="wrap">
   <SimpleBar />
@@ -201,7 +199,7 @@
 
   <form id="form" class="field hero" novalidate>
     <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
-    <div class="sx"><FirstTime onopen={() => tutorial.open()} /></div>
+    <div class="sx"><FirstTime onopen={() => firstRun.start(true)} /></div>
     <label for="thoughts" class="herolabel">What's on your mind?</label>
     <div class="voice" id="voiceRow">
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
@@ -239,7 +237,7 @@
     <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
     <div class="sx"><GhostCoach /></div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · 🍜 Food · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
-    <div class="sx"><ToolBelt ontour={() => tutorial.open()} /></div>
+    <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} /></div>
     <div class="sx"><StuckNudge /></div>
     <div class="sx"><ThreadCard /></div>
     <div class="sx"><PasteCard /></div>
@@ -540,14 +538,12 @@
   </details>
   {/if}
 
-  <Tutorial bind:this={tutorial} />
   <MoveDevice bind:this={moveDev} />
   <PrivacyCard bind:this={privacy} />
   <ShareCard bind:this={share} />
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
-  <Guide />
   <KeyboardCoach />
   <NextDock />
 

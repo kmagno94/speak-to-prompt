@@ -9,7 +9,7 @@
      step is to build again. On a finished prompt that's the 'redo' moment: Copy prompt stays
      (so an accidental word never takes it away) next to Rebuild, and ⋯ still has Open in and
      New prompt (Kevin, 10/28).
-     Always on, on every screen. It tucks away while X-ray, the Tutorial, or a panel is open (B3: no longer for
+     Always on, on every screen. It tucks away while X-ray or a panel is open (B3: no longer for
      the keyboard, it rides on top of it).
      These are the real buttons app.js wires up by id (build, copy, reset, the .openrow links),
      so they stay in the page the whole time; only the moment decides which ones show.
@@ -47,14 +47,13 @@
      prompt is plated the dock is already the Result one, so Copy prompt never waits on the Plated! beat. */
   const moment = $derived(ui.cookScreen && read0 === 'qa' ? 'qa' : ui.cookScreen && !(cook.done && read0 === 'result') ? 'cooking' : read0);
   let menu = $state(false);       // the ⋯ menu
-  let tutorial = $state(false);   // the First time? Start here sheet is open
   let more, sheet;
   let undo = $state(null);        // { at } for 6 seconds after New prompt; the snapshot itself lives in app.js
   let undoTimer = 0;
   const UNDO_MS = 6000;
 
   /* B3: the keyboard no longer sends it away; it rides on top of the keyboard instead (see lift below). */
-  const away = $derived(xray.open || tutorial || ideas.open || lab.open || context.open || savectx.open || ui.cookPill);
+  const away = $derived(xray.open || ideas.open || lab.open || context.open || savectx.open || ui.cookPill);
   const building = $derived(moment === 'input' || moment === 'redo');   // the next step is Build
   const showBuild = $derived(building);
   const showCopy = $derived(moment === 'result' || moment === 'redo');
@@ -74,13 +73,12 @@
 
   onMount(() => {
     const el = (id) => document.getElementById(id);
-    const box = el('thoughts'), form = el('form'), result = el('result'), qa = el('qa'), tut = el('tutorial');
+    const box = el('thoughts'), form = el('form'), result = el('result'), qa = el('qa');
     /* After a Build, any change to what goes in (your words, Quick or Normal, Use my core,
        My context) means the next step is to build again, even with the same words. */
     let built = false, edited = false;
     const read = () => {
       read0 = !result.hidden ? (edited ? 'redo' : 'result') : !edited && !qa.hidden ? 'qa' : 'input';
-      tutorial = !!(tut && tut.open);
     };
     const onSubmit = () => { built = true; edited = false; queueMicrotask(read); };
     /* Deferred: a field removed while it has the cursor fires "change" in the middle of a redraw. */
@@ -91,7 +89,6 @@
     box.addEventListener('stp:changed', onChange);
     const watch = new MutationObserver(read);
     [result, qa].forEach((n) => watch.observe(n, { attributes: true, attributeFilter: ['hidden'] }));
-    if (tut) watch.observe(tut, { attributes: true, attributeFilter: ['open'] });
     read();
 
     /* Result reveal (#31, spec locked 10/28): the prompt card slides up (250ms, the motion kit's
