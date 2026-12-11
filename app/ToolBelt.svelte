@@ -17,7 +17,7 @@
   import { ms } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
   import FindCard from './FindCard.svelte';
-  import FindChips from './FindChips.svelte';
+  import Launchpad from './Launchpad.svelte';
   import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
 
   let { ontour = () => {}, onguide = () => {} } = $props();
@@ -124,6 +124,24 @@
   /* 📖 User's guide (v2.1.160): the written, scroll-at-your-own-pace version (Tutorial.svelte). */
   function openGuide() { startOpen = false; onguide(); }
   function useLine() { stuck.use(); boostOpen = false; }
+  /* 🧭 Launchpad: a recent or popular starter opens fresh, from its first tap, nothing pre-picked. */
+  async function openRecentStarter(cat) {
+    startOpen = false;
+    starter.begin();
+    starter.pick(cat);
+    await tick();
+    document.getElementById('starter')?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
+  }
+  /* 🎤 Just talk: the box, with the mic on where the browser has one. Free talk is never a recent. */
+  async function justTalk() {
+    startOpen = false;
+    await tick();
+    const box = document.getElementById('thoughts');
+    box?.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
+    const mic = document.getElementById('micBtn');
+    if (mic && mic.getAttribute('aria-pressed') !== 'true') mic.click();
+    else box?.focus({ preventScroll: true });
+  }
 </script>
 
 <div class="belt" id="toolBelt" role="group" aria-label="Tool belt" bind:this={beltEl}>
@@ -151,17 +169,9 @@
 
 {#if startOpen}
   <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(180) }}>
-    <p class="plbl">⚡ Quick Find</p>
-    <FindChips id="startFinds" onpick={startFind} />
-    <button type="button" class="door" id="starterBtn" aria-expanded={starter.open || starter.ideas} onclick={openStarter}><span aria-hidden="true">💡</span> Not sure where to start?</button>
-    <!-- v2.1.160 (Kevin 12/11): First time? is a dual button, two styles for the same job. The first-visit tutorial is unchanged. -->
-    <p class="plbl" id="startFirstLbl">👋 First time?</p>
-    <div class="duo" id="startDuo" role="group" aria-labelledby="startFirstLbl">
-      <button type="button" class="door half" id="startTour" onclick={openTour}><span aria-hidden="true">👋</span> Take the tour</button>
-      <button type="button" class="door half" id="startGuide" onclick={openGuide}><span aria-hidden="true">📖</span> User's guide</button>
-    </div>
-    <!-- D3: Pal's tour (Door 1) from here too, before, during or after a cook; stamps carry over. -->
-    <button type="button" class="door" id="startPalTour" onclick={palTour}><span aria-hidden="true">🛂</span> Take Pal's tour{#if !tour.exploreDone}<small class="stamps" id="startPalStamps"> · {tour.exploreStamped}/{EXPLORE_STOPS.length}</small>{/if}</button>
+    <!-- 🧭 Start Launchpad (#109, slice 2 of the 12/10 package): the pouch is the Launchpad. -->
+    <Launchpad starterOpen={starter.open || starter.ideas} onstarter={openStarter} onopenstarter={openRecentStarter} onfind={startFind}
+               ontalk={justTalk} ontour={openTour} onguide={openGuide} onpaltour={palTour} />
   </div>
 {/if}
 
@@ -213,10 +223,6 @@
   .door { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 15px; font-weight: 600; text-align: left; color: var(--ink); background: var(--accent-soft); border: 1px solid transparent; }
   .door:active, .mini:active { transform: scale(0.97); }
   .stamps { font-weight: 500; color: var(--muted); }
-  /* Two equal halves side by side, even on a 320 phone. */
-  .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .half { text-align: center; padding: 8px 6px; line-height: 1.2; }
-  @media (max-width: 359px) { .half { font-size: 14px; padding: 6px 4px; } }
   .wheels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; min-height: 24px; margin-top: 2px; }
   .wheels small { font-size: 10.5px; line-height: 1.1; text-align: center; color: var(--muted); transition: opacity 0.3s ease; overflow-wrap: anywhere; }
   .wheels small.off { opacity: 0; }

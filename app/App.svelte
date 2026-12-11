@@ -36,6 +36,7 @@
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
   import Tutorial from './Tutorial.svelte';
+  import { recents } from './lib/recents.svelte.js';
   import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
   import { core } from './lib/core.svelte.js';
@@ -453,7 +454,12 @@
       {/if}
       <div class="stats">
         <label class="check"><input type="checkbox" id="beltHintsToggle" bind:checked={ui.beltHints} onchange={() => { try { localStorage.setItem('stp-belt-hints', ui.beltHints ? '1' : '0'); } catch (e) {} }}> Show tool hints</label>
-        <p class="hint">The small line under each tool on the belt (how to begin, places to eat...). Turn it off once you know your way around. With it off, press and hold a tool to see its hint.</p>
+        <p class="hint">The small line under each tool on the belt (how to begin, quick searches...). Turn it off once you know your way around. With it off, press and hold a tool to see its hint.</p>
+      </div>
+      <!-- 🧭 Launchpad recents (#109): Clear recents. -->
+      <div class="stats">
+        <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
+        <p class="hint">The tiles in 🧭 Start: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
       </div>
       <div class="stats">
         <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>

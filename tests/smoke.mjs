@@ -772,6 +772,84 @@ await check('safari mic: once this Safari version went deaf, every page after it
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
+await check('launchpad (#109, 12/10 slice 2): recents keep id, emoji, label, time and pin only; max 8, newest first, no dupes, up to 4 pins that fill the top; a 5th pin needs a swap', async () => {
+  const R = await import('../app/lib/recents.js');
+  let l = [];
+  for (let i = 0; i < 10; i++) l = R.add(l, { id: 'starter:s' + i, emoji: '✨', label: 'S' + i }, 1000 + i);
+  expect(l.length === 8 && l[0].id === 'starter:s9' && l[7].id === 'starter:s2', 'max 8, newest first');
+  l = R.add(l, { id: 'starter:s5', emoji: '✨', label: 'S5' }, 2000);
+  expect(l.length === 8 && l[0].id === 'starter:s5' && l.filter((r) => r.id === 'starter:s5').length === 1, 'no dupes: a repeat moves to the front');
+  expect(Object.keys(l[0]).sort().join() === 'emoji,id,label,pin,t' && JSON.stringify(l[0]).length < 90, 'only id, emoji, label, time and pin: ' + JSON.stringify(l[0]));
+  for (const id of ['starter:s2', 'starter:s3', 'starter:s4', 'starter:s6']) l = R.setPin(l, id, true);
+  expect(R.pinCount(l) === 4 && R.setPin(l, 'starter:s9', true) === null, 'a 5th pin is refused until a swap');
+  l = R.setPin(l, 'starter:s9', true, 'starter:s2');
+  expect(R.pinCount(l) === 4 && l.find((r) => r.id === 'starter:s9').pin && !l.find((r) => r.id === 'starter:s2').pin, 'the swap moves the pin');
+  expect(R.tiles(l).slice(0, 4).every((r) => r.pin) && !R.tiles(l)[4].pin, 'pins fill the top row');
+  for (let i = 20; i < 30; i++) l = R.add(l, { id: 'find:f' + i, emoji: '⚡', label: 'F' + i }, 3000 + i);
+  expect(l.length === 8 && R.pinCount(l) === 4, 'new picks never push out a pin');
+  expect(R.tidy('nope').length === 0 && R.tidy([{ id: 'free:talk', label: 'x' }, { id: 'starter:a', label: 'A' }, { id: 'starter:a', label: 'A' }]).length === 1, 'a broken save is made safe');
+});
+
+await check('launchpad (#109, 12/10 slice 2): 🧭 Start opens it straight away; first-timers see 3 ghost tiles, 4 popular starters and a big First time?; a guided pick becomes a tile that opens fresh; free talk never does; Quick Finds count; pins, swaps, Remove and Clear recents', async () => {
+  const p = await page({ calm: true });
+  await p.click('#startTool'); await p.waitForSelector('#launchpad');
+  expect(await p.$$eval('#lpGhosts .ghost', (l) => l.length) === 3 && await p.$$eval('#lpPopular [data-starter]', (l) => l.length) === 4, 'first-timers: 3 ghost tiles and 4 popular starters');
+  expect(await p.$eval('#lpFirst', (e) => e.classList.contains('big')), 'a bigger First time? for first-timers');
+  expect(await p.isVisible('#startFinds') && await p.isVisible('#lpTalk') && await p.isVisible('#starterBtn') && await p.isVisible('#startTour') && await p.isVisible('#startGuide'), 'Quick Find row, Just talk, All starters, Take the tour and User\'s guide');
+  await p.click('#startTool');   /* closes it */
+  /* free talk is never a recent */
+  await p.fill('#thoughts', 'help me write a thank you note to my neighbor'); await p.click('#build'); await done(p);
+  expect(await lsRead(p, 'jp.recents.v1') == null, 'typing and building saves no recent');
+  await menuTap(p, '#reset');
+  /* a popular starter opens fresh and becomes a recent */
+  await p.click('#startTool'); await p.click('#lpPopular [data-starter="writing"]');
+  await p.waitForSelector('#starter');
+  expect(!(await p.isVisible('#launchpad')), 'the Launchpad closes');
+  const saved = JSON.parse(await lsRead(p, 'jp.recents.v1'));
+  expect(saved.length === 1 && saved[0].id === 'starter:writing' && /Writing/.test(saved[0].label), 'the pick is saved by name only: ' + JSON.stringify(saved));
+  await p.click('#findBtn'); await p.click('#findSheet [data-find="youtube"]');
+  await p.click('#findClose');
+  await p.click('#startTool'); await p.waitForSelector('#lpRecents');
+  expect((await p.$$eval('#lpRecents [data-recent]', (l) => l.map((b) => b.dataset.recent))).join() === 'find:youtube,starter:writing', 'Quick Finds count too, newest first');
+  expect(!(await p.$('#lpGhosts')) && !(await p.$eval('#lpFirst', (e) => e.classList.contains('big'))), 'after the first recent: no ghosts, smaller First time?');
+  await p.click('#lpRecents [data-recent="starter:writing"]');
+  await p.waitForSelector('#starter');
+  expect(/Writing and messages/.test(await p.textContent('#starter')), 'a recent tile opens that starter fresh');
+  await p.click('#startTool'); await p.click('#lpRecents [data-recent="find:youtube"]');
+  await p.waitForSelector('#findCard[data-find="youtube"]');
+  expect(!(await p.isVisible('#findFinish')) && await p.isVisible('#findGuide'), 'a Quick Find tile opens its card from the start');
+  /* long-press: pin; right-click works too; a 5th pin asks which to swap; Remove */
+  await p.evaluate(() => { const l = ['work', 'money', 'health', 'home', 'plans', 'tech'].map((id, i) => ({ id: 'starter:' + id, emoji: '✨', label: id, t: 100 + i, pin: i < 4 })); localStorage.setItem('jp.recents.v1', JSON.stringify(l)); });
+  await p.reload();
+  await p.click('#startTool'); await p.waitForSelector('#lpRecents');
+  const top = await p.$$eval('#lpRecents [data-recent]', (l) => l.slice(0, 4).map((b) => b.classList.contains('pinned')));
+  expect(top.every(Boolean), 'pins fill the top row');
+  await p.dispatchEvent('#lpRecents [data-recent="starter:tech"]', 'pointerdown'); await p.waitForTimeout(650); await p.dispatchEvent('#lpRecents [data-recent="starter:tech"]', 'pointerup');
+  await p.waitForSelector('#lpMenu');
+  expect(await p.isVisible('#launchpad') && !(await p.$('#starter')), 'a long-press opens the menu, not the starter');
+  await p.click('#lpMenu [data-act="pin"]');
+  await p.waitForSelector('#lpSwapNote');
+  expect(await p.$$eval('#lpMenu [data-swap]', (l) => l.length) === 4, 'a 5th pin asks which of the 4 to swap');
+  await p.click('#lpMenu [data-swap="starter:work"]');
+  const after = JSON.parse(await lsRead(p, 'jp.recents.v1'));
+  expect(after.find((r) => r.id === 'starter:tech').pin && !after.find((r) => r.id === 'starter:work').pin && after.filter((r) => r.pin).length === 4, 'swapped');
+  await p.click('#lpRecents [data-recent="starter:plans"]', { button: 'right' }); await p.waitForSelector('#lpMenu');
+  await p.click('#lpRemove');
+  expect(!(await p.$('#lpRecents [data-recent="starter:plans"]')), 'Remove takes the tile away');
+  /* phones: 2 wide; bigger screens: 4 wide */
+  const cols = () => p.$eval('#lpRecents', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  await p.setViewportSize({ width: 390, height: 844 }); expect(await cols() === 2, '2 wide on a phone');
+  await p.setViewportSize({ width: 900, height: 900 }); expect(await cols() === 4, '4 wide on a bigger screen');
+  await p.setViewportSize({ width: 320, height: 700 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at 320');
+  expect(!/—/.test(await p.textContent('#launchpad')), 'no em dashes');
+  /* Clear recents in More options */
+  await p.click('#moreOpts summary');
+  await p.click('#clearRecents');
+  expect(await lsRead(p, 'jp.recents.v1') == null && await p.$eval('#clearRecents', (b) => b.disabled), 'Clear recents empties it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('user\'s guide (v2.1.160): 🧭 Start has a dual First time? button, 👋 Take the tour and 📖 User\'s guide; the guide is the written sheet, up to date, its note goes into the box, and reaching the end counts as Got it; a first visit still plays Pal\'s tutorial', async () => {
   const fresh = await page({ fresh: true, firstRun: true });
   await fresh.waitForSelector('#firstRun[open] #frHello', { timeout: 5000 });

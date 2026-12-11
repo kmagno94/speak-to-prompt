@@ -4,6 +4,7 @@
 import { FINDS, findOf, answersFor, catFor, coveredBy, phoneSearch, clean, capLine, capText, compactPrompt, ordered, LAST_KEY } from './finds.js';
 import { starter } from './starter.svelte.js';
 import { CATEGORIES } from './starters.js';
+import { recents } from './recents.svelte.js';
 
 function readLast() { try { return localStorage.getItem(LAST_KEY) || ''; } catch (e) { return ''; } }
 
@@ -45,7 +46,11 @@ class FindSession {
     this.remember(this.kind);
     this.sheet = false; this.open = true; this.path = ''; this.step = 0; this.taps = {}; this.townOpen = false;
   }
-  remember(id) { this.last = id; try { localStorage.setItem(LAST_KEY, id); } catch (e) {} }
+  remember(id) {
+    this.last = id; try { localStorage.setItem(LAST_KEY, id); } catch (e) {}
+    const f = findOf(id);   /* 🧭 Launchpad (#109): a Quick Find is a guided pick, so it lands in recents */
+    if (f) recents.add({ id: 'find:' + f.id, emoji: f.emoji, label: f.label });
+  }
   close() { this.open = false; }
   /* Back from a find's card to the sheet. */
   toSheet() { this.open = false; this.path = ''; this.sheet = true; }

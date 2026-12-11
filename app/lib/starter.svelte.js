@@ -1,5 +1,6 @@
 /* "Not sure where to start?" as a short chat: pick a category, answer a couple
    of tap-or-type questions, and get starting text for the main box. */
+import { recents } from './recents.svelte.js';
 import { CATEGORIES, EXTRA, SLIDERS } from './starters.js';
 import { ms } from './motion.js';
 import { rotating, SHOW } from './rotate.js';
@@ -148,6 +149,8 @@ class StarterSession {
     this.answers = this.questions.map(() => null);
     this.#say('me', cat.emoji + ' ' + cat.label);
     this.#ask(0);
+    /* 🧭 Launchpad (#109): a guided pick lands in recents (never typed words, never dev-only starters). */
+    if (!cat.dev) recents.add({ id: 'starter:' + cat.id, emoji: cat.emoji, label: cat.label });
   }
 
   reply(text) {

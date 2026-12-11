@@ -2,6 +2,45 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.161",
+      "date": "2026-12-11",
+      "title": "🧭 Start Launchpad: your recent picks, one tap away",
+      "items": [
+        "Tapping 🧭 Start now opens the Launchpad straight away: your recent picks, the ⚡ Quick Find row, 🎤 Just talk, 📚 All starters, and First time? with 👋 Take the tour and 📖 User's guide.",
+        "Recents are every guided pick (starters and Quick Finds), never free talk, so none of your words are stored. A recent opens that starter or Quick Find fresh, nothing pre-picked.",
+        "Up to 8 tiles, 2 wide on phones. Pal deals them out of his paper ball like cards (a gentle fade with Reduce Motion).",
+        "Press and hold a tile to 📌 pin it (up to 4, pins fill the top row; a 5th asks which to swap) or to remove it.",
+        "First visit: 3 faded tiles show where your recents will land, plus 4 popular starters and a bigger First time?, which shrinks after your first pick.",
+        "Saved on this browser only, just each pick's name, emoji, time and pin. More options has 🧹 Clear recents."
+      ],
+      "checks": [
+        {
+          "say": "In a private tab, tap 🧭 Start",
+          "see": "3 faded tiles, 4 popular starters, Quick Find, Just talk, All starters and a big First time?"
+        },
+        {
+          "say": "Tap Writing and messages, close it, then tap 🧭 Start again",
+          "see": "Writing and messages is a tile now, and the faded tiles are gone"
+        },
+        {
+          "say": "Type in the box and tap Write my prompt, then open 🧭 Start",
+          "see": "No new tile: free talk is never saved"
+        },
+        {
+          "say": "Press and hold a tile, tap 📌 Pin to top",
+          "see": "It moves to the top row with a 📌"
+        },
+        {
+          "say": "Pin a 5th tile",
+          "see": "It asks which pin to swap"
+        },
+        {
+          "say": "More options, 🧹 Clear recents",
+          "see": "🧭 Start is back to the first-visit look"
+        }
+      ]
+    },
+    {
       "version": "2.1.160",
       "date": "2026-12-11",
       "title": "📖 User's guide: a written version next to the tour",
