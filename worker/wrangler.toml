@@ -45,6 +45,22 @@ class_name = "MoveBox"
 tag = "v2"
 new_sqlite_classes = ["MoveBox"]
 
+# Pal's Pulse health (AGT-252, 12/15): every 15 minutes the Worker checks live, staging and itself
+# and keeps the results 30 days in the PulseBox Durable Object (created by this migration on deploy).
+# GET /stats also needs two values the toml can't hold: CF_STATS_TOKEN, a read-only Cloudflare token
+# (Account Analytics Read), set once by Kevin with `npx wrangler secret put CF_STATS_TOKEN`, and
+# CF_ACCOUNT_ID, passed by the deploy from the CLOUDFLARE_ACCOUNT_ID repo secret.
+[[durable_objects.bindings]]
+name = "PULSE"
+class_name = "PulseBox"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["PulseBox"]
+
+[triggers]
+crons = ["*/15 * * * *"]
+
 # Edge limits (v2.1.116, security pass 12/06): per-minute limits counted at Cloudflare's edge, on top
 # of the Worker's hourly in-memory limits (edgeBusy in report-relay.js). period is 10 or 60 seconds.
 # namespace_id is any number unique to this Cloudflare account. No dashboard step.
@@ -77,3 +93,8 @@ simple = { limit = 5, period = 60 }
 name = "RL_MOVE"
 namespace_id = "11606"
 simple = { limit = 40, period = 60 }
+
+[[ratelimits]]
+name = "RL_STATS"
+namespace_id = "11607"
+simple = { limit = 10, period = 60 }

@@ -72,6 +72,7 @@ const MAX_BODY = 4000;
 const PER_HOUR = 5;            // reports per person (by IP), best effort
 const RUNS_PER_HOUR = 60;      // run stats per person (by IP), best effort
 const COUNTS_PER_HOUR = 300;   // usage counts per person (by IP), best effort
+const STATS_PER_HOUR = 60;     // Pulse opens per person (by IP), so the pass can't be guessed
 const IDEAS_PER_HOUR = 10;     // idea sends per person (by IP), best effort
 const INBOX_PER_HOUR = 30;     // mailbox opens per person (by IP), so a pass can't be guessed
 const MOVES_PER_HOUR = 600;    // move pickups per person (by IP); a waiting device asks every 4 seconds, so a shared school or office address fits several at once
@@ -110,8 +111,8 @@ export function originAllowed(origin, list = ALLOWED_ORIGINS) {
 function cors(origin) {
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
@@ -135,7 +136,7 @@ const DOWN = { ok: false, error: 'Could not send right now. Try again later.' };
    Cloudflare's Rate Limiting bindings ([[ratelimits]] in wrangler.toml), counted at Cloudflare's edge
    for every copy in a location. Keyed by route and IP; the IP is never stored. No binding (tests, or
    a plan without it): skipped. A binding that fails never blocks a real send. */
-export const EDGE = { report: 'RL_REPORT', run: 'RL_RUN', count: 'RL_COUNT', idea: 'RL_IDEA', inbox: 'RL_INBOX', move: 'RL_MOVE' };
+export const EDGE = { report: 'RL_REPORT', run: 'RL_RUN', count: 'RL_COUNT', idea: 'RL_IDEA', inbox: 'RL_INBOX', move: 'RL_MOVE', stats: 'RL_STATS' };
 export async function edgeBusy(env, route, ip) {
   const rl = env && env[EDGE[route]];
   if (!rl || typeof rl.limit !== 'function') return false;
@@ -177,16 +178,154 @@ export function runComment(run, now = new Date()) {
   return '**Run ' + now.toISOString().replace('T', ' ').slice(0, 16) + ' UTC**\n\n| field | value |\n|---|---|\n' + rows.join('\n');
 }
 
-/* Usage counts (AGT-252): exactly { e, b } with known labels, nothing else. Returns the
-   two labels, or null. No words, no ID, no time: the data point is just these. */
-export const COUNT_EVENTS = ['built', 'copied'];
+/* Usage counts (AGT-252): exactly { e, b } with known labels, nothing else. A visit (Pal's Pulse,
+   12/15) is exactly { e: "visit", b, r }: r is a site name only (letters, numbers, dots and
+   dashes, no path), or '' when nobody sent them. Returns the labels, or null. No words, no ID,
+   no time: the data point is just these (plus the country, added by the Worker for a visit). */
+export const COUNT_EVENTS = ['built', 'copied', 'visit'];
 export const COUNT_BUCKETS = ['w1', 'w2-4', 'm2+'];
+export const REF_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 export function countBody(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  const keys = Object.keys(data);
-  if (keys.length !== 2 || !keys.includes('e') || !keys.includes('b')) return null;
+  const keys = Object.keys(data).sort().join();
   if (!COUNT_EVENTS.includes(data.e) || !COUNT_BUCKETS.includes(data.b)) return null;
+  if (data.e === 'visit') {
+    if (keys !== 'b,e,r' || typeof data.r !== 'string') return null;
+    if (data.r !== '' && (data.r.length > 80 || !REF_RE.test(data.r))) return null;
+    return { e: 'visit', b: data.b, r: data.r };
+  }
+  if (keys !== 'b,e') return null;
   return { e: data.e, b: data.b };
+}
+/* Two capital letters from Cloudflare, or XX when it doesn't know (or says T1, Tor). */
+export function countryOf(request) {
+  const c = String((request && request.cf && request.cf.country) || '');
+  return /^[A-Z]{2}$/.test(c) && c !== 'T1' ? c : 'XX';
+}
+/* One Analytics Engine data point: blob1 event, blob2 bucket, blob3 site, blob4 country. */
+export function countPoint(c, country) {
+  return c.e === 'visit' ? { blobs: [c.e, c.b, c.r, country], indexes: [c.e] } : { blobs: [c.e, c.b], indexes: [c.e] };
+}
+
+/* ---- Pal's Pulse (AGT-252, 12/15) ---- */
+export const DATASET = 'jumblepal_counts';
+const DAY_MS = 86400000;
+export const PULSE_SQL = {
+  daily: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob1 AS e, SUM(_sample_interval) AS n FROM ${DATASET} WHERE timestamp > NOW() - INTERVAL '90' DAY GROUP BY day, e ORDER BY day`,
+  buckets: `SELECT blob2 AS b, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'built' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY b`,
+  where: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob3 AS r, blob4 AS c, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'visit' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY day, r, c`
+};
+const dayKey = (v) => String(v || '').slice(0, 10);
+function top(map, n = 8) { return [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n); }
+/* SQL rows -> the page's numbers: 90 days of visit/built/copied (UTC days, oldest first, zeros
+   filled in), the return buckets for the last 30 days, and the top sites and countries for 7
+   and 30 days. Plain function, so the tests can check it without Cloudflare. */
+export function pulseFold({ daily = [], buckets = [], where = [] } = {}, now = Date.now()) {
+  const days = [];
+  const today = Math.floor(now / DAY_MS) * DAY_MS;
+  const at = new Map();
+  for (let i = 89; i >= 0; i--) { const d = new Date(today - i * DAY_MS).toISOString().slice(0, 10); const row = { d, visit: 0, built: 0, copied: 0 }; days.push(row); at.set(d, row); }
+  for (const r of daily) { const row = at.get(dayKey(r.day)); if (row && COUNT_EVENTS.includes(r.e)) row[r.e] += Number(r.n) || 0; }
+  const b = { w1: 0, 'w2-4': 0, 'm2+': 0 };
+  for (const r of buckets) if (r.b in b) b[r.b] += Number(r.n) || 0;
+  const week = new Date(today - 6 * DAY_MS).toISOString().slice(0, 10);
+  const s7 = new Map(), s30 = new Map(), c7 = new Map(), c30 = new Map();
+  const add = (m, k, n) => m.set(k, (m.get(k) || 0) + n);
+  for (const r of where) {
+    const n = Number(r.n) || 0, site = String(r.r || ''), cc = /^[A-Z]{2}$/.test(String(r.c || '')) ? r.c : 'XX';
+    add(s30, site, n); add(c30, cc, n);
+    if (dayKey(r.day) >= week) { add(s7, site, n); add(c7, cc, n); }
+  }
+  return { days, buckets: b, sites: { d7: top(s7), d30: top(s30) }, countries: { d7: top(c7), d30: top(c30) } };
+}
+async function aeSql(env, query) {
+  const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + env.CF_ACCOUNT_ID + '/analytics_engine/sql', {
+    method: 'POST', headers: { 'Authorization': 'Bearer ' + env.CF_STATS_TOKEN }, body: query
+  });
+  if (!r.ok) throw new Error('sql ' + r.status);
+  const j = await r.json();
+  return Array.isArray(j && j.data) ? j.data : [];
+}
+
+/* Health history: one row per 15-minute check, kept 30 days. Same SQLite shape as the mailbox. */
+export const HEALTH_KEEP_MS = 30 * DAY_MS;
+export function pulsebox(sql) {
+  sql.exec('CREATE TABLE IF NOT EXISTS checks (at INTEGER PRIMARY KEY, json TEXT NOT NULL)');
+  return {
+    add(row, now = Date.now()) {
+      sql.exec('DELETE FROM checks WHERE at < ?', now - HEALTH_KEEP_MS);
+      sql.exec('INSERT OR REPLACE INTO checks (at, json) VALUES (?, ?)', row.at, JSON.stringify(row));
+      return { added: true };
+    },
+    recent(now = Date.now(), ms = 7 * DAY_MS) {
+      return sql.exec('SELECT json FROM checks WHERE at >= ? ORDER BY at', now - ms).toArray().map((r) => JSON.parse(r.json));
+    }
+  };
+}
+export class PulseBox {
+  constructor(ctx) { this.box = pulsebox(ctx.storage.sql); }
+  async fetch(request) {
+    const { op, row } = await request.json();
+    const out = op === 'add' ? this.box.add(row) : op === 'recent' ? { checks: this.box.recent() } : null;
+    return new Response(JSON.stringify(out), { status: out ? 200 : 400, headers: { 'Content-Type': 'application/json' } });
+  }
+}
+async function toPulse(env, payload) {
+  const stub = env.PULSE.get(env.PULSE.idFromName('pulse'));
+  const r = await stub.fetch('https://pulse/', { method: 'POST', body: JSON.stringify(payload) });
+  return r.ok ? r.json() : null;
+}
+
+/* What each check looks at. Live's releases.json doubles as its version (its top entry is live). */
+export const HEALTH_TARGETS = { live: 'https://jumblepal.com/releases.json', staging: 'https://staging.jumblepal.com/version.json' };
+async function ping(url, ms = 10000) {
+  const t0 = Date.now();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url + '?pulse=' + t0, { signal: ctl.signal, headers: { 'User-Agent': 'jumblepal-pulse' }, cf: { cacheTtl: 0 } });
+    const text = await r.text();
+    return { ok: r.ok, code: r.status, ms: Date.now() - t0, text };
+  } catch (e) { return { ok: false, code: 0, ms: Date.now() - t0, text: '' }; }
+  finally { clearTimeout(timer); }
+}
+/* One health check: live, staging, and the Worker (it ran; plus whether its stats key answers). */
+export async function healthCheck(env, now = Date.now()) {
+  const [live, stg] = await Promise.all([ping(HEALTH_TARGETS.live), ping(HEALTH_TARGETS.staging)]);
+  let ver = '';
+  try { const v = JSON.parse(live.text).releases[0].version; if (/^\d+\.\d+\.\d+$/.test(v)) ver = v; } catch (e) {}
+  let sql = 'nokey';
+  if (env.CF_STATS_TOKEN && env.CF_ACCOUNT_ID) { try { await aeSql(env, `SELECT SUM(_sample_interval) AS n FROM ${DATASET} WHERE timestamp > NOW() - INTERVAL '1' HOUR`); sql = 'ok'; } catch (e) { sql = 'fail'; } }
+  return { at: now, live: { ok: live.ok, code: live.code, ms: live.ms }, staging: { ok: stg.ok, code: stg.code, ms: stg.ms }, worker: { ok: true, sql }, ver };
+}
+/* Health rows -> uptime per target for 24 hours and 7 days, the last 96 checks (a day) as a strip,
+   the last check, and the live version. late: no check for 40 minutes (the cron stopped). */
+export function healthSummary(rows = [], now = Date.now()) {
+  const out = { last: rows.length ? rows[rows.length - 1].at : 0, late: !rows.length || now - rows[rows.length - 1].at > 40 * 60000, ver: '', targets: {} };
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].ver) { out.ver = rows[i].ver; break; }
+  for (const k of ['live', 'staging', 'worker']) {
+    const ok = (r) => !!(r[k] && r[k].ok);
+    const d1 = rows.filter((r) => now - r.at <= DAY_MS), d7 = rows.filter((r) => now - r.at <= 7 * DAY_MS);
+    const pct = (l) => l.length ? Math.round(1000 * l.filter(ok).length / l.length) / 10 : null;
+    const lastRow = rows[rows.length - 1];
+    out.targets[k] = { up: lastRow ? ok(lastRow) : null, ms: lastRow && lastRow[k] ? lastRow[k].ms || 0 : 0, up24: pct(d1), up7: pct(d7), strip: d1.slice(-96).map((r) => ok(r) ? 1 : 0) };
+  }
+  out.sql = rows.length ? (rows[rows.length - 1].worker || {}).sql || '' : '';
+  return out;
+}
+
+/* About 5 minutes, in this Worker copy's memory (and Cloudflare's cache when there is one). */
+export const STATS_CACHE_MS = 5 * 60000;
+let statsMemo = null;
+export function _clearStatsCache() { statsMemo = null; }
+async function pulseStats(env, now = Date.now()) {
+  if (statsMemo && now - statsMemo.at < STATS_CACHE_MS) return statsMemo.body;
+  const [daily, buckets, where] = await Promise.all([aeSql(env, PULSE_SQL.daily), aeSql(env, PULSE_SQL.buckets), aeSql(env, PULSE_SQL.where)]);
+  let checks = [];
+  try { if (env.PULSE) checks = ((await toPulse(env, { op: 'recent' })) || {}).checks || []; } catch (e) {}
+  const body = { ok: true, at: now, ...pulseFold({ daily, buckets, where }, now), health: healthSummary(checks, now) };
+  statsMemo = { at: now, body };
+  return body;
 }
 
 /* Idea sends (v2.1.109). The app sends { from, ideas: [...] }; only these fields survive,
@@ -358,6 +497,11 @@ async function readCapped(request, cap = MAX_REQUEST) {
 }
 
 export default {
+  /* Health (Pal's Pulse): the Cron Trigger in wrangler.toml, every 15 minutes. */
+  async scheduled(event, env, ctx) {
+    const row = await healthCheck(env, Date.now());
+    if (env.PULSE) { try { await toPulse(env, { op: 'add', row }); } catch (e) {} }
+  },
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
     const allowed = originAllowed(origin) ? origin : '';
@@ -365,10 +509,24 @@ export default {
     if (request.method === 'OPTIONS') {
       return allowed ? new Response(null, { status: 204, headers: cors(allowed) }) : new Response(null, { status: 403 });
     }
+    const path0 = new URL(request.url).pathname.replace(/\/+$/, '');
+
+    /* GET /stats: Pal's Pulse (AGT-252, 12/15). Owner only: the run log pass in the
+       Authorization header. Totals only, never a single visit. */
+    if (request.method === 'GET' && path0 === '/stats') {
+      if (!allowed) return reply(403, NOPE, '');
+      const sip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      if (await edgeBusy(env, 'stats', sip) || tooMany('stats:' + sip, Date.now(), STATS_PER_HOUR)) return reply(429, BUSY, allowed);
+      const pass = (/^Bearer (.+)$/.exec(request.headers.get('Authorization') || '') || [])[1];
+      if (!samePass(pass, env.RUN_TOKEN)) return reply(403, NOPE, allowed);
+      if (!env.CF_STATS_TOKEN || !env.CF_ACCOUNT_ID) return reply(503, { ok: false, error: 'nokey' }, allowed);
+      try { return reply(200, await pulseStats(env), allowed); } catch (e) { return reply(502, { ok: false, error: 'sql' }, allowed); }
+    }
+
     if (request.method !== 'POST') return reply(405, NOPE, allowed);
     if (!allowed) return reply(403, NOPE, '');
     if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return reply(415, BAD, allowed);
-    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    const path = path0;
 
     /* POST /count: anonymous usage counts from everyone (AGT-252). Needs no GitHub key
        and no run log pass. One Workers Analytics Engine data point with the two labels
@@ -378,7 +536,7 @@ export default {
       if (!c) return reply(400, BAD, allowed);
       const cip = request.headers.get('CF-Connecting-IP') || 'unknown';
       if (await edgeBusy(env, 'count', cip) || tooMany('count:' + cip, Date.now(), COUNTS_PER_HOUR)) return reply(429, BUSY, allowed);
-      try { if (env.COUNTS) env.COUNTS.writeDataPoint({ blobs: [c.e, c.b], indexes: [c.e] }); } catch (e) {}
+      try { if (env.COUNTS) env.COUNTS.writeDataPoint(countPoint(c, countryOf(request))); } catch (e) {}
       return reply(202, { ok: true }, allowed);
     }
 
