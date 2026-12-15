@@ -6,7 +6,8 @@
        run log (labels only, security pass v2.1.83).
      - Usage counting (AGT-252, v2.1.99) is live-only and sends just "built" or "copied" plus
        a return bucket (app/lib/count.js), so it says "We count anonymous usage", never
-       "no tracking".
+       "no tracking". Pal's Pulse (12/15) adds a visit count with the referring site's name and the
+       country, hence the "which site sent you and your country" line.
      - Tailored to you (memory) is for everyone since v2.1.96 (More options), so its line is
        back on live (v2.1.95 had hidden it while it was staging only).
      - Move to another device (v2.1.118, lib/carry.js) sends only a locked copy through the Worker,
@@ -34,7 +35,7 @@
       <h2 id="privacyTitle">Your words, your browser</h2>
       <button type="button" class="x" id="privacyClose" onclick={close} aria-label="Close">✕</button>
     </div>
-    <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is built right in your browser. With your own free Gemini key, your words go straight from your browser to Google, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. If you turn on Tailored to you, what it remembers stays in this browser, and you can forget it anytime. Moving devices sends a locked copy only your other device can open. If you send a report, it goes on our public bug list, so leave out private details. We count anonymous usage, like prompts built. We never see or save your words.</p>
+    <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is built right in your browser. With your own free Gemini key, your words go straight from your browser to Google, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. If you turn on Tailored to you, what it remembers stays in this browser, and you can forget it anytime. Moving devices sends a locked copy only your other device can open. If you send a report, it goes on our public bug list, so leave out private details. We count anonymous usage, like prompts built. We also count which site sent you and your country, never who you are. We never see or save your words.</p>
     <TipBanner place="privacy" />
     <button type="button" class="primary" id="privacyDone" onclick={close}>Got it</button>
   </div>

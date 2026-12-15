@@ -1,0 +1,89 @@
+/* Pal's Pulse (AGT-252, 12/15): the staging-only dashboard's math. Plain JS so node --test can
+   check it. The numbers come from the Worker's GET /stats (live counts only; staging never
+   counts). Days are UTC days, the way Analytics Engine groups them. */
+
+export const MILESTONES = [10, 50, 100, 500, 1000];
+
+/* Today, and the average of the 7 days before it. */
+export function todayVsWeek(days, key = 'visit') {
+  const list = Array.isArray(days) ? days : [];
+  const today = list.length ? list[list.length - 1][key] || 0 : 0;
+  const yesterday = list.length > 1 ? list[list.length - 2][key] || 0 : 0;
+  const week = list.slice(-8, -1);
+  const avg7 = week.length ? week.reduce((s, d) => s + (d[key] || 0), 0) / week.length : 0;
+  return { today, yesterday, avg7 };
+}
+
+/* 💤 asleep at 0 visits today, 👋 waving at a trickle, 🥳 party when today is at least
+   2x the 7-day average (and at least 3, so one visit after a quiet week isn't a party). */
+export function mood(days) {
+  const { today, avg7 } = todayVsWeek(days, 'visit');
+  if (!today) return 'asleep';
+  if (today >= 3 && today >= 2 * avg7) return 'party';
+  return 'waving';
+}
+export const MOODS = {
+  asleep: { face: '💤', say: 'Pal is napping. No visits yet today.' },
+  waving: { face: '👋', say: 'Pal is waving. People are stopping by.' },
+  party: { face: '🥳', say: 'Party mode! Today is double the usual.' }
+};
+
+/* 🔥 Days in a row with at least one prompt built. Today with none yet doesn't break it
+   (the day isn't over), so it counts back from yesterday. best: the longest run in the data. */
+export function streak(days) {
+  const list = Array.isArray(days) ? days : [];
+  let i = list.length - 1;
+  if (i >= 0 && !(list[i].built > 0)) i--;
+  let now = 0;
+  for (; i >= 0 && list[i].built > 0; i--) now++;
+  let best = 0, run = 0;
+  for (const d of list) { run = d.built > 0 ? run + 1 : 0; if (run > best) best = run; }
+  return { now, best: Math.max(best, now) };
+}
+
+/* 🏆 The trophy shelf: every milestone reached. */
+export function trophies(total) {
+  return MILESTONES.map((n) => ({ n, got: total >= n }));
+}
+/* Milestones reached that this phone hasn't cheered yet (confetti once per trophy). */
+export function newTrophies(total, seen) {
+  const had = new Set(Array.isArray(seen) ? seen : []);
+  return MILESTONES.filter((n) => total >= n && !had.has(n));
+}
+
+export function sum(days, key, last = days ? days.length : 0) {
+  return (Array.isArray(days) ? days.slice(-last) : []).reduce((s, d) => s + (d[key] || 0), 0);
+}
+
+/* Copied out of built, as a whole percent, or null with nothing built. */
+export function copyRate(built, copied) {
+  return built > 0 ? Math.min(100, Math.round((100 * copied) / built)) : null;
+}
+
+/* The regulars meter: share of builds from week 1, weeks 2 to 4, and month 2 on. */
+export function regulars(b) {
+  const w1 = (b && b.w1) || 0, w24 = (b && b['w2-4']) || 0, m2 = (b && b['m2+']) || 0;
+  const all = w1 + w24 + m2;
+  const pct = (n) => (all ? Math.round((100 * n) / all) : 0);
+  return { all, parts: [{ key: 'w1', label: 'New this week', n: w1, pct: pct(w1) }, { key: 'w2-4', label: 'Weeks 2 to 4', n: w24, pct: pct(w24) }, { key: 'm2+', label: 'Month 2 and on', n: m2, pct: pct(m2) }] };
+}
+
+/* 'US' -> 🇺🇸 United States. XX (unknown) gets a globe. */
+export function country(cc, names) {
+  if (!/^[A-Z]{2}$/.test(String(cc || '')) || cc === 'XX') return { flag: '🌐', name: 'Unknown' };
+  const flag = String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0)));
+  let name = cc;
+  try { name = (names || new Intl.DisplayNames(['en'], { type: 'region' })).of(cc) || cc; } catch (e) {}
+  return { flag, name };
+}
+export function siteName(r) { return r ? r : 'Typed in or a saved link'; }
+
+/* "3 min ago" for the Updated line and the last health check. */
+export function ago(at, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return m + ' min ago';
+  const h = Math.round(m / 60);
+  return h < 48 ? h + ' h ago' : Math.round(h / 24) + ' days ago';
+}

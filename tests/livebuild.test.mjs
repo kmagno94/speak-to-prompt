@@ -30,13 +30,15 @@ const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run
   'bench.json', 'flowbench.json', 'benchbuild.json', 'Copy for grader check', 'Copy full result', 'Grader on this device', 'Paste draft link',
   'Mic log', 'Paste for Improve this app', 'Improve this app', 'Set up your core', 'Write with', 'Run log pass', 'stp-run-pass', '#benchback', 'lowgrade', 'writefail',
   /* Move my staging data (v2.1.116): staging only, never on live */
-  'Move my staging data', 'JPMOVE1', 'staging.jumblepal.com'];
+  'Move my staging data', 'JPMOVE1', 'staging.jumblepal.com',
+  /* Pal's Pulse (AGT-252, 12/15): the stats page is staging only */
+  "Pal's Pulse", 'stp-pulse-seen', "Taking Pal's pulse"];
 
 test('the live build carries no dev tools code', () => {
   const live = build({});
   const found = DEV_MARKERS.filter((m) => live.text.includes(m));
   assert.deepEqual(found, [], 'dev tools code in the live build: ' + found.join(', '));
-  assert.ok(!live.names.some((n) => /^(TestLab|CoreEditor|MicLog)-/.test(n)), 'no Test lab, Your core, or Mic log files in live: ' + live.names.join(', '));
+  assert.ok(!live.names.some((n) => /^(TestLab|CoreEditor|MicLog|Pulse)-/.test(n)), 'no Test lab, Your core, Mic log, or Pulse files in live: ' + live.names.join(', '));
   assert.ok(live.text.includes('If you turn on Tailored to you') && live.text.includes('Tailor prompts to me'), 'Tailored to you is for everyone: its switch and privacy line are in the live build (v2.1.96)');
   assert.ok(live.text.includes('https://ko-fi.com/jumblepal') && !live.text.includes('tip.test'), 'the live build carries the Ko-fi tip link from .env (v2.1.100)');
   assert.ok(!live.text.includes('workers.dev'), 'the live build never names the old workers.dev report address (v2.1.95)');
@@ -47,5 +49,6 @@ test('the staging build keeps every dev tool', () => {
   const missing = DEV_MARKERS.filter((m) => !stg.text.includes(m));
   assert.deepEqual(missing, [], 'missing from staging: ' + missing.join(', '));
   assert.ok(stg.names.some((n) => /^TestLab-/.test(n)), 'staging has the Test lab');
+  assert.ok(stg.names.some((n) => /^Pulse-/.test(n)), "staging has Pal's Pulse");
   assert.ok(stg.text.includes('If you turn on Tailored to you'), 'the staging privacy card still explains Tailored to you');
 });

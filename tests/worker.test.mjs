@@ -225,7 +225,7 @@ test('ideas mailbox: full at the cap, and old ideas go after 90 days (v2.1.109)'
    before anything is posted or stored. No binding or a failing one never blocks. */
 function limiter(allow) { const keys = []; return { keys, limit: async ({ key }) => { keys.push(key); return { success: allow(keys.length) }; } }; }
 test('edge limits: each route asks its own binding, keyed by route and IP, and a no is a 429', async () => {
-  assert.deepEqual(Object.keys(EDGE).sort(), ['count', 'idea', 'inbox', 'move', 'report', 'run']);
+  assert.deepEqual(Object.keys(EDGE).sort(), ['count', 'idea', 'inbox', 'move', 'report', 'run', 'stats']);
   const rl = limiter((n) => n <= 1);
   const e2 = { ...env, RL_REPORT: rl };
   posted = [];
@@ -297,4 +297,152 @@ test('move: the route drops and picks up, needs no GitHub key or pass, and keeps
   assert.equal(last, 429, 'sending is limited to 10 drops an hour per address');
   const big = await worker.fetch(req('/move', { body: { op: 'put', id: MID, blob: 'x'.repeat(MOVE_MAX_BLOB + 500) } }), menv);
   assert.equal(big.status, 413);
+});
+
+/* ---- Pal's Pulse (AGT-252, 12/15) ---- */
+import { countBody, countPoint, countryOf, pulseFold, healthSummary, healthCheck, pulsebox, PulseBox, PULSE_SQL, HEALTH_TARGETS, _clearStatsCache } from '../worker/report-relay.js';
+
+test('visits: exactly e, b and r (a site name or empty), the Worker adds only the country; nothing else gets in', async () => {
+  assert.deepEqual(countBody({ e: 'visit', b: 'w1', r: 'tiktok.com' }), { e: 'visit', b: 'w1', r: 'tiktok.com' });
+  assert.deepEqual(countBody({ e: 'visit', b: 'm2+', r: '' }), { e: 'visit', b: 'm2+', r: '' });
+  assert.equal(countBody({ e: 'visit', b: 'w1' }), null, 'a visit needs r');
+  assert.equal(countBody({ e: 'built', b: 'w1', r: 'tiktok.com' }), null, 'built and copied never carry r');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 'https://tiktok.com/@maya' }), null, 'never a full link');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 'tiktok.com/@maya' }), null);
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 'my landlord Bob' }), null, 'never words');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 'TikTok.com' }), null, 'lower case only');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 'a'.repeat(78) + '.com' }), null, 'short names only');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 'tiktok.com', id: 'abc' }), null, 'no ID');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 'tiktok.com', country: 'US' }), null, 'the app never sends a country');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: 7 }), null);
+  assert.equal(countryOf({ cf: { country: 'US' } }), 'US');
+  assert.equal(countryOf({ cf: { country: 'T1' } }), 'XX');
+  assert.equal(countryOf({ cf: { country: '<x>' } }), 'XX');
+  assert.equal(countryOf({}), 'XX');
+  assert.deepEqual(countPoint({ e: 'built', b: 'w1' }, 'US'), { blobs: ['built', 'w1'], indexes: ['built'] }, 'built and copied keep just their two labels');
+  /* through the route: one point, four labels, no IP anywhere */
+  const points = [];
+  const cenv = { COUNTS: { writeDataPoint: (d) => points.push(d) } };
+  const r = req('/count', { body: { e: 'visit', b: 'w2-4', r: 'reddit.com' }, ip: '9.8.7.6' });
+  Object.defineProperty(r, 'cf', { value: { country: 'CA', city: 'Toronto', latitude: '43.6' } });
+  assert.equal((await worker.fetch(r, cenv)).status, 202);
+  assert.deepEqual(points, [{ blobs: ['visit', 'w2-4', 'reddit.com', 'CA'], indexes: ['visit'] }]);
+  assert.doesNotMatch(JSON.stringify(points), /9\.8\.7\.6|Toronto|43\.6/, 'no IP, no city, no location');
+});
+
+/* A fake Analytics Engine SQL API and Pulse box. */
+function pulseEnv(extra = {}) {
+  const box = new PulseBox({ storage: { sql: fakeSql() } });
+  const ns = { idFromName: (n) => n, get: () => ({ fetch: (url, init) => box.fetch(new Request(url, init)) }) };
+  return { RUN_TOKEN: PASS, CF_STATS_TOKEN: 'cf-read', CF_ACCOUNT_ID: 'acct1', PULSE: ns, ...extra };
+}
+async function withSql(rows, fn) {
+  const was = globalThis.fetch; const asked = [];
+  globalThis.fetch = async (url, init) => {
+    asked.push({ url: String(url), init });
+    if (/analytics_engine\/sql/.test(url)) {
+      const q = init.body;
+      const data = /blob3 AS r/.test(q) ? rows.where : /blob2 AS b/.test(q) ? rows.buckets : /AS day, blob1/.test(q) ? rows.daily : [{ n: 1 }];
+      return rows.fail ? new Response('no', { status: 500 }) : new Response(JSON.stringify({ meta: [], data, rows: data.length }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ releases: [{ version: '2.1.164' }] }), { status: 200 });
+  };
+  try { return await fn(asked); } finally { globalThis.fetch = was; }
+}
+const NOW = Date.parse('2026-12-15T18:00:00Z');
+const ROWS = {
+  daily: [{ day: '2026-12-15 00:00:00', e: 'visit', n: '7' }, { day: '2026-12-15 00:00:00', e: 'built', n: 3 }, { day: '2026-12-14 00:00:00', e: 'copied', n: 2 }, { day: '2025-01-01 00:00:00', e: 'built', n: 99 }],
+  buckets: [{ b: 'w1', n: 5 }, { b: 'm2+', n: '1' }, { b: 'junk', n: 9 }],
+  where: [{ day: '2026-12-15 00:00:00', r: 'tiktok.com', c: 'US', n: 4 }, { day: '2026-12-01 00:00:00', r: '', c: 'GB', n: 6 }, { day: '2026-12-14 00:00:00', r: 'tiktok.com', c: '??', n: 1 }]
+};
+
+test('pulse fold: 90 UTC days with zeros, 30-day buckets, top sites and countries for 7 and 30 days', () => {
+  const f = pulseFold(ROWS, NOW);
+  assert.equal(f.days.length, 90);
+  assert.deepEqual(f.days.at(-1), { d: '2026-12-15', visit: 7, built: 3, copied: 0 });
+  assert.deepEqual(f.days.at(-2), { d: '2026-12-14', visit: 0, built: 0, copied: 2 });
+  assert.equal(f.days.reduce((s, d) => s + d.built, 0), 3, 'rows outside the 90 days are left out');
+  assert.deepEqual(f.buckets, { w1: 5, 'w2-4': 0, 'm2+': 1 });
+  assert.deepEqual(f.sites.d7, [['tiktok.com', 5]]);
+  assert.deepEqual(f.sites.d30, [['', 6], ['tiktok.com', 5]]);
+  assert.deepEqual(f.countries.d7, [['US', 4], ['XX', 1]]);
+  assert.deepEqual(f.countries.d30, [['GB', 6], ['US', 4], ['XX', 1]]);
+  assert.ok(PULSE_SQL.daily.includes('jumblepal_counts') && !/DELETE|INSERT|DROP/i.test(Object.values(PULSE_SQL).join(' ')), 'read-only queries on jumblepal_counts');
+});
+
+test('GET /stats: the run log pass in the Authorization header, from the app only; no secret, a wrong pass or none: refused', async () => {
+  _clearStatsCache();
+  const get = (h = {}, o = {}) => { const r = req('/stats', { method: 'GET', type: '', ...o }); for (const [k, v] of Object.entries(h)) r.headers.set(k, v); return r; };
+  await withSql(ROWS, async (asked) => {
+    const penv = pulseEnv();
+    assert.equal((await worker.fetch(get(), penv)).status, 403, 'no pass');
+    assert.equal((await worker.fetch(get({ Authorization: 'Bearer run-pass-124' }), penv)).status, 403, 'wrong pass');
+    assert.equal((await worker.fetch(get({ Authorization: PASS }), penv)).status, 403, 'not a Bearer header');
+    assert.equal((await worker.fetch(get({ Authorization: 'Bearer ' + PASS }), pulseEnv({ RUN_TOKEN: '' }))).status, 403, 'no secret set: closed');
+    assert.equal((await worker.fetch(get({ Authorization: 'Bearer ' + PASS }, { origin: 'https://evil.example' }), penv)).status, 403, 'other sites: refused');
+    assert.equal(asked.length, 0, 'nothing asked of Cloudflare before the pass checks out');
+    const nokey = await worker.fetch(get({ Authorization: 'Bearer ' + PASS }), pulseEnv({ CF_STATS_TOKEN: '' }));
+    assert.equal(nokey.status, 503);
+    assert.deepEqual(await nokey.json(), { ok: false, error: 'nokey' });
+    const ok = await worker.fetch(get({ Authorization: 'Bearer ' + PASS }, { origin: 'https://staging.jumblepal.com' }), penv);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://staging.jumblepal.com');
+    const j = await ok.json();
+    assert.equal(j.ok, true);
+    assert.equal(j.days.length, 90);
+    assert.ok(j.health && j.health.targets.live, 'health rides along');
+    const sql = asked.filter((a) => /analytics_engine\/sql/.test(a.url));
+    assert.equal(sql.length, 3);
+    assert.ok(sql.every((a) => a.url === 'https://api.cloudflare.com/client/v4/accounts/acct1/analytics_engine/sql' && a.init.headers.Authorization === 'Bearer cf-read'), 'the read-only token goes to Cloudflare only');
+    await worker.fetch(get({ Authorization: 'Bearer ' + PASS }), penv);
+    assert.equal(asked.filter((a) => /analytics_engine\/sql/.test(a.url)).length, 3, 'cached about 5 minutes');
+    assert.doesNotMatch(JSON.stringify(j), /cf-read|run-pass/, 'no token or pass in the answer');
+  });
+  _clearStatsCache();
+  await withSql({ ...ROWS, fail: true }, async () => {
+    const r = req('/stats', { method: 'GET', type: '' }); r.headers.set('Authorization', 'Bearer ' + PASS);
+    assert.equal((await worker.fetch(r, pulseEnv())).status, 502);
+  });
+  const pre = await worker.fetch(req('/stats', { method: 'OPTIONS' }), env);
+  assert.match(pre.headers.get('Access-Control-Allow-Methods'), /GET/);
+  assert.match(pre.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+  assert.equal((await worker.fetch(req('/count', { method: 'GET' }), env)).status, 405, 'GET is for /stats only');
+  const tries = [];
+  for (let i = 0; i < 61; i++) { const r = req('/stats', { method: 'GET', type: '', ip: '4.4.4.4' }); r.headers.set('Authorization', 'Bearer guess' + i); tries.push((await worker.fetch(r, pulseEnv())).status); }
+  assert.equal(tries.at(-1), 429, '60 opens an hour per IP, so the pass cannot be guessed');
+});
+
+test('health: every 15 minutes the cron checks live, staging and the Worker, keeps 30 days, and sums up uptime', async () => {
+  const toml = (await import('node:fs')).readFileSync(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
+  assert.match(toml, /crons = \["\*\/15 \* \* \* \*"\]/);
+  assert.match(toml, /name = "PULSE"\s+class_name = "PulseBox"/);
+  assert.match(toml, /new_sqlite_classes = \["PulseBox"\]/);
+  assert.deepEqual(HEALTH_TARGETS, { live: 'https://jumblepal.com/releases.json', staging: 'https://staging.jumblepal.com/version.json' });
+  const penv = pulseEnv();
+  await withSql(ROWS, async (asked) => {
+    await worker.scheduled({}, penv, {});
+    const pinged = asked.map((a) => a.url.replace(/\?.*$/, ''));
+    assert.ok(pinged.includes(HEALTH_TARGETS.live) && pinged.includes(HEALTH_TARGETS.staging), 'pings live and staging: ' + pinged.join(', '));
+    const row = await healthCheck(penv, NOW);
+    assert.equal(row.ver, '2.1.164', 'live version from its releases.json');
+    assert.equal(row.worker.sql, 'ok');
+    assert.equal((await healthCheck({}, NOW)).worker.sql, 'nokey');
+  });
+  /* the box keeps 30 days, the summary looks at 24 hours and 7 days */
+  const box = pulsebox(fakeSql());
+  const Q = 15 * 60000;
+  for (let i = 0; i < 8 * 96; i++) { const at = NOW - i * Q; box.add({ at, live: { ok: i !== 3, ms: 80 }, staging: { ok: true, ms: 90 }, worker: { ok: true, sql: 'ok' }, ver: '2.1.164' }, NOW); }
+  box.add({ at: NOW - 31 * 86400000, live: { ok: true } }, NOW);
+  const rows = box.recent(NOW);
+  assert.ok(rows.length <= 7 * 96 + 1 && rows.every((r) => NOW - r.at <= 7 * 86400000), 'recent is the last 7 days');
+  const h = healthSummary(rows, NOW);
+  assert.equal(h.ver, '2.1.164');
+  assert.equal(h.late, false);
+  assert.equal(h.targets.live.up, true);
+  assert.equal(h.targets.live.strip.length, 96);
+  assert.equal(h.targets.live.strip.filter((x) => !x).length, 1, 'the one down check shows in the strip');
+  assert.ok(h.targets.live.up24 < 100 && h.targets.live.up24 > 98);
+  assert.equal(h.targets.staging.up7, 100);
+  assert.equal(healthSummary([], NOW).late, true, 'no checks yet: late');
+  assert.equal(healthSummary([{ at: NOW - 3600000, live: { ok: true } }], NOW).late, true, 'an hour without a check: late');
 });
