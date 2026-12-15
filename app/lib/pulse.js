@@ -1,6 +1,7 @@
 /* Pal's Pulse (AGT-252, 12/15): the staging-only dashboard's math. Plain JS so node --test can
    check it. The numbers come from the Worker's GET /stats (live counts only; staging never
-   counts). Days are UTC days, the way Analytics Engine groups them. */
+   counts). Days are UTC days, the way Analytics Engine groups them; eastern() says what that
+   means on Kevin's clock (12/15: "put EST in parentheses next to it"). */
 
 export const MILESTONES = [10, 50, 100, 500, 1000];
 
@@ -86,4 +87,16 @@ export function ago(at, now = Date.now()) {
   if (m < 60) return m + ' min ago';
   const h = Math.round(m / 60);
   return h < 48 ? h + ' h ago' : Math.round(h / 24) + ' days ago';
+}
+
+/* A UTC day on US Eastern time: '7 PM to 7 PM EST' in winter, '8 PM to 8 PM EDT' in summer
+   (a UTC day starts at UTC midnight, the evening before on the East Coast). */
+export function eastern(now = Date.now()) {
+  const d = new Date(now);
+  const mid = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', timeZoneName: 'short' }).formatToParts(mid);
+    const hour = parts.find((x) => x.type === 'hour').value, ap = parts.find((x) => x.type === 'dayPeriod').value, zone = parts.find((x) => x.type === 'timeZoneName').value;
+    return hour + ' ' + ap + ' to ' + hour + ' ' + ap + ' ' + zone;
+  } catch (e) { return '7 PM to 7 PM EST'; }
 }

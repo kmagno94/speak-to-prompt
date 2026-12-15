@@ -7843,6 +7843,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     expect(/🔥 5/.test(await p.textContent('#pulseStreak')) && /best 5/.test(await p.textContent('#pulseStreak')), 'a 5-day streak: ' + await p.textContent('#pulseStreak'));
     expect((await p.$$('#pulseChart [data-chart="visit"] .bar')).length === 30 && (await p.$$('#pulseChart [data-chart="built"] .bar')).length === 30, '30 bars per chart');
     await p.click('#pulseTableBtn'); expect((await p.$$('#pulseTable tbody tr')).length === 30, 'the numbers as a table too');
+    expect(/^Day \(UTC, \d{1,2} PM to \d{1,2} PM E[SD]T\)$/.test((await p.textContent('#pulseTable th')).trim()) && /Days are UTC \(\d{1,2} PM to \d{1,2} PM E[SD]T\), so "today" starts at \d{1,2} PM the evening before/.test(await p.textContent('#pulseNote')), 'UTC days carry Eastern time next to them (12/15): ' + await p.textContent('#pulseTable th'));
     expect(/New this week: 60%/.test(await p.textContent('#pulseRegulars')), 'regulars meter: ' + await p.textContent('#pulseRegulars'));
     expect(/tiktok\.com/.test(await p.textContent('#pulseSites')) && /Typed in or a saved link/.test(await p.textContent('#pulseSites')) && /🇺🇸 United States/.test(await p.textContent('#pulseCountries')), 'where from, 7 days');
     await p.click('#pulseD30'); expect(/reddit\.com/.test(await p.textContent('#pulseSites')) && /Canada/.test(await p.textContent('#pulseCountries')), '30 days switches the lists');

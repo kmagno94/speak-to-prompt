@@ -6,7 +6,7 @@
      Nothing on this page is sent anywhere but the Worker. Maths in lib/pulse.js. */
   import { onMount, tick } from 'svelte';
   import { relayPost, RELAY } from './lib/report.svelte.js';
-  import { MOODS, mood, todayVsWeek, streak, trophies, newTrophies, sum, copyRate, regulars, country, siteName, ago } from './lib/pulse.js';
+  import { MOODS, eastern, mood, todayVsWeek, streak, trophies, newTrophies, sum, copyRate, regulars, country, siteName, ago } from './lib/pulse.js';
 
   let open = $state(false);
   let pass = $state('');
@@ -166,7 +166,7 @@
         {/each}
         <button type="button" class="linkish" id="pulseTableBtn" aria-expanded={showTable} onclick={() => (showTable = !showTable)}>{showTable ? 'Hide' : 'Show'} the numbers</button>
         {#if showTable}
-          <table id="pulseTable"><thead><tr><th>Day (UTC)</th><th>Visits</th><th>Built</th><th>Copied</th></tr></thead>
+          <table id="pulseTable"><thead><tr><th>Day (UTC, {eastern(now)})</th><th>Visits</th><th>Built</th><th>Copied</th></tr></thead>
             <tbody>{#each [...last30].reverse() as d (d.d)}<tr><td>{short(d.d)}</td><td>{d.visit}</td><td>{d.built}</td><td>{d.copied}</td></tr>{/each}</tbody></table>
         {/if}
       </section>
@@ -216,7 +216,7 @@
         </section>
       {/if}
       <p class="foot"><button type="button" class="linkish" id="pulseRefresh" onclick={load} disabled={phase === 'loading'}>{phase === 'loading' ? 'Refreshing…' : '↻ Refresh'}</button> · <button type="button" class="linkish" id="pulseForget" onclick={forget}>Forget the pass on this phone</button></p>
-      <p class="hint">Counts are labels only: built, copied, visit, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC. Kevin's own live visits count too.</p>
+      <p class="hint" id="pulseNote">Counts are labels only: built, copied, visit, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC ({eastern(now)}), so "today" starts at {eastern(now).split(' to ')[0]} the evening before. Kevin's own live visits count too.</p>
     {/if}
     {#each confetti as c (c.i)}<span class="confetti" aria-hidden="true" style="left: {c.x}%; animation-delay: {c.d}s">{c.e}</span>{/each}
   </div>
