@@ -2,6 +2,21 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.166",
+      "date": "2026-12-15",
+      "title": "💓 Pal's Pulse says Not yet instead of Couldn't reach before the promote",
+      "items": [
+        "Before the promote, the live Worker turns away Pulse's request with the pass, which looked like no answer at all, so Pulse said Couldn't reach the stats right now (Test lab 12/15).",
+        "Now Pulse asks once more without the pass: an old Worker answers that it has no /stats, and Pulse says it goes live with the next promote. Truly offline still says Couldn't reach, with Try again."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com/#pulse before the promote",
+          "see": "The live Worker doesn't have /stats yet. It goes live with the next promote."
+        }
+      ]
+    },
+    {
       "version": "2.1.165",
       "date": "2026-12-15",
       "title": "💓 Pal's Pulse: a staging dashboard for the live site's anonymous counts, plus visit counts",

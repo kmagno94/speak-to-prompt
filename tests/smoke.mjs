@@ -7854,7 +7854,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     expect(!p.counts.length, 'staging never counts, even on the Pulse page');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   });
-  await check("pal's pulse: asks for the pass once and keeps it; a wrong pass asks again; no stats key or no /stats yet say so plainly", async () => {
+  await check("pal's pulse: asks for the pass once and keeps it; a wrong pass asks again; no stats key or no /stats yet say so plainly, even when the old Worker blocks the request", async () => {
     const p = await pulsePage({ pass: '' });
     await p.waitForSelector('#pulsePassForm');
     expect(!p.stats.length, 'nothing asked before a pass');
@@ -7869,7 +7869,25 @@ if (process.env.APP_CHANNEL === 'staging') {
     await k.waitForSelector('#pulseNoKey'); expect(/wrangler secret put CF_STATS_TOKEN/.test(await k.textContent('#pulseNoKey')) && /never in a chat/.test(await k.textContent('#pulseNoKey')), 'no stats key: how to set it, never in chat');
     const n = await pulsePage({ status: 405, body: { ok: false } });
     await n.waitForSelector('#pulseNotYet'); expect(/next promote/.test(await n.textContent('#pulseNotYet')), 'no /stats on the live Worker yet');
-    expect(![p, w, k, n].some(x => x.errors.length), 'page errors');
+    /* The real Worker from before the promote (12/15 Test lab): its browser check allows only POST and
+       Content-Type, so the request with the pass is blocked; a plain GET gets its 405. Not yet, not Couldn't reach. */
+    const o = await page();
+    await o.route('https://relay.test/report/stats', r => {
+      const m = r.request().method();
+      if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'Content-Type' } });
+      return r.fulfill({ status: 405, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":false,"error":"Not allowed"}' });
+    });
+    await o.evaluate(() => localStorage.setItem('stp-run-pass', 'pulse-pass-1'));
+    await o.goto(BASE + '#pulse');
+    await o.waitForSelector('#pulseNotYet, #pulseDown');
+    expect(await o.$('#pulseNotYet') && !(await o.$('#pulseDown')), 'the old Worker reads as not yet, not as Couldn\'t reach');
+    /* Truly unreachable (offline): still Couldn't reach, with Try again. */
+    const d = await page();
+    await d.route('https://relay.test/report/stats', r => r.abort());
+    await d.evaluate(() => localStorage.setItem('stp-run-pass', 'pulse-pass-1'));
+    await d.goto(BASE + '#pulse');
+    await d.waitForSelector('#pulseDown');
+    expect(![p, w, k, n, o, d].some(x => x.errors.length), 'page errors');
   });
 } else {
   await check('live build: no Test lab, even with #testlab and the Ideas tab on', async () => {
