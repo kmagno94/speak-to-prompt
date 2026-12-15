@@ -1,7 +1,7 @@
 /* Pal's Pulse (AGT-252, 12/15): mood, streak, trophies and the meters on the staging dashboard. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mood, streak, trophies, newTrophies, copyRate, regulars, country, todayVsWeek, sum, ago } from '../app/lib/pulse.js';
+import { eastern, mood, streak, trophies, newTrophies, copyRate, regulars, country, todayVsWeek, sum, ago } from '../app/lib/pulse.js';
 
 const D = (list) => list.map(([visit, built = 0, copied = 0], i) => ({ d: '2026-12-' + String(i + 1).padStart(2, '0'), visit, built, copied }));
 
@@ -48,4 +48,9 @@ test('copy rate, regulars meter, sums, countries and times', () => {
   assert.equal(ago(now - 20000, now), 'just now');
   assert.equal(ago(now - 3 * 60000, now), '3 min ago');
   assert.equal(ago(now - 3 * 3600000, now), '3 h ago');
+});
+
+test('UTC days on Kevin\'s clock: 7 PM to 7 PM EST in winter, 8 PM to 8 PM EDT in summer (12/15)', () => {
+  assert.equal(eastern(Date.parse('2026-12-15T18:00:00Z')), '7 PM to 7 PM EST');
+  assert.equal(eastern(Date.parse('2027-07-04T12:00:00Z')), '8 PM to 8 PM EDT');
 });

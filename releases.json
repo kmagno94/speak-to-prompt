@@ -2,6 +2,21 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.167",
+      "date": "2026-12-15",
+      "title": "💓 Pal's Pulse shows Eastern time next to its UTC days",
+      "items": [
+        "Pal's Pulse counts days in UTC, so it now says what that means on the East Coast: Day (UTC, 7 PM to 7 PM EST) on the numbers table, and a note that \"today\" starts at 7 PM the evening before.",
+        "In summer it says 8 PM to 8 PM EDT on its own."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com/#pulse after the promote, tap Show the numbers",
+          "see": "The table says Day (UTC, 7 PM to 7 PM EST), and the note at the bottom says today starts at 7 PM the evening before"
+        }
+      ]
+    },
+    {
       "version": "2.1.166",
       "date": "2026-12-15",
       "title": "💓 Pal's Pulse says Not yet instead of Couldn't reach before the promote",
