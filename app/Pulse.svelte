@@ -65,7 +65,17 @@
       if (!r.ok || !j || !Array.isArray(j.days)) { phase = 'down'; return; }
       data = j; phase = 'ok'; now = Date.now();
       cheer();
-    } catch (e) { phase = 'down'; }
+    } catch (e) { phase = await whyDown(); }
+  }
+
+  /* The asking request carries the pass in a header, so the browser checks with the Worker first. A Worker
+     from before Pal's Pulse says no to that check, which looks like no answer at all. A plain GET with no
+     header skips the check: the old Worker answers 405 (no /stats yet), the new one 403 (no pass). */
+  async function whyDown() {
+    try {
+      const r = await relayPost('/stats', { method: 'GET', cache: 'no-store' });
+      return r.status === 404 || r.status === 405 ? 'notyet' : 'down';
+    } catch (e) { return 'down'; }
   }
 
   /* 🏆 A milestone this phone hasn't seen yet: confetti once, then it sits on the shelf. */
