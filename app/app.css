@@ -66,6 +66,9 @@ button.chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2p
 .chip.tailored { display: inline-block; text-align: left; line-height: 1.3; padding: 6px 13px; border-radius: 16px; }
 .chip.tailored .chipgo { margin-left: 1px; }
 .chip .nw { white-space: nowrap; }
+/* #121 Pal's Pocket on: the longer line wraps by words next to the 🗂️ chip, so the top row fits at 320px. */
+.chip.pocketon { font-size: 12px; line-height: 1.25; padding: 5px 11px; overflow-wrap: break-word; }
+@media (max-width: 359px) { .wrap > header .toprow:has(.pocketon) { flex-wrap: wrap; } .toprow > .chip.pocketon { flex: 1 1 100%; } }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .steps li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--muted); }
 .steps b { display: block; font-family: var(--display); color: var(--accent); font-size: 15px; }

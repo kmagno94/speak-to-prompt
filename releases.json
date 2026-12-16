@@ -2,6 +2,82 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.171",
+      "date": "2026-12-16",
+      "title": "👀 Pal follows you to the box: scroll down to What's on your mind and Crumple Pal hops onto it (#124, slice 2)",
+      "items": [
+        "Scroll the title away with about half the words box on screen and, once the page settles for a moment, Pal hops onto the box and listens. A fast scroll past doesn't make him bounce. Scroll back up and he hops back to the title.",
+        "On the box he still peeks at each 💡 idea note with its emoji, so people scrolling down finally see him react.",
+        "While you type, his face climbs with Prompt strength: listening, wide eyes at Solid, cheers at Strong. Worked out on the phone, no AI call.",
+        "Questions, cooking, the result and error messages always win over the scroll hop. Big and simple mode is unchanged. Reduce Motion: he fades instead of hopping."
+      ],
+      "checks": [
+        {
+          "say": "Scroll down until the JumblePal title is just off the top and the box is on screen, then stop",
+          "see": "After a beat Pal hops onto the box with his listening face"
+        },
+        {
+          "say": "Wait for an idea note to swipe in",
+          "see": "Pal peeks at it from the box with that note's emoji over him"
+        },
+        {
+          "say": "Scroll back up to the top",
+          "see": "Pal hops back to his seat by the title"
+        },
+        {
+          "say": "Flick past the box fast and straight back up",
+          "see": "Pal stays by the title, no bounce"
+        },
+        {
+          "say": "Type: help me plan a dinner for my family of 5 under 40 dollars this weekend as a short list",
+          "see": "His face goes listening, then wide eyes, then cheers as the strength bar fills"
+        }
+      ]
+    },
+    {
+      "version": "2.1.170",
+      "date": "2026-12-16",
+      "title": "🗂️ Pal's Pocket: save thoughts for later and keep the prompts you build, on this phone only (#121, slice 1)",
+      "items": [
+        "A 🗂️ chip next to the privacy chip opens Pal's Pocket. It's off by default and nothing is saved until you turn it on. Turning it on shows the heads-up: if you don't open JumblePal for 7 days, Safari might empty it, so pop by once a week or add JumblePal to your Home Screen.",
+        "💭 Thoughts: with words in the box, 📌 Save for later puts them in the Pocket (up to 10). Add to it adds a new piece later, and Build it puts every piece in the box with its day and time, builds it, and moves it to the prompts side.",
+        "✨ Kept prompts: every prompt finished while the Pocket is on is kept (up to 20) with Copy, Use again and Delete. The 21st pushes out the oldest, with a heads-up.",
+        "Cards crumple with age: a few wrinkles after 3 days, a crumpled ball after 7 asking Still want this one? Keep flattens it, Toss deletes it. Nothing is ever deleted on its own. Reduce Motion shows the same states without movement.",
+        "A 🔗 link like jumblepal.com/#pocket=buy milk saves the words straight to the Pocket (Got it 📌). With the Pocket off, the words go in the box with a turn-on nudge.",
+        "The Pocket comes along with 📲 Move (Merge or Replace, never your key). The Secret spotter blanks out passwords and keys before anything is kept. With the Pocket on, the privacy chip says Nothing leaves your phone unless you move it."
+      ],
+      "checks": [
+        {
+          "say": "Tap the 🗂️ chip at the top, then Turn on Pal's Pocket",
+          "see": "The 7-day Safari heads-up shows first; after turning on, the chip shows a 0 badge and the privacy chip says Nothing leaves your phone unless you move it"
+        },
+        {
+          "say": "Type a thought and tap 📌 Save for later",
+          "see": "Got it 📌, the box empties, the badge says 1"
+        },
+        {
+          "say": "In the Pocket, tap 📌 Add to it on that card, type more, tap 📌 Add to ...",
+          "see": "Still one thought, now 2 pieces"
+        },
+        {
+          "say": "Tap ✨ Build it",
+          "see": "Both pieces build, each with its day and time, and the finished prompt shows under ✨ Kept prompts"
+        },
+        {
+          "say": "New prompt, then in the Pocket tap ↩ Use again",
+          "see": "The kept prompt is back as the result, From your 🗂️ Pocket"
+        },
+        {
+          "say": "Open jumblepal.com/#pocket=call the vet",
+          "see": "Got it 📌, the badge ticks up and the address bar is clean"
+        },
+        {
+          "say": "Turn off Pal's Pocket at the bottom",
+          "see": "It asks first, then empties; the chip says Nothing is saved again"
+        }
+      ]
+    },
+    {
       "version": "2.1.169",
       "date": "2026-12-16",
       "title": "🎬 Pal's Picture Show: every tour stop and Field Notes page plays a short clip, and ⚡ Find joins the tour",

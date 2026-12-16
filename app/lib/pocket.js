@@ -1,0 +1,162 @@
+/* 🗂️ Pal's Pocket (#121, SPEC LOCKED 12/16, all 5 rounds; merges AGT-35 Thought shelf and AGT-74 Prompt drawer).
+   One opt-in place on this phone that keeps two things:
+     💭 thoughts: words not built yet (📌 Save for later, Add to it, Build it). Up to 10.
+     ✨ kept prompts: every prompt finished while the Pocket is on (Copy, Use again, Delete). Up to 20;
+        the 21st pushes the oldest out, with a heads-up.
+   Build it moves a thought to the prompts side (the thought leaves, the finished prompt is kept).
+   Off by default: nothing is saved until the person turns it on. No app-side auto-delete: things stay
+   until built, tossed or deleted. Cards crumple with age instead (round 4): 3+ days a few wrinkles,
+   7+ days a crumpled ball asking Still want this one? (Keep flattens it, Toss deletes it).
+   The thought clock starts when saved and resets on Add to it; the prompt clock starts when built
+   and resets on Copy or Use again.
+   Every piece is capped at My context's 6,000 character hard stop, and a kept prompt is just the prompt
+   and its title (not the words it was built from: keep what gets used), so a full Pocket (30 cards at
+   the cap) locks to about 85,000 characters, under Move's 120,000 QR drop (tests/pocket.test.mjs).
+   The Secret spotter (#99) runs before anything is kept.
+   Plain JS, so Node runs the tests; pocket.svelte.js holds the live state. */
+import { findSecrets, blankOut, secretNames } from './secrets.js';
+
+export const POCKET_KEY = 'stp-pocket';
+export const MAX_THOUGHTS = 10;
+export const MAX_PROMPTS = 20;
+export const PIECE_MAX = 6000;
+export const MAX_PARTS = 20;
+const DAY = 86400000;
+export const WRINKLE_MS = 3 * DAY;
+export const BALL_MS = 7 * DAY;
+
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const time = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < 4e12 ? Math.floor(Number(v)) : 0);
+let seq = 0;
+export const newId = (now = Date.now()) => now.toString(36) + (seq++ % 1296).toString(36).padStart(2, '0') + Math.random().toString(36).slice(2, 5);
+
+export const empty = () => ({ on: true, thoughts: [], prompts: [] });
+
+/* Rebuilt in the exact saved shape. Used on every read, and by Move's safety pass (carry.js tidy). null when it isn't a Pocket. */
+export function tidyPocket(x) {
+  if (!isObj(x)) return null;
+  const thoughts = (Array.isArray(x.thoughts) ? x.thoughts : []).filter(isObj).map((t) => {
+    const parts = (Array.isArray(t.parts) ? t.parts : []).filter((p) => isObj(p) && typeof p.text === 'string' && p.text.trim())
+      .slice(0, MAX_PARTS).map((p) => ({ text: p.text.slice(0, PIECE_MAX), at: time(p.at) }));
+    return parts.length ? { id: str(t.id, 40) || newId(), parts, at: time(t.at) || parts[parts.length - 1].at } : null;
+  }).filter(Boolean).slice(0, MAX_THOUGHTS);
+  const prompts = (Array.isArray(x.prompts) ? x.prompts : []).filter((p) => isObj(p) && typeof p.prompt === 'string' && p.prompt.trim())
+    .slice(0, MAX_PROMPTS).map((p) => ({ id: str(p.id, 40) || newId(), title: str(p.title, 80), prompt: p.prompt.slice(0, PIECE_MAX), made: time(p.made), at: time(p.at) || time(p.made) }));
+  return { on: true, thoughts, prompts };
+}
+
+export function parsePocket(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  try { return tidyPocket(JSON.parse(raw)); } catch (e) { return null; }
+}
+
+export const count = (pk) => (pk ? pk.thoughts.length + pk.prompts.length : 0);
+const thoughtChars = (t) => t.parts.reduce((n, p) => n + p.text.length, 0);
+
+/* Secret spotter first: a password, key, card or SSN is blanked out before anything is kept. */
+function clean(text) {
+  const found = findSecrets(text);
+  return found.length ? { text: blankOut(text, found), secret: secretNames(found) } : { text, secret: '' };
+}
+
+/* 📌 Save for later. { pk, ok, why, secret, id }: why is 'empty' | 'full' | 'long'. */
+export function addThought(pk, raw, now = Date.now()) {
+  const words = String(raw || '').trim();
+  if (!words) return { pk, ok: false, why: 'empty' };
+  if (pk.thoughts.length >= MAX_THOUGHTS) return { pk, ok: false, why: 'full' };
+  const { text, secret } = clean(words);
+  if (text.length > PIECE_MAX) return { pk, ok: false, why: 'long' };
+  const id = newId(now);
+  return { pk: { ...pk, thoughts: [{ id, parts: [{ text, at: now }], at: now }, ...pk.thoughts] }, ok: true, secret, id };
+}
+
+/* Add to it: a new piece, with its own time; the thought's clock starts over and it moves to the top. */
+export function addPart(pk, id, raw, now = Date.now()) {
+  const words = String(raw || '').trim();
+  const t = pk.thoughts.find((x) => x.id === id);
+  if (!t) return { pk, ok: false, why: 'gone' };
+  if (!words) return { pk, ok: false, why: 'empty' };
+  const { text, secret } = clean(words);
+  if (thoughtChars(t) + text.length > PIECE_MAX || t.parts.length >= MAX_PARTS) return { pk, ok: false, why: 'long' };
+  const next = { ...t, parts: [...t.parts, { text, at: now }], at: now };
+  return { pk: { ...pk, thoughts: [next, ...pk.thoughts.filter((x) => x.id !== id)] }, ok: true, secret, id };
+}
+
+/* "Thu, Dec 4, 8:05 AM": weekday and date, so "tomorrow" in an old piece still reads right. */
+export function stamp(at) {
+  try { return new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
+}
+
+/* What Build it puts in the box: one piece as is; several pieces each start with their time. */
+export function thoughtText(t) {
+  if (!t || !t.parts.length) return '';
+  if (t.parts.length === 1) return t.parts[0].text;
+  return t.parts.map((p) => '(' + stamp(p.at) + ') ' + p.text).join('\n');
+}
+
+/* A finished prompt, while the Pocket is on. The same prompt twice just moves to the top with a fresh clock.
+   { pk, kept, dropped, why }: dropped is the oldest prompt that made room; why 'long' when over 6,000 characters. */
+export function keepPrompt(pk, { prompt, title }, now = Date.now()) {
+  const p = String(prompt || '').trim();
+  if (!p) return { pk, kept: false, why: 'empty' };
+  const text = clean(p).text;
+  if (text.length > PIECE_MAX) return { pk, kept: false, why: 'long' };
+  const same = pk.prompts.find((x) => x.prompt === text);
+  if (same) return { pk: { ...pk, prompts: [{ ...same, at: now }, ...pk.prompts.filter((x) => x !== same)] }, kept: true, again: true };
+  let prompts = [{ id: newId(now), title: str(String(title || '').trim(), 80), prompt: text, made: now, at: now }, ...pk.prompts];
+  let dropped = null;
+  if (prompts.length > MAX_PROMPTS) {
+    /* The oldest by when it was built goes, never one just copied or used again. */
+    const oldest = prompts.slice(1).reduce((a, b) => (b.made < a.made ? b : a));
+    dropped = oldest;
+    prompts = prompts.filter((x) => x !== oldest);
+  }
+  return { pk: { ...pk, prompts }, kept: true, dropped };
+}
+
+/* Keep (flattens), Copy and Use again: the clock starts over. */
+export function touch(pk, kind, id, now = Date.now()) {
+  const list = kind === 'thought' ? 'thoughts' : 'prompts';
+  return { ...pk, [list]: pk[list].map((x) => (x.id === id ? { ...x, at: now } : x)) };
+}
+export function toss(pk, kind, id) {
+  const list = kind === 'thought' ? 'thoughts' : 'prompts';
+  return { ...pk, [list]: pk[list].filter((x) => x.id !== id) };
+}
+
+/* Round 4: flat, wrinkled (3+ days), or a crumpled ball (7+ days). Never deletes on its own. */
+export function ageOf(at, now = Date.now()) {
+  const d = now - (at || now);
+  return d >= BALL_MS ? 'ball' : d >= WRINKLE_MS ? 'wrinkled' : 'flat';
+}
+export function ago(at, now = Date.now()) {
+  const d = Math.max(0, now - at), days = Math.floor(d / DAY);
+  if (d < 60000) return 'just now';
+  if (d < 3600000) { const m = Math.floor(d / 60000); return m + (m === 1 ? ' minute ago' : ' minutes ago'); }
+  if (days < 1) { const h = Math.floor(d / 3600000); return h + (h === 1 ? ' hour ago' : ' hours ago'); }
+  return days === 1 ? 'yesterday' : days + ' days ago';
+}
+
+/* Move's Merge (keep both): every thought and prompt from each side once, newest first, within the caps. */
+export function mergePocket(a, b) {
+  const x = tidyPocket(a) || { on: false, thoughts: [], prompts: [] }, y = tidyPocket(b) || { on: false, thoughts: [], prompts: [] };
+  const key = (t) => t.parts.map((p) => p.text.trim().toLowerCase()).join('\n');
+  const thoughts = x.thoughts.slice();
+  for (const t of y.thoughts) if (!thoughts.some((m) => m.id === t.id || key(m) === key(t))) thoughts.push(t);
+  const prompts = x.prompts.slice();
+  for (const p of y.prompts) if (!prompts.some((m) => m.id === p.id || m.prompt === p.prompt)) prompts.push(p);
+  thoughts.sort((m, n) => n.at - m.at);
+  prompts.sort((m, n) => n.at - m.at);
+  return { on: true, thoughts: thoughts.slice(0, MAX_THOUGHTS), prompts: prompts.slice(0, MAX_PROMPTS) };
+}
+
+/* Round 5: the 🔗 drop-in link, jumblepal.com/#pocket=words. The words, or null when the address isn't one. */
+export function dropWords(hash) {
+  const h = String(hash || '');
+  if (!h.startsWith('#pocket=')) return null;
+  let w = h.slice(8).replace(/\+/g, ' ');
+  try { w = decodeURIComponent(w); } catch (e) {}
+  w = w.replace(/\s+\n/g, '\n').trim();
+  return w ? w.slice(0, PIECE_MAX) : null;
+}
