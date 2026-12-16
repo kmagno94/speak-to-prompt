@@ -45,7 +45,7 @@ const CORE = [
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:'
+  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:"
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -11744,6 +11744,183 @@ await check('more options tabs (#114): Everyday · Look · 🛠️ Dev (Dev only
   await p.click('#noShortcut').catch(() => p.evaluate(() => document.getElementById('noShortcut').click()));
   await p.waitForFunction(() => document.getElementById('memoGuide').open && !document.getElementById('memoGuide').closest('[hidden]'));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🗂️ Pal's Pocket (#121, SPEC LOCKED 12/16): opt-in, this phone only. Thoughts (Save for later, Add to it, Build it) and
+   kept prompts (Copy, Use again, Delete), crumpling with age, a #pocket= drop-in link, and Move. Rules: tests/pocket.test.mjs. */
+const pocketRead = async (p) => JSON.parse((await lsRead(p, 'stp-pocket')) || 'null');
+const pocketSeed = (p, pk) => p.evaluate((v) => localStorage.setItem('stp-pocket', JSON.stringify(v)), pk);
+async function pocketOpen(p) { await p.click('#pocketChip'); await p.waitForSelector('#pocketSheet[open]'); }
+async function pocketClose(p) { await p.click('#pocketClose'); await p.waitForFunction(() => !document.getElementById('pocketSheet').open); }
+
+await check("pal's pocket: off by default saves nothing; turning on shows Safari's 7-day heads-up; Save for later, Add to it and Build it; the prompt lands on the prompts side; Use again; the Secret spotter; Turn off empties it", async () => {
+  const p = await page({ calm: true });
+  expect(/off/.test(await p.getAttribute('#pocketChip', 'aria-label')) && !(await p.$('#pocketCount')), 'the 🗂️ chip starts off, no badge');
+  const chip = await p.$eval('#pocketChip', (e) => { const r = e.getBoundingClientRect(), s = document.getElementById('saveChip').getBoundingClientRect(); return { h: r.height, w: r.width, near: Math.abs(r.top - s.top) < 30 }; });
+  expect(Math.round(chip.h) >= 44 && Math.round(chip.w) >= 44 && chip.near, 'the chip is a 44px tap next to the privacy chip: ' + JSON.stringify(chip));
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.dispatchEvent('#thoughts', 'input');
+  expect(!(await p.isVisible('#pocketSave')), 'off: no Save for later');
+  await p.click('#build'); await done(p);
+  expect((await pocketRead(p)) === null, 'off: a finished prompt is not kept, nothing saved');
+  await menuTap(p, '#reset');
+  await pocketOpen(p);
+  const heads = await p.textContent('#pocketHeadsOn');
+  expect(/if you don't open JumblePal for 7 days, Safari might empty it/.test(heads) && /Home Screen/.test(heads) && !/—/.test(await p.textContent('#pocketSheet')), 'the Safari heads-up at opt-in, no em dash');
+  await p.click('#pocketOn');
+  await p.waitForSelector('#pocketLine');
+  expect(/7 days/.test(await p.textContent('#pocketHeads')), 'the heads-up again at the bottom of the Pocket');
+  await pocketClose(p);
+  expect(/Nothing leaves your phone unless you move it/.test(await p.textContent('#saveChip')), 'the privacy chip says where it stays');
+  /* Save for later */
+  await p.fill('#thoughts', 'party for Leo saturday'); await p.dispatchEvent('#thoughts', 'input');
+  await p.click('#pocketSave');
+  await p.waitForSelector('#pocketToast');
+  expect(/Got it 📌/.test(await p.textContent('#pocketToast')) && (await p.inputValue('#thoughts')) === '' && (await p.textContent('#pocketCount')) === '1', 'Got it 📌, the box empties, the badge says 1');
+  /* Add to it */
+  await pocketOpen(p);
+  await p.click('#pocketSheet [data-kind="thought"] button:has-text("Add to it")');
+  await p.waitForFunction(() => !document.getElementById('pocketSheet').open);
+  await p.fill('#thoughts', '12 kids and one needs gluten free'); await p.dispatchEvent('#thoughts', 'input');
+  expect(/Add to “party for Leo saturday”/.test(await p.textContent('#pocketSave')), 'the button says which thought it adds to');
+  await p.click('#pocketSave');
+  let pk = await pocketRead(p);
+  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 2 && (await p.textContent('#pocketCount')) === '1', 'two pieces, one thought: ' + JSON.stringify(pk));
+  /* Build it */
+  await pocketOpen(p);
+  expect(/2 pieces/.test(await p.textContent('#pocketSheet [data-kind="thought"]')), 'the card says 2 pieces');
+  await p.click('#pocketSheet [data-kind="thought"] button:has-text("Build it")');
+  await p.waitForFunction(() => /gluten free/.test(document.getElementById('output').value), null, { timeout: 15000 });
+  const out = await p.inputValue('#output');
+  expect(/\(\w{3}, \w{3} \d+, \d+:\d\d [AP]M\) party for Leo saturday/.test(out) && /12 kids and one needs gluten free/.test(out), 'both pieces, each with its time line, went into the build: ' + out.slice(0, 300));
+  await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('stp-pocket') || localStorage.getItem('stg:stp-pocket') || 'null'); return v && v.prompts.length === 1; });
+  pk = await pocketRead(p);
+  expect(pk.thoughts.length === 0 && pk.prompts[0].prompt === out && !('words' in pk.prompts[0]), 'Build it moves the thought to the prompts side (the prompt only, not the words)');
+  /* Use again */
+  await menuTap(p, '#reset');
+  await pocketOpen(p);
+  const kt = await p.textContent('#pocketSheet [data-kind="prompt"] .title');
+  expect(/party for Leo saturday/i.test(kt), 'the kept prompt is titled from its words: ' + kt);
+  await p.click('#pocketSheet [data-kind="prompt"] button:has-text("Use again")');
+  await p.waitForSelector('#result:not([hidden])');
+  expect((await p.inputValue('#output')) === out && /From your 🗂️ Pocket/.test(await p.textContent('#madeBy')), 'Use again shows the kept prompt as the result');
+  /* The Secret spotter */
+  await menuTap(p, '#reset');
+  await p.fill('#thoughts', 'wifi password: Tiger!2291 for the sitter'); await p.dispatchEvent('#thoughts', 'input');
+  await p.click('#pocketSave');
+  await p.waitForFunction(() => /left out a password/.test(document.getElementById('pocketToast')?.textContent || ''));
+  expect(!JSON.stringify(await pocketRead(p)).includes('Tiger!2291'), 'a password never sits in the Pocket');
+  /* Turn off */
+  await pocketOpen(p);
+  await p.click('#pocketOff');
+  expect(/This empties your Pocket \(2 things\)/.test(await p.textContent('#pocketSheet .off')), 'Turn off asks first');
+  await p.click('#pocketOffYes');
+  await pocketClose(p);
+  expect((await pocketRead(p)) === null && /Nothing is saved/.test(await p.textContent('#saveChip')) && !(await p.$('#pocketCount')), 'off again: emptied, and Nothing is saved is true again');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a ball with Still want this one?), Keep flattens, Toss deletes; the 21st prompt drops the oldest with a heads-up; fits at 320px with 44px taps; Reduce Motion keeps the states still", async () => {
+  const p = await page();
+  const DAY = 86400000, now = Date.now();
+  const prompts = Array.from({ length: 20 }, (_, i) => ({ id: 'p' + i, title: 'Kept ' + i, prompt: 'Kept prompt number ' + i, made: now - (i + 1) * 60000, at: now - (i + 1) * 60000 }));
+  prompts[19].at = now - 9 * DAY;   /* the oldest built is also a ball */
+  await pocketSeed(p, { on: true, thoughts: [
+    { id: 'fresh', parts: [{ text: 'fresh idea', at: now - DAY }], at: now - DAY },
+    { id: 'wrinkly', parts: [{ text: 'four day old idea', at: now - 4 * DAY }], at: now - 4 * DAY },
+    { id: 'old', parts: [{ text: 'eight day old idea', at: now - 8 * DAY }], at: now - 8 * DAY }], prompts });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  expect((await p.textContent('#pocketCount')) === '23', 'the badge counts thoughts and prompts');
+  await pocketOpen(p);
+  const ages = await p.$$eval('#pocketSheet [data-kind="thought"]', (els) => els.map((e) => e.dataset.age));
+  expect(ages.join() === 'flat,wrinkled,ball', 'by age: ' + ages.join());
+  const ball = '#pocketSheet [data-kind="thought"][data-age="ball"]';
+  expect(/Still want this one\?/.test(await p.textContent(ball)), 'the ball asks Still want this one?');
+  await p.click(ball + ' button:has-text("Keep")');
+  await p.waitForFunction(() => [...document.querySelectorAll('#pocketSheet [data-kind="thought"]')].every((e) => e.dataset.age !== 'ball'));
+  expect((await pocketRead(p)).thoughts.find((t) => t.id === 'old').at > now - 60000, 'Keep flattens it (its clock starts over)');
+  await p.click('#pocketSheet [data-kind="prompt"][data-age="ball"] button:has-text("Toss")');
+  expect((await pocketRead(p)).prompts.length === 19, 'Toss deletes it');
+  await pocketClose(p);
+  await pocketSeed(p, { on: true, thoughts: [], prompts }); await p.reload(); await p.waitForSelector('#thoughts');
+  await p.fill('#thoughts', 'plan a picnic for the book club'); await p.click('#build'); await done(p);
+  await p.waitForFunction(() => /Pocket's full, oldest one goes: Kept 19/.test(document.getElementById('pocketToast')?.textContent || ''));
+  const pk = await pocketRead(p);
+  expect(pk.prompts.length === 20 && !pk.prompts.some((x) => x.id === 'p19') && /picnic/.test(pk.prompts[0].prompt), 'the 21st keeps 20 and drops the oldest');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* 320px, Reduce Motion */
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((stg) => { const k = stg ? 'stg:' : ''; localStorage.setItem(k + 'stp-started', '1'); localStorage.setItem(k + 'stp-firsttime-got', '1'); localStorage.setItem(k + 'stp-firstrun', '1'); localStorage.setItem(k + 'jp.homecard.v1', '1'); }, process.env.APP_CHANNEL === 'staging');
+  const q = await ctx.newPage(); const errs = []; q.on('pageerror', (x) => errs.push(x.message));
+  await q.goto(BASE); await q.waitForSelector('#thoughts');
+  await pocketSeed(q, { on: true, thoughts: [{ id: 'w', parts: [{ text: 'a four day old thought about the garden', at: now - 4 * DAY }], at: now - 4 * DAY }, { id: 'b', parts: [{ text: 'old', at: now - 8 * DAY }], at: now - 8 * DAY }], prompts: prompts.slice(0, 3) });
+  await q.reload(); await q.waitForSelector('#thoughts');
+  expect(await q.evaluate(() => document.documentElement.scrollWidth <= 320), 'the header with the 🗂️ chip fits at 320px');
+  await pocketOpen(q);
+  const fit = await q.evaluate(() => {
+    const s = document.querySelector('#pocketSheet .sheet');
+    const small = [...s.querySelectorAll('button')].filter((b) => b.getClientRects().length && Math.round(b.getBoundingClientRect().height) < 44).map((b) => b.textContent.trim());
+    const w = document.querySelector('#pocketSheet [data-age="wrinkled"]'), cs = getComputedStyle(w);
+    return { over: s.scrollWidth - s.clientWidth, small, still: cs.transitionDuration.split(',').every((d) => parseFloat(d) === 0), turned: cs.transform !== 'none' };
+  });
+  expect(fit.over <= 0 && !fit.small.length, 'the Pocket fits at 320px with 44px taps: ' + JSON.stringify(fit));
+  expect(fit.still && fit.turned, 'Reduce Motion: the wrinkled state shows, with no movement: ' + JSON.stringify(fit));
+  expect(!errs.length, 'page errors: ' + errs.join('; '));
+  await ctx.close();
+});
+
+await check("pal's pocket: the #pocket= drop-in link saves a thought (Got it 📌, badge ticks up, the address is cleared); off, the words go in the box with a turn-on nudge that saves them; blocked storage keeps it off", async () => {
+  const p = await page();
+  await pocketSeed(p, { on: true, thoughts: [], prompts: [] });
+  await p.goto('about:blank'); await p.goto(BASE + '#pocket=buy%20milk+and%20eggs'); await p.waitForSelector('#thoughts');
+  await p.waitForSelector('#pocketToast');
+  expect(/Got it 📌/.test(await p.textContent('#pocketToast')) && (await p.textContent('#pocketCount')) === '1', 'Got it 📌 and the badge ticks up');
+  expect((await p.evaluate(() => location.hash)) === '' && (await pocketRead(p)).thoughts[0].parts[0].text === 'buy milk and eggs' && (await p.inputValue('#thoughts')) === '', 'the hash is cleared and the words are in the Pocket, not the box');
+  await p.evaluate(() => { location.hash = '#pocket=call%20the%20vet'; });
+  await p.waitForFunction(() => document.getElementById('pocketCount')?.textContent === '2');
+  /* Off */
+  const q = await page();
+  await q.goto(BASE + '#pocket=ideas%20for%20Maya%27s%20party'); await q.waitForSelector('#pocketNudge');
+  expect((await q.inputValue('#thoughts')) === "ideas for Maya's party" && (await q.evaluate(() => location.hash)) === '' && (await pocketRead(q)) === null, 'off: the words go in the box, nothing is saved, the hash is cleared');
+  expect(/Turn on Pal's Pocket to save these for later\?/.test(await q.textContent('#pocketNudge')), 'the turn-on nudge');
+  await q.click('#pocketNudgeOn');
+  await q.waitForSelector('#pocketSheet[open]');
+  await q.click('#pocketOn');
+  await q.waitForFunction(() => document.getElementById('pocketCount')?.textContent === '1');
+  expect((await q.inputValue('#thoughts')) === '' && (await pocketRead(q)).thoughts[0].parts[0].text === "ideas for Maya's party", 'turning on saves the dropped words');
+  /* Storage blocked */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/stp-pocket/.test(k)) throw new Error('QuotaExceededError'); return set.call(this, k, v); }; });
+  const r = await ctx.newPage(); const errs = []; r.on('pageerror', (x) => errs.push(x.message));
+  await r.goto(BASE); await r.waitForSelector('#thoughts');
+  await r.click('#pocketChip'); await r.waitForSelector('#pocketBlocked');
+  expect(/can't keep things/.test(await r.textContent('#pocketBlocked')) && !(await r.$('#pocketOn')), "blocked: the switch says this browser can't keep things and stays off");
+  expect(!errs.length && !p.errors.length && !q.errors.length, 'page errors: ' + errs.concat(p.errors, q.errors).join('; '));
+  await ctx.close();
+});
+
+await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets, never the key)", async () => {
+  const a = await page(), c = await page();
+  const none = (route) => route.fulfill({ status: 404, body: '{}' });
+  await a.route('https://relay.test/report/move', none); await c.route('https://relay.test/report/move', none);
+  const now = Date.now();
+  await pocketSeed(a, { on: true, thoughts: [{ id: 'a1', parts: [{ text: 'garden plan for spring', at: now }], at: now }], prompts: [{ id: 'ap', title: 'Garden', prompt: 'Plan my garden', made: now, at: now }] });
+  await a.evaluate(() => localStorage.setItem('stp-gemini-key', 'AIzaFAKEKEYFORTEST'));
+  await pocketSeed(c, { on: true, thoughts: [{ id: 'c1', parts: [{ text: 'dentist on tuesday', at: now }], at: now }], prompts: [] });
+  await a.reload(); await c.reload();
+  await a.click('#moveDeviceBtn'); await a.click('#moveSend'); await a.click('#moveMakeCode');
+  await a.waitForSelector('#myCode');
+  const code = await a.inputValue('#myCode'), pin = (await a.textContent('#myPin')).replace(/\D/g, '');
+  expect(!/garden/i.test(code), 'the code is locked');
+  await c.click('#moveDeviceBtn'); await c.click('#moveGet');
+  if (!(await c.isVisible('#moveCodeText'))) await c.click('#moveCodeIn summary');
+  await c.fill('#moveCodeText', code); await c.fill('#movePin', pin); await c.click('#moveCodeGo');
+  await c.waitForSelector('#moveMerge');
+  expect(/Pal's Pocket/.test(await c.textContent('#moveGetAsk')), 'the confirm step names the Pocket: ' + await c.textContent('#moveGetAsk'));
+  await c.click('#moveMerge');
+  await c.waitForTimeout(2500); await c.waitForSelector('#thoughts');
+  const pk = await pocketRead(c);
+  expect(pk.thoughts.length === 2 && pk.prompts.length === 1 && (await c.textContent('#pocketCount')) === '3', 'Merge keeps both: ' + JSON.stringify(pk));
+  expect(!(await lsRead(c, 'stp-gemini-key')), 'never the key');
 });
 
 /* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */

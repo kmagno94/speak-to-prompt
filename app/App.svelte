@@ -82,6 +82,9 @@
   import CopyBoth from './CopyBoth.svelte';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
+  import PalPocket from './PalPocket.svelte';
+  import PocketSave from './PocketSave.svelte';
+  import { pocket, watchPocket } from './lib/pocket.svelte.js';
   import { watchDraft } from './lib/draft.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   import PalSprite from './PalSprite.svelte';
@@ -90,7 +93,7 @@
   import ThemePicker from './ThemePicker.svelte';
   import { startCameo } from './lib/cameo.js';
   import { startPal, palState } from './lib/pal.js';
-  let privacy, share, moveDev, fieldNotes;
+  let privacy, share, moveDev, fieldNotes, pocketUi;
   /* 📖 User's guide (v2.1.160): the written guide, mounted the first time it's asked for. */
   let guideOn = $state(false), tutorial = $state();
   async function openGuide() { guideOn = true; await tick(); tutorial?.open(); }
@@ -154,6 +157,7 @@
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
+    const stopPocket = watchPocket();   /* #121 Pal's Pocket: opt-in, this phone only; keeps finished prompts while on, reads #pocket= links */
     /* Package B2: the floating 💡 / 🧪 buttons tuck away while the quiet footer row is on screen, so they
        never sit on top of 🆘 Report (Something went wrong?) or the other holsters there. */
     const row = document.getElementById('quietRow');
@@ -164,7 +168,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
   });
 </script>
 
@@ -185,9 +189,14 @@
       <!-- The save chip is also the first-screen door to Your privacy (AGT-246). -->
       {#if memory.active}
         <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">🧠 Tailored to you ·</span> <span class="nw">this browser only <span class="chipgo" aria-hidden="true">›</span></span></button>
+      {:else if pocket.on}
+        <!-- #121: with Pal's Pocket on, something is kept, so the chip says where it stays. -->
+        <button type="button" class="chip tailored pocketon" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing leaves your phone unless you move <span class="nw">it <span class="chipgo" aria-hidden="true">›</span></span></button>
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
+      <!-- 🗂️ Pal's Pocket (#121 round 3): the door, next to the privacy chip, with a count badge. -->
+      <PalPocket bind:this={pocketUi} />
       <!-- Home Screen web apps have no browser bar, so this is the refresh button too. -->
       <button type="button" class="verpill" id="versionPill" data-state="checking" aria-live="polite"><span class="ic" aria-hidden="true">↻</span><span id="versionText">Checking...</span></button>
     </div>
@@ -263,6 +272,8 @@
     </div>
     <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
     <div class="sx"><GhostCoach /></div>
+    <!-- 🗂️ Pal's Pocket (#121): 📌 Save for later while it's on, or the drop-in link's turn-on nudge. -->
+    <div class="sx"><PocketSave onopen={() => pocketUi.open('heads')} /></div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · ⚡ Find · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
     <div class="sx"><ToolBelt ontour={() => firstRun.start(true)} onguide={openGuide} /></div>
     <div class="sx"><StuckNudge /></div>

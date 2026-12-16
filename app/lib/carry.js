@@ -21,7 +21,11 @@
    device looks at what it has. Nothing saved: it brings everything in. Its own stuff too: it offers
    Merge (keep both, the main choice) or Replace (merge() below).
 
-   Plain JS (WebCrypto), so Node runs the tests too. MoveDevice.svelte draws it. */
+   Plain JS (WebCrypto), so Node runs the tests too. MoveDevice.svelte draws it.
+
+   🗂️ Pal's Pocket (#121, 12/16) rides along too (stp-pocket): thoughts and kept prompts, rebuilt in its
+   saved shape on arrival (pocket.js tidyPocket), merged with Merge, mirrored with Replace. Never the key. */
+import { tidyPocket, mergePocket, count as pocketCount } from './pocket.js';
 
 /* What comes along. Your stuff only: no key, no run log pass, nothing about this one browser
    (the mic's quirks, learned model limits) and no half-typed drafts. */
@@ -29,7 +33,8 @@ export const CARRY_KEYS = [
   'stp-context', 'stp-context-keep', 'stp-core', 'stp-writer', 'stp-memory',
   'stp-ideas', 'stp-ideas-on', 'stp-ideas-name',
   'stp-mode', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-myshortcuts', 'stp-mine',
-  'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip'
+  'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip',
+  'stp-pocket'
 ];
 /* Staging also brings its dev tools switch and Test lab marks along (still never the run log pass). */
 export const DEV_CARRY_KEYS = ['stp-dev', 'stp-testlab'];
@@ -122,6 +127,7 @@ export function tidy(k, v) {
     return JSON.stringify(t);
   }
   if (k === 'stp-tip' || k === 'stp-testlab') return isObj(x) ? JSON.stringify(x) : null;
+  if (k === 'stp-pocket') { const pk = tidyPocket(x); return pk ? JSON.stringify(pk) : null; }
   return null;
 }
 
@@ -132,6 +138,7 @@ export function summary(items) {
   if (has('stp-context') || has('stp-core')) parts.push('your context');
   if (has('stp-memory')) parts.push('what Tailored to you remembers');
   if (has('stp-ideas')) parts.push('your ideas');
+  if (typeof items['stp-pocket'] === 'string' && pocketCount(tidyPocket(json(items['stp-pocket'], null))) > 0) parts.push("what's in Pal's Pocket");
   parts.push('your settings');
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
 }
@@ -230,7 +237,7 @@ export async function fromCode(text, pin, staging = false, now = Date.now()) {
 /* Put it in: replaces each carried item. Your stuff (context, Tailored to you, ideas) is cleared
    when the other device has none, so the new device matches; settings it doesn't send stay as
    they are. Never touches anything outside the list (the key stays). */
-export const MIRROR_KEYS = ['stp-context', 'stp-context-keep', 'stp-core', 'stp-memory', 'stp-ideas'];
+export const MIRROR_KEYS = ['stp-context', 'stp-context-keep', 'stp-core', 'stp-memory', 'stp-ideas', 'stp-pocket'];
 export function putIn(items, setItem, removeItem, staging = false) {
   let n = 0;
   for (const k of allowed(staging)) {
@@ -247,7 +254,7 @@ const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').
 
 /* Does this device have anything of its own worth keeping? */
 export function hasStuff(items) {
-  return MIRROR_KEYS.some((k) => { const v = items[k]; if (typeof v !== 'string' || !v) return false; const x = json(v, null); return Array.isArray(x) ? x.length > 0 : x && typeof x === 'object' ? (Array.isArray(x.facts) ? x.facts.length > 0 || !!x.on : Object.keys(x).length > 0) : !!x; });
+  return MIRROR_KEYS.some((k) => { const v = items[k]; if (typeof v !== 'string' || !v) return false; const x = json(v, null); if (k === 'stp-pocket') return pocketCount(tidyPocket(x)) > 0; return Array.isArray(x) ? x.length > 0 : x && typeof x === 'object' ? (Array.isArray(x.facts) ? x.facts.length > 0 || !!x.on : Object.keys(x).length > 0) : !!x; });
 }
 
 /* Both devices' stuff, kept together:
@@ -279,6 +286,7 @@ export function merge(local, incoming) {
     facts.sort((x, y) => (x.at || 0) - (y.at || 0));
     out['stp-memory'] = JSON.stringify({ on: !!(a.on || b.on), facts });
   }
+  if (local['stp-pocket'] || incoming['stp-pocket']) out['stp-pocket'] = JSON.stringify(mergePocket(json(local['stp-pocket'], null), json(incoming['stp-pocket'], null)));
   for (const k of FLAG_KEYS) if (local[k] === '1' || incoming[k] === '1') out[k] = '1';
   const runs = Math.max(parseInt(local['stp-runs'], 10) || 0, parseInt(incoming['stp-runs'], 10) || 0);
   if (runs) out['stp-runs'] = String(runs);

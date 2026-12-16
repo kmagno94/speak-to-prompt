@@ -1,0 +1,179 @@
+/* 🗂️ Pal's Pocket, live state (#121). The rules are in pocket.js; this keeps them in localStorage
+   (stp-pocket, every read and write in try/catch) and wires them to the page:
+   - off by default: no stp-pocket key means off, and nothing is saved anywhere;
+   - storage blocked (private mode, or the browser says no): the switch says this browser can't keep
+     things and stays off;
+   - while on, every finished prompt is kept (stp:ready, the same moment the draft safety net uses);
+   - the 🔗 #pocket=words drop-in link saves a thought (Got it 📌), and the address is cleared right
+     after reading. Pocket off: the words go in the box with a turn-on nudge.
+   Turning it on also asks the browser to keep this site's storage (#87's persist()). */
+import { POCKET_KEY, parsePocket, empty, count, addThought, addPart, keepPrompt, touch, toss, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS } from './pocket.js';
+import { persistStorage } from './homecard.svelte.js';
+import { titleWords } from './notetitle.js';
+
+function canStore() {
+  try { const k = 'stp-pocket-try'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; }
+}
+
+class Pocket {
+  data = $state(null);       // the Pocket, or null when it's off
+  blocked = $state(false);   // this browser can't keep things
+  open = $state(false);      // the sheet
+  addTo = $state('');        // Add to it: the thought the next Save for later adds to
+  toast = $state('');        // a short line by the 🗂️ chip (Got it 📌, Pocket's full)
+  nudge = $state('');        // drop-in words that went in the box with the Pocket off
+  focus = $state('');        // 'heads' scrolls the sheet to the heads-up
+  #toastT = 0;
+  #words = '';
+
+  get on() { return !!this.data; }
+  get n() { return count(this.data); }
+  get full() { return !!this.data && this.data.thoughts.length >= MAX_THOUGHTS; }
+
+  load() {
+    let raw = null;
+    try { raw = localStorage.getItem(POCKET_KEY); } catch (e) { this.blocked = true; }
+    this.data = parsePocket(raw);
+    if (!this.data && !canStore()) this.blocked = true;
+  }
+  #save(next) {
+    try { localStorage.setItem(POCKET_KEY, JSON.stringify(next)); this.data = next; return true; }
+    catch (e) { this.say("Couldn't save to this browser. Copy your words instead."); return false; }
+  }
+  say(text, ms = 4000) {
+    clearTimeout(this.#toastT);
+    this.toast = text;
+    if (text) this.#toastT = setTimeout(() => { this.toast = ''; }, ms);
+  }
+
+  turnOn() {
+    if (this.data) return true;
+    if (!canStore()) { this.blocked = true; return false; }
+    if (!this.#save(empty())) return false;
+    persistStorage();
+    /* Turned on from a drop-in nudge: those words are still in the box, so they go in the Pocket now. */
+    const box = document.getElementById('thoughts');
+    if (this.nudge && box && box.value.trim() === this.nudge.trim()) { this.saveThought(box.value, { quiet: true }); clearBox(box); }
+    this.nudge = '';
+    return true;
+  }
+  turnOff() {
+    try { localStorage.removeItem(POCKET_KEY); } catch (e) {}
+    this.data = null; this.addTo = '';
+  }
+
+  /* 📌 Save for later (or Add to it, when one is picked). Returns true when kept. */
+  saveThought(words, { quiet = false } = {}) {
+    if (!this.data) return false;
+    const r = this.addTo ? addPart(this.data, this.addTo, words) : addThought(this.data, words);
+    if (!r.ok) {
+      if (r.why === 'full') this.say("Pocket's thoughts are full (10). Build or toss one first.", 6000);
+      else if (r.why === 'long') this.say('That\'s more than the Pocket holds (' + PIECE_MAX.toLocaleString('en-US') + ' characters).', 6000);
+      else if (r.why === 'gone') { this.addTo = ''; this.say('That thought is gone. Tap Save for later to start a new one.'); }
+      return false;
+    }
+    const added = !!this.addTo;
+    if (!this.#save(r.pk)) return false;
+    this.addTo = '';
+    if (!quiet || r.secret) this.say((added ? 'Added 📌' : 'Got it 📌') + (r.secret ? ' Pal left out ' + r.secret + '.' : ''), r.secret ? 6000 : 3000);
+    return true;
+  }
+
+  /* Build it: the words go in the box, the thought leaves the Pocket, and the build starts.
+     The finished prompt lands on the prompts side by itself (keepFinished). */
+  build(id) {
+    const t = this.data && this.data.thoughts.find((x) => x.id === id);
+    const box = document.getElementById('thoughts');
+    if (!t || !box) return;
+    const text = thoughtText(t);
+    this.#save(toss(this.data, 'thought', id));
+    if (this.addTo === id) this.addTo = '';
+    this.open = false;
+    setBox(box, text);
+    setTimeout(() => {
+      const go = document.getElementById('build');
+      const form = document.getElementById('form');
+      if (go && !go.hidden && !go.disabled) go.click(); else if (form && form.requestSubmit) form.requestSubmit();
+    }, 60);
+  }
+  startAdd(id) {
+    this.addTo = id; this.open = false;
+    setTimeout(() => document.getElementById('thoughts')?.focus(), 0);
+  }
+  touch(kind, id) { if (this.data) this.#save(touch(this.data, kind, id)); }
+  toss(kind, id) { if (this.data) { this.#save(toss(this.data, kind, id)); if (kind === 'thought' && this.addTo === id) this.addTo = ''; } }
+
+  /* Use again: the prompt comes back as the result (app.js shows it, no build, nothing counted). */
+  useAgain(id) {
+    const p = this.data && this.data.prompts.find((x) => x.id === id);
+    if (!p) return;
+    this.touch('prompt', id);
+    this.open = false;
+    window.dispatchEvent(new CustomEvent('jp:pocket-use', { detail: { prompt: p.prompt, title: p.title } }));
+  }
+
+  /* While on, a finished prompt is kept (called one tick after stp:ready, once the prompt is on the card). */
+  keepFinished() {
+    if (!this.data) return;
+    const out = document.getElementById('output'), card = document.getElementById('result');
+    if (!out || !out.value.trim() || (card && (card.hidden || card.classList.contains('cooking')))) return;
+    const named = document.querySelector('#chatName:not([hidden]) b')?.textContent || '';
+    /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
+    const title = named || titleWords(this.#words.replace(/^\([^)\n]*\d:\d\d [AP]M\) /gm, '')) || titleWords(out.value) || 'Prompt';
+    const r = keepPrompt(this.data, { prompt: out.value, title });
+    if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 6000); return; }
+    if (!r.kept || !this.#save(r.pk)) return;
+    if (r.dropped) this.say("Pocket's full, oldest one goes: " + (r.dropped.title || 'a kept prompt'), 7000);
+  }
+  rememberWords(w) { this.#words = String(w || ''); }
+
+  /* 🔗 Drop-in link (round 5). The hash is cleared right after reading, Pocket on or off. */
+  dropIn() {
+    const words = dropWords(location.hash);
+    if (words === null) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (this.data) {
+      const before = this.addTo;
+      this.addTo = '';
+      this.saveThought(words);
+      this.addTo = before;
+      return;
+    }
+    const box = document.getElementById('thoughts');
+    if (!box) return;
+    setBox(box, box.value.trim() ? box.value.replace(/\s+$/, '') + '\n' + words : words);
+    this.nudge = box.value;
+  }
+}
+
+function setBox(box, text) {
+  box.value = text;
+  box.dispatchEvent(new Event('stp:changed'));
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function clearBox(box) { setBox(box, ''); }
+
+export const pocket = new Pocket();
+
+/* App.svelte calls this once mounted. Returns the clean-up. */
+export function watchPocket() {
+  pocket.load();
+  const form = document.getElementById('form');
+  const box = document.getElementById('thoughts');
+  const onBuild = () => { if (box) pocket.rememberWords(box.value); };
+  const onReady = () => setTimeout(() => pocket.keepFinished(), 0);
+  const onHash = () => pocket.dropIn();
+  /* Another tab turned it on or off, or changed it. */
+  const onStorage = (e) => { if (!e.key || e.key.endsWith(POCKET_KEY)) pocket.load(); };
+  form && form.addEventListener('submit', onBuild, true);
+  document.addEventListener('stp:ready', onReady);
+  window.addEventListener('hashchange', onHash);
+  window.addEventListener('storage', onStorage);
+  pocket.dropIn();
+  return () => {
+    form && form.removeEventListener('submit', onBuild, true);
+    document.removeEventListener('stp:ready', onReady);
+    window.removeEventListener('hashchange', onHash);
+    window.removeEventListener('storage', onStorage);
+  };
+}
