@@ -5,6 +5,7 @@
      this phone. Trophies already cheered are kept here too (stp-pulse-seen), numbers only.
      Nothing on this page is sent anywhere but the Worker. Maths in lib/pulse.js. */
   import { onMount, tick } from 'svelte';
+  import PalIcon from './PalIcon.svelte';
   import { relayPost, RELAY } from './lib/report.svelte.js';
   import { MOODS, eastern, mood, todayVsWeek, streak, trophies, newTrophies, sum, copyRate, regulars, country, siteName, ago } from './lib/pulse.js';
 
@@ -112,7 +113,7 @@
   <div class="pulse" id="pulse" role="dialog" aria-modal="true" aria-labelledby="pulseTitle" tabindex="-1" bind:this={panel}>
     <div class="head">
       <div>
-        <h2 id="pulseTitle">💓 Pal's Pulse</h2>
+        <h2 id="pulseTitle"><PalIcon name="pal-idle" size={30} cls="pulsepal" /> Pal's Pulse</h2>
         <p class="sub" id="pulseSub">The live site, counted anonymously. Staging never counts.{#if data}{" "}Updated {ago(data.at, now)}.{/if}</p>
       </div>
       <button type="button" class="x" id="pulseClose" onclick={close} aria-label="Close Pal's Pulse">✕</button>
@@ -230,7 +231,7 @@
   }
   .pulse:focus { outline: none; }
   .head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-  h2 { margin: 0; font-family: var(--display); font-size: 28px; }
+  h2 { margin: 0; font-family: var(--display); font-size: 28px; display: flex; align-items: center; gap: 8px; }
   .sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
   .x { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
   .lbl { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }

@@ -45,7 +45,7 @@ const CORE = [
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'usage counts:', "pal's pulse:"
+  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -7892,6 +7892,65 @@ if (process.env.APP_CHANNEL === 'staging') {
     await d.waitForSelector('#pulseDown');
     expect(![p, w, k, n, o, d].some(x => x.errors.length), 'page errors');
   });
+  /* 12/16 package: the staging bar (Test lab, Pulse), Pal's face on Pulse (AGT-252), and 👀 View as (AGT-292). */
+  await check("staging bar: under the STAGING badge, 🧪 Test lab opens the lab and the Pulse pill opens #pulse; Pal's face, not a heart, by the title and on the pill; no View as while dev tools are off", async () => {
+    const p = await page();
+    await p.waitForSelector('#stageBar');
+    expect(await p.evaluate(() => { const b = document.getElementById('stgBadge'), s = document.getElementById('stageBar'); return !!(b.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING) && s.getBoundingClientRect().top >= b.getBoundingClientRect().bottom; }), 'the bar sits right under the STAGING badge');
+    expect(await p.$eval('#stagePulse', (el) => el.querySelector('svg.palicon use')?.getAttribute('href')) === '#pal-idle' && !/💓/.test(await p.textContent('#stagePulse')), 'the Pulse pill wears a mini Crumple Pal face');
+    expect(!(await p.$('#viewAs')), 'no View as pill while dev tools are off');
+    await p.click('#stagePulse');
+    await p.waitForSelector('#pulseTitle');
+    expect(/#pulse$/.test(p.url()), 'the pill opens #pulse: ' + p.url());
+    const title = await p.textContent('#pulseTitle');
+    expect(!/💓/.test(title) && /Pal's Pulse/.test(title) && await p.$eval('#pulseTitle', (el) => el.querySelector('svg.palicon use')?.getAttribute('href')) === '#pal-idle', "Pal's face replaces the heart by the title: " + title);
+    await p.click('#pulseClose'); await p.waitForSelector('#pulse', { state: 'detached' });
+    await p.click('#stagePulse'); await p.waitForSelector('#pulseTitle');
+    expect(true, 'the pill opens Pulse again after closing');
+    await p.click('#pulseClose'); await p.waitForSelector('#pulse', { state: 'detached' });
+    await p.click('#stageLab'); await p.waitForSelector('#labPanel');
+    expect(!p.counts.length && !p.errors.length, 'no counts, no errors: ' + p.errors.join('; '));
+  });
+  await check('view as: with dev tools on, View as flips Dev / Normal user; Normal user hides every dev part on any screen with Pal\'s sticker on top, keeps the key, never writes stp-dev, the sticker flips back, and a reload lands in Dev (AGT-292)', async () => {
+    const p = await page();
+    await devOn(p);
+    await withKey(p);
+    await p.waitForSelector('#viewAs');
+    expect(/View as: Dev/.test(await p.textContent('#viewAs')) && !(await p.$('#viewSticker')), 'starts in Dev');
+    await moreTab(p, 'everyday');
+    const devParts = async () => ({
+      devTab: await p.isVisible('#moreTabDev'), devTools: await p.isVisible('#devTools'), stats: await p.isVisible('#statsToggle'),
+      writer: await p.isVisible('#writerSrc')
+    });
+    const on = await devParts();
+    expect(on.devTab && on.devTools && on.stats && on.writer, 'Dev: the dev parts show: ' + JSON.stringify(on));
+    const before = await p.evaluate(() => localStorage.getItem('stp-dev'));
+    await p.click('#viewAs');
+    await p.waitForSelector('#viewSticker');
+    expect(/View as: Normal user/.test(await p.textContent('#viewAs')) && /You're seeing what a normal user sees/.test(await p.textContent('#viewSticker')), 'Normal user: the pill says so and Pal\'s sticker shows');
+    expect(await p.$eval('#viewSticker', (el) => el.querySelector('svg.palicon use')?.getAttribute('href')) === '#pal-wink', 'the sticker is Crumple Pal');
+    const off = await devParts();
+    expect(!off.devTab && !off.devTools && !off.stats && !off.writer, 'Normal user: no dev parts: ' + JSON.stringify(off));
+    expect(!(await p.isVisible('#pasteImprove')) && !(await p.isVisible('#coreToggle')), 'no Improve this app paste or Use my core');
+    expect(await p.evaluate(() => localStorage.getItem('stp-dev')) === before && before === '1', 'stp-dev is never written: ' + before);
+    expect(await p.inputValue('#gkey') === 'FAKE', 'the key stays as it is');
+    /* A whole build as a normal user: no dev row on the result. */
+    await p.fill('#thoughts', 'help me plan a cozy board game night for six friends on friday'); await p.click('#build');
+    await p.waitForSelector('#qaGo, #cookScreen.done', { timeout: 15000 }).catch(() => {});
+    await writeNow(p);
+    await done(p);
+    expect(!(await p.isVisible('#devRow')) && !(await p.isVisible('#copyGrader')), 'the result has no dev tools row as a normal user');
+    await p.click('#viewSticker');
+    await p.waitForSelector('#viewSticker', { state: 'detached' });
+    expect(/View as: Dev/.test(await p.textContent('#viewAs')) && await p.isVisible('#devRow'), 'the sticker flips back and the dev row returns');
+    await moreTab(p, 'everyday');
+    const back = await devParts();
+    expect(back.devTab && back.devTools && back.stats, 'flipping back restores everything: ' + JSON.stringify(back));
+    await p.click('#viewAs'); await p.waitForSelector('#viewSticker');
+    await p.reload(); await p.waitForSelector('#viewAs');
+    expect(/View as: Dev/.test(await p.textContent('#viewAs')) && !(await p.$('#viewSticker')) && await p.evaluate(() => localStorage.getItem('stp-dev')) === '1', 'a reload lands in Dev with dev tools still on');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  });
 } else {
   await check('live build: no Test lab, even with #testlab and the Ideas tab on', async () => {
     const p = await page();
@@ -7906,6 +7965,14 @@ if (process.env.APP_CHANNEL === 'staging') {
     const asked = []; p.on('request', r => { if (/\/stats$|Pulse-/.test(r.url())) asked.push(r.url()); });
     await p.reload(); await p.waitForTimeout(500);
     expect(!(await p.$('#pulse')) && !asked.length, 'no Pulse on live: ' + asked.join(', '));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  });
+  await check("staging bar: the live build has no staging bar, Pulse pill, View as or Pal's sticker, even with dev tools saved on", async () => {
+    const p = await page();
+    const asked = []; p.on('request', r => { if (/StageBar-|Pulse-/.test(r.url())) asked.push(r.url()); });
+    await p.evaluate(() => localStorage.setItem('stp-dev', '1')); await p.reload(); await p.waitForTimeout(500);
+    expect(!(await p.$('#stageBar')) && !(await p.$('#stagePulse')) && !(await p.$('#viewAs')) && !(await p.$('#viewSticker')) && !asked.length, 'nothing from the staging bar on live: ' + asked.join(', '));
+    expect(!(await p.evaluate(() => document.documentElement.classList.contains('viewas-user'))), 'no Normal user view on live');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   });
   await check('live build: no STAGING badge and saved keys stay unprefixed', async () => {
@@ -9748,8 +9815,15 @@ await check('group chat card: a pasted thread brings its card into view, typing 
   const onTop = (p) => p.waitForFunction(() => { const b = document.getElementById('threadTidy'); if (!b) return false; const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }, null, { timeout: 4000 });
   const p = await page(); await pasteIn(p, chat); await onTop(p);
   const b = await page(); await b.evaluate((t) => navigator.clipboard.writeText(t), chat); await b.click('#bannerPaste'); await onTop(b);
-  const t = await page(); await t.fill('#thoughts', chat); await t.waitForSelector('#threadCard'); await t.waitForTimeout(600);
-  expect(await t.evaluate(() => scrollY) === 0, 'typing moved the page to ' + await t.evaluate(() => scrollY));
+  /* 12/16: on staging the staging bar makes the page taller, so Playwright's fill() may scroll the box into view first;
+     one letter sets that baseline, then typing the thread must not jump the page from there. */
+  const t = await page(); await t.fill('#thoughts', 'M'); await t.waitForTimeout(200); const y0 = await t.evaluate(() => scrollY);
+  expect(process.env.APP_CHANNEL === 'staging' || y0 === 0, 'live: the box is in view from the start, got ' + y0);
+  await t.fill('#thoughts', chat); await t.waitForSelector('#threadCard'); await t.waitForTimeout(600);
+  /* Staging: the box can end just past the fold, and the browser keeps the caret in view (a line at most). The bug this
+     guards against was a jump to the card, hundreds of pixels. Live stays exact. */
+  const y1 = await t.evaluate(() => scrollY);
+  expect(process.env.APP_CHANNEL === 'staging' ? y1 - y0 >= 0 && y1 - y0 <= 30 : y1 === y0, 'typing moved the page from ' + y0 + ' to ' + y1);
   expect(!p.errors.length && !b.errors.length && !t.errors.length, 'page errors');
 });
 

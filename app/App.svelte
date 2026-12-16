@@ -104,6 +104,8 @@
   /* 💓 Pal's Pulse (AGT-252, 12/15): staging only, fetched the first time #pulse is opened. */
   const pulsePart = () => import('./Pulse.svelte');
   let pulseWanted = $state(false);
+  /* Staging bar (12/16): 🧪 Test lab, Pulse and 👀 View as (AGT-292). Staging only, so live never fetches it. */
+  const stageBarPart = () => import('./StageBar.svelte');
   $effect.pre(() => { if (lab.visible) labWanted = true; });
   /* v2.1.27: where the browser has speech-to-text, Talk it out is the mic and the shortcut hides
      unless Show my dev tools is on (kept for anyone who still likes the Voice Memos way). */
@@ -174,6 +176,7 @@
 <!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. F1 (12/10): it's the only front door now,
      so First time? Start here and 👋 First time? Take the tour in 🧭 Start open it too (the old scroll-and-read sheet retired). -->
 <FirstRun />
+{#if __CHANNEL__ === 'staging'}<Lazy load={stageBarPart} />{/if}
 <div class="wrap">
   <SimpleBar />
   <InAppCard />
@@ -470,7 +473,7 @@
       </details>
         <HearSpeed />
         {#if DEV}
-        <div class="stats">
+        <div class="stats devonly">
           <label class="check"><input type="checkbox" id="devTools" bind:checked={core.dev} onchange={() => core.saveDev()}> Show my dev tools</label>
           <p class="hint">Adds <b>Your core</b> and <b>Improve this app</b> to Not sure where to start?, the Use my core switch, and <b>Write with</b> under Build my prompt. For building the app, not for everyday users.</p>
         </div>
@@ -486,7 +489,7 @@
         </div>
         <MemoryPanel />
         {#if DEV}
-        <div class="stats">
+        <div class="stats devonly">
           <label class="check"><input type="checkbox" id="statsToggle"> Show run stats and daily usage</label>
           <p class="hint">For testing. Saves timings and counts on this device, never your words. Turning it off deletes them.</p>
           <label class="runpass" for="runPass">Run log pass</label>

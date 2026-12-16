@@ -1470,7 +1470,7 @@ export function startApp() {
   function depthOf(c) { return DEPTH[c] || DEPTH.standard; }
   /* Model names and thinking levels only show with run stats on; everyone else
      sees plain words and times. */
-  function techOn() { return testLog.on(); }
+  function techOn() { return testLog.on() && !core.asUser; }   /* 👀 View as Normal user (AGT-292): no model labels */
   function planText(c, model) { var d = depthOf(c); return d.label + (techOn() ? " \u00b7 " + model + " with " + d.words : "") + " \u00b7 " + writeEstimate(DEPTH[c] ? c : "standard").range; }
   /* Used up for today (v2.1.18): rest times are gone. A busy, slow, or per-minute-limited
      model is simply tried again on the next pass of the cycle. The only thing remembered is
@@ -1821,6 +1821,7 @@ export function startApp() {
   document.getElementById("srcDraft").addEventListener("click", function () { lsSet(SRC_KEY, "draft"); applySrc(); });
   document.getElementById("draftClear").addEventListener("click", function () { lsSet(DRAFT_KEY, null); lsSet(SRC_KEY, "live"); applySrc(); });
   document.getElementById("devTools").addEventListener("change", function () { setTimeout(applySrc, 0); });
+  window.addEventListener("stp-viewas", function () { setTimeout(applySrc, 0); });   /* 👀 View as flips core.dev too */
   document.getElementById("draftPaste").addEventListener("click", function () {
     var info = document.getElementById("srcInfo");
     if (!navigator.clipboard || !navigator.clipboard.readText) { info.textContent = "This browser can't read the clipboard. Open the draft link in this browser instead."; return; }
