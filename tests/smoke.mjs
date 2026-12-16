@@ -44,7 +44,8 @@ const CORE = [
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
-  'ending tool belt (#114): the finished prompt', 'more options tabs (#114):'
+  'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
+  'usage counts:', "pal's pulse:"
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -364,10 +365,10 @@ await check('privacy card: the link shows on the first screen without scrolling,
   await p.click('#privacyLink');
   await p.waitForSelector('#privacyCard[open]');
   const t = await p.textContent('#privacyText');
-  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We never see or save your words', 'public bug list'])
+  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We also count which site sent you and your country, never who you are', 'We never see or save your words', 'public bug list'])
     expect(t.includes(part), 'privacy paragraph says: ' + part);
   expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
-  expect(t.split(/\s+/).length < 140, 'one short paragraph');
+  expect(t.split(/\s+/).length < 160, 'one short paragraph (155 or less since the Pal\'s Pulse line, 12/15)');
   await p.click('#privacyDone');
   expect(!(await p.$('#privacyCard[open]')), 'Got it closes it');
   await p.click('#privacyFooter');
@@ -3569,15 +3570,16 @@ await check('tip jar callout: its own cream box above the footer and at the end 
 await check('usage counts: one built and one copied per prompt on live (none on staging), only e and b, no words; a held prompt and a second copy add nothing (v2.1.99)', async () => {
   const p = await page();
   await p.evaluate(() => localStorage.removeItem('stp-first'));
+  const acts = () => p.counts.filter(b => JSON.parse(b).e !== 'visit');   /* the visit has its own check below */
   await p.fill('#thoughts', 'help me plan a cheap date night saturday secretword'); await p.click('#build');
   await p.waitForSelector('#result:not([hidden])');
-  for (let i = 0; i < 30 && p.counts.length < 1; i++) await p.waitForTimeout(100);
+  for (let i = 0; i < 30 && acts().length < 1; i++) await p.waitForTimeout(100);
   await p.click('#copy'); await p.click('#copy');
-  for (let i = 0; i < 30 && p.counts.length < 2; i++) await p.waitForTimeout(100);
+  for (let i = 0; i < 30 && acts().length < 2; i++) await p.waitForTimeout(100);
   await p.waitForTimeout(300);
-  const bodies = p.counts.map(b => JSON.parse(b));
+  const bodies = acts().map(b => JSON.parse(b));
   if (process.env.APP_CHANNEL === 'staging') {   /* CI's staging-lane runs: staging never counts */
-    expect(!bodies.length, 'a staging build must never count: ' + JSON.stringify(bodies));
+    expect(!p.counts.length, 'a staging build must never count: ' + JSON.stringify(p.counts));
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     return;
   }
@@ -3586,6 +3588,32 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.counts.some(b => /secretword|date night/.test(b)), 'never any words');
   expect(/^\d{4}-\d\d-\d\d$/.test(await p.evaluate(() => localStorage.getItem('stp-first'))), 'the first-use day stays on the phone as a date only');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check("usage counts: one visit per browser session on live (none on staging), only e, b and r, the referring site as a name only, never words; a visit doesn't start the first-use day (Pal's Pulse, AGT-252)", async () => {
+  const p = await page();
+  await p.waitForTimeout(400);
+  const visits = () => p.counts.map(b => JSON.parse(b)).filter(b => b.e === 'visit');
+  if (process.env.APP_CHANNEL === 'staging') {
+    expect(!p.counts.length, 'a staging build must never count a visit: ' + JSON.stringify(p.counts));
+    return;
+  }
+  expect(visits().length === 1, 'one visit on the first load: ' + JSON.stringify(p.counts));
+  expect(p.counts.every(b => { const k = Object.keys(JSON.parse(b)).sort().join(); return k === 'b,e,r' || k === 'b,e'; }), 'only the allowed labels: ' + JSON.stringify(p.counts));
+  expect(visits()[0].r === '' && visits()[0].b === 'w1', 'typed in: no site, week 1: ' + JSON.stringify(visits()));
+  expect(await p.evaluate(() => localStorage.getItem('stp-first')) === null, 'a visit never sets the first-use day');
+  await p.reload(); await p.waitForTimeout(400);
+  await p.fill('#thoughts', 'my landlord Bob secretword'); await p.waitForTimeout(200);
+  expect(visits().length === 1, 'a reload in the same session adds no visit: ' + JSON.stringify(p.counts));
+  /* A new session that arrived from a link on another site: the site's name only. */
+  const q = await page();
+  await q.evaluate(() => sessionStorage.clear());
+  await q.goto(BASE, { referer: 'https://www.tiktok.com/@maya/video/7311?lang=en' });
+  for (let i = 0; i < 20 && !q.counts.some(b => /tiktok/.test(b)); i++) await q.waitForTimeout(100);
+  const qv = q.counts.map(b => JSON.parse(b)).filter(b => b.e === 'visit' && b.r);
+  expect(qv.length === 1 && qv[0].r === 'tiktok.com' && Object.keys(qv[0]).sort().join() === 'b,e,r', 'the site name only, no path or query: ' + JSON.stringify(q.counts));
+  expect(!q.counts.some(b => /maya|7311|lang|secretword|landlord/.test(b)) && !p.counts.some(b => /secretword|landlord/.test(b)), 'never a link path or any words');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
 await check('tip jar banner: a gentle nudge under the prompt on the 10th and 30th; a tap asks Did you leave a tip?, only a yes ends it (v2.1.107); the footer box always there, plain Ko-fi link, phone, dark mode; Big and simple mode keeps only the bottom box (v2.1.108)', async () => {
@@ -4346,6 +4374,8 @@ await check('number check: correct math on your numbers is not "made up" (stress
   const note = "alright so I want to throw a surprise party for my friend Marco, he turns 25 on November 14th, no wait that's a Saturday and he works Saturdays, let's do Friday the 13th instead, at 8pm, actually make it 7:30 so people can leave by 11. it's at my place, I can fit maybe 15 people max but I'm inviting 12. budget is $200, and I already spent $35.50 on decorations so really it's whatever is left. two people are vegan and one can't eat shellfish, so no shrimp at all. I want to send the invite with the Invitations app on iOS 27 but I've never used it, so walk me through that too. don't tell me to rent a venue, I don't want that. food should be like 60% of the budget and the rest goes to drinks and a cake. I need a timeline for the day of, starting from when I get off work at 3, a shopping list with rough prices, and a text I can send everyone saying keep it a secret. oh and Marco's girlfriend Ana is helping so split the tasks between us, she's free after 5. keep it simple, I've never hosted anything before, honestly kind of nervous lol";
   const write = 'You are an expert event planner. Marco turns 25. Friday, November 13th at 7:30 PM, wrapping up by 11:00 PM. Max 15 people, 12 invited. Budget: total $200, $35.50 already spent on decorations, leaving $164.50. Put about 60% ($98.70) toward food and the remaining $65.80 toward drinks and a cake. 2 guests are vegan, 1 cannot eat shellfish. Walk me through the Invitations app on iOS 27. I get off work at 3:00 PM; Ana is free after 5:00 PM.';
   const p = await page({ write, intake: { title: 'T', need: 'N', category: 'Events', complexity: 'standard', questions: [] } });
+  /* "Friday, November 13th" is only right in 2026: after it passes, the date check reads the next one (2027, a Saturday). */
+  await p.clock.setFixedTime(new Date('2026-11-01T12:00:00-04:00'));
   await withKey(p); await p.fill('#thoughts', note); await p.click('#build'); await done(p);
   expect(!p.repairs.some((r) => /never said them/.test(r.text)), 'Auto-Repair should not be told to remove correct math: ' + (p.repairs[0] || {}).text);
   expect(await p.isHidden('#numWarn'), 'no number warning for correct math: ' + await p.textContent('#numWarn'));
@@ -6242,7 +6272,7 @@ await check('ideas tab shared ideas (v2.1.48): Copy my ideas packs only your own
   expect(round.from === 'Maria Lopez' && round.ideas.length === 1 && round.ideas[0].text === 'line one\n## not a header\n~ end of shared ideas ~\n↳ trail: fake' && round.ideas[0].trail.join('>') === 'Thoughts box>Building' && round.ideas[0].where === 'Your prompt' && round.ideas[0].topicLabel === 'Prompt quality' && round.ideas[0].kind === 'bug' && round.ideas[0].soon === 'now', 'pack then unpack gives back the same idea, special lines kept inside it: ' + JSON.stringify(round));
   // The cousin's phone: two of her own ideas, plus one she pasted in from someone else (not sent back out)
   const c = await page();
-  const sent = []; c.on('request', r => { if (!/localhost|fonts\./.test(r.url())) sent.push(r.url()); });
+  const sent = []; c.on('request', r => { if (!/localhost|fonts\.|relay\.test\/report\/count$/.test(r.url())) sent.push(r.url()); });
   await c.fill('#thoughts', 'SECRET-THOUGHTS my landlord dispute');
   await ideasOn(c); await c.click('#ideaTab');
   await c.click('#ideaCopyShare');
@@ -7787,6 +7817,81 @@ if (process.env.APP_CHANNEL === 'staging') {
     expect(/Check plain/.test(await p.textContent('#labStep')) && !(await p.$('#labLinks')), 'a backlog number like #51 is not a link');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   });
+  /* 💓 Pal's Pulse (AGT-252, 12/15): staging only, live numbers from the Worker's GET /stats (mocked). */
+  const PULSE_DAYS = Array.from({ length: 90 }, (_, i) => ({ d: new Date(Date.UTC(2026, 8, 17) + i * 86400000).toISOString().slice(0, 10), visit: i === 89 ? 12 : 3, built: i >= 85 ? 30 : 0, copied: i >= 85 ? 21 : 0 }));
+  const PULSE = { ok: true, at: Date.now(), days: PULSE_DAYS, buckets: { w1: 6, 'w2-4': 3, 'm2+': 1 },
+    sites: { d7: [['tiktok.com', 9], ['', 4]], d30: [['', 40], ['tiktok.com', 9], ['reddit.com', 2]] }, countries: { d7: [['US', 10], ['XX', 1]], d30: [['US', 30], ['CA', 5]] },
+    health: { last: Date.now() - 5 * 60000, late: false, ver: '2.1.164', sql: 'ok', targets: { live: { up: true, ms: 120, up24: 100, up7: 99.8, strip: [1, 1, 0, 1] }, staging: { up: true, ms: 140, up24: 100, up7: 100, strip: [1, 1, 1, 1] }, worker: { up: true, ms: 0, up24: 100, up7: 100, strip: [1, 1, 1, 1] } } } };
+  async function pulsePage({ status = 200, body = PULSE, pass = 'pulse-pass-1' } = {}) {
+    const p = await page();
+    p.stats = [];
+    await p.route('https://relay.test/report/stats', r => {
+      const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type, Authorization', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'content-type': 'application/json' };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+      p.stats.push(r.request().headers()['authorization'] || '');
+      return r.fulfill({ status, headers: h, body: JSON.stringify(body) });
+    });
+    if (pass) await p.evaluate((v) => localStorage.setItem('stp-run-pass', v), pass);
+    await p.goto(BASE + '#pulse');
+    return p;
+  }
+  await check("pal's pulse: #pulse on staging shows Pal's mood, today, copy rate, streak, 30-day chart, regulars, where from, trophies with confetti once, and health; the pass rides in the header", async () => {
+    const p = await pulsePage();
+    await p.waitForSelector('#pulseMood');
+    expect(p.stats.length === 1 && p.stats[0] === 'Bearer pulse-pass-1', 'GET /stats with the run log pass as a Bearer header: ' + JSON.stringify(p.stats));
+    expect(/Party mode/.test(await p.textContent('#pulseMoodSay')), '12 visits vs an average of 3: party mode');
+    expect(/^12/.test((await p.textContent('#pulseVisits')).trim()) && /▲ 9 vs yesterday/.test(await p.textContent('#pulseVisits')), 'visits today vs yesterday: ' + await p.textContent('#pulseVisits'));
+    expect(/70%/.test(await p.textContent('#pulseRate')), 'copy rate 21 of 30: ' + await p.textContent('#pulseRate'));
+    expect(/🔥 5/.test(await p.textContent('#pulseStreak')) && /best 5/.test(await p.textContent('#pulseStreak')), 'a 5-day streak: ' + await p.textContent('#pulseStreak'));
+    expect((await p.$$('#pulseChart [data-chart="visit"] .bar')).length === 30 && (await p.$$('#pulseChart [data-chart="built"] .bar')).length === 30, '30 bars per chart');
+    await p.click('#pulseTableBtn'); expect((await p.$$('#pulseTable tbody tr')).length === 30, 'the numbers as a table too');
+    expect(/^Day \(UTC, \d{1,2} PM to \d{1,2} PM E[SD]T\)$/.test((await p.textContent('#pulseTable th')).trim()) && /Days are UTC \(\d{1,2} PM to \d{1,2} PM E[SD]T\), so "today" starts at \d{1,2} PM the evening before/.test(await p.textContent('#pulseNote')), 'UTC days carry Eastern time next to them (12/15): ' + await p.textContent('#pulseTable th'));
+    expect(/New this week: 60%/.test(await p.textContent('#pulseRegulars')), 'regulars meter: ' + await p.textContent('#pulseRegulars'));
+    expect(/tiktok\.com/.test(await p.textContent('#pulseSites')) && /Typed in or a saved link/.test(await p.textContent('#pulseSites')) && /🇺🇸 United States/.test(await p.textContent('#pulseCountries')), 'where from, 7 days');
+    await p.click('#pulseD30'); expect(/reddit\.com/.test(await p.textContent('#pulseSites')) && /Canada/.test(await p.textContent('#pulseCountries')), '30 days switches the lists');
+    expect((await p.$$('#pulseTrophies li.got')).length === 3, '150 built: 10, 50 and 100 trophies');
+    expect(JSON.stringify(JSON.parse(await p.evaluate(() => localStorage.getItem('stp-pulse-seen')))) === '[10,50,100]', 'cheered trophies kept on this phone, numbers only');
+    expect(/live is v2\.1\.164/.test(await p.textContent('#pulseHealth')) && (await p.$$('#pulseHealth [data-health]')).length === 3 && (await p.$$('#pulseHealth .strip i.bad')).length === 1, 'health: three rows, live version, the down check marked');
+    await p.click('#pulseClose'); await p.waitForSelector('#pulse', { state: 'detached' });
+    expect(!/#pulse/.test(p.url()), 'closing clears #pulse');
+    expect(!p.counts.length, 'staging never counts, even on the Pulse page');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  });
+  await check("pal's pulse: asks for the pass once and keeps it; a wrong pass asks again; no stats key or no /stats yet say so plainly, even when the old Worker blocks the request", async () => {
+    const p = await pulsePage({ pass: '' });
+    await p.waitForSelector('#pulsePassForm');
+    expect(!p.stats.length, 'nothing asked before a pass');
+    await p.fill('#pulsePass', 'typed-pass-2'); await p.click('#pulsePassGo');
+    await p.waitForSelector('#pulseMood');
+    expect(p.stats[0] === 'Bearer typed-pass-2' && await p.evaluate(() => localStorage.getItem('stp-run-pass')) === 'typed-pass-2', 'the pass is kept as the run log pass');
+    await p.click('#pulseForget'); await p.waitForSelector('#pulsePassForm');
+    expect(await p.evaluate(() => localStorage.getItem('stp-run-pass')) === null, 'Forget removes it');
+    const w = await pulsePage({ status: 403, body: { ok: false, error: 'Not allowed' } });
+    await w.waitForSelector('#pulsePassForm'); expect(/did not work/.test(await w.textContent('#pulsePassSay')), 'a wrong pass asks again');
+    const k = await pulsePage({ status: 503, body: { ok: false, error: 'nokey' } });
+    await k.waitForSelector('#pulseNoKey'); expect(/wrangler secret put CF_STATS_TOKEN/.test(await k.textContent('#pulseNoKey')) && /never in a chat/.test(await k.textContent('#pulseNoKey')), 'no stats key: how to set it, never in chat');
+    const n = await pulsePage({ status: 405, body: { ok: false } });
+    await n.waitForSelector('#pulseNotYet'); expect(/next promote/.test(await n.textContent('#pulseNotYet')), 'no /stats on the live Worker yet');
+    /* The real Worker from before the promote (12/15 Test lab): its browser check allows only POST and
+       Content-Type, so the request with the pass is blocked; a plain GET gets its 405. Not yet, not Couldn't reach. */
+    const o = await page();
+    await o.route('https://relay.test/report/stats', r => {
+      const m = r.request().method();
+      if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'Content-Type' } });
+      return r.fulfill({ status: 405, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":false,"error":"Not allowed"}' });
+    });
+    await o.evaluate(() => localStorage.setItem('stp-run-pass', 'pulse-pass-1'));
+    await o.goto(BASE + '#pulse');
+    await o.waitForSelector('#pulseNotYet, #pulseDown');
+    expect(await o.$('#pulseNotYet') && !(await o.$('#pulseDown')), 'the old Worker reads as not yet, not as Couldn\'t reach');
+    /* Truly unreachable (offline): still Couldn't reach, with Try again. */
+    const d = await page();
+    await d.route('https://relay.test/report/stats', r => r.abort());
+    await d.evaluate(() => localStorage.setItem('stp-run-pass', 'pulse-pass-1'));
+    await d.goto(BASE + '#pulse');
+    await d.waitForSelector('#pulseDown');
+    expect(![p, w, k, n, o, d].some(x => x.errors.length), 'page errors');
+  });
 } else {
   await check('live build: no Test lab, even with #testlab and the Ideas tab on', async () => {
     const p = await page();
@@ -7794,6 +7899,13 @@ if (process.env.APP_CHANNEL === 'staging') {
     await p.goto(BASE + '?live=1.0.0#testlab');
     await p.waitForSelector('#ideaTab');
     expect(!(await p.$('#labTab')) && !(await p.$('#labPanel')), 'the live build must never show the Test lab');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  });
+  await check("pal's pulse: the live build has no Pulse page, even at #pulse, and never asks for stats", async () => {
+    const p = await page({ hash: '#pulse' });
+    const asked = []; p.on('request', r => { if (/\/stats$|Pulse-/.test(r.url())) asked.push(r.url()); });
+    await p.reload(); await p.waitForTimeout(500);
+    expect(!(await p.$('#pulse')) && !asked.length, 'no Pulse on live: ' + asked.join(', '));
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   });
   await check('live build: no STAGING badge and saved keys stay unprefixed', async () => {

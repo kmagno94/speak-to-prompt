@@ -2,6 +2,72 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.167",
+      "date": "2026-12-15",
+      "title": "💓 Pal's Pulse shows Eastern time next to its UTC days",
+      "items": [
+        "Pal's Pulse counts days in UTC, so it now says what that means on the East Coast: Day (UTC, 7 PM to 7 PM EST) on the numbers table, and a note that \"today\" starts at 7 PM the evening before.",
+        "In summer it says 8 PM to 8 PM EDT on its own."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com/#pulse after the promote, tap Show the numbers",
+          "see": "The table says Day (UTC, 7 PM to 7 PM EST), and the note at the bottom says today starts at 7 PM the evening before"
+        }
+      ]
+    },
+    {
+      "version": "2.1.166",
+      "date": "2026-12-15",
+      "title": "💓 Pal's Pulse says Not yet instead of Couldn't reach before the promote",
+      "items": [
+        "Before the promote, the live Worker turns away Pulse's request with the pass, which looked like no answer at all, so Pulse said Couldn't reach the stats right now (Test lab 12/15).",
+        "Now Pulse asks once more without the pass: an old Worker answers that it has no /stats, and Pulse says it goes live with the next promote. Truly offline still says Couldn't reach, with Try again."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com/#pulse before the promote",
+          "see": "The live Worker doesn't have /stats yet. It goes live with the next promote."
+        }
+      ]
+    },
+    {
+      "version": "2.1.165",
+      "date": "2026-12-15",
+      "title": "💓 Pal's Pulse: a staging dashboard for the live site's anonymous counts, plus visit counts",
+      "items": [
+        "Staging only: jumblepal.com/staging/#pulse (or staging.jumblepal.com/#pulse) opens Pal's Pulse with the LIVE site's numbers: visits, prompts built, copy rate, today vs yesterday, a 30-day chart, the regulars meter, top sites and countries for 7 and 30 days (AGT-252).",
+        "Fun pack: Pal's mood (💤 no visits today, 👋 a trickle, 🥳 party at double the 7-day average), a 🔥 streak of days with a prompt built, and a 🏆 trophy shelf at 10, 50, 100, 500 and 1,000 prompts with confetti the first time.",
+        "Health: every 15 minutes the Worker checks live, staging and itself and keeps 30 days of results; Pulse shows up or down, uptime for 24 hours and 7 days, a strip of the last day, and live's version.",
+        "The live site now counts one anonymous visit per browser session: the name of the site that sent you (like tiktok.com, never the link) and your country from Cloudflare. No words, no IP, no ID. Staging never counts.",
+        "The privacy card adds: We also count which site sent you and your country, never who you are.",
+        "Pulse asks for the run log pass once and keeps it on this phone; the Worker's GET /stats checks it and reads Analytics Engine with a read-only Cloudflare token kept as a Worker secret.",
+        "Needs the next promote for live numbers: the Worker's /stats, the visit count and the health checks ship with the live deploy."
+      ],
+      "checks": [
+        {
+          "say": "Open the privacy card (🛡️ Your privacy)",
+          "see": "It says: We also count which site sent you and your country, never who you are."
+        },
+        {
+          "say": "Open staging.jumblepal.com/#pulse before the promote",
+          "see": "It asks for the run log pass once, then says the live Worker doesn't have /stats yet (next promote)"
+        },
+        {
+          "say": "After the promote and CF_STATS_TOKEN is set, open #pulse",
+          "see": "Pal's mood, today's visits and prompts, copy rate, streak, the 30-day charts, regulars, where from, trophies and health"
+        },
+        {
+          "say": "After the promote, open jumblepal.com from a link in another app, then reload #pulse 5 minutes later",
+          "see": "Visits today goes up by one and the site shows under Where they came from"
+        },
+        {
+          "say": "After the promote, wait 30 minutes and open #pulse",
+          "see": "Health shows Live site, Staging and Worker up with a last check under 15 minutes ago and live's version"
+        }
+      ]
+    },
+    {
       "version": "2.1.164",
       "date": "2026-12-11",
       "title": "🧰 Ending tool belt: 📝 Save copies and saves in one tap, plus More options tabs",

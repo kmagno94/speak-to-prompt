@@ -335,7 +335,8 @@ jobs:
           # Pinned: the action's built-in wrangler was 3.90. Wrangler 4 keeps the
           # api.jumblepal.com custom domain from wrangler.toml on every deploy.
           wranglerVersion: "4.171.0"
-          command: deploy
+          # CF_ACCOUNT_ID: Pal's Pulse (AGT-252) asks Analytics Engine's SQL API for this account.
+          command: deploy --var CF_ACCOUNT_ID:${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # Staging's own address (v2.1.116, security pass 12/06): the staging build, already tested above,
   # goes to https://staging.jumblepal.com (a static-assets Worker, staging-site/wrangler.toml) on

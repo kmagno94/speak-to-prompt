@@ -101,6 +101,9 @@
   /* The Ideas tab is opt in (More options > Show my Ideas tab), so its code is fetched only once it is on. */
   const ideasPart = () => import('./IdeasTab.svelte');
   let labWanted = $state(false);
+  /* 💓 Pal's Pulse (AGT-252, 12/15): staging only, fetched the first time #pulse is opened. */
+  const pulsePart = () => import('./Pulse.svelte');
+  let pulseWanted = $state(false);
   $effect.pre(() => { if (lab.visible) labWanted = true; });
   /* v2.1.27: where the browser has speech-to-text, Talk it out is the mic and the shortcut hides
      unless Show my dev tools is on (kept for anyone who still likes the Voice Memos way). */
@@ -156,7 +159,7 @@
       ? new IntersectionObserver(([e]) => document.body.classList.toggle('fabs-away-foot', e.isIntersecting), { rootMargin: '-88% 0px 0px 0px' }) : null;   /* only the bottom band, where the 💡 button floats */
     footIo?.observe(row);
     /* Staging only: #cookdemo plays the prompt cooking preview (lib/cook.svelte.js). */
-    const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); };
+    const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
     return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
@@ -590,6 +593,7 @@
   <SaveContext />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
+  {#if __CHANNEL__ === 'staging' && pulseWanted}<Lazy load={pulsePart} waiting="Taking Pal's pulse…" />{/if}
   <!-- 📲 Keep your stuff safe (#87, slice 4): one-time Add to Home Screen card after a first save. -->
   <HomeCard />
   <KeyboardCoach />
