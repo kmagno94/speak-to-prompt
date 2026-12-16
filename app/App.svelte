@@ -176,8 +176,8 @@
 <!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. F1 (12/10): it's the only front door now,
      so First time? Start here and 👋 First time? Take the tour in 🧭 Start open it too (the old scroll-and-read sheet retired). -->
 <FirstRun />
+{#if __CHANNEL__ === 'staging'}<Lazy load={stageBarPart} />{/if}
 <div class="wrap">
-  {#if __CHANNEL__ === 'staging'}<Lazy load={stageBarPart} />{/if}
   <SimpleBar />
   <InAppCard />
   <header>

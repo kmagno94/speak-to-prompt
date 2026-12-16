@@ -37,6 +37,8 @@
     font: 700 14px var(--body); cursor: pointer;
   }
   .stagepill:active { transform: scale(0.96); }
+  /* Big and simple mode shows only the essentials, so the staging bar steps aside there too. */
+  :global(html.simple) .stagebar { display: none; }
   .viewas.user { background: #2a1c00; color: #fbe3b0; }
   .viewsticker {
     position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 60; display: flex; align-items: center; gap: 10px;
