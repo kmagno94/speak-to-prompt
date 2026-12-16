@@ -14,9 +14,20 @@
    Like JourneyStrip.svelte, he reads where the page is from what's on screen, so app.js needs no
    extra wiring. Every Pal moment asks the theme first (lib/sprite.js mascotFull): in a "cameo"
    theme his hops and reactions quietly hide and everything else still runs. Reduce Motion: no
-   Snap, and he fades between stops instead of hopping. Decorative only (aria-hidden). */
+   Snap, and he fades between stops instead of hopping. Decorative only (aria-hidden).
+
+   #124 Pal follows you to the box (12/16, slice 2 of the #121 package). Before, he only left the title
+   once you typed or tapped Talk it out, so people scrolling down never saw him peek at the idea notes.
+   Now, once you scroll the title away and about half the words box is on screen, and the page has
+   settled for a moment (SETTLE_MS, so a fast scroll past doesn't make him bounce), he hops onto the box
+   (pal-listen) and keeps peeking at each 💡 idea note there. Scroll back up and he hops back to the
+   title. Questions, cooking, the result and errors always win over the scroll hop (they come first in
+   where()), and big and simple mode keeps its own steps. On the box, his face climbs with Prompt
+   strength as you type, worked out on the phone (lib/coach.js, no AI call): listening, then wide eyes
+   at Solid, then pal-cheers at Strong. Reduce Motion: he fades instead of hopping (hopTo). */
 import { viewBox, mascotFull, calm, symbolInner } from './sprite.js';
 import { palRec } from './palog.js';
+import { assess } from './coach.js';
 
 const HOP_MS = 420;
 const SNAP_KEY = 'jp-snap';
@@ -25,6 +36,10 @@ let pal, bubble, seat, stop = 'title', mood = 'pal-idle', moving = null, reactin
    Plated! beat before he hops onto the prompt. */
 const PLATED_MS = 1500;
 let platedUntil = 0, sawKitchen = false;
+
+/* #124: the scroll hop waits for the page to settle; follow is true once the box is in view and the title isn't. */
+const SETTLE_MS = 300;
+let follow = false, settleT = 0;
 
 const $ = (id) => document.getElementById(id);
 const shown = (el) => !!el && !el.hidden && !el.closest('[hidden]') && el.getClientRects().length > 0;
@@ -67,8 +82,37 @@ function where() {
   /* Hear it (FIX 12/08, mockup 10): he perches on the prompt card being read and talks along. */
   if (ready) return ['result', shown($('hearWrap')) ? $('hearWrap') : result, 'pal-done'];
   const listening = thoughts && (thoughts.value.trim() || thoughts.dataset.listening || Date.now() < micGrace || (big && document.documentElement.dataset.big === 'say'));
-  if (listening) return ['box', thoughts.closest('.ideabox') || thoughts, 'pal-listen'];
+  if (listening) return ['box', thoughts.closest('.ideabox') || thoughts, big ? 'pal-listen' : boxFace(thoughts.value)];
+  /* #124: scrolled down to the box, he comes along (never in big mode, which has its own steps). */
+  if (follow && !big && thoughts) return ['box', thoughts.closest('.ideabox') || thoughts, 'pal-listen'];
   return ['title', seat, 'pal-idle'];
+}
+
+/* #124: his face on the box climbs with Prompt strength (the same count as the 👻 meter, which shows from 5 words). */
+export function boxFace(text) {
+  const a = assess(text);
+  if (a.words < 5) return 'pal-listen';
+  return a.score >= 4 ? 'pal-cheers' : a.score >= 3 ? 'pal-peek' : 'pal-listen';
+}
+
+/* #124: about half the words box on screen (half the screen when the box is taller) and the title scrolled away. */
+function boxInView() {
+  const box = document.querySelector('.ideabox');
+  if (!box || !seat) return false;
+  const r = box.getBoundingClientRect(), s = seat.getBoundingClientRect(), vh = window.innerHeight;
+  if (!r.height || !s.height) return false;
+  const seen = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+  return s.bottom <= 0 && seen >= Math.min(r.height, vh) * 0.5;
+}
+function onScroll() {
+  clearTimeout(settleT);
+  settleT = setTimeout(() => {
+    const f = boxInView();
+    if (f === follow) return;
+    follow = f;
+    palRec('follow', f ? 'box in view' : 'box away');
+    check();
+  }, SETTLE_MS);
 }
 
 /* Arc hop from where he is to the new host (FLIP: measure, move, measure, animate the difference). */
@@ -150,14 +194,15 @@ function onTalk(e) {
 /* Pal reacts to the idea notes (Part B): a new note unfolds while he's at the title, so he peeks at
    it with wide eyes and a little bubble with that note's emoji pops over him for about a second. */
 function onIdea(e) {
-  if (!pal || intro || stop !== 'title' || !mascotFull() || pal.hidden) return;
+  /* #124: he peeks from the box too, once he's followed you down to it. */
+  if (!pal || intro || (stop !== 'title' && stop !== 'box') || !mascotFull() || pal.hidden) return;
   const emoji = e.detail && e.detail.emoji;
   if (!emoji) return;
   clearTimeout(reacting);
   setMood('pal-peek');
   bubble.textContent = emoji;
   bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
-  reacting = setTimeout(() => { reacting = 0; bubble.classList.remove('pop'); if (stop === 'title') setMood('pal-idle'); check(); }, 1000);
+  reacting = setTimeout(() => { reacting = 0; bubble.classList.remove('pop'); if (stop === 'title') setMood('pal-idle'); else if (stop === 'box') setMood('pal-listen'); check(); }, 1000);
 }
 
 /* #114 round 5 (SPEC LOCKED 12/11): on 📝 Save, Pal folds into a little note and slides into the Save button
@@ -253,12 +298,14 @@ export function startPal() {
   document.addEventListener('click', onMic, true);
   window.addEventListener('jp:idea', onIdea);
   window.addEventListener('resize', check);
+  window.addEventListener('scroll', onScroll, { passive: true });   /* #124 */
+  window.addEventListener('resize', onScroll);
   window.addEventListener('jp:theme', check);
   window.addEventListener('jp:talk', onTalk);
   window.addEventListener('jp:save', onSave);
   check();
-  return () => { window.removeEventListener('jp:save', onSave); mo.disconnect(); document.removeEventListener('click', onMic, true); window.removeEventListener('jp:idea', onIdea); window.removeEventListener('resize', check); window.removeEventListener('jp:theme', check); window.removeEventListener('jp:talk', onTalk); clearInterval(talkIv); };
+  return () => { clearTimeout(settleT); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); window.removeEventListener('jp:save', onSave); mo.disconnect(); document.removeEventListener('click', onMic, true); window.removeEventListener('jp:idea', onIdea); window.removeEventListener('resize', check); window.removeEventListener('jp:theme', check); window.removeEventListener('jp:talk', onTalk); clearInterval(talkIv); };
 }
 
 /* For tests and the Test lab: where Pal is and how he looks. */
-export function palState() { return { stop, mood, hidden: !pal || pal.hidden }; }
+export function palState() { return { stop, mood, hidden: !pal || pal.hidden, follow }; }

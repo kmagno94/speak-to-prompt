@@ -2,6 +2,39 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.171",
+      "date": "2026-12-16",
+      "title": "👀 Pal follows you to the box: scroll down to What's on your mind and Crumple Pal hops onto it (#124, slice 2)",
+      "items": [
+        "Scroll the title away with about half the words box on screen and, once the page settles for a moment, Pal hops onto the box and listens. A fast scroll past doesn't make him bounce. Scroll back up and he hops back to the title.",
+        "On the box he still peeks at each 💡 idea note with its emoji, so people scrolling down finally see him react.",
+        "While you type, his face climbs with Prompt strength: listening, wide eyes at Solid, cheers at Strong. Worked out on the phone, no AI call.",
+        "Questions, cooking, the result and error messages always win over the scroll hop. Big and simple mode is unchanged. Reduce Motion: he fades instead of hopping."
+      ],
+      "checks": [
+        {
+          "say": "Scroll down until the JumblePal title is just off the top and the box is on screen, then stop",
+          "see": "After a beat Pal hops onto the box with his listening face"
+        },
+        {
+          "say": "Wait for an idea note to swipe in",
+          "see": "Pal peeks at it from the box with that note's emoji over him"
+        },
+        {
+          "say": "Scroll back up to the top",
+          "see": "Pal hops back to his seat by the title"
+        },
+        {
+          "say": "Flick past the box fast and straight back up",
+          "see": "Pal stays by the title, no bounce"
+        },
+        {
+          "say": "Type: help me plan a dinner for my family of 5 under 40 dollars this weekend as a short list",
+          "see": "His face goes listening, then wide eyes, then cheers as the strength bar fills"
+        }
+      ]
+    },
+    {
       "version": "2.1.170",
       "date": "2026-12-16",
       "title": "🗂️ Pal's Pocket: save thoughts for later and keep the prompts you build, on this phone only (#121, slice 1)",

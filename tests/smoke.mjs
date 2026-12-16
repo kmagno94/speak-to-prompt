@@ -45,7 +45,7 @@ const CORE = [
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:"
+  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -5006,7 +5006,8 @@ await check('crumple pal notes: cream notes with Pal\'s pick, each idea keeps it
   expect(emoji === shownEmoji, 'the bubble shows that note\'s emoji: ' + emoji + ' vs ' + shownEmoji);
   await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 3000 });
   await p.click('#ideasTry');
-  await p.waitForFunction(() => window.__palState().stop === 'box' && window.__palState().mood === 'pal-listen', null, { timeout: 4000 });
+  /* #124: on the box his face follows Prompt strength, so a full idea can earn wide eyes or cheers */
+  await p.waitForFunction(() => window.__palState().stop === 'box' && /^pal-(listen|peek|cheers)$/.test(window.__palState().mood), null, { timeout: 4000 });
   expect((await p.inputValue('#thoughts')).length > 10, 'the idea goes into the box');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -11921,6 +11922,85 @@ await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets,
   const pk = await pocketRead(c);
   expect(pk.thoughts.length === 2 && pk.prompts.length === 1 && (await c.textContent('#pocketCount')) === '3', 'Merge keeps both: ' + JSON.stringify(pk));
   expect(!(await lsRead(c, 'stp-gemini-key')), 'never the key');
+});
+
+/* 👀 Pal follows you to the box (#124, slice 2 of the #121 package): scroll the title away with about half the box on
+   screen and, once the page settles, Pal hops onto the box; scroll back up and he goes back to the title. */
+const palAt = (p, stop, mood, timeout = 6000) => p.waitForFunction(([s, m]) => { const x = window.__palState(); return x.stop === s && (!m || x.mood === m); }, [stop, mood], { timeout });
+/* Scrolls so the title (Pal's seat) is just off the top and the box sits under it. */
+const toBox = (p) => p.evaluate(() => { const s = document.getElementById('palSeat').getBoundingClientRect(); window.scrollTo(0, window.scrollY + s.bottom + 12); });
+const toTop = (p) => p.evaluate(() => window.scrollTo(0, 0));
+
+await check('pal follows you to the box (#124): scrolling down to the box hops him there (pal-listen) after a short settle, scrolling back up sends him home, a fast scroll past never bounces him, and he still peeks at idea notes from the box', async () => {
+  const p = await page();
+  await palAt(p, 'title', 'pal-idle');
+  await p.waitForFunction(() => !document.querySelector('h1').classList.contains('snap'), null, { timeout: 4000 });
+  const room = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  expect(room > 200, 'the page scrolls: ' + room);
+  /* A fast scroll past: down and straight back up, well inside the settle time */
+  await toBox(p); await p.waitForTimeout(60); await toTop(p);
+  const bounced = await p.evaluate(() => new Promise((ok) => { let moved = false; const iv = setInterval(() => { if (window.__palState().stop !== 'title') moved = true; }, 20); setTimeout(() => { clearInterval(iv); ok(moved); }, 900); }));
+  expect(!bounced, 'a fast scroll past the box doesn\'t make Pal bounce');
+  /* Scroll down and stay */
+  await toBox(p);
+  const early = await p.evaluate(() => window.__palState().stop);
+  expect(early === 'title', 'he waits for the scroll to settle first, got ' + early);
+  await palAt(p, 'box', 'pal-listen');
+  expect(await p.evaluate(() => !!document.getElementById('pal').closest('.ideabox')), 'he perches on the words box');
+  /* The idea notes: he peeks from the box with that note's emoji */
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '🌮' } })));
+  await palAt(p, 'box', 'pal-peek', 2000);
+  expect((await p.textContent('#pal .palbubble')) === '🌮', 'the idea note\'s emoji pops over him');
+  await palAt(p, 'box', 'pal-listen', 3000);
+  /* Scroll back up: home to the title */
+  await toTop(p);
+  await palAt(p, 'title', 'pal-idle');
+  expect(await p.evaluate(() => document.getElementById('pal').parentElement.id === 'palSeat'), 'back in his seat');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal follows you to the box (#124): on the box his face climbs with Prompt strength (listening, wide eyes at Solid, cheers at Strong); questions and the result still win over the scroll hop; big and simple mode unchanged; Reduce Motion fades', async () => {
+  const p = await page();
+  await palAt(p, 'title', 'pal-idle');
+  const say = async (t) => { await p.fill('#thoughts', t); await p.dispatchEvent('#thoughts', 'input'); };
+  await say('need ideas about garden stuff');
+  await palAt(p, 'box', 'pal-listen');
+  await say('help me plan dinner for my family under 40 dollars');
+  await p.waitForSelector('#coachLevel'); 
+  expect(/Solid/.test(await p.textContent('#coachLevel')), 'Solid: ' + await p.textContent('#coachLevel'));
+  await palAt(p, 'box', 'pal-peek', 3000);
+  await say('help me plan a dinner for my family of 5 under 40 dollars this weekend as a short list');
+  expect(/Strong|Ready to shine/.test(await p.textContent('#coachLevel')), 'Strong: ' + await p.textContent('#coachLevel'));
+  await palAt(p, 'box', 'pal-cheers', 3000);
+  expect(!p.calls.length, 'no AI call for his faces');
+  /* Active steps win: with the box in view, a build still takes him to the questions, then the prompt */
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await say('memo');   /* a strong note skips the questions (v2.1.31), so a short one */
+  await toBox(p); await p.waitForTimeout(500);
+  await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])');
+  await palAt(p, 'ask', 'pal-ask');
+  await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+  await palAt(p, 'result', 'pal-done');
+  await p.waitForTimeout(800);
+  expect((await p.evaluate(() => window.__palState().stop)) === 'result', 'the result keeps him even after the page scrolls');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* Big and simple mode: no scroll hop */
+  const b = await page();
+  await b.goto(BASE + '#simple'); await b.waitForFunction(() => document.documentElement.classList.contains('simple') && window.__palState);
+  const before = await b.evaluate(() => window.__palState().stop);
+  await b.evaluate(() => { document.documentElement.style.minHeight = '3000px'; window.scrollTo(0, 600); }); await b.waitForTimeout(900);
+  expect((await b.evaluate(() => window.__palState().stop)) === before, 'big mode keeps its own steps, no scroll hop: ' + before);
+  expect(!b.errors.length, 'page errors: ' + b.errors.join('; '));
+  /* Reduce Motion: he fades to the box instead of hopping */
+  const r = await page({ reduced: true });
+  await palAt(r, 'title', 'pal-idle');
+  await r.evaluate(() => { window.__palAnims = []; const a = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (this.id === 'pal') window.__palAnims.push(JSON.stringify(k)); return a.call(this, k, o); }; });
+  await toBox(r);
+  await palAt(r, 'box', 'pal-listen');
+  const anims = await r.evaluate(() => window.__palAnims);
+  expect(anims.length && anims.every((k) => /opacity/.test(k) && !/translate/.test(k)), 'Reduce Motion: a fade, no hop: ' + anims.join(' | '));
+  expect(!r.errors.length, 'page errors: ' + r.errors.join('; '));
 });
 
 /* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */
