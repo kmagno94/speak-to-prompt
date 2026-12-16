@@ -1,24 +1,26 @@
 /* 🗂️ Pal's Pocket (#121, SPEC LOCKED 12/16, all 5 rounds; merges AGT-35 Thought shelf and AGT-74 Prompt drawer).
    One opt-in place on this phone that keeps two things:
      💭 thoughts: words not built yet (📌 Save for later, Add to it, Build it). Up to 10.
-     ✨ kept prompts: every prompt finished while the Pocket is on (Copy, Use again, Delete). Up to 20;
-        the 21st pushes the oldest out, with a heads-up.
+     ✨ kept prompts: every prompt finished while the Pocket is on, with the note it was built from
+        (Copy, Use again, Delete). Up to 12 (Kevin 12/16: fewer, so people keep what matters);
+        the 13th pushes the oldest out, with a heads-up.
    Build it moves a thought to the prompts side (the thought leaves, the finished prompt is kept).
    Off by default: nothing is saved until the person turns it on. No app-side auto-delete: things stay
    until built, tossed or deleted. Cards crumple with age instead (round 4): 3+ days a few wrinkles,
    7+ days a crumpled ball asking Still want this one? (Keep flattens it, Toss deletes it).
    The thought clock starts when saved and resets on Add to it; the prompt clock starts when built
    and resets on Copy or Use again.
-   Every piece is capped at My context's 6,000 character hard stop, and a kept prompt is just the prompt
-   and its title (not the words it was built from: keep what gets used), so a full Pocket (30 cards at
-   the cap) locks to about 85,000 characters, under Move's 120,000 QR drop (tests/pocket.test.mjs).
+   Every piece is capped at My context's 6,000 character hard stop. A kept prompt holds its title, the
+   prompt and the note it was built from (v2.1.173, so you can tell what it was for), so a full Pocket
+   (10 thoughts and 12 prompts with notes, all at the cap) locks to about 94,000 characters, under
+   Move's 120,000 QR drop (tests/pocket.test.mjs).
    The Secret spotter (#99) runs before anything is kept.
    Plain JS, so Node runs the tests; pocket.svelte.js holds the live state. */
 import { findSecrets, blankOut, secretNames } from './secrets.js';
 
 export const POCKET_KEY = 'stp-pocket';
 export const MAX_THOUGHTS = 10;
-export const MAX_PROMPTS = 20;
+export const MAX_PROMPTS = 12;
 export const PIECE_MAX = 6000;
 export const MAX_PARTS = 20;
 const DAY = 86400000;
@@ -42,7 +44,7 @@ export function tidyPocket(x) {
     return parts.length ? { id: str(t.id, 40) || newId(), parts, at: time(t.at) || parts[parts.length - 1].at } : null;
   }).filter(Boolean).slice(0, MAX_THOUGHTS);
   const prompts = (Array.isArray(x.prompts) ? x.prompts : []).filter((p) => isObj(p) && typeof p.prompt === 'string' && p.prompt.trim())
-    .slice(0, MAX_PROMPTS).map((p) => ({ id: str(p.id, 40) || newId(), title: str(p.title, 80), prompt: p.prompt.slice(0, PIECE_MAX), made: time(p.made), at: time(p.at) || time(p.made) }));
+    .slice(0, MAX_PROMPTS).map((p) => ({ id: str(p.id, 40) || newId(), title: str(p.title, 80), prompt: p.prompt.slice(0, PIECE_MAX), note: str(p.note, PIECE_MAX), made: time(p.made), at: time(p.at) || time(p.made) }));
   return { on: true, thoughts, prompts };
 }
 
@@ -97,14 +99,16 @@ export function thoughtText(t) {
 
 /* A finished prompt, while the Pocket is on. The same prompt twice just moves to the top with a fresh clock.
    { pk, kept, dropped, why }: dropped is the oldest prompt that made room; why 'long' when over 6,000 characters. */
-export function keepPrompt(pk, { prompt, title }, now = Date.now()) {
+export function keepPrompt(pk, { prompt, title, note }, now = Date.now()) {
   const p = String(prompt || '').trim();
   if (!p) return { pk, kept: false, why: 'empty' };
   const text = clean(p).text;
   if (text.length > PIECE_MAX) return { pk, kept: false, why: 'long' };
+  /* The note it came from, through the Secret spotter too; trimmed to the cap rather than dropped. */
+  const words = clean(String(note || '').trim()).text.slice(0, PIECE_MAX);
   const same = pk.prompts.find((x) => x.prompt === text);
-  if (same) return { pk: { ...pk, prompts: [{ ...same, at: now }, ...pk.prompts.filter((x) => x !== same)] }, kept: true, again: true };
-  let prompts = [{ id: newId(now), title: str(String(title || '').trim(), 80), prompt: text, made: now, at: now }, ...pk.prompts];
+  if (same) return { pk: { ...pk, prompts: [{ ...same, note: same.note || words, at: now }, ...pk.prompts.filter((x) => x !== same)] }, kept: true, again: true };
+  let prompts = [{ id: newId(now), title: str(String(title || '').trim(), 80), prompt: text, note: words, made: now, at: now }, ...pk.prompts];
   let dropped = null;
   if (prompts.length > MAX_PROMPTS) {
     /* The oldest by when it was built goes, never one just copied or used again. */

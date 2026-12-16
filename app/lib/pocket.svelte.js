@@ -120,7 +120,7 @@ class Pocket {
     const named = document.querySelector('#chatName:not([hidden]) b')?.textContent || '';
     /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
     const title = named || titleWords(this.#words.replace(/^\([^)\n]*\d:\d\d [AP]M\) /gm, '')) || titleWords(out.value) || 'Prompt';
-    const r = keepPrompt(this.data, { prompt: out.value, title });
+    const r = keepPrompt(this.data, { prompt: out.value, title, note: this.#words });
     if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 6000); return; }
     if (!r.kept || !this.#save(r.pk)) return;
     if (r.dropped) this.say("Pocket's full, oldest one goes: " + (r.dropped.title || 'a kept prompt'), 7000);
