@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.168",
+      "date": "2026-12-16",
+      "title": "🧪 Staging bar: Pulse pill, Pal's face on Pulse, and 👀 View as a normal user",
+      "items": [
+        "Staging only: a small bar under the STAGING badge holds 🧪 Test lab and a Pulse pill that opens Pal's Pulse (#pulse). Live never has it.",
+        "Pal's Pulse swaps its heart for a mini Crumple Pal face, by the title and on the Pulse pill.",
+        "With dev tools on, a 👀 View as pill flips between Dev and Normal user. Normal user redraws the whole app with dev tools treated as off (your Gemini key stays as it is), with Pal's sticker at the top to flip back. It is never saved: a reload is back to Dev, and Show my dev tools is never changed."
+      ],
+      "checks": [
+        {
+          "say": "Open staging.jumblepal.com and tap Pulse in the bar under the STAGING badge",
+          "see": "Pal's Pulse opens, with a little Crumple Pal face next to the title instead of a heart (the Pulse pill has the same face)"
+        },
+        {
+          "say": "With Show my dev tools on, tap 👀 View as: Dev in the staging bar",
+          "see": "It says View as: Normal user, Pal's sticker says You're seeing what a normal user sees, and the dev bits are gone (More options has no 🛠️ Dev tab or Show my dev tools, no Write with, no Use my core)"
+        },
+        {
+          "say": "Tap Pal's sticker, then flip to Normal user again and reload",
+          "see": "The sticker brings every dev tool back; after the reload it's back on Dev, and Show my dev tools is still on"
+        }
+      ]
+    },
+    {
       "version": "2.1.167",
       "date": "2026-12-15",
       "title": "💓 Pal's Pulse shows Eastern time next to its UTC days",
