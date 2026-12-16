@@ -13,8 +13,9 @@
       ],
       "checks": [
         {
-          "say": "Turn on the Pocket, type a messy note and Write my prompt, then open 🗂️",
-          "see": "The kept prompt shows 📝 Your note: with the first words of your note"
+          "say": "Turn on the Pocket, paste the note below and Write my prompt, then open 🗂️",
+          "see": "The kept prompt shows 📝 Your note: with the first words of your note",
+          "paste": "ok so um, my neighbor Priya asked me to water her tomatoes while she is in Lisbon for 10 days, can you make me a little daily checklist, oh and the hose by the shed leaks so use the watering can"
         },
         {
           "say": "Tap 📝 Your note",
