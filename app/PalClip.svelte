@@ -9,6 +9,7 @@
      locked pages show a blurred first frame).
      Reduce Motion: no playback at all, a 3-panel comic strip instead. Big and simple mode: 3 steps, bigger captions.
      paused (the tour's Order up! and question stop) holds the clip where it is; it picks up when it clears.
+     v2.1.174: every clip is a tiny real-life story (see lib/clips.js); its first frame is a scene line.
      Test hooks: window.__clipMs (every frame that long), window.__clipLead (the wait before autoplay). */
   import { onDestroy, untrack } from 'svelte';
   import { CLIPS, framesFor, keyFrames, FRAME_MS } from './lib/clips.js';
@@ -101,6 +102,7 @@
 
 {#snippet stage(f, mini)}
   <div class="stage" class:mini aria-hidden="true">
+    {#if f.scene}<span class="scene">{f.scene}</span>{/if}
     {#if f.tool}<span class="mtool" class:tap={f.paw === 'tool'}><span>{f.tool[0]}</span> {f.tool[1]}{#if f.paw === 'tool'}<i class="paw">🐾</i>{/if}</span>{/if}
     {#if f.meter != null}<span class="meter"><span style="width: {f.meter}%"></span></span>{/if}
     {#if f.box}<span class="mbox" class:tap={f.paw === 'box'}>{f.box}{#if f.add}<b class="add">{f.add}</b>{/if}{#if f.paw === 'box'}<i class="paw">🐾</i>{/if}</span>{/if}
@@ -170,6 +172,8 @@
   .framewrap { animation: fr-in 0.25s var(--ease, ease-out) both; }
   .stage { display: grid; gap: 6px; padding: 10px 10px 14px; min-height: 104px; align-content: start; font-size: 13px; color: var(--ink); }
   .stage > span { position: relative; min-width: 0; }
+  /* The opening line of each little story: whose day it is and what's going on. */
+  .scene { align-self: center; justify-self: stretch; margin-top: 14px; padding: 12px 10px; border-radius: 10px; text-align: center; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; background: color-mix(in srgb, var(--coral, var(--accent)) 10%, transparent); }
   .mtool { justify-self: start; padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--card-edge, var(--line)); font-weight: 700; background: var(--card, var(--surface)); }
   .mtool.tap { border-color: var(--coral, var(--accent)); }
   .meter { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
@@ -207,11 +211,13 @@
   .panel .mbox, .panel .mout { padding: 3px 5px; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   .panel .mbtn { padding: 3px 6px; border-radius: 8px; }
   .panel .mtool { padding: 2px 6px; }
+  .panel .scene { margin-top: 0; padding: 6px 4px; font-size: 11px; }
   .panel .paw { font-size: 13px; bottom: -8px; animation: none; }
   .panel .cap { font-size: 12px; }
   /* Big and simple mode: bigger captions. */
   .big .cap { font-size: 20px; }
   .big .stage { font-size: 15px; }
+  .big .scene { font-size: 20px; }
   .big .use { font-size: 17px; }
   .big .way { min-height: 56px; font-size: 18px; }
   .big .pp, .big .replay { width: 56px; height: 56px; font-size: 22px; }
