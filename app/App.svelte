@@ -22,7 +22,7 @@
   import FieldNotes from './FieldNotes.svelte';
   import FirstRun from './FirstRun.svelte';
   import { firstRun } from './lib/firstrun.svelte.js';
-  /* D3: 🛂 Tour in the footer, next to 🛟 Help, opens Pal's tour (Door 1) any time, with its stamps until 7/7. */
+  /* D3: 🛂 Tour in the footer, next to 🛟 Help, opens Pal's tour (Door 1) any time, with its stamps until 7/7 (8/8 since #117). */
   import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
   import { cookDemo } from './lib/cook.svelte.js';
   import { IS_STAGING } from './lib/channel.js';

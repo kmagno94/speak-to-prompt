@@ -12,9 +12,17 @@
      before, during or after a cook, so it shows whenever the cooking screen isn't covering the page. A question that
      arrives mid-tour shows inside this card ("🙋 Quick one so I can keep cooking": the answers, 🤷 You pick, Skip all),
      then the tour keeps going (replaces D1's "questions pause the tour"). The card makes room for itself at the
-     bottom of the page (footer) and the 💡 Ideas button tucks away while it shows. */
+     bottom of the page (footer) and the 💡 Ideas button tucks away while it shows.
+     #117 🎬 Pal's Picture Show (SPEC LOCKED 12/16): each Door 1 stop shows where the tool is first (the spotlight),
+     then about 1s later its clip (PalClip.svelte) autoplays once in the card and stops on its last frame with
+     ↻ Replay; Next skips right away. The stamp is earned when the clip starts. Order up! and the question stop hold
+     the clip where it is (it stays mounted, just hidden). Reduce Motion: a 3-panel comic strip. Big and simple
+     mode: 3 steps, bigger captions. The page scrolls the spotlight above the card so the taller card never covers it.
+     The results belt stop's clip shows the belt, so the old static preview is gone. */
   import { tick, untrack } from 'svelte';
-  import { tour, BELT_PREVIEW, FIRST_STAMP } from './lib/tour.svelte.js';
+  import { tour, FIRST_STAMP, EXPLORE_STOPS } from './lib/tour.svelte.js';
+  import { CLIPS, LEAD_MS } from './lib/clips.js';
+  import PalClip from './PalClip.svelte';
   import { ui } from './lib/ui.svelte.js';
   import { cook } from './lib/cook.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -107,15 +115,21 @@
       }
       if (!tour.stop) return;
       lastKey = tour.door + ':' + tour.at;
-      tour.stamp(tour.stop.key);
+      /* #117: a stop with a clip stamps when its clip starts (PalClip onstart); the rest stamp on landing. */
+      if (!hasClip(tour.stop)) tour.stamp(tour.stop.key);
       /* Door 2: reaching the last stop finishes the tutorial, passport stamp #1. */
       if (tour.door.startsWith('firstrun') && tour.at === tour.stops.length - 1) tour.stamp(FIRST_STAMP);
-      if (el && getComputedStyle(el).position !== 'fixed') {
+      await tick();
+      /* #117: the card is taller now (the clip), so the spotlight goes near the top, under the strip, and the card
+         sits below it. Only when it isn't already clear of the card. */
+      if (el && getComputedStyle(el).position !== 'fixed' && el.id !== 'trail') {
         const r = el.getBoundingClientRect();
-        if (r.top < 70 || r.bottom > innerHeight - 220) el.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+        const top = (byId('trail')?.offsetHeight || 0) + 20;
+        const ch = cardEl ? cardEl.getBoundingClientRect().height : 320;
+        const bottom = innerHeight - 84 - ch - 16;
+        if (r.top < top || r.bottom > bottom) scrollBy({ top: r.top - top, behavior: reduceMotion ? 'auto' : 'smooth' });
       }
       measure();
-      await tick();
       nextBtn?.focus({ preventScroll: true });
     });
   });
@@ -141,6 +155,14 @@
   const onTop = $derived(!!rect && rect.y + rect.h / 2 > innerHeight * 0.45);
   const count = $derived(tour.stops.length);
   const stamped = $derived(tour.stops.filter((s) => tour.stamps.includes(s.key)).length);
+
+  /* #117: which stops play a clip (Door 1 only; the first-run walk has none). */
+  function hasClip(s) { return tour.door === 'explore' && !!s && !!CLIPS[s.key]; }
+  const clipOn = $derived(showing && hasClip(stop));
+  /* #117: the one-time camera line for anyone who had stamps on the old passport. Shows on the stop it opened on. */
+  let camAt = $state(-1);
+  $effect(() => { if (showing && tour.door === 'explore' && tour.camera) untrack(() => { if (tour.takeCamera()) camAt = tour.at; }); });
+  $effect(() => { if (!showing) camAt = -1; });
 
   function next() { tour.next(); }
   function skip() { tour.end(); }
@@ -205,12 +227,8 @@
         <p class="ttl" id="tourStop" data-stop={stop.key}><span aria-hidden="true">{stop.icon}</span> {stop.name}</p>
         <span class="n" id="tourCount">{tour.at + 1} of {count}</span>
       </div>
+      {#if camAt === tour.at && !first}<p class="cam" id="tourCamera" role="status">Pal got a new camera 📸 {EXPLORE_STOPS.length} new clips to collect.</p>{/if}
       <p class="line" id="tourLine" aria-live="polite">{stop.line}</p>
-      {#if stop.key === 'belt'}
-        <div class="belt" id="tourBelt" aria-label="Results belt preview">
-          {#each BELT_PREVIEW as [sym, word]}<span class="tool"><span aria-hidden="true">{sym}</span> {word}</span>{/each}
-        </div>
-      {/if}
       {#if first}
         {#if last}<p class="pass first" id="tourFirstStamp"><span class="stamp on" aria-hidden="true">🎓</span> 🛂 Passport stamp #1: tutorial done. You're a pro.</p>{/if}
       {:else}
@@ -224,6 +242,14 @@
         <button type="button" class="go" id="tourNext" bind:this={nextBtn} onclick={next}>{!last ? 'Next' : first ? "Let's go" : 'Done'}</button>
       </div>
     {/if}
+    {#if clipOn}
+      <!-- #117: the stop's clip. Kept mounted (hidden) through Order up! and the question stop, so it holds its place. -->
+      {#key tour.door + ':' + tour.at}
+        <div class="clipw" hidden={asking || orderUp}>
+          <PalClip id="tourClip" tool={stop.key} autoplay lead={LEAD_MS} paused={asking || orderUp} big={!!ui.simple} onstart={() => tour.stamp(tour.stop?.key)} />
+        </div>
+      {/key}
+    {/if}
   </div>
 {/if}
 
@@ -236,13 +262,21 @@
     padding: 12px 14px; border-radius: var(--r-lg); background: var(--card); color: var(--ink); border: 2px solid var(--ink);
     box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--ink) 50%, transparent); animation: cardin 0.22s ease-out both; }
   .tourcard.top { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
+  /* #117: the clip sits after the line (it comes last in the markup so it can stay mounted through Order up!). */
+  .tourcard { display: flex; flex-direction: column; }
+  .tourcard > :global(*) { order: 3; }
+  .tourcard > .head { order: 0; }
+  .tourcard > .cam { order: 1; }
+  .tourcard > .line { order: 1; }
+  .tourcard > .clipw { order: 2; margin-bottom: 8px; }
+  .tourcard > .acts { order: 4; }
+  .clipw[hidden] { display: none; }
+  .cam { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--coral) 14%, transparent); font-size: var(--fs-sm); font-weight: 700; }
   .head { display: flex; align-items: center; gap: 8px; }
   .face { width: 40px; height: 40px; flex: none; }
   .ttl { margin: 0; flex: 1; font: 700 var(--fs-md) var(--font-head); }
   .n { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
   .line { margin: 6px 0 8px; font-size: var(--fs-sm); line-height: 1.35; }
-  .belt { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .tool { padding: 4px 9px; border-radius: var(--r-pill); border: 1.5px solid var(--card-edge); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
   .pass { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
   .plbl { font-size: 15px; margin-right: 2px; }
   .pass.first { gap: 8px; margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 600; }

@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.169",
+      "date": "2026-12-16",
+      "title": "🎬 Pal's Picture Show: every tour stop and Field Notes page plays a short clip, and ⚡ Find joins the tour",
+      "items": [
+        "Each 🛂 Tour stop puts the spotlight on the tool first, then about a second later a short clip plays in the card: a tiny copy of the tool, Pal's paw tapping through it, one caption a step, and a When you'd use it line. It stops on its last frame with ↻ Replay. Next skips right away.",
+        "⚡ Find is now stop 2, so the tour covers all 8: Start, Find, Boost, Context, Options, the map, the dock and the results belt. The stamp lands when the clip starts.",
+        "📓 Field Notes: tap a page's box to play its clip on the paper, and Ways to use it chips replay it with a different example (Find: Food, Amazon, YouTube). New ⚡ Find page, now N/8. Locked pages show a blurred first frame, Earn this stamp to watch, and 🛂 Take the tour jumps straight to that stop.",
+        "Swipe sideways across any clip to flip through it frame by frame. Reduce Motion shows a 3-panel comic strip instead, and big and simple mode plays 3 steps with bigger captions. Order up! pauses the clip.",
+        "Fresh passport for everyone at 0/8. If you had stamps before, Pal says once: Pal got a new camera 📸 8 new clips to collect. Still only stop names are saved, never anything typed."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🛂 Tour 0/8 in the footer",
+          "see": "The coral ring lands on 🧭 Start, then about a second later a clip plays in the card and stops on its last frame with ↻ Replay; the footer says 🛂 Tour 1/8"
+        },
+        {
+          "say": "Tap Next",
+          "see": "2 of 8: the ring is on ⚡ Find and its clip plays (Pick Food, Say it your way, One tap and it opens)"
+        },
+        {
+          "say": "Skip, open 📓 Field Notes, tap the ⚡ Find page's box, then tap 🛒 Amazon under Ways to use it",
+          "see": "The clip plays on the paper, then replays with the rain boots example ending on Open in Amazon"
+        },
+        {
+          "say": "Tap 🛂 Take the tour on the locked 📎 Context page",
+          "see": "The notes close and the tour opens right on 📎 Context"
+        },
+        {
+          "say": "Swipe sideways across any clip",
+          "see": "It flips frame by frame and holds where you stop"
+        }
+      ]
+    },
+    {
       "version": "2.1.168",
       "date": "2026-12-16",
       "title": "🧪 Staging bar: Pulse pill, Pal's face on Pulse, and 👀 View as a normal user",

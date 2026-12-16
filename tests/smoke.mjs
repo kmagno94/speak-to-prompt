@@ -39,7 +39,7 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'field notes (F2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'field notes (F2):', 'picture show (#117):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
@@ -4056,7 +4056,7 @@ await check('first-run door (F1): a replay from 🧭 Start runs all the way thro
   await withKey(p);
   await tourDoor(p); await frThrough(p);
   expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && !(await p.$('#tourCard')), 'it finishes and gets out of the way');
-  expect(JSON.parse((await lsRead(p, 'stp-passport')) || '[]').includes('firstrun'), 'stamp #1 is on the passport');
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').includes('firstrun'), 'stamp #1 is on the passport');
   expect(!p.calls.length, 'no AI calls, even with a key: the practice run is all templates');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -10381,8 +10381,12 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('pal tour (D1): Explore opens Pal\'s tour over the page while it cooks: a spotlight on each stop (Start, Boost, Context, Options, the strip, the dock) with one line, Next and Skip, a passport stamp per stop, the results belt preview, and Order up! with Jump to my prompt', async () => {
-  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+/* #117 🎬 Pal's Picture Show: each tour stop plays a clip about 1s after the spotlight lands, and the stamp lands when
+   it starts. CLIP_FAST shortens the lead and the frames so tour checks don't wait on them. */
+const CLIP_FAST = { __clipLead: 40, __clipMs: 60 };
+async function clipStarted(p) { await p.waitForSelector('#tourClip:not([data-state="wait"])', { timeout: 6000 }); }
+await check('pal tour (D1): Explore opens Pal\'s tour over the page while it cooks: a spotlight on each stop (Start, Find, Boost, Context, Options, the strip, the dock) with one line, Next and Skip, a passport stamp per stop once its clip starts, the results belt clip, and Order up! with Jump to my prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true, hooks: CLIP_FAST });
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore');
@@ -10392,6 +10396,7 @@ await check('pal tour (D1): Explore opens Pal\'s tour over the page while it coo
     const st = await p.$eval('#tourStop', (e) => e.dataset.stop).catch(() => null);
     if (!st) break;
     seen.push(st);
+    await clipStarted(p);
     const s = await p.evaluate(() => {
       const ring = document.getElementById('tourRing'), card = document.getElementById('tourCard').getBoundingClientRect();
       const r = ring && ring.getBoundingClientRect();
@@ -10400,19 +10405,19 @@ await check('pal tour (D1): Explore opens Pal\'s tour over the page while it coo
     });
     expect(s.line.length > 10 && !/—/.test(s.line) && s.skip && s.next >= 44, st + ': one line, Next and Skip: ' + JSON.stringify(s));
     expect(s.stamps >= seen.length, st + ': each stop stamps the passport: ' + s.stamps);
-    if (st === 'belt') expect(!s.ring && (await p.textContent('#tourBelt')).replace(/\s+/g, ' ').includes('Hear') && (await p.textContent('#tourBelt')).includes('Notes'), 'the results belt preview shows the 5 tools in the card');
+    if (st === 'belt') { await p.waitForSelector('#tourClip[data-state="ended"]'); const t = (await p.textContent('#tourClip')).replace(/\s+/g, ' '); expect(!s.ring && t.includes('Hear') && t.includes('Notes'), 'the results belt clip shows the 5 tools in the card: ' + t); }
     else expect(s.ring && !s.overlap && s.tapThrough, st + ': a spotlight the card never covers, and it never catches a tap: ' + JSON.stringify(s));
     if (st === 'belt') break;
     await p.click('#tourNext'); await p.waitForTimeout(150);
   }
-  expect(['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'].every((k) => seen.includes(k)), 'the stops: ' + seen.join(', '));
-  expect((await p.evaluate(() => JSON.parse(localStorage.getItem('stp-passport') || localStorage.getItem('stg:stp-passport') || '[]'))).length >= 7, 'the passport is saved (stop names only)');
+  expect(['start', 'find', 'boost', 'context', 'options', 'strip', 'dock', 'belt'].every((k) => seen.includes(k)), 'the stops: ' + seen.join(', '));
+  expect((await p.evaluate(() => JSON.parse(localStorage.getItem('stp-passport-v2') || localStorage.getItem('stg:stp-passport-v2') || '[]'))).length >= 8, 'the passport is saved (stop names only)');
   /* Back to the start: Back closes the tour like a pouch, and the page stays in Explore. */
   await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
   await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
-  /* D3 (12/10): with all 7 stamped, Explore just hands the page back; 🛂 Tour in the footer starts it over. */
+  /* D3 (12/10): with all 8 stamped (#117), Explore just hands the page back; 🛂 Tour in the footer starts it over. */
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
-  expect(!(await p.$('#tourCard')), 'D3: at 7/7 Explore no longer auto-starts the tour');
+  expect(!(await p.$('#tourCard')), 'D3: at 8/8 Explore no longer auto-starts the tour');
   await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
   expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', '🛂 Tour starts the tour over');
   await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('#tourCard', { state: 'detached', timeout: 6000 }).catch(() => {});
@@ -10436,8 +10441,8 @@ await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', as
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
-  await p.click('#tourNext'); await p.click('#tourNext');
-  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'two Nexts land on Context');
+  await p.click('#tourNext'); await p.click('#tourNext'); await p.click('#tourNext');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'three Nexts land on Context (#117: Find is stop 2)');
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
   expect(!!(await p.$('#cookPill')) && !(await p.$('#tourRing')), 'Skip ends the tour, still exploring with the pill');
   await p.click('#moreOpts summary');
@@ -10534,8 +10539,8 @@ await check('sous-chef act (E2): dev tools off, nothing changes: no ticket, no R
 
 /* D3 (SPEC LOCKED 12/10): tour doors + the question stop. */
 const TOUR_ASK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] };
-const ALL_STAMPS = ['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'];
-async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp-passport', JSON.stringify(k)); localStorage.setItem('stg:stp-passport', JSON.stringify(k)); }, ALL_STAMPS); await p.reload(); }
+const ALL_STAMPS = ['start', 'find', 'boost', 'context', 'options', 'strip', 'dock', 'belt'];
+async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp-passport-v2', JSON.stringify(k)); localStorage.setItem('stg:stp-passport-v2', JSON.stringify(k)); }, ALL_STAMPS); await p.reload(); }
 async function footerTourText(p) { return (await p.textContent('#tourFooter')).replace(/\s+/g, ' ').trim(); }
 /* The tour card never sits on the footer or the 💡 Ideas button: scrolled all the way down, the footer ends above the card. */
 async function tourClear(p) {
@@ -10547,22 +10552,22 @@ async function tourClear(p) {
   });
 }
 
-await check('pal tour (D3): 🛂 Tour sits in the footer next to 🛟 Help with its stamps, Take Pal\'s tour sits in 🧭 Start, both open the tour before a cook and stamps carry over; at 7/7 the footer just says 🛂 Tour', async () => {
-  const p = await page({ calm: true });
-  expect(/^🛂 Tour 0\/7$/.test(await footerTourText(p)), 'footer shows stamps: ' + await footerTourText(p));
+await check('pal tour (D3): 🛂 Tour sits in the footer next to 🛟 Help with its stamps, Take Pal\'s tour sits in 🧭 Start, both open the tour before a cook and stamps carry over; at 8/8 the footer just says 🛂 Tour', async () => {
+  const p = await page({ calm: true, hooks: CLIP_FAST });
+  expect(/^🛂 Tour 0\/8$/.test(await footerTourText(p)), 'footer shows stamps: ' + await footerTourText(p));
   expect(await p.evaluate(() => document.getElementById('helpFooter').nextElementSibling?.id === 'tourFooter'), '🛂 Tour sits right next to 🛟 Help');
   await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
   expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start' && !!(await p.$('#tourRing')), 'opens on Start with a spotlight, no cook needed');
-  await p.click('#tourNext'); await p.waitForTimeout(150);
+  await clipStarted(p); await p.click('#tourNext'); await p.waitForTimeout(150); await clipStarted(p);
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
-  expect(/^🛂 Tour 2\/7$/.test(await footerTourText(p)), 'stamps carry over: ' + await footerTourText(p));
+  expect(/^🛂 Tour 2\/8$/.test(await footerTourText(p)), 'stamps carry over: ' + await footerTourText(p));
   await p.click('#startTool');
-  expect((await p.textContent('#startPalTour')).includes("Take Pal's tour") && (await p.textContent('#startPalTour')).includes('2/7'), 'the Start pouch door shows the stamps too');
+  expect((await p.textContent('#startPalTour')).includes("Take Pal's tour") && (await p.textContent('#startPalTour')).includes('2/8'), 'the Start pouch door shows the stamps too');
   await p.click('#startPalTour'); await p.waitForSelector('#tourCard');
   const clear = await tourClear(p);
   expect(clear.footer && clear.ideas, 'no overlap with the footer or 💡 Ideas at 390px: ' + JSON.stringify(clear));
   await stampAll(p);
-  expect(await footerTourText(p) === '🛂 Tour' && !(await p.$('#startPalStamps')), 'at 7/7 the footer just says 🛂 Tour: ' + await footerTourText(p));
+  expect(await footerTourText(p) === '🛂 Tour' && !(await p.$('#startPalStamps')), 'at 8/8 the footer just says 🛂 Tour: ' + await footerTourText(p));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -10590,7 +10595,7 @@ await check('pal tour (D3): a question mid-tour shows inside the tour card (Quic
   await p.waitForSelector('#tourStop', { timeout: 6000 });
   expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'the tour picks up where it was');
   await p.click('#tourNext'); await p.waitForTimeout(150);
-  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'boost', 'and keeps going');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'find', 'and keeps going (#117: ⚡ Find is next)');
   expect(!(await p.$('#cookScreen')) && !!(await p.$('#cookPill')), 'still exploring while the prompt writes');
   if (p.releaseSlow) p.releaseSlow();
   await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
@@ -10619,7 +10624,7 @@ await check('pal tour (D3): Skip all in the tour card writes the prompt with no 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a question only turns the pill into 🙋 Pal has a question · Answer, and Answer opens it', async () => {
+await check('pal tour (D3): at 8/8 Explore lands at the top with no tour; a question only turns the pill into 🙋 Pal has a question · Answer, and Answer opens it', async () => {
   const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
   await stampAll(p);
   await withKey(p); await p.fill('#thoughts', 'plan my roast week');
@@ -10627,7 +10632,7 @@ await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a ques
   await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
-  expect(!(await p.$('#tourCard')), 'no tour at 7/7');
+  expect(!(await p.$('#tourCard')), 'no tour at 8/8');
   expect(await p.evaluate(() => scrollY) < 5, 'Explore lands at the top of the page: ' + await p.evaluate(() => scrollY));
   await p.waitForSelector('#cookAsk', { timeout: 15000 });
   expect((await p.textContent('#cookAsk')).includes('Pal has a question') && (await p.textContent('#cookBack')).trim() === 'Answer' && !(await p.$('#cookScreen')), 'the pill asks, no takeover');
@@ -10640,39 +10645,39 @@ await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a ques
 const lsGet = (p, k) => p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k);
 /* Package F2 (SPEC LOCKED 12/10): 📓 Pal's Field Notes, one crumpled-paper page per tour stop, unfolded by its stamp. */
 const fnPages = (p) => p.$$eval('#fieldNotes .page', (l) => l.map((x) => ({ key: x.dataset.key, open: x.classList.contains('open'), fresh: x.classList.contains('fresh'), t: x.textContent.replace(/\s+/g, ' ').trim() })));
-await check('field notes (F2): 📓 Field Notes sits next to 🛂 Tour with N/7; earned pages are unfolded paper with short casual tips, locked ones say Earn this stamp and where; Take the tour starts the tour; no em dashes', async () => {
+await check('field notes (F2): 📓 Field Notes sits next to 🛂 Tour with N/8; earned pages are unfolded paper with short casual tips, locked ones say Earn this stamp and where; Take the tour starts the tour; no em dashes', async () => {
   const p = await page();
-  await p.evaluate(() => { const k = JSON.stringify(['firstrun', 'start', 'boost', 'options']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await p.reload();
+  await p.evaluate(() => { const k = JSON.stringify(['firstrun', 'start', 'boost', 'options']); localStorage.setItem('stp-passport-v2', k); localStorage.setItem('stg:stp-passport-v2', k); }); await p.reload();
   expect(await p.evaluate(() => document.getElementById('tourFooter').nextElementSibling?.id === 'notesFooter'), '📓 Field Notes sits right after 🛂 Tour');
-  expect(/📓 Field Notes 3\/7/.test(await p.textContent('#notesFooter')) && !(await p.$('#notesNew')), 'it counts the 3 tour stamps (the tutorial stamp is not a page), nothing new yet');
+  expect(/📓 Field Notes 3\/8/.test(await p.textContent('#notesFooter')) && !(await p.$('#notesNew')), 'it counts the 3 tour stamps (the tutorial stamp is not a page), nothing new yet');
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
   const pages = await fnPages(p);
-  expect(pages.map((x) => x.key).join() === 'start,boost,context,options,strip,dock,belt', 'one page per tour stop, in tour order: ' + pages.map((x) => x.key).join());
+  expect(pages.map((x) => x.key).join() === 'start,find,boost,context,options,strip,dock,belt', 'one page per tour stop, in tour order: ' + pages.map((x) => x.key).join());
   expect(pages.filter((x) => x.open).map((x) => x.key).join() === 'start,boost,options', 'earned stamps unfold their pages');
   expect(pages.filter((x) => !x.open).every((x) => /Earn this stamp/.test(x.t) && /Take Pal's tour and stop at/.test(x.t)), 'locked pages say Earn this stamp and where: ' + JSON.stringify(pages.filter((x) => !x.open)));
-  expect(/Talk it out/.test(pages[0].t) && /free Gemini key/.test(pages[3].t) && /never to this site/.test(pages[3].t), 'written from the old sheet: Talk it out, and the free key lines');
+  expect(/Talk it out/.test(pages[0].t) && /free Gemini key/.test(pages[4].t) && /never to this site/.test(pages[4].t), 'written from the old sheet: Talk it out, and the free key lines');
   expect(!pages.some((x) => x.fresh), 'no unfold replay for pages earned before this visit');
-  expect(/3\/7 pages unfolded/.test(await p.textContent('#fnCount')), 'the count up top');
+  expect(/3\/8 pages unfolded/.test(await p.textContent('#fnCount')), 'the count up top');
   expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
   await p.click('#fnTour'); await p.waitForSelector('#tourCard');
   expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Take the tour closes the notes and starts the tour');
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
   await stampAll(p);
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
-  expect((await fnPages(p)).every((x) => x.open) && !(await p.$('#fnTour')) && /You found them all/.test(await p.textContent('#fnCount')), '7/7: every page open, no Take the tour');
+  expect((await fnPages(p)).every((x) => x.open) && !(await p.$('#fnTour')) && /You found them all/.test(await p.textContent('#fnCount')), '8/8: every page open, no Take the tour');
   await p.click('#fnDone');
   expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Done closes it');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('field notes (F2): a stamp earned on the tour unfolds its page: ✨ on 📓 Field Notes, the page plays its unfold once, then it is just open', async () => {
-  const p = await page();
+  const p = await page({ hooks: CLIP_FAST });
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
-  expect((await fnPages(p)).every((x) => !x.open) && /0\/7/.test(await p.textContent('#fnCount')), 'no stamps: every page is still a crumpled ball');
+  expect((await fnPages(p)).every((x) => !x.open) && /0\/8/.test(await p.textContent('#fnCount')), 'no stamps: every page is still a crumpled ball');
   await p.click('#fnClose');
-  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]'); await clipStarted(p);
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
-  expect(await p.isVisible('#notesNew') && /1\/7/.test(await p.textContent('#notesFooter')), 'the footer shows a new page');
+  expect(await p.isVisible('#notesNew') && /1\/8/.test(await p.textContent('#notesFooter')), 'the footer shows a new page');
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
   let pages = await fnPages(p);
   expect(pages[0].open && pages[0].fresh && pages.slice(1).every((x) => !x.open), 'the Start page unfolds, playing its unfold');
@@ -10687,18 +10692,189 @@ await check('field notes (F2): a stamp earned on the tour unfolds its page: ✨ 
 
 await check('field notes (F2): big and simple mode gets bigger text and fewer words, and the sheet fits at 320 with no sideways scroll', async () => {
   const n = await page();
-  await n.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await n.reload();
+  await n.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport-v2', k); localStorage.setItem('stg:stp-passport-v2', k); }); await n.reload();
   await n.click('#notesFooter'); await n.waitForSelector('#fieldNotes[open]');
-  const small = await n.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  const small = await n.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector(':scope > p')).fontSize), words: [...x.querySelectorAll(':scope > p, :scope > h3')].map((e) => e.textContent).join(' ').trim().split(/\s+/).length }));
   const b = await page({ hash: '#simple' });
-  await b.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await b.reload();
+  await b.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport-v2', k); localStorage.setItem('stg:stp-passport-v2', k); }); await b.reload();
   await b.waitForSelector('#notesFooter'); await b.click('#notesFooter'); await b.waitForSelector('#fieldNotes[open]');
-  const big = await b.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  const big = await b.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector(':scope > p')).fontSize), words: [...x.querySelectorAll(':scope > p, :scope > h3')].map((e) => e.textContent).join(' ').trim().split(/\s+/).length }));
   expect(big.size >= small.size + 4 && big.words < small.words / 2, 'bigger text, fewer words: ' + JSON.stringify({ small, big }));
   await b.setViewportSize({ width: 320, height: 640 }); await b.waitForTimeout(200);
   const fit = await b.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
   expect(fit, 'no sideways scroll at 320');
   expect(!n.errors.length && !b.errors.length, 'page errors: ' + n.errors.concat(b.errors).join('; '));
+});
+
+/* #117 🎬 Pal's Picture Show (SPEC LOCKED 12/16): tour + Field Notes clips. */
+const setStamps = (p, k) => p.evaluate((k) => { const v = JSON.stringify(k); localStorage.setItem('stp-passport-v2', v); localStorage.setItem('stg:stp-passport-v2', v); }, k);
+const clipOf = (p, sel = '#tourClip') => p.$eval(sel, (e) => ({ state: e.dataset.state, frame: +e.dataset.frame, frames: +e.dataset.frames, ex: +e.dataset.ex, text: e.textContent.replace(/\s+/g, ' ').trim() }));
+await check('picture show (#117): a tour stop shows where the tool is, then about 1s later its clip autoplays once and stops on its last frame with ↻ Replay; the stamp lands when the clip starts; Next skips right away; ⚡ Find is stop 2 of 8', async () => {
+  const p = await page({ calm: true, hooks: { __clipLead: 900, __clipMs: 150 } });
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]');
+  expect(/1 of 8/.test(await p.textContent('#tourCount')) && !!(await p.$('#tourRing')), 'the spotlight lands first, 1 of 8');
+  let c = await clipOf(p);
+  expect(c.state === 'wait' && c.frame === 0, 'the clip waits about 1s: ' + JSON.stringify(c));
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').length === 0, 'no stamp before the clip starts');
+  await p.waitForSelector('#tourClip[data-state="playing"]', { timeout: 4000 });
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').join() === 'start', 'the stamp lands when the clip starts');
+  await p.waitForSelector('#tourClip[data-state="ended"]', { timeout: 6000 });
+  c = await clipOf(p);
+  expect(c.frame === c.frames - 1 && await p.isVisible('#tourClip .replay') && /When you'd use it/.test(c.text), 'stops on its last frame with ↻ Replay and the When you\'d use it line: ' + JSON.stringify(c));
+  expect((await p.$eval('#tourClip .replay', (e) => e.getBoundingClientRect().height)) >= 44, 'Replay is 44px');
+  await p.click('#tourClip .replay');
+  c = await clipOf(p);
+  expect(c.state === 'playing' && c.frame === 0, 'Replay plays it again from the top: ' + JSON.stringify(c));
+  await p.click('#tourNext');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'find' && /2 of 8/.test(await p.textContent('#tourCount')), 'Next skips right away to ⚡ Find');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'find' && (await clipOf(p)).state === 'wait', 'the new stop waits for its own clip');
+  expect(await p.waitForFunction(() => { const g = document.getElementById('tourRing'), b = document.getElementById('findBtn'); if (!g || !b) return false; const r = g.getBoundingClientRect(), f = b.getBoundingClientRect(); return r.left <= f.left + 1 && r.right >= f.right - 1 && r.top <= f.top + 1 && r.bottom >= f.bottom - 1; }, null, { timeout: 3000 }).then(() => true, () => false), 'the spotlight is on ⚡ Find');
+  await p.click('#tourNext');
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').join() === 'start', 'skipping before the clip starts earns no stamp');
+  expect(!/—/.test(await p.textContent('#tourCard')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): Order up! pauses the clip and the clip holds its frame; the card is the Order up! card', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true, hooks: { __clipLead: 40, __clipMs: 4000 } });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.waitForSelector('#tourClip[data-state="playing"]', { timeout: 6000 });
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  const a = await clipOf(p);
+  expect(a.state === 'held' && !(await p.isVisible('#tourClip')), 'the clip is held and hidden under Order up!: ' + JSON.stringify(a));
+  await p.waitForTimeout(600);
+  const b = await clipOf(p);
+  expect(b.frame === a.frame && b.state === 'held', 'it does not move on under Order up!');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): Field Notes pages play their clip on the paper when you tap the box, with Ways to use it chips that replay it with a different example (Find: Food, Amazon, YouTube); the ⚡ Find page counts N/8', async () => {
+  const p = await page({ hooks: { __clipMs: 120 } });
+  await setStamps(p, ['start', 'find']); await p.reload();
+  expect(/Field Notes 2\/8/.test(await p.textContent('#notesFooter')), 'N/8 in the footer');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const sel = '#fieldNotes .page[data-key="find"] .palclip';
+  expect(/Find it fast/.test(await p.textContent('#fieldNotes .page[data-key="find"]')), 'the ⚡ Find page');
+  let c = await clipOf(p, sel);
+  expect(c.state === 'idle' && c.frame === 0 && await p.isVisible(sel + ' .playbtn'), 'waits on its first frame for a tap: ' + JSON.stringify(c));
+  const chips = await p.$$eval(sel + ' .way', (l) => l.map((x) => ({ t: x.textContent.trim(), h: x.getBoundingClientRect().height })));
+  expect(chips.map((x) => x.t.replace(/^\S+\s/, '')).join() === 'Food,Amazon,YouTube' && chips.every((x) => x.h >= 44), 'Ways to use it: Food, Amazon, YouTube at 44px: ' + JSON.stringify(chips));
+  await p.click(sel + ' .playbtn');
+  await p.waitForSelector(sel + '[data-state="ended"]', { timeout: 5000 });
+  const food = (await clipOf(p, sel)).text;
+  expect(/Maps/.test(food), 'the Food example ends on Maps: ' + food);
+  await p.click(sel + ' .way:nth-of-type(2)');
+  c = await clipOf(p, sel);
+  expect(c.ex === 1 && c.state === 'playing' && c.frame === 0, 'a chip replays it from the top with its example: ' + JSON.stringify(c));
+  await p.waitForSelector(sel + '[data-state="ended"]', { timeout: 5000 });
+  expect(/Amazon/.test((await clipOf(p, sel)).text) && (await clipOf(p, sel)).text !== food, 'with a different example');
+  expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): a locked Field Notes page shows a blurred first frame and Earn this stamp to watch, and its 🛂 Take the tour jumps straight to that page\'s stop', async () => {
+  const p = await page({ calm: true, hooks: CLIP_FAST });
+  await setStamps(p, ['start']); await p.reload();
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const lock = '#fieldNotes .page.locked[data-key="context"]';
+  const s = await p.$eval(lock, (x) => ({ t: x.textContent.replace(/\s+/g, ' '), blur: getComputedStyle(x.querySelector('.stage')).filter, play: !!x.querySelector('.playbtn'), btn: x.querySelector('.fngo').getBoundingClientRect().height }));
+  expect(/Earn this stamp to watch/.test(s.t) && /blur/.test(s.blur) && !s.play && s.btn >= 44, 'blurred first frame, Earn this stamp to watch, a 44px Take the tour: ' + JSON.stringify(s));
+  await p.click(lock + ' .fngo');
+  await p.waitForSelector('#tourStop');
+  expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)) && await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'the notes close and the tour opens on 📎 Context');
+  await clipStarted(p);
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').includes('context'), 'watching it earns that stamp');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): flipbook scrub, a sideways swipe across a clip steps through it frame by frame, and arrow keys do too', async () => {
+  const p = await page({ hooks: { __clipMs: 5000 } });
+  await setStamps(p, ['dock']); await p.reload();
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const sel = '#fieldNotes .page[data-key="dock"] .palclip';
+  await p.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
+  const box = await p.$eval(sel + ' .screen', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 }; });
+  await p.mouse.move(box.x, box.y); await p.mouse.down();
+  await p.mouse.move(box.x + 35, box.y, { steps: 4 });
+  let c = await clipOf(p, sel);
+  expect(c.frame === 1 && c.state === 'held', 'one step of swipe, one frame: ' + JSON.stringify(c));
+  await p.mouse.move(box.x + 100, box.y, { steps: 6 });
+  c = await clipOf(p, sel);
+  expect(c.frame === 3 && c.state === 'ended', 'swipe further, the last frame: ' + JSON.stringify(c));
+  await p.mouse.move(box.x + 40, box.y, { steps: 6 }); await p.mouse.up();
+  c = await clipOf(p, sel);
+  expect(c.frame === 1, 'swipe back, back a frame or two: ' + JSON.stringify(c));
+  expect(/Same spot, new outfit/.test(c.text), 'the caption follows the frame: ' + c.text);
+  await p.waitForTimeout(300);
+  expect((await clipOf(p, sel)).frame === 1, 'it holds where you left it');
+  await p.focus(sel + ' .screen'); await p.keyboard.press('ArrowRight');
+  expect((await clipOf(p, sel)).frame === 2, 'ArrowRight steps forward');
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
+  expect((await clipOf(p, sel)).frame === 0, 'ArrowLeft steps back');
+  expect(await p.isVisible(sel + ' .replay'), 'Replay shows while held');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): Reduce Motion gets a 3-panel comic strip in the tour card and Field Notes, nothing plays, and it fits at 320', async () => {
+  const p = await page({ calm: true, reduced: true });
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.click('#tourFooter'); await p.waitForSelector('#tourClip');
+  const c = await clipOf(p);
+  const panels = await p.$$eval('#tourClip .panel', (l) => l.length);
+  expect(c.state === 'strip' && panels === 3 && !(await p.$('#tourClip .playbtn')) && !(await p.$('#tourClip .replay')), 'a 3-panel strip: ' + JSON.stringify(c) + ' panels ' + panels);
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').includes('start'), 'the strip counts as watching it');
+  const fit = await p.evaluate(() => { const c = document.getElementById('tourCard'), r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && c.scrollWidth <= c.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  expect(fit, 'the card fits at 320, no sideways scroll');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect(await p.$$eval('#fieldNotes .page.open .panel', (l) => l.length) === 3, 'Field Notes shows the strip too');
+  const fit2 = await p.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1; });
+  expect(fit2, 'Field Notes fits at 320');
+  await p.click('#fieldNotes .page.open .way:nth-of-type(2)');
+  expect(/landlord/.test(await p.textContent('#fieldNotes .page.open .strip')), 'a Ways to use it chip swaps the strip\'s example');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): big and simple mode plays 3 steps with bigger captions', async () => {
+  const p = await page({ calm: true, hash: '#simple', hooks: CLIP_FAST });
+  await p.waitForSelector('#tourFooter'); await p.click('#tourFooter'); await p.waitForSelector('#tourClip');
+  await p.waitForSelector('#tourClip[data-state="ended"]', { timeout: 6000 });
+  const c = await clipOf(p);
+  const size = await p.$eval('#tourClip .cap', (e) => parseFloat(getComputedStyle(e).fontSize));
+  expect(c.frames === 3 && size >= 20, '3 steps, bigger captions: ' + JSON.stringify(c) + ' ' + size);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): fresh passport at 0/8 on the v2 key; anyone with old stamps sees "Pal got a new camera" once, then the old key is gone', async () => {
+  const p = await page({ calm: true, hooks: CLIP_FAST });
+  await p.evaluate(() => { const v = JSON.stringify(['firstrun', 'start', 'boost', 'context']); localStorage.setItem('stp-passport', v); localStorage.setItem('stg:stp-passport', v); }); await p.reload();
+  expect(/^🛂 Tour 0\/8$/.test(await footerTourText(p)) && /Field Notes 0\/8/.test(await p.textContent('#notesFooter')), 'old stamps are ignored: 0/8');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect((await p.textContent('#fnCamera')).trim() === 'Pal got a new camera 📸 8 new clips to collect.', 'the camera line: ' + await p.textContent('#fnCamera').catch(() => ''));
+  await p.click('#fnDone');
+  expect(!(await p.evaluate(() => localStorage.getItem('stp-passport'))), 'the old key is removed once it has shown');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect(!(await p.$('#fnCamera')), 'only once');
+  await p.click('#fnDone');
+  await p.reload();
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  expect(!(await p.$('#tourCamera')), 'not in the tour either after a reload');
+  /* Someone who opens the tour first sees it there instead. */
+  const q = await page({ calm: true, hooks: CLIP_FAST });
+  await q.evaluate(() => { const v = JSON.stringify(['dock']); localStorage.setItem('stp-passport', v); localStorage.setItem('stg:stp-passport', v); }); await q.reload();
+  await q.click('#tourFooter'); await q.waitForSelector('#tourCard');
+  expect((await q.textContent('#tourCamera')).trim() === 'Pal got a new camera 📸 8 new clips to collect.', 'the tour shows it first');
+  await clipStarted(q); await q.click('#tourNext');
+  expect(!(await q.$('#tourCamera')), 'it goes with the first stop');
+  /* The tutorial's stamp alone was never a tour stamp: no camera line. */
+  const r = await page({ calm: true });
+  await r.evaluate(() => { const v = JSON.stringify(['firstrun']); localStorage.setItem('stp-passport', v); localStorage.setItem('stg:stp-passport', v); }); await r.reload();
+  await r.click('#notesFooter'); await r.waitForSelector('#fieldNotes[open]');
+  expect(!(await r.$('#fnCamera')), 'no camera line for the tutorial stamp alone');
+  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
 await check('first run (D2): a first visit opens Pal\'s tutorial after the title snap: Let\'s go, Mad Libs chips type a messy note, one question with You pick, the demo cook, Order up! with your picks glowing and Copy, then Pal walks the real page to the box and Write my prompt, stamp #1, under 60s with no key and no calls', async () => {
@@ -10746,7 +10922,7 @@ await check('first run (D2): a first visit opens Pal\'s tutorial after the title
   });
   expect(end.onBuild && end.jumble, 'the last stop spotlights Write my prompt with Jumble lit in the strip: ' + JSON.stringify(end));
   expect(await p.isVisible('#tourFirstStamp') && /#1/.test(await p.textContent('#tourFirstStamp')), 'passport stamp #1 on finish');
-  expect(JSON.parse((await lsGet(p, 'stp-passport')) || '[]').includes('firstrun'), 'stamp #1 is saved (a stop name only)');
+  expect(JSON.parse((await lsGet(p, 'stp-passport-v2')) || '[]').includes('firstrun'), 'stamp #1 is saved (a stop name only)');
   await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
   const secs = (Date.now() - t0) / 1000;
   expect(secs < 60, 'under 60 seconds, took ' + secs);
