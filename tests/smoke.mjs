@@ -11816,12 +11816,17 @@ await check("pal's pocket: off by default saves nothing; turning on shows Safari
   expect(/\(\w{3}, \w{3} \d+, \d+:\d\d [AP]M\) party for Leo saturday/.test(out) && /12 kids and one needs gluten free/.test(out), 'both pieces, each with its time line, went into the build: ' + out.slice(0, 300));
   await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('stp-pocket') || localStorage.getItem('stg:stp-pocket') || 'null'); return v && v.prompts.length === 1; });
   pk = await pocketRead(p);
-  expect(pk.thoughts.length === 0 && pk.prompts[0].prompt === out && !('words' in pk.prompts[0]), 'Build it moves the thought to the prompts side (the prompt only, not the words)');
+  expect(pk.thoughts.length === 0 && pk.prompts[0].prompt === out && /party for Leo saturday/.test(pk.prompts[0].note) && /gluten free/.test(pk.prompts[0].note), 'Build it moves the thought to the prompts side, with the note it came from: ' + JSON.stringify(pk.prompts[0]).slice(0, 300));
   /* Use again */
   await menuTap(p, '#reset');
   await pocketOpen(p);
   const kt = await p.textContent('#pocketSheet [data-kind="prompt"] .title');
   expect(/party for Leo saturday/i.test(kt), 'the kept prompt is titled from its words: ' + kt);
+  const nsel = '#pocketSheet [data-kind="prompt"] .noteof';
+  const nh = await p.$eval(nsel + ' summary', (e) => ({ t: e.textContent, h: Math.round(e.getBoundingClientRect().height) }));
+  expect(/📝 Your note:/.test(nh.t) && /party for Leo/.test(nh.t) && nh.h >= 44, 'the card shows the note it came from, 44px: ' + JSON.stringify(nh));
+  await p.click(nsel + ' summary');
+  expect(/12 kids and one needs gluten free/.test(await p.textContent(nsel + ' .full')) && await p.isVisible(nsel + ' .full'), 'tap it to read the whole note');
   await p.click('#pocketSheet [data-kind="prompt"] button:has-text("Use again")');
   await p.waitForSelector('#result:not([hidden])');
   expect((await p.inputValue('#output')) === out && /From your 🗂️ Pocket/.test(await p.textContent('#madeBy')), 'Use again shows the kept prompt as the result');
@@ -11841,17 +11846,17 @@ await check("pal's pocket: off by default saves nothing; turning on shows Safari
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a ball with Still want this one?), Keep flattens, Toss deletes; the 21st prompt drops the oldest with a heads-up; fits at 320px with 44px taps; Reduce Motion keeps the states still", async () => {
+await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a ball with Still want this one?), Keep flattens, Toss deletes; the 13th prompt drops the oldest with a heads-up (12 max); fits at 320px with 44px taps; Reduce Motion keeps the states still", async () => {
   const p = await page();
   const DAY = 86400000, now = Date.now();
-  const prompts = Array.from({ length: 20 }, (_, i) => ({ id: 'p' + i, title: 'Kept ' + i, prompt: 'Kept prompt number ' + i, made: now - (i + 1) * 60000, at: now - (i + 1) * 60000 }));
-  prompts[19].at = now - 9 * DAY;   /* the oldest built is also a ball */
+  const prompts = Array.from({ length: 12 }, (_, i) => ({ id: 'p' + i, title: 'Kept ' + i, prompt: 'Kept prompt number ' + i, note: 'note for kept ' + i, made: now - (i + 1) * 60000, at: now - (i + 1) * 60000 }));
+  prompts[11].at = now - 9 * DAY;   /* the oldest built is also a ball */
   await pocketSeed(p, { on: true, thoughts: [
     { id: 'fresh', parts: [{ text: 'fresh idea', at: now - DAY }], at: now - DAY },
     { id: 'wrinkly', parts: [{ text: 'four day old idea', at: now - 4 * DAY }], at: now - 4 * DAY },
     { id: 'old', parts: [{ text: 'eight day old idea', at: now - 8 * DAY }], at: now - 8 * DAY }], prompts });
   await p.reload(); await p.waitForSelector('#thoughts');
-  expect((await p.textContent('#pocketCount')) === '23', 'the badge counts thoughts and prompts');
+  expect((await p.textContent('#pocketCount')) === '15', 'the badge counts thoughts and prompts');
   await pocketOpen(p);
   const ages = await p.$$eval('#pocketSheet [data-kind="thought"]', (els) => els.map((e) => e.dataset.age));
   expect(ages.join() === 'flat,wrinkled,ball', 'by age: ' + ages.join());
@@ -11861,13 +11866,13 @@ await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a b
   await p.waitForFunction(() => [...document.querySelectorAll('#pocketSheet [data-kind="thought"]')].every((e) => e.dataset.age !== 'ball'));
   expect((await pocketRead(p)).thoughts.find((t) => t.id === 'old').at > now - 60000, 'Keep flattens it (its clock starts over)');
   await p.click('#pocketSheet [data-kind="prompt"][data-age="ball"] button:has-text("Toss")');
-  expect((await pocketRead(p)).prompts.length === 19, 'Toss deletes it');
+  expect((await pocketRead(p)).prompts.length === 11, 'Toss deletes it');
   await pocketClose(p);
   await pocketSeed(p, { on: true, thoughts: [], prompts }); await p.reload(); await p.waitForSelector('#thoughts');
   await p.fill('#thoughts', 'plan a picnic for the book club'); await p.click('#build'); await done(p);
-  await p.waitForFunction(() => /Pocket's full, oldest one goes: Kept 19/.test(document.getElementById('pocketToast')?.textContent || ''));
+  await p.waitForFunction(() => /Pocket's full, oldest one goes: Kept 11/.test(document.getElementById('pocketToast')?.textContent || ''));
   const pk = await pocketRead(p);
-  expect(pk.prompts.length === 20 && !pk.prompts.some((x) => x.id === 'p19') && /picnic/.test(pk.prompts[0].prompt), 'the 21st keeps 20 and drops the oldest');
+  expect(pk.prompts.length === 12 && !pk.prompts.some((x) => x.id === 'p11') && /picnic/.test(pk.prompts[0].prompt) && pk.prompts[0].note === 'plan a picnic for the book club', 'the 13th keeps 12 and drops the oldest, and keeps its note');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   /* 320px, Reduce Motion */
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });

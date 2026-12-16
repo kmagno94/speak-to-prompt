@@ -119,6 +119,13 @@
             {:else}
               <p class="title">{p.title || 'Prompt'}</p>
               <p class="meta">{ago(p.at, now) === 'just now' ? 'Just now' : 'Built or used ' + ago(p.at, now)}</p>
+              {#if p.note}
+                <!-- v2.1.173: the note it was built from, so you can tell what it was for. Tap to read it all. -->
+                <details class="noteof">
+                  <summary><span class="nl">📝 Your note:</span> <span class="nt">{first(p.note, 70)}</span></summary>
+                  <p class="full">{p.note}</p>
+                </details>
+              {/if}
               {#if seeing === p.id}
                 <textarea readonly rows="6" value={p.prompt} aria-label="The kept prompt" onfocus={(e) => e.currentTarget.select()}></textarea>
               {:else}
@@ -179,6 +186,11 @@
   .heads { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--spark-soft, var(--bg)); color: var(--ink); }
   .how { font-size: 14px; font-weight: 600; }
   .hint, .empty, .meta { font-size: 13px; color: var(--muted); }
+  .noteof { margin: 0; border-radius: 10px; background: var(--bg); font-size: 14px; }
+  .noteof summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; padding: 6px 10px; cursor: pointer; overflow-wrap: anywhere; }
+  .noteof .nl { font-weight: 700; }
+  .noteof[open] .nt { display: none; }
+  .noteof .full { margin: 0; padding: 0 10px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .note { font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--bg); }
   .primary { min-height: var(--tap); border-radius: 999px; font-weight: 700; }
   .link { justify-self: start; min-height: var(--tap); padding: 6px 2px; border: 0; background: transparent; color: var(--accent); font-weight: 700; text-align: left; }

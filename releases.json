@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.173",
+      "date": "2026-12-16",
+      "title": "🗂️ Pal's Pocket keeps your note with each prompt, and holds 12 kept prompts instead of 20 (#121)",
+      "items": [
+        "Every prompt the Pocket keeps now saves the note it was built from. The card shows 📝 Your note with its first words; tap it to read the whole note.",
+        "Kept prompts go up to 12 (was 20), so it stays a short list of the ones that matter. The 13th pushes out the oldest built, with the same heads-up.",
+        "The note goes through the Secret spotter too, and is capped at 6,000 characters like everything else. A full Pocket still fits 📲 Move's QR code.",
+        "Prompts kept before this update have no note and still load. Anyone already past 12 keeps the 12 newest."
+      ],
+      "checks": [
+        {
+          "say": "Turn on the Pocket, paste the note below and Write my prompt, then open 🗂️",
+          "see": "The kept prompt shows 📝 Your note: with the first words of your note",
+          "paste": "ok so um, my neighbor Priya asked me to water her tomatoes while she is in Lisbon for 10 days, can you make me a little daily checklist, oh and the hose by the shed leaks so use the watering can"
+        },
+        {
+          "say": "Tap 📝 Your note",
+          "see": "The whole note opens; tap again to close it"
+        },
+        {
+          "say": "Look at the Kept prompts heading",
+          "see": "It counts out of 12, like 1/12"
+        },
+        {
+          "say": "Save a thought, then Build it",
+          "see": "The kept prompt's note is the thought, each piece with its time"
+        }
+      ]
+    },
+    {
       "version": "2.1.172",
       "date": "2026-12-16",
       "title": "🎬 Pal's Picture Show clips are now a player you watch: play, pause, scrub, replay (#117 rework)",
