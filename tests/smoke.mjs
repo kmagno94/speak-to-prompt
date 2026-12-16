@@ -10791,31 +10791,52 @@ await check('picture show (#117): a locked Field Notes page shows a blurred firs
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('picture show (#117): flipbook scrub, a sideways swipe across a clip steps through it frame by frame, and arrow keys do too', async () => {
-  const p = await page({ hooks: { __clipMs: 5000 } });
+await check('picture show (#117): a clip is a player you watch: ⏸ pauses, a tap on the picture pauses instead of going back to the start, ▶ plays on, the scrub bar seeks and keeps playing, arrow keys step a frame, ↻ Replay restarts, all 44px and it fits at 320', async () => {
+  const p = await page({ hooks: { __clipMs: 700 } });
   await setStamps(p, ['dock']); await p.reload();
+  await p.setViewportSize({ width: 320, height: 640 });
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
   const sel = '#fieldNotes .page[data-key="dock"] .palclip';
   await p.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
-  const box = await p.$eval(sel + ' .screen', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 }; });
-  await p.mouse.move(box.x, box.y); await p.mouse.down();
-  await p.mouse.move(box.x + 35, box.y, { steps: 4 });
+  const sizes = await p.$$eval(sel + ' .pp, ' + sel + ' .replay, ' + sel + ' .scrub', (l) => l.map((x) => Math.round(x.getBoundingClientRect().height)));
+  expect(sizes.length === 3 && sizes.every((h) => h >= 44), 'play, scrub and Replay are 44px: ' + sizes);
+  expect(/0:00 \/ 0:0\d/.test(await p.textContent(sel + ' .time')), 'the time shows: ' + await p.textContent(sel + ' .time'));
+  await p.click(sel + ' .pp');
+  await p.waitForFunction((s) => +document.querySelector(s).dataset.frame >= 1, sel, { timeout: 4000 });
+  await p.click(sel + ' .pp');
   let c = await clipOf(p, sel);
-  expect(c.frame === 1 && c.state === 'held', 'one step of swipe, one frame: ' + JSON.stringify(c));
-  await p.mouse.move(box.x + 100, box.y, { steps: 6 });
+  expect(c.state === 'held' && c.frame >= 1 && await p.$eval(sel + ' .pp', (e) => e.dataset.on) === 'play', '⏸ pauses mid clip: ' + JSON.stringify(c));
+  await p.waitForTimeout(900);
+  expect((await clipOf(p, sel)).frame === c.frame, 'it stays put while paused');
+  await p.click(sel + ' .screen');
+  let d = await clipOf(p, sel);
+  expect(d.state === 'playing' && d.frame === c.frame, 'a tap on the picture plays on from the same spot, not the start: ' + JSON.stringify(d));
+  await p.click(sel + ' .screen');
+  d = await clipOf(p, sel);
+  expect(d.state === 'held' && d.frame >= c.frame, 'another tap pauses it again, no restart: ' + JSON.stringify(d));
+  /* Scrub to the third frame while paused: it holds there, and the caption follows. */
+  const seek = (v, done) => p.$eval(sel + ' .scrub', (e, [v, done]) => { e.value = String(v * +e.max); e.dispatchEvent(new Event('input', { bubbles: true })); if (done) e.dispatchEvent(new Event('change', { bubbles: true })); }, [v, done]);
+  await seek(0.3, true);
   c = await clipOf(p, sel);
-  expect(c.frame === 3 && c.state === 'ended', 'swipe further, the last frame: ' + JSON.stringify(c));
-  await p.mouse.move(box.x + 40, box.y, { steps: 6 }); await p.mouse.up();
-  c = await clipOf(p, sel);
-  expect(c.frame === 1, 'swipe back, back a frame or two: ' + JSON.stringify(c));
-  expect(/Same spot, new outfit/.test(c.text), 'the caption follows the frame: ' + c.text);
-  await p.waitForTimeout(300);
-  expect((await clipOf(p, sel)).frame === 1, 'it holds where you left it');
-  await p.focus(sel + ' .screen'); await p.keyboard.press('ArrowRight');
-  expect((await clipOf(p, sel)).frame === 2, 'ArrowRight steps forward');
+  expect(c.frame === 1 && c.state === 'held' && /Same spot, new outfit/.test(c.text), 'scrubbing while paused holds on that frame, caption and all: ' + JSON.stringify(c));
+  await p.focus(sel + ' .scrub'); await p.keyboard.press('ArrowRight');
+  expect((await clipOf(p, sel)).frame === 2, 'ArrowRight steps a frame');
   await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
   expect((await clipOf(p, sel)).frame === 0, 'ArrowLeft steps back');
-  expect(await p.isVisible(sel + ' .replay'), 'Replay shows while held');
+  /* Scrub while playing: it keeps playing from the new spot. */
+  await p.click(sel + ' .pp');
+  await seek(0.55, true);
+  c = await clipOf(p, sel);
+  expect(c.state === 'playing' && c.frame === 2, 'scrubbing while playing keeps playing from there: ' + JSON.stringify(c));
+  await p.waitForSelector(sel + '[data-state="ended"]', { timeout: 5000 });
+  c = await clipOf(p, sel);
+  expect(c.frame === c.frames - 1, 'it ends on its last frame');
+  await p.click(sel + ' .replay');
+  c = await clipOf(p, sel);
+  expect(c.state === 'playing' && c.frame === 0, '↻ Replay starts it from the top: ' + JSON.stringify(c));
+  const fit = await p.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  expect(fit, 'fits at 320');
+  expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

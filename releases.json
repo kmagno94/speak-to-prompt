@@ -2,6 +2,43 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.172",
+      "date": "2026-12-16",
+      "title": "🎬 Pal's Picture Show clips are now a player you watch: play, pause, scrub, replay (#117 rework)",
+      "items": [
+        "The flipbook swipe is gone. Every clip has a player row under the picture: ▶ and ⏸, a scrub bar, the time, and ↻ Replay.",
+        "A tap on the picture plays or pauses it. It never jumps back to the start unless the clip has ended, which was the bug where the Start clip kept going back to the beginning.",
+        "Drag the scrub bar to any point. If it was playing, it keeps playing from there. Arrow keys on the bar step one frame at a time.",
+        "Unchanged: the tour still autoplays each clip about 1s after the spotlight lands, Order up! still holds it, Ways to use it chips still replay with a new example, locked pages stay blurred, Reduce Motion still gets the 3-panel strip, big mode still plays 3 steps."
+      ],
+      "checks": [
+        {
+          "say": "Open 🛂 Tour and let the Start clip play, then tap ⏸ halfway",
+          "see": "It stops on that frame and the button turns back into ▶"
+        },
+        {
+          "say": "Tap the picture itself",
+          "see": "It plays on from the same spot, not from the start"
+        },
+        {
+          "say": "Drag the scrub bar back and forth",
+          "see": "The picture and caption follow your finger; let go and it keeps playing if it was playing"
+        },
+        {
+          "say": "Let it finish, then tap ↻",
+          "see": "It plays again from the top"
+        },
+        {
+          "say": "In 📓 Field Notes, tap ▶ on an open page, then a Ways to use it chip",
+          "see": "The clip plays, and the chip replays it with the new example"
+        },
+        {
+          "say": "Turn on Reduce Motion and open the tour",
+          "see": "The 3-panel strip, no player row"
+        }
+      ]
+    },
+    {
       "version": "2.1.171",
       "date": "2026-12-16",
       "title": "👀 Pal follows you to the box: scroll down to What's on your mind and Crumple Pal hops onto it (#124, slice 2)",
