@@ -27,8 +27,23 @@ class Core {
   role = $state('');       // IDENTITY.md: the AI's role (Coach, Chief of staff, ...)
   identity = $state('');   // IDENTITY.md: what that role means for you
   on = $state(true);       // the "Use my core" switch
-  dev = $state(false);     // the "Show my dev tools" switch
+  #dev = $state(false);    // the real "Show my dev tools" switch (saved as stp-dev)
+  /* 👀 View as (AGT-292, 12/16, staging only): 'dev' or 'user'. Memory only, so a reload is back to Dev;
+     never saved, never touches stp-dev. In 'user' every dev check below reads off. */
+  viewAs = $state('dev');
   writer = $state('flash'); // dev tools: 'flash' | 'cloud' | 'gpt' | 'device' (the Shortcut stand-in, #53)
+
+  /* The one helper every dev check reads: dev tools on AND not viewing as a normal user. */
+  get dev() { return this.#dev && this.viewAs !== 'user'; }
+  set dev(v) { this.#dev = !!v; if (v) this.viewAs = 'dev'; }
+  /* The real switch, for the View as pill itself (it shows while dev tools are on, in either view). */
+  get realDev() { return this.#dev; }
+  get asUser() { return DEV_OK && this.#dev && this.viewAs === 'user'; }
+  setViewAs(v) {
+    if (!DEV_OK || !this.#dev) { this.viewAs = 'dev'; return; }
+    this.viewAs = v === 'user' ? 'user' : 'dev';
+    try { window.dispatchEvent(new CustomEvent('stp-viewas')); } catch (e) {}
+  }
 
   has = $derived(!!(this.user.trim() || this.soul.trim() || this.role || this.identity.trim()));
   active = $derived(this.dev && this.on && this.has);   // is the core added to prompts right now
@@ -55,7 +70,7 @@ class Core {
     if (this.soul.includes(OLD_ASK)) { this.soul = this.soul.split(OLD_ASK).join(NEW_ASK); this.save(); }
     let d = null;
     try { d = localStorage.getItem(DEV_KEY); } catch (e) {}
-    this.dev = DEV_OK && (d === '1' || (d === null && !!v));   /* live: never (AGT-251) */
+    this.#dev = DEV_OK && (d === '1' || (d === null && !!v));   /* live: never (AGT-251) */
     if (DEV_OK && d === null && v) this.saveDev();
     try { const w = localStorage.getItem(WRITER_KEY); if (w === 'cloud' || w === 'gpt' || w === 'device') this.writer = w;   /* a saved 'pro' (Cloud Pro, removed) goes back to Flash */ } catch (e) {}
   }
@@ -93,7 +108,7 @@ class Core {
   /* What the core adds when it's on, as plain background ("" when off). */
   get background() { return this.active ? this.facts : ''; }
 
-  saveDev() { if (!DEV_OK) { this.dev = false; return; } try { if (this.dev) localStorage.setItem(DEV_KEY, '1'); else localStorage.setItem(DEV_KEY, '0'); } catch (e) {} }
+  saveDev() { if (!DEV_OK) { this.#dev = false; return; } try { if (this.#dev) localStorage.setItem(DEV_KEY, '1'); else localStorage.setItem(DEV_KEY, '0'); } catch (e) {} }
 }
 
 export const core = new Core();
