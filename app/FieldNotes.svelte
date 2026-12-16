@@ -18,9 +18,9 @@
   const NOTES = {
     start: {
       where: 'Take Pal\'s tour and stop at 🧭 Start.',
-      title: 'Blank box? Start here',
-      full: ['Stuck on what to ask? Tap 🧭 Start, then Not sure where to start? for a goal and a few taps.', 'Rather talk than type? Tap Talk it out and just ramble. Messy is fine, that\'s my whole job.'],
-      short: 'Stuck? Tap 🧭 Start. Or tap Talk it out and just talk.'
+      title: 'Know what you need? Start here',
+      full: ['Got a call to make, a letter that makes no sense, or a talk you dread? Tap 🧭 Start and pick that starter. Two quick taps, add your own details, and your prompt knows your case.', 'Rather talk than type? Tap Talk it out and just ramble. Messy is fine, that\'s my whole job.'],
+      short: 'Tap 🧭 Start, pick a starter, add your details.'
     },
     find: {
       where: 'Take Pal\'s tour and stop at ⚡ Find.',

@@ -10752,7 +10752,7 @@ await check('picture show (#117): Order up! pauses the clip and the clip holds i
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('picture show (#117): Field Notes pages play their clip on the paper when you tap the box, with Ways to use it chips that replay it with a different example (Find: Food, Amazon, YouTube); the ⚡ Find page counts N/8', async () => {
+await check('picture show (#117): Field Notes pages play their clip (a little real-life story) on the paper when you tap the box, with Ways to use it chips that replay it with a different example (Find: Food, Amazon, YouTube); the ⚡ Find page counts N/8', async () => {
   const p = await page({ hooks: { __clipMs: 120 } });
   await setStamps(p, ['start', 'find']); await p.reload();
   expect(/Field Notes 2\/8/.test(await p.textContent('#notesFooter')), 'N/8 in the footer');
@@ -10761,6 +10761,7 @@ await check('picture show (#117): Field Notes pages play their clip on the paper
   expect(/Find it fast/.test(await p.textContent('#fieldNotes .page[data-key="find"]')), 'the ⚡ Find page');
   let c = await clipOf(p, sel);
   expect(c.state === 'idle' && c.frame === 0 && await p.isVisible(sel + ' .playbtn'), 'waits on its first frame for a tap: ' + JSON.stringify(c));
+  expect(/11pm, new town, starving/.test(await p.textContent(sel + ' .scene')), 'it opens on a real situation (v2.1.174 stories): ' + await p.textContent(sel + ' .screen'));
   const chips = await p.$$eval(sel + ' .way', (l) => l.map((x) => ({ t: x.textContent.trim(), h: x.getBoundingClientRect().height })));
   expect(chips.map((x) => x.t.replace(/^\S+\s/, '')).join() === 'Food,Amazon,YouTube' && chips.every((x) => x.h >= 44), 'Ways to use it: Food, Amazon, YouTube at 44px: ' + JSON.stringify(chips));
   await p.click(sel + ' .playbtn');
@@ -10856,7 +10857,7 @@ await check('picture show (#117): Reduce Motion gets a 3-panel comic strip in th
   const fit2 = await p.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1; });
   expect(fit2, 'Field Notes fits at 320');
   await p.click('#fieldNotes .page.open .way:nth-of-type(2)');
-  expect(/landlord/.test(await p.textContent('#fieldNotes .page.open .strip')), 'a Ways to use it chip swaps the strip\'s example');
+  expect(/insurance/i.test(await p.textContent('#fieldNotes .page.open .strip')), 'a Ways to use it chip swaps the strip\'s example (📄 A confusing letter)');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

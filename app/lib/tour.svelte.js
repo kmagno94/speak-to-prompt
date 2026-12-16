@@ -21,7 +21,7 @@ const OLD_PASSPORT = 'stp-passport';
 /* Door 1 stops, in order. sel: what gets the spotlight (the first one on screen wins). A stop with nothing on
    screen is skipped, except the results belt preview, which has no target: the card shows the belt itself. */
 export const EXPLORE_STOPS = [
-  { key: 'start', sel: ['#startTool'], icon: '🧭', name: 'Start', line: "Blank box, blank brain? I keep ideas in here so you never stare at nothing." },
+  { key: 'start', sel: ['#startTool'], icon: '🧭', name: 'Start', line: "Know what you need, not how to ask? Pick a starter like a phone call script, tap two answers, and I build it around your details." },
   { key: 'find', sel: ['#findBtn'], icon: '⚡', name: 'Find', line: "Hungry, shopping or bored? Say it and I open Maps, Amazon or YouTube with it filled in." },
   { key: 'boost', sel: ['#boostTool'], icon: '✨', name: 'Boost', line: "I turn meh into whoa. Mostly by finishing your sentences, politely." },
   { key: 'context', sel: ['#contextChip'], icon: '📎', name: 'Context', line: "Tell me stuff once and I remember it. Peek under the hood and edit it anytime." },

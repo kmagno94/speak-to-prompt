@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.174",
+      "date": "2026-12-16",
+      "title": "🎬 Pal's Picture Show clips are little real-life stories now: who, what they tap, what they get (#117)",
+      "items": [
+        "Every clip opens on someone's real situation (an internet bill that jumped $30, a letter from insurance, a leak the landlord ignored), then shows them using the real buttons with their own words, and ends on the prompt they walk away with.",
+        "🧭 Start now shows the real starters (📞 Phone call script, 📄 Confusing letter, 🎭 Practice a hard talk) and their real questions, instead of Not sure? Pick a goal. Its tour line and Field Notes page say Know what you need, not how to ask.",
+        "✨ Boost uses the real + Who's it for? / + Any limits? / + Add a detail or two lines, ⚙️ Options shows Quick and the Fine-tune it sliders (Tone, My level), 📎 Context shows saving once and the piece riding along next time, and the 🗺️ strip shows fixing one answer without starting over.",
+        "Each clip runs about 6 to 10 seconds on the same player (play, pause, scrub, Replay). Reduce Motion still gets 3 panels, big mode still 3 steps."
+      ],
+      "checks": [
+        {
+          "say": "Open 🛂 Tour and watch the Start clip",
+          "see": "It opens on Internet bill jumped $30, then Start, Phone call script, Lower my bill, your details in orange, and the prompt"
+        },
+        {
+          "say": "📓 Field Notes, open the Start page, tap 🎭 A hard talk",
+          "see": "Ceiling leak, ignored 3 times, then My landlord, the facts, and a prompt that plays the landlord"
+        },
+        {
+          "say": "Watch the ✨ Boost and ⚙️ Options clips in the tour",
+          "see": "Boost picks + Any limits? and finishes the line; Options picks Quick for a meeting in 5 minutes"
+        },
+        {
+          "say": "Reduce Motion on, open the tour",
+          "see": "3 panels per clip, the first one is the situation"
+        }
+      ]
+    },
+    {
       "version": "2.1.173",
       "date": "2026-12-16",
       "title": "🗂️ Pal's Pocket keeps your note with each prompt, and holds 12 kept prompts instead of 20 (#121)",
