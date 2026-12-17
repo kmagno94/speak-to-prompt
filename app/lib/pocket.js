@@ -1,8 +1,9 @@
 /* 🗂️ Pal's Pocket (#121, SPEC LOCKED 12/16, all 5 rounds; merges AGT-35 Thought shelf and AGT-74 Prompt drawer).
    One opt-in place on this phone that keeps two things:
      💭 thoughts: words not built yet (📌 Save for later, Add to it, Build it). Up to 10.
-     ✨ kept prompts: every prompt finished while the Pocket is on, with the note it was built from
-        (Copy, Use again, Delete). Up to 12 (Kevin 12/16: fewer, so people keep what matters);
+     ✨ kept prompts: every prompt finished while the Pocket is on, with the same 📝 note the finished prompt
+        shows (v2.1.175: title, summary, key ideas, to-dos, open questions, your answers, your words), so you get
+        the full picture back (Copy, Use again, Delete). Up to 12 (Kevin 12/16: fewer, so people keep what matters);
         the 13th pushes the oldest out, with a heads-up.
    Build it moves a thought to the prompts side (the thought leaves, the finished prompt is kept).
    Off by default: nothing is saved until the person turns it on. No app-side auto-delete: things stay
@@ -11,9 +12,9 @@
    The thought clock starts when saved and resets on Add to it; the prompt clock starts when built
    and resets on Copy or Use again.
    Every piece is capped at My context's 6,000 character hard stop. A kept prompt holds its title, the
-   prompt and the note it was built from (v2.1.173, so you can tell what it was for), so a full Pocket
-   (10 thoughts and 12 prompts with notes, all at the cap) locks to about 94,000 characters, under
-   Move's 120,000 QR drop (tests/pocket.test.mjs).
+   prompt and its note (all of the note's parts together capped at 6,000, your words trimmed first), so a
+   full Pocket (10 thoughts and 12 prompts with notes, all at the cap) still fits Move's 120,000 QR drop
+   (tests/pocket.test.mjs).
    The Secret spotter (#99) runs before anything is kept.
    Plain JS, so Node runs the tests; pocket.svelte.js holds the live state. */
 import { findSecrets, blankOut, secretNames } from './secrets.js';
@@ -44,13 +45,50 @@ export function tidyPocket(x) {
     return parts.length ? { id: str(t.id, 40) || newId(), parts, at: time(t.at) || parts[parts.length - 1].at } : null;
   }).filter(Boolean).slice(0, MAX_THOUGHTS);
   const prompts = (Array.isArray(x.prompts) ? x.prompts : []).filter((p) => isObj(p) && typeof p.prompt === 'string' && p.prompt.trim())
-    .slice(0, MAX_PROMPTS).map((p) => ({ id: str(p.id, 40) || newId(), title: str(p.title, 80), prompt: p.prompt.slice(0, PIECE_MAX), note: str(p.note, PIECE_MAX), made: time(p.made), at: time(p.at) || time(p.made) }));
+    .slice(0, MAX_PROMPTS).map((p) => ({ id: str(p.id, 40) || newId(), title: str(p.title, 80), prompt: p.prompt.slice(0, PIECE_MAX), note: tidyNote(p.note), made: time(p.made), at: time(p.at) || time(p.made) }));
   return { on: true, thoughts, prompts };
 }
 
 export function parsePocket(raw) {
   if (typeof raw !== 'string' || !raw) return null;
   try { return tidyPocket(JSON.parse(raw)); } catch (e) { return null; }
+}
+
+/* The 📝 note kept with a prompt: the same parts NoteCard.svelte shows under a finished prompt (lib/note.svelte.js).
+   An older Pocket kept the note as plain words (v2.1.173): that becomes { words }. null when there's nothing in it.
+   All its text together stays under 6,000 characters (see the trim order below). */
+const NOTE_LIST = 12;
+const strList = (v, max) => (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, NOTE_LIST).map((x) => x.slice(0, max));
+export function tidyNote(n) {
+  if (typeof n === 'string') n = { words: n };
+  if (!isObj(n)) return null;
+  const out = {
+    headline: str(n.headline, 120), summary: str(n.summary, 1500),
+    keyIdeas: strList(n.keyIdeas, 300), actionItems: strList(n.actionItems, 300), unknowns: strList(n.unknowns, 300),
+    answers: (Array.isArray(n.answers) ? n.answers : []).filter((a) => isObj(a) && typeof a.a === 'string' && a.a.trim()).slice(0, NOTE_LIST)
+      .map((a) => ({ q: str(a.q, 200), a: a.a.slice(0, 600) })),
+    words: str(n.words, PIECE_MAX), clean: !!n.clean
+  };
+  const size = () => out.headline.length + out.summary.length + out.words.length
+    + [out.keyIdeas, out.actionItems, out.unknowns].reduce((t, l) => t + l.join('').length, 0)
+    + out.answers.reduce((t, a) => t + a.q.length + a.a.length, 0);
+  /* Too long: the extras go first (open questions, key ideas), then your words down to 2,000, then your answers and
+     to-dos, then the rest of your words. The headline and the summary stay. */
+  const over = () => size() - PIECE_MAX;
+  const pop = (k) => { while (over() > 0 && out[k].length) out[k].pop(); };
+  const cut = (keep) => { if (over() > 0) out.words = out.words.slice(0, Math.max(keep, out.words.length - over())); };
+  pop('unknowns'); pop('keyIdeas'); cut(2000); pop('answers'); pop('actionItems'); cut(0);
+  if (over() > 0) out.summary = out.summary.slice(0, Math.max(0, out.summary.length - over()));
+  const any = out.headline || out.summary || out.words || out.keyIdeas.length || out.actionItems.length || out.unknowns.length || out.answers.length;
+  return any ? out : null;
+}
+/* Secret spotter on every bit of the note before it's kept. */
+function cleanNote(n) {
+  const t = tidyNote(n);
+  if (!t) return null;
+  const c = (s) => (s ? clean(s).text : s);
+  return tidyNote({ ...t, headline: c(t.headline), summary: c(t.summary), words: c(t.words), keyIdeas: t.keyIdeas.map(c), actionItems: t.actionItems.map(c),
+    unknowns: t.unknowns.map(c), answers: t.answers.map((a) => ({ q: c(a.q), a: c(a.a) })) });
 }
 
 export const count = (pk) => (pk ? pk.thoughts.length + pk.prompts.length : 0);
@@ -104,8 +142,8 @@ export function keepPrompt(pk, { prompt, title, note }, now = Date.now()) {
   if (!p) return { pk, kept: false, why: 'empty' };
   const text = clean(p).text;
   if (text.length > PIECE_MAX) return { pk, kept: false, why: 'long' };
-  /* The note it came from, through the Secret spotter too; trimmed to the cap rather than dropped. */
-  const words = clean(String(note || '').trim()).text.slice(0, PIECE_MAX);
+  /* The 📝 note it came from, through the Secret spotter too; trimmed to the cap rather than dropped. */
+  const words = cleanNote(note);
   const same = pk.prompts.find((x) => x.prompt === text);
   if (same) return { pk: { ...pk, prompts: [{ ...same, note: same.note || words, at: now }, ...pk.prompts.filter((x) => x !== same)] }, kept: true, again: true };
   let prompts = [{ id: newId(now), title: str(String(title || '').trim(), 80), prompt: text, note: words, made: now, at: now }, ...pk.prompts];

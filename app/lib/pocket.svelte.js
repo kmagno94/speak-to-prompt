@@ -10,6 +10,7 @@
 import { POCKET_KEY, parsePocket, empty, count, addThought, addPart, keepPrompt, touch, toss, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS } from './pocket.js';
 import { persistStorage } from './homecard.svelte.js';
 import { titleWords } from './notetitle.js';
+import { myNote } from './note.svelte.js';
 
 function canStore() {
   try { const k = 'stp-pocket-try'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; }
@@ -109,7 +110,7 @@ class Pocket {
     if (!p) return;
     this.touch('prompt', id);
     this.open = false;
-    window.dispatchEvent(new CustomEvent('jp:pocket-use', { detail: { prompt: p.prompt, title: p.title } }));
+    window.dispatchEvent(new CustomEvent('jp:pocket-use', { detail: { prompt: p.prompt, title: p.title, note: p.note } }));
   }
 
   /* While on, a finished prompt is kept (called one tick after stp:ready, once the prompt is on the card). */
@@ -120,7 +121,9 @@ class Pocket {
     const named = document.querySelector('#chatName:not([hidden]) b')?.textContent || '';
     /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
     const title = named || titleWords(this.#words.replace(/^\([^)\n]*\d:\d\d [AP]M\) /gm, '')) || titleWords(out.value) || 'Prompt';
-    const r = keepPrompt(this.data, { prompt: out.value, title, note: this.#words });
+    /* v2.1.175: the same 📝 note the finished prompt shows; just the words when there's no note yet. */
+    const note = myNote.parts ? $state.snapshot(myNote.parts) : this.#words;
+    const r = keepPrompt(this.data, { prompt: out.value, title, note });
     if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 6000); return; }
     if (!r.kept || !this.#save(r.pk)) return;
     if (r.dropped) this.say("Pocket's full, oldest one goes: " + (r.dropped.title || 'a kept prompt'), 7000);

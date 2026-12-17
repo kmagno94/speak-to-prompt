@@ -2,6 +2,32 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.175",
+      "date": "2026-12-17",
+      "title": "🗂️ Pal's Pocket keeps the same 📝 note your finished prompt shows: summary, to-dos, your answers and your words (#121)",
+      "items": [
+        "Every prompt the Pocket keeps now saves the whole 📝 note from its result: the title, the summary, key ideas, to-dos, open questions, your answers and your words.",
+        "It shows in the Pocket as the very same note card as under a finished prompt: closed to its title, tap to open the full picture, tap again to close.",
+        "↩ Use again brings the note back under the prompt too.",
+        "Everything goes through the Secret spotter. A very long note is trimmed to 6,000 characters, losing open questions and key ideas before your own words. A full Pocket still fits 📲 Move's QR code. Prompts kept before this keep their plain words."
+      ],
+      "checks": [
+        {
+          "say": "Turn on the Pocket, paste the note below and Write my prompt, then open the 📝 note under the prompt",
+          "see": "Its title, summary, to-dos and your words",
+          "paste": "ok so the gym keeps charging me $45 a month even though I cancelled in October, I have the cancellation email, can you help me call them and get my money back"
+        },
+        {
+          "say": "Open 🗂️ and tap the 📝 note on the kept prompt",
+          "see": "The same card with the same title and the same full note"
+        },
+        {
+          "say": "Tap ↩ Use again, then the 📝 note under the prompt",
+          "see": "The note came back with the prompt"
+        }
+      ]
+    },
+    {
       "version": "2.1.174",
       "date": "2026-12-16",
       "title": "🎬 Pal's Picture Show clips are little real-life stories now: who, what they tap, what they get (#117)",

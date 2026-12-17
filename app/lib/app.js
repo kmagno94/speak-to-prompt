@@ -739,6 +739,7 @@ export function startApp() {
     snapForUndo();
     startOver();
     showResult(d.prompt, "From your 🗂️ Pocket", d.title || "", true);
+    if (d.note) myNote.set(d.note);   /* v2.1.175: its saved 📝 note comes back with it */
   });
 
   /* Undo for New prompt (#19): for a few seconds, what was on screen is kept in memory (never
