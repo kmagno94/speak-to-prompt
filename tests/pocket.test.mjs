@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { empty, addThought, addPart, thoughtText, keepPrompt, touch, toss, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
+import { tidyNote, empty, addThought, addPart, thoughtText, keepPrompt, touch, toss, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
   MAX_THOUGHTS, MAX_PROMPTS, PIECE_MAX, WRINKLE_MS, BALL_MS } from '../app/lib/pocket.js';
 import { collect, accept, merge, putIn, summary, hasStuff, sealDrop, openDrop, newDrop, toCode, fromCode, newPin, CARRY_KEYS, NEVER } from '../app/lib/carry.js';
 
@@ -45,12 +45,12 @@ test('kept prompts: newest first, the same prompt once, the 13th pushes out the 
   let pk = empty();
   for (let i = 0; i < MAX_PROMPTS; i++) pk = keepPrompt(pk, { prompt: 'Prompt number ' + i, title: 'P' + i, note: 'note ' + i }, T0 + i * 1000).pk;
   assert.equal(MAX_PROMPTS, 12); assert.equal(pk.prompts.length, 12); assert.equal(pk.prompts[0].title, 'P11');
-  assert.equal(pk.prompts[0].note, 'note 11', 'the note it came from is kept with it');
-  assert.equal(keepPrompt(empty(), { prompt: 'p', note: 'my card 4111 1111 1111 1111 ok' }).pk.prompts[0].note.includes('4111 1111'), false, 'the note goes through the Secret spotter');
-  assert.equal(tidyPocket({ prompts: [{ prompt: 'p', note: 'n'.repeat(PIECE_MAX + 50) }] }).prompts[0].note.length, PIECE_MAX, 'notes are capped');
-  assert.equal(tidyPocket({ prompts: [{ prompt: 'p' }] }).prompts[0].note, '', 'older prompts with no note still load');
+  assert.equal(pk.prompts[0].note.words, 'note 11', 'the note it came from is kept with it');
+  assert.equal(JSON.stringify(keepPrompt(empty(), { prompt: 'p', note: { summary: 'card 4111 1111 1111 1111', words: 'my card 4111 1111 1111 1111 ok', actionItems: ['pay with 4111 1111 1111 1111'] } }).pk.prompts[0].note).includes('4111 1111'), false, 'the note goes through the Secret spotter');
+  assert.equal(tidyPocket({ prompts: [{ prompt: 'p', note: 'n'.repeat(PIECE_MAX + 50) }] }).prompts[0].note.words.length, PIECE_MAX, 'notes are capped');
+  assert.equal(tidyPocket({ prompts: [{ prompt: 'p' }] }).prompts[0].note, null, 'older prompts with no note still load');
   const again = keepPrompt(pk, { prompt: 'Prompt number 3', title: 'P3' }, T0 + 50000);
-  assert.ok(again.again && again.pk.prompts.length === 12 && again.pk.prompts[0].title === 'P3' && again.pk.prompts[0].note === 'note 3', 'the same prompt just moves up');
+  assert.ok(again.again && again.pk.prompts.length === 12 && again.pk.prompts[0].title === 'P3' && again.pk.prompts[0].note.words === 'note 3', 'the same prompt just moves up');
   pk = touch(pk, 'prompt', pk.prompts[11].id, T0 + 60000);   // P0 copied: its clock starts over, but it's still the oldest built
   const r = keepPrompt(pk, { prompt: 'Prompt number 12', title: 'P12' }, T0 + 70000);
   assert.ok(r.kept && r.dropped && r.dropped.title === 'P0', 'the oldest built goes: ' + (r.dropped && r.dropped.title));
@@ -91,6 +91,10 @@ test('drop-in link: #pocket=words, plus signs and %20 as spaces, anything else i
 
 /* A full Pocket: 10 thoughts and 12 prompts (each with its note) at the 6,000 character cap each, cut from the repo's own varied
    text (README, releases, app.js) so it compresses like real words, not a repeated phrase. */
+/* A note with every part at its own cap: tidyNote trims it to 6,000 characters in all. */
+const fullNote = (take) => ({ headline: take(120), summary: take(1500), keyIdeas: Array.from({ length: 12 }, () => take(300)), actionItems: Array.from({ length: 12 }, () => take(300)),
+  unknowns: Array.from({ length: 12 }, () => take(300)), answers: Array.from({ length: 12 }, () => ({ q: take(200), a: take(600) })), words: take(PIECE_MAX), clean: true });
+const noteSize = (n) => n.headline.length + n.summary.length + n.words.length + [n.keyIdeas, n.actionItems, n.unknowns].reduce((t, l) => t + l.join('').length, 0) + n.answers.reduce((t, a) => t + a.q.length + a.a.length, 0);
 function fullPocket() {
   const root = new URL('..', import.meta.url);
   const src = ['README.md', 'releases.json', 'app/lib/app.js'].map((f) => readFileSync(new URL(f, root), 'utf8')).join(' ');
@@ -98,9 +102,20 @@ function fullPocket() {
   const take = (len) => { const s = src.slice(off, off + len); off += len; return s; };
   let pk = empty();
   for (let i = 0; i < MAX_THOUGHTS; i++) pk = addThought(pk, take(PIECE_MAX), T0 + i).pk;
-  for (let i = 0; i < MAX_PROMPTS; i++) pk = keepPrompt(pk, { prompt: take(PIECE_MAX), title: 'Party ' + i, note: take(PIECE_MAX) }, T0 + i).pk;
+  for (let i = 0; i < MAX_PROMPTS; i++) pk = keepPrompt(pk, { prompt: take(PIECE_MAX), title: 'Party ' + i, note: fullNote(take) }, T0 + i).pk;
   return pk;
 }
+
+test('the kept note is the same note the finished prompt shows, all its parts, under 6,000 characters, extras trimmed before your words', () => {
+  const n = { headline: 'Party for Leo', summary: 'A backyard party.', keyIdeas: ['games'], actionItems: ['buy cake'], unknowns: ['how many?'], answers: [{ q: 'Budget?', a: '$100' }], words: 'party for Leo saturday', clean: true };
+  const k = keepPrompt(empty(), { prompt: 'Act as a planner', note: n }).pk.prompts[0].note;
+  assert.deepEqual(k, n, 'every part kept as is');
+  const t = tidyNote({ ...n, words: 'w'.repeat(PIECE_MAX) });
+  assert.ok(noteSize(t) <= PIECE_MAX && t.summary === n.summary && t.actionItems.length === 1 && t.answers.length === 1 && t.words.length > 5800, 'too long: the extras go, then just enough of the words; summary, to-dos and answers stay');
+  assert.equal(t.unknowns.length + t.keyIdeas.length, 0, 'open questions and key ideas go first');
+  assert.deepEqual(tidyNote('just my words').words, 'just my words', 'an older plain-words note still loads');
+  assert.equal(tidyNote({}), null);
+});
 
 test("Move: the Pocket rides along (never the key), is rebuilt on arrival, and a full Pocket fits Move's locked drop", async () => {
   assert.ok(CARRY_KEYS.includes('stp-pocket') && !NEVER.includes('stp-pocket'));
@@ -116,7 +131,7 @@ test("Move: the Pocket rides along (never the key), is rebuilt on arrival, and a
   const drop = newDrop();
   const blob = await sealDrop(items, drop);
   /* MoveDevice.svelte sends by QR only under 120,000 characters (about 90 KB locked). */
-  assert.ok(pk.thoughts.length === 10 && pk.prompts.length === 12 && pk.prompts.every((p) => p.prompt.length > 5900 && p.note.length > 5900), 'really full');
+  assert.ok(pk.thoughts.length === 10 && pk.prompts.length === 12 && pk.prompts.every((p) => p.prompt.length > 5900 && noteSize(p.note) > 5000 && noteSize(p.note) <= PIECE_MAX), 'really full');
   assert.ok(blob.length < 120000, 'a full Pocket (10 thoughts, 12 prompts with notes, all at 6,000 characters) fits the QR drop: ' + blob.length);
   assert.deepEqual(await openDrop(blob, drop), items);
   const pin = newPin();

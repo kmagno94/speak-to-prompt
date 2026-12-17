@@ -11776,7 +11776,7 @@ const pocketSeed = (p, pk) => p.evaluate((v) => localStorage.setItem('stp-pocket
 async function pocketOpen(p) { await p.click('#pocketChip'); await p.waitForSelector('#pocketSheet[open]'); }
 async function pocketClose(p) { await p.click('#pocketClose'); await p.waitForFunction(() => !document.getElementById('pocketSheet').open); }
 
-await check("pal's pocket: off by default saves nothing; turning on shows Safari's 7-day heads-up; Save for later, Add to it and Build it; the prompt lands on the prompts side; Use again; the Secret spotter; Turn off empties it", async () => {
+await check("pal's pocket: off by default saves nothing; kept prompts keep the same 📝 note as the finished prompt; turning on shows Safari's 7-day heads-up; Save for later, Add to it and Build it; the prompt lands on the prompts side; Use again; the Secret spotter; Turn off empties it", async () => {
   const p = await page({ calm: true });
   expect(/off/.test(await p.getAttribute('#pocketChip', 'aria-label')) && !(await p.$('#pocketCount')), 'the 🗂️ chip starts off, no badge');
   const chip = await p.$eval('#pocketChip', (e) => { const r = e.getBoundingClientRect(), s = document.getElementById('saveChip').getBoundingClientRect(); return { h: r.height, w: r.width, near: Math.abs(r.top - s.top) < 30 }; });
@@ -11817,20 +11817,28 @@ await check("pal's pocket: off by default saves nothing; turning on shows Safari
   expect(/\(\w{3}, \w{3} \d+, \d+:\d\d [AP]M\) party for Leo saturday/.test(out) && /12 kids and one needs gluten free/.test(out), 'both pieces, each with its time line, went into the build: ' + out.slice(0, 300));
   await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('stp-pocket') || localStorage.getItem('stg:stp-pocket') || 'null'); return v && v.prompts.length === 1; });
   pk = await pocketRead(p);
-  expect(pk.thoughts.length === 0 && pk.prompts[0].prompt === out && /party for Leo saturday/.test(pk.prompts[0].note) && /gluten free/.test(pk.prompts[0].note), 'Build it moves the thought to the prompts side, with the note it came from: ' + JSON.stringify(pk.prompts[0]).slice(0, 300));
+  const kn = JSON.stringify(pk.prompts[0].note || '');
+  expect(pk.thoughts.length === 0 && pk.prompts[0].prompt === out && /party for Leo saturday/.test(kn) && /gluten free/.test(kn), 'Build it moves the thought to the prompts side, with its 📝 note: ' + JSON.stringify(pk.prompts[0]).slice(0, 300));
+  /* v2.1.175: the kept note is the same 📝 note the finished prompt shows, word for word. */
+  await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
+  const resultNote = { title: await p.textContent('#noteTitle'), body: (await p.textContent('#noteBody')).replace(/\s+/g, ' ').trim() };
   /* Use again */
   await menuTap(p, '#reset');
   await pocketOpen(p);
   const kt = await p.textContent('#pocketSheet [data-kind="prompt"] .title');
   expect(/party for Leo saturday/i.test(kt), 'the kept prompt is titled from its words: ' + kt);
-  const nsel = '#pocketSheet [data-kind="prompt"] .noteof';
-  const nh = await p.$eval(nsel + ' summary', (e) => ({ t: e.textContent, h: Math.round(e.getBoundingClientRect().height) }));
-  expect(/📝 Your note:/.test(nh.t) && /party for Leo/.test(nh.t) && nh.h >= 44, 'the card shows the note it came from, 44px: ' + JSON.stringify(nh));
-  await p.click(nsel + ' summary');
-  expect(/12 kids and one needs gluten free/.test(await p.textContent(nsel + ' .full')) && await p.isVisible(nsel + ' .full'), 'tap it to read the whole note');
+  const nsel = '#pocketSheet [data-kind="prompt"] .notecard';
+  const nh = await p.$eval(nsel + ' .nhead', (e) => ({ t: e.querySelector('b').textContent, h: Math.round(e.getBoundingClientRect().height), open: e.getAttribute('aria-expanded') }));
+  expect(nh.t === resultNote.title && nh.h >= 44 && nh.open === 'false', 'the kept prompt shows the same 📝 note card, closed, with the same title: ' + JSON.stringify({ nh, resultNote }));
+  await p.click(nsel + ' .nhead'); await p.waitForSelector(nsel + ' .nbody');
+  const kb = (await p.textContent(nsel + ' .nbody')).replace(/\s+/g, ' ').trim();
+  expect(kb === resultNote.body && /12 kids and one needs gluten free/.test(kb), 'tap it: the whole note, the same as under the finished prompt: ' + kb.slice(0, 200));
+  expect(!(await p.$('#pocketSheet #noteCard, #pocketSheet #noteBody')), 'the Pocket copy never takes the page\'s note ids');
   await p.click('#pocketSheet [data-kind="prompt"] button:has-text("Use again")');
   await p.waitForSelector('#result:not([hidden])');
   expect((await p.inputValue('#output')) === out && /From your 🗂️ Pocket/.test(await p.textContent('#madeBy')), 'Use again shows the kept prompt as the result');
+  await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
+  expect((await p.textContent('#noteTitle')) === resultNote.title && (await p.textContent('#noteBody')).replace(/\s+/g, ' ').trim() === resultNote.body, 'Use again brings its 📝 note back too');
   /* The Secret spotter */
   await menuTap(p, '#reset');
   await p.fill('#thoughts', 'wifi password: Tiger!2291 for the sitter'); await p.dispatchEvent('#thoughts', 'input');
@@ -11873,7 +11881,7 @@ await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a b
   await p.fill('#thoughts', 'plan a picnic for the book club'); await p.click('#build'); await done(p);
   await p.waitForFunction(() => /Pocket's full, oldest one goes: Kept 11/.test(document.getElementById('pocketToast')?.textContent || ''));
   const pk = await pocketRead(p);
-  expect(pk.prompts.length === 12 && !pk.prompts.some((x) => x.id === 'p11') && /picnic/.test(pk.prompts[0].prompt) && pk.prompts[0].note === 'plan a picnic for the book club', 'the 13th keeps 12 and drops the oldest, and keeps its note');
+  expect(pk.prompts.length === 12 && !pk.prompts.some((x) => x.id === 'p11') && /picnic/.test(pk.prompts[0].prompt) && /plan a picnic for the book club/.test(JSON.stringify(pk.prompts[0].note)), 'the 13th keeps 12 and drops the oldest, and keeps its note');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   /* 320px, Reduce Motion */
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
