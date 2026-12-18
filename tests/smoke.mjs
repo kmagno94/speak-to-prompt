@@ -11887,6 +11887,38 @@ await check("pal's pocket: a finished prompt is kept only when you tap 📌 Keep
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check("pal's pocket: 📌 Add to it brings the words box to the middle of the screen with the cursor in it and a toast saying what to do, from a scrolled page and from a finished prompt; typing on the keyboard and tapping 📌 Add to it makes one thought with 2 pieces (Test lab 12/18, v2.1.177)", async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  const now = Date.now();
+  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', parts: [{ text: 'party for Leo saturday', at: now - 60000 }], at: now - 60000 }], prompts: [] });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  const where = () => p.evaluate(() => { const b = document.getElementById('thoughts'), r = b.getBoundingClientRect(), s = document.getElementById('pocketSave'), q = s && s.getBoundingClientRect();
+    return { focused: document.activeElement === b, boxInView: r.top >= 0 && r.top < innerHeight - 40, saveInView: !!q && q.top >= 0 && q.bottom <= innerHeight, sheet: document.getElementById('pocketSheet').open }; });
+  const addTo = async (label, words) => {
+    await pocketOpen(p);
+    await p.click('#pocketSheet [data-kind="thought"] button:has-text("Add to it")');
+    const w = await where();
+    expect(!w.sheet && w.focused && w.boxInView && w.saveInView, label + ': the sheet closes, the box is on screen with the cursor in it, and 📌 Add to it is on screen: ' + JSON.stringify(w));
+    expect(/Adding to “party for Leo saturday”\. Type the rest in the box, then tap 📌 Add to it\./.test(await p.textContent('#pocketToast')), label + ': a toast says what to do next');
+    await p.keyboard.type(words);
+    expect(/Add to “party for Leo saturday”/.test(await p.textContent('#pocketSave')) && !(await p.isDisabled('#pocketSave')), label + ': typing turns on 📌 Add to “party for Leo saturday”');
+    await p.click('#pocketSave');
+  };
+  /* From a page scrolled down. */
+  await p.evaluate(() => scrollTo(0, 600));
+  await addTo('scrolled', '12 kids and one needs gluten free');
+  let pk = await pocketRead(p);
+  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 2 && /gluten free/.test(pk.thoughts[0].parts[1].text) && (await p.textContent('#pocketCount')) === '1', 'still one thought, now 2 pieces: ' + JSON.stringify(pk.thoughts));
+  /* From a finished prompt. */
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  await addTo('after a prompt', 'budget is 150 dollars');
+  pk = await pocketRead(p);
+  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 3 && /150 dollars/.test(pk.thoughts[0].parts[2].text), 'after a prompt too: one thought, 3 pieces: ' + JSON.stringify(pk.thoughts));
+  expect(!/—/.test(await p.textContent('#pocketToast')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a ball with Still want this one?), Keep flattens, Toss deletes; the 13th prompt drops the oldest with a heads-up (12 max); fits at 320px with 44px taps; Reduce Motion keeps the states still", async () => {
   const p = await page();
   const DAY = 86400000, now = Date.now();
