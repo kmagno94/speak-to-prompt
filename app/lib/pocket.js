@@ -123,6 +123,24 @@ export function addPart(pk, id, raw, now = Date.now()) {
   return { pk: { ...pk, thoughts: [next, ...pk.thoughts.filter((x) => x.id !== id)] }, ok: true, secret, id };
 }
 
+/* v2.1.180 (Kevin 12/18: "just drop the text back into the text box... no need to make it two separate entities"):
+   Add to it puts the thought's words back in the box; saving replaces the thought with what the box says now, as one
+   piece. It keeps its spot in line (moves to the top) and its clock starts over. An older thought with several pieces
+   becomes one. */
+export function editThought(pk, id, raw, now = Date.now()) {
+  const words = String(raw || '').trim();
+  const t = pk.thoughts.find((x) => x.id === id);
+  if (!t) return { pk, ok: false, why: 'gone' };
+  if (!words) return { pk, ok: false, why: 'empty' };
+  const { text, secret } = clean(words);
+  if (text.length > PIECE_MAX) return { pk, ok: false, why: 'long' };
+  const next = { ...t, parts: [{ text, at: now }], at: now };
+  return { pk: { ...pk, thoughts: [next, ...pk.thoughts.filter((x) => x.id !== id)] }, ok: true, secret, id };
+}
+
+/* What goes back in the box for editing: the words only, pieces on their own lines, no times. */
+export const editText = (t) => (t && t.parts.length ? t.parts.map((p) => p.text).join('\n') : '');
+
 /* "Thu, Dec 4, 8:05 AM": weekday and date, so "tomorrow" in an old piece still reads right. */
 export function stamp(at) {
   try { return new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
