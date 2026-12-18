@@ -11774,8 +11774,9 @@ await check('more options tabs (#114): Everyday · Look · 🛠️ Dev (Dev only
    kept prompts (Copy, Use again, Delete), crumpling with age, a #pocket= drop-in link, and Move. Rules: tests/pocket.test.mjs. */
 const pocketRead = async (p) => JSON.parse((await lsRead(p, 'stp-pocket')) || 'null');
 const pocketSeed = (p, pk) => p.evaluate((v) => localStorage.setItem('stp-pocket', JSON.stringify(v)), pk);
-/* v2.1.178: the door is in the bottom dock (🗂️ Pocket left of Write my prompt), and in ⋯ once a prompt is up. */
-async function pocketOpen(p) { if (await p.isVisible('#pocketChip')) await p.click('#pocketChip'); else await menuTap(p, '#dockPocket'); await p.waitForSelector('#pocketSheet[open]'); }
+/* v2.1.178: the door is in the bottom dock (🗂️ Pocket left of Write my prompt) on the main screen. */
+/* v2.1.179: on a finished prompt it's the 🗂️ Pocket row right under the prompt (#pocketResult), not ⋯. */
+async function pocketOpen(p) { if (await p.isVisible('#pocketChip')) await p.click('#pocketChip'); else await p.click('#pocketResult'); await p.waitForSelector('#pocketSheet[open]'); }
 async function pocketClose(p) { await p.click('#pocketClose'); await p.waitForFunction(() => !document.getElementById('pocketSheet').open); }
 
 await check("pal's pocket: off by default saves nothing; kept prompts keep the same 📝 note as the finished prompt; turning on shows Safari's 7-day heads-up; Save for later, Add to it and Build it; the prompt lands on the prompts side; Use again; the Secret spotter; Turn off empties it", async () => {
@@ -11861,7 +11862,17 @@ await check("pal's pocket: off by default saves nothing; kept prompts keep the s
 await check("pal's pocket: a finished prompt is kept only when you tap 📌 Keep in Pocket (Build it from a thought still keeps by itself); a kept prompt reads in full in a ✨ Your prompt fold like the 📝 note card; 44px, fits at 320 (v2.1.176)", async () => {
   const p = await page({ calm: true });
   await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
-  expect(!(await p.$('#pocketKeep')), 'Pocket off: no Keep in Pocket button');
+  /* v2.1.179: with the Pocket off the row still shows; 📌 Keep in Pocket opens it at Turn on, and turning on keeps this prompt. */
+  await p.waitForSelector('#pocketKeep[data-kept="0"]');
+  expect((await pocketRead(p)) === null && /^🗂️\s?Pocket$/.test((await p.textContent('#pocketResult')).trim()), 'Pocket off: the row shows, nothing saved yet');
+  await p.click('#pocketKeep'); await p.waitForSelector('#pocketSheet[open]');
+  expect(/kept right away/.test(await p.textContent('#pocketKeepAsk')) && /Turn on and keep it/.test(await p.textContent('#pocketOn')), 'the sheet says turning on keeps this prompt');
+  await p.click('#pocketOn'); await p.waitForSelector('#pocketLine');
+  const on1 = await pocketRead(p);
+  expect(on1.prompts.length === 1 && on1.prompts[0].prompt === (await p.inputValue('#output')), 'turned on and kept in one go: ' + JSON.stringify(on1).slice(0, 200));
+  await pocketClose(p);
+  expect((await p.getAttribute('#pocketKeep', 'data-kept')) === '1' && /· 1/.test(await p.textContent('#pocketResult')), 'the row now says ✓ In your Pocket and 🗂️ Pocket · 1');
+  await p.evaluate(() => localStorage.removeItem('stp-pocket'));
   await menuTap(p, '#reset');
   await pocketSeed(p, { on: true, thoughts: [], prompts: [] }); await p.reload(); await p.waitForSelector('#thoughts');
   await p.setViewportSize({ width: 320, height: 700 });
@@ -12002,7 +12013,7 @@ await check("pal's pocket: the #pocket= drop-in link saves a thought (Got it �
   await ctx.close();
 });
 
-await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.1.178): fits next to Write my prompt at 320, its count shows, it steps aside during questions, and it's in ⋯ once a prompt is up", async () => {
+await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.1.178): fits next to Write my prompt at 320, its count shows, it steps aside during questions, and once a prompt is up it's the 🗂️ Pocket row under the prompt, not in ⋯ (v2.1.179)", async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 640 });
   const now = Date.now();
@@ -12016,9 +12027,16 @@ await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.
   expect(!(await p.isVisible('#pocketChip')), 'during questions the dock is about the questions');
   await writeNow(p); await done(p);
   expect(!(await p.isVisible('#pocketChip')), 'on the result the dock is about the prompt');
+  /* v2.1.179: not buried in ⋯; a 🗂️ Pocket row sits right under the prompt. */
   await p.click('#dockMore');
-  expect(/🗂️ Pocket · 1/.test(await p.textContent('#dockPocket')), 'the ⋯ menu has 🗂️ Pocket with its count');
-  await p.click('#dockPocket'); await p.waitForSelector('#pocketSheet[open]');
+  expect(!(await p.$('#dockPocket')) && !/Pocket/.test(await p.textContent('#dockMenu')), 'the ⋯ menu has no Pocket item');
+  await p.click('#dockMore');
+  const row = await p.evaluate(() => { const o = document.getElementById('output').getBoundingClientRect(), d = document.getElementById('pocketResult').getBoundingClientRect(), k = document.getElementById('pocketKeep').getBoundingClientRect(); return { gap: Math.round(d.top - o.bottom), dh: Math.round(d.height), kh: Math.round(k.height), right: Math.round(Math.max(d.right, k.right)), sw: document.documentElement.scrollWidth }; });
+  expect(row.gap >= 0 && row.gap < 90 && row.dh >= 44 && row.kh >= 44 && row.right <= 320 && row.sw <= 320, 'the 🗂️ Pocket row sits right under the prompt, 44px taps, fits at 320: ' + JSON.stringify(row));
+  const kt = await p.$eval('#pocketKeep', (e) => e.getBoundingClientRect().top), dt = await p.$eval('#pocketResult', (e) => e.getBoundingClientRect().top);
+  expect(Math.abs(kt - dt) < 4, 'at 320 🗂️ and 📌 Keep in Pocket share one row: ' + kt + ' vs ' + dt);
+  expect(/🗂️\sPocket\s·\s1/.test(await p.textContent('#pocketResult')) && /Open Pocket, 1 thing/.test(await p.getAttribute('#pocketResult', 'aria-label')), 'it shows the count');
+  await p.click('#pocketResult'); await p.waitForSelector('#pocketSheet[open]');
   expect(/🗂️ Pocket/.test(await p.textContent('#pocketSheet h2')) && !/Pal's/.test(await p.textContent('#pocketSheet')), 'the sheet is just Pocket');
   await pocketClose(p);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
