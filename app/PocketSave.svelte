@@ -42,7 +42,7 @@
   </div>
 {:else if !pocket.on && pocket.nudge}
   <div class="pnudge" id="pocketNudge" role="status" transition:slide={{ duration: ms(160) }}>
-    <p>Turn on Pal's Pocket to save these for later?</p>
+    <p>Turn on Pocket to save these for later?</p>
     <div class="row">
       <button type="button" class="save" id="pocketNudgeOn" onclick={onopen}>🗂️ Turn it on</button>
       <button type="button" id="pocketNudgeNo" onclick={() => (pocket.nudge = '')}>Not now</button>

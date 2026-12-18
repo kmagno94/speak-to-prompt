@@ -138,7 +138,7 @@ export function summary(items) {
   if (has('stp-context') || has('stp-core')) parts.push('your context');
   if (has('stp-memory')) parts.push('what Tailored to you remembers');
   if (has('stp-ideas')) parts.push('your ideas');
-  if (typeof items['stp-pocket'] === 'string' && pocketCount(tidyPocket(json(items['stp-pocket'], null))) > 0) parts.push("what's in Pal's Pocket");
+  if (typeof items['stp-pocket'] === 'string' && pocketCount(tidyPocket(json(items['stp-pocket'], null))) > 0) parts.push("what's in your Pocket");
   parts.push('your settings');
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
 }

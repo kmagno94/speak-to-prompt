@@ -196,8 +196,6 @@
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
-      <!-- 🗂️ Pal's Pocket (#121 round 3): the door, next to the privacy chip, with a count badge. -->
-      <PalPocket bind:this={pocketUi} />
       <!-- Home Screen web apps have no browser bar, so this is the refresh button too. -->
       <button type="button" class="verpill" id="versionPill" data-state="checking" aria-live="polite"><span class="ic" aria-hidden="true">↻</span><span id="versionText">Checking...</span></button>
     </div>
@@ -614,6 +612,8 @@
   <!-- 📲 Keep your stuff safe (#87, slice 4): one-time Add to Home Screen card after a first save. -->
   <HomeCard />
   <KeyboardCoach />
+  <!-- 🗂️ Pocket (#121): the sheet and its toast. Its door is in the bottom dock since v2.1.178 (NextDock.svelte). -->
+  <PalPocket bind:this={pocketUi} />
   <NextDock />
 
   {#if ui.simple}<button type="button" class="getlink" id="bigOver" onclick={bigOver}>Start over</button>{/if}

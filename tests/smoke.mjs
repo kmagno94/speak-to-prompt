@@ -11226,8 +11226,9 @@ await check('shapeshifting dock (B3): one dock at the bottom in every stage, Wri
   /* Jumble */
   expect(!(await p.$('#form #build')) && !(await p.$('#dockBuild')), 'the mid-page Write my prompt is gone, there is only the dock one');
   await p.fill('#thoughts', 'game night friday, maybe 6 people, cheap snacks'); await p.evaluate(() => document.activeElement.blur());
-  const j = await spot('#build'), jb = await bar();
-  expect(j && j.inDock && j.onTop && (await p.textContent('#build')).trim() === 'Write my prompt' && j.w >= jb.w - 2 && j.b >= 844 - 110, 'Jumble: Write my prompt, full width, pinned at the bottom ' + JSON.stringify({ j, jb }));
+  const j = await spot('#build'), jb = await bar(), pk = await spot('#pocketChip');
+  /* v2.1.178: the 🗂️ Pocket door sits at the left of the dock, so Write my prompt fills the rest of the row. */
+  expect(j && j.inDock && j.onTop && pk && pk.inDock && (await p.textContent('#build')).trim() === 'Write my prompt' && j.r >= jb.r - 2 && j.l > pk.r && j.l - pk.r <= 16 && j.w >= jb.w - pk.w - 20 && j.b >= 844 - 110, 'Jumble: Write my prompt fills the row next to 🗂️ Pocket, pinned at the bottom ' + JSON.stringify({ j, jb, pk }));
   expect(!(await p.$('#nextDock #micBtn')) && !(await p.$('#nextDock #talkLink')), 'Talk it out stays by the box, not in the dock');
   /* Rides on the keyboard while typing (and on top of the keyboard coach bar when it shows). */
   await p.focus('#thoughts'); await fakeKeyboard(p, 300); await p.waitForTimeout(250);
@@ -11773,14 +11774,16 @@ await check('more options tabs (#114): Everyday · Look · 🛠️ Dev (Dev only
    kept prompts (Copy, Use again, Delete), crumpling with age, a #pocket= drop-in link, and Move. Rules: tests/pocket.test.mjs. */
 const pocketRead = async (p) => JSON.parse((await lsRead(p, 'stp-pocket')) || 'null');
 const pocketSeed = (p, pk) => p.evaluate((v) => localStorage.setItem('stp-pocket', JSON.stringify(v)), pk);
-async function pocketOpen(p) { await p.click('#pocketChip'); await p.waitForSelector('#pocketSheet[open]'); }
+/* v2.1.178: the door is in the bottom dock (🗂️ Pocket left of Write my prompt), and in ⋯ once a prompt is up. */
+async function pocketOpen(p) { if (await p.isVisible('#pocketChip')) await p.click('#pocketChip'); else await menuTap(p, '#dockPocket'); await p.waitForSelector('#pocketSheet[open]'); }
 async function pocketClose(p) { await p.click('#pocketClose'); await p.waitForFunction(() => !document.getElementById('pocketSheet').open); }
 
 await check("pal's pocket: off by default saves nothing; kept prompts keep the same 📝 note as the finished prompt; turning on shows Safari's 7-day heads-up; Save for later, Add to it and Build it; the prompt lands on the prompts side; Use again; the Secret spotter; Turn off empties it", async () => {
   const p = await page({ calm: true });
   expect(/off/.test(await p.getAttribute('#pocketChip', 'aria-label')) && !(await p.$('#pocketCount')), 'the 🗂️ chip starts off, no badge');
-  const chip = await p.$eval('#pocketChip', (e) => { const r = e.getBoundingClientRect(), s = document.getElementById('saveChip').getBoundingClientRect(); return { h: r.height, w: r.width, near: Math.abs(r.top - s.top) < 30 }; });
-  expect(Math.round(chip.h) >= 44 && Math.round(chip.w) >= 44 && chip.near, 'the chip is a 44px tap next to the privacy chip: ' + JSON.stringify(chip));
+  const chip = await p.$eval('#pocketChip', (e) => { const r = e.getBoundingClientRect(), b = document.getElementById('build').getBoundingClientRect(); return { h: r.height, w: r.width, dock: !!e.closest('#nextDock'), left: r.right <= b.left + 1, row: Math.abs(r.top + r.height / 2 - (b.top + b.height / 2)) < 12, low: r.bottom > innerHeight - 120 }; });
+  expect(Math.round(chip.h) >= 44 && Math.round(chip.w) >= 44 && chip.dock && chip.left && chip.row && chip.low, 'the 🗂️ Pocket door is a 44px tap in the bottom dock, left of Write my prompt: ' + JSON.stringify(chip));
+  expect(/^\s*🗂️\s*Pocket\s*$/.test(await p.textContent('#pocketChip')) && !/Pal's Pocket/.test(await p.textContent('body')), 'it just says Pocket, never Pal\'s Pocket');
   await p.fill('#thoughts', 'help me plan a 5k'); await p.dispatchEvent('#thoughts', 'input');
   expect(!(await p.isVisible('#pocketSave')), 'off: no Save for later');
   await p.click('#build'); await done(p);
@@ -11982,7 +11985,7 @@ await check("pal's pocket: the #pocket= drop-in link saves a thought (Got it �
   const q = await page();
   await q.goto(BASE + '#pocket=ideas%20for%20Maya%27s%20party'); await q.waitForSelector('#pocketNudge');
   expect((await q.inputValue('#thoughts')) === "ideas for Maya's party" && (await q.evaluate(() => location.hash)) === '' && (await pocketRead(q)) === null, 'off: the words go in the box, nothing is saved, the hash is cleared');
-  expect(/Turn on Pal's Pocket to save these for later\?/.test(await q.textContent('#pocketNudge')), 'the turn-on nudge');
+  expect(/Turn on Pocket to save these for later\?/.test(await q.textContent('#pocketNudge')), 'the turn-on nudge');
   await q.click('#pocketNudgeOn');
   await q.waitForSelector('#pocketSheet[open]');
   await q.click('#pocketOn');
@@ -11997,6 +12000,28 @@ await check("pal's pocket: the #pocket= drop-in link saves a thought (Got it �
   expect(/can't keep things/.test(await r.textContent('#pocketBlocked')) && !(await r.$('#pocketOn')), "blocked: the switch says this browser can't keep things and stays off");
   expect(!errs.length && !p.errors.length && !q.errors.length, 'page errors: ' + errs.concat(p.errors, q.errors).join('; '));
   await ctx.close();
+});
+
+await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.1.178): fits next to Write my prompt at 320, its count shows, it steps aside during questions, and it's in ⋯ once a prompt is up", async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 640 });
+  const now = Date.now();
+  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', parts: [{ text: 'gift ideas for Nina', at: now }], at: now }], prompts: [] });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  const fit = await p.evaluate(() => { const c = document.getElementById('pocketChip').getBoundingClientRect(), b = document.getElementById('build').getBoundingClientRect(); return { c: [c.left, c.right, c.width, c.height], b: [b.left, b.right, b.width, b.height], sw: document.documentElement.scrollWidth }; });
+  expect(fit.c[0] >= 0 && fit.b[1] <= 320 && fit.c[1] <= fit.b[0] && fit.b[2] >= 160 && fit.c[3] >= 44 && fit.sw <= 320, 'at 320 the Pocket and a wide Write my prompt share the dock, nothing spills: ' + JSON.stringify(fit));
+  expect((await p.textContent('#pocketCount')) === '1' && /Pocket, 1 thing/.test(await p.getAttribute('#pocketChip', 'aria-label')), 'the count shows on the door and is read out');
+  await withKey(p); await p.fill('#thoughts', 'plan a quiet birthday dinner'); await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])');
+  expect(!(await p.isVisible('#pocketChip')), 'during questions the dock is about the questions');
+  await writeNow(p); await done(p);
+  expect(!(await p.isVisible('#pocketChip')), 'on the result the dock is about the prompt');
+  await p.click('#dockMore');
+  expect(/🗂️ Pocket · 1/.test(await p.textContent('#dockPocket')), 'the ⋯ menu has 🗂️ Pocket with its count');
+  await p.click('#dockPocket'); await p.waitForSelector('#pocketSheet[open]');
+  expect(/🗂️ Pocket/.test(await p.textContent('#pocketSheet h2')) && !/Pal's/.test(await p.textContent('#pocketSheet')), 'the sheet is just Pocket');
+  await pocketClose(p);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets, never the key)", async () => {
@@ -12016,7 +12041,7 @@ await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets,
   if (!(await c.isVisible('#moveCodeText'))) await c.click('#moveCodeIn summary');
   await c.fill('#moveCodeText', code); await c.fill('#movePin', pin); await c.click('#moveCodeGo');
   await c.waitForSelector('#moveMerge');
-  expect(/Pal's Pocket/.test(await c.textContent('#moveGetAsk')), 'the confirm step names the Pocket: ' + await c.textContent('#moveGetAsk'));
+  expect(/Pocket/.test(await c.textContent('#moveGetAsk')) && !/Pal's/.test(await c.textContent('#moveGetAsk')), 'the confirm step names the Pocket: ' + await c.textContent('#moveGetAsk'));
   await c.click('#moveMerge');
   await c.waitForTimeout(2500); await c.waitForSelector('#thoughts');
   const pk = await pocketRead(c);

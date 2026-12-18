@@ -209,7 +209,7 @@
     </div>
 
     {#if step === 'pick'}
-      <p>Take your context, ideas, Pal's Pocket and settings to another phone, computer or browser. Your Gemini key stays behind: paste it again there.</p>
+      <p>Take your context, ideas, Pocket and settings to another phone, computer or browser. Your Gemini key stays behind: paste it again there.</p>
       <button type="button" class="big" id="moveGet" onclick={startGet}><span aria-hidden="true">📥</span><span><b>Bring my stuff here</b><small>This is the new device. It shows a code to scan.</small></span></button>
       <button type="button" class="big" id="moveSend" onclick={startSend}><span aria-hidden="true">📤</span><span><b>Send my stuff from here</b><small>This device has your stuff. It scans the code.</small></span></button>
 

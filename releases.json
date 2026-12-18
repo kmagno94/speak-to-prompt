@@ -2,6 +2,31 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.178",
+      "date": "2026-12-18",
+      "title": "🗂️ Pocket moves to the bottom dock, within thumb reach, and is now just called Pocket (#121)",
+      "items": [
+        "The 🗂️ Pocket button now sits at the bottom of the screen, left of Write my prompt, with its count on it. Before, it was a small chip at the top of the page, a long reach on a phone.",
+        "While questions are up or Pal is cooking, the dock is about that step, so the Pocket steps aside. Once a prompt is up, it's in the ⋯ menu as 🗂️ Pocket with its count.",
+        "Pal's Pocket is now just Pocket everywhere: the button, the sheet, Turn on Pocket, privacy and Move."
+      ],
+      "checks": [
+        {
+          "say": "On the main screen, look at the bottom bar",
+          "see": "🗂️ Pocket to the left of Write my prompt, both easy to reach with a thumb, nothing cut off at a small phone width"
+        },
+        {
+          "say": "Tap 🗂️ Pocket",
+          "see": "The sheet opens with the title 🗂️ Pocket; Turn on Pocket if it's off. Nowhere says Pal's Pocket"
+        },
+        {
+          "say": "Pocket on, paste the note below and Write my prompt",
+          "see": "No Pocket button during questions or cooking; on the finished prompt, ⋯ has 🗂️ Pocket · N, and it opens the Pocket",
+          "paste": "ok so my cousin Dara's moving into her first apartment next month and I want to put together a little housewarming box, budget like 60 bucks, she cooks a lot but has zero kitchen stuff, and she hates clutter so nothing cutesy"
+        }
+      ]
+    },
+    {
       "version": "2.1.177",
       "date": "2026-12-18",
       "title": "🗂️ Fix: 📌 Add to it in Pal's Pocket now takes you to the box, ready to type (Test lab 12/18)",

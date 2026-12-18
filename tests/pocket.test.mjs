@@ -123,7 +123,7 @@ test("Move: the Pocket rides along (never the key), is rebuilt on arrival, and a
   const saved = { 'stp-pocket': JSON.stringify(pk), 'stp-gemini-key': 'AIzaSECRET', 'stp-run-pass': 'p' };
   const items = collect((k) => saved[k] ?? null);
   assert.deepEqual(Object.keys(items), ['stp-pocket']);
-  assert.match(summary(items), /what's in Pal's Pocket/);
+  assert.match(summary(items), /what's in your Pocket/);
   assert.ok(hasStuff(items) && !hasStuff({ 'stp-pocket': JSON.stringify(empty()) }), 'an empty Pocket is not stuff to merge');
   const got = accept({ 'stp-pocket': JSON.stringify({ ...pk, evil: 1 }), 'stp-gemini-key': 'EVIL' });
   assert.deepEqual(Object.keys(got), ['stp-pocket']);

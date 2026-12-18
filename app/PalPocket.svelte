@@ -1,5 +1,6 @@
 <script>
-  /* 🗂️ Pal's Pocket (#121, SPEC LOCKED 12/16): the header chip (round 3: next to the privacy chip, with a
+  /* 🗂️ Pocket (#121, SPEC LOCKED 12/16; renamed from Pal's Pocket and its door moved to the bottom dock in v2.1.178,
+     NextDock.svelte #pocketChip). Was: the header chip (round 3: next to the privacy chip, with a
      count badge), its sheet, and the short Got it 📌 line. The rules are in lib/pocket.js, the state in
      lib/pocket.svelte.js. Off by default; the sheet is the one opt-in door, with Safari's 7-day heads-up
      at opt-in and again at the bottom of the Pocket (Add to Home Screen is the fix, #87's steps).
@@ -35,7 +36,6 @@
   function backdrop(e) { if (e.target === dialog) close(); }
 
   const first = (t, n = 80) => { const s = t.replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
-  const label = $derived(pocket.on ? "Pal's Pocket, " + pocket.n + (pocket.n === 1 ? ' thing' : ' things') : "Pal's Pocket, off");
 
   async function copy(p) {
     try { await navigator.clipboard.writeText(p.prompt); copied = p.id; pocket.touch('prompt', p.id); setTimeout(() => { if (copied === p.id) copied = ''; }, 2500); }
@@ -45,10 +45,6 @@
   function turnOff() { pocket.turnOff(); asking = false; }
 </script>
 
-<button type="button" class="pchip sxh" id="pocketChip" aria-haspopup="dialog" aria-label={label} onclick={() => open()} class:on={pocket.on}>
-  <span aria-hidden="true">🗂️</span>
-  {#if pocket.on}{#key pocket.n}<b class="badge" id="pocketCount" aria-hidden="true">{pocket.n}</b>{/key}{/if}
-</button>
 
 {#if pocket.toast}
   <p class="ptoast" id="pocketToast" role="status">{pocket.toast}</p>
@@ -57,7 +53,7 @@
 <dialog class="pocket" id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => (pocket.open = false)} aria-labelledby="pocketTitle">
   <div class="sheet" bind:this={sheet}>
     <div class="top">
-      <h2 id="pocketTitle">🗂️ Pal's Pocket</h2>
+      <h2 id="pocketTitle">🗂️ Pocket</h2>
       <button type="button" class="x" id="pocketClose" onclick={close} aria-label="Close">✕</button>
     </div>
 
@@ -68,7 +64,7 @@
       {#if pocket.blocked}
         <p class="note" id="pocketBlocked" role="status">This browser can't keep things, so the Pocket stays off. Private browsing does this. Try a regular Safari or Chrome tab.</p>
       {:else}
-        <button type="button" class="primary" id="pocketOn" onclick={() => pocket.turnOn()}>Turn on Pal's Pocket</button>
+        <button type="button" class="primary" id="pocketOn" onclick={() => pocket.turnOn()}>Turn on Pocket</button>
       {/if}
       <p class="hint">Off by default. Turn it off anytime and everything in it is deleted.</p>
     {:else}
@@ -161,7 +157,7 @@
         {/if}
         <button type="button" class="link" id="pocketMove" onclick={moveOpen}>📲 New phone? Your Pocket comes along with Move</button>
         {#if asking}
-          <div class="off" role="group" aria-label="Turn off Pal's Pocket">
+          <div class="off" role="group" aria-label="Turn off Pocket">
             <p>This empties your Pocket ({pocket.n} {pocket.n === 1 ? 'thing' : 'things'}). Turn it off?</p>
             <div class="btns">
               <button type="button" class="toss" id="pocketOffYes" onclick={turnOff}>Turn off and empty it</button>
@@ -169,7 +165,7 @@
             </div>
           </div>
         {:else}
-          <button type="button" class="link quiet" id="pocketOff" onclick={() => (asking = true)}>Turn off Pal's Pocket</button>
+          <button type="button" class="link quiet" id="pocketOff" onclick={() => (asking = true)}>Turn off Pocket</button>
         {/if}
       </div>
     {/if}
@@ -177,11 +173,6 @@
 </dialog>
 
 <style>
-  .pchip { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: var(--tap); min-height: var(--tap); padding: 0 8px; margin-block: -6px;
-    border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 18px; line-height: 1; }
-  .pchip.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); }
-  .pchip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; font-family: inherit; }
   .ptoast { position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: min(420px, calc(100% - 24px)); margin: 0;
     padding: 10px 16px; border-radius: 14px; background: var(--ink); color: var(--surface); font-size: 15px; font-weight: 700; line-height: 1.35; text-align: center; box-shadow: 0 12px 30px -12px rgba(10, 20, 40, 0.5); }
 
@@ -238,7 +229,5 @@
     .card { transition: transform 0.3s ease, border-radius 0.3s ease; }
     .ptoast { animation: drop 0.25s ease-out; }
     @keyframes drop { from { transform: translate(-50%, -8px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
-    .pchip .badge { animation: bump 0.3s ease-out; }
-    @keyframes bump { 50% { transform: scale(1.25); } }
   }
 </style>
