@@ -294,7 +294,6 @@
     <div class="grp" hidden={!showCopy}>
       <span class="ghead">Keep for later</span>
       <button type="button" id="dockSaveCtx" role="menuitem" onclick={saveCtx}>🧱 Save as context</button>
-      <button type="button" id="dockPocket" role="menuitem" onclick={() => { menu = false; pocket.open = true; }}>🗂️ Pocket{pocket.on ? ' · ' + pocket.n : ''}</button>
     </div>
     <!-- Share JumblePal (v2.1.104): the app itself, never the prompt. Opens ShareCard. -->
     <div class="grp">
@@ -313,7 +312,8 @@
     <button type="button" class="primary main copybig" class:alt={showBuild} id="copy" hidden={!showCopy}>Copy prompt</button>
     <!-- B3: the one Write my prompt (#build). app.js sets disabled and the busy label (ui.buildLabel), so Svelte leaves disabled alone. -->
     <!-- 🗂️ Pocket (v2.1.178, Kevin 12/18: "somewhere a little more reachable"): its door sits here by your thumb, left of
-         Write my prompt on the main screen, with the count. With a finished prompt it's in ⋯ (no room in that row). -->
+         Write my prompt on the main screen, with the count. With a finished prompt it's the 🗂️ Pocket row right under the prompt
+         (PocketKeep.svelte, v2.1.179: Kevin didn't want it buried in ⋯, and this row has no room). -->
     {#if moment === 'input'}
       <button type="button" class="pocketbtn" class:on={pocket.on} id="pocketChip" aria-haspopup="dialog" aria-label={pocket.on ? 'Pocket, ' + pocket.n + (pocket.n === 1 ? ' thing' : ' things') : 'Pocket, off'} onclick={() => (pocket.open = true)}>
         <span class="pi" aria-hidden="true">🗂️</span><span class="pw">Pocket</span>

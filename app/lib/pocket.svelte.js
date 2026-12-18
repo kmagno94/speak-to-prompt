@@ -30,6 +30,8 @@ class Pocket {
      which you already chose to save. current is the prompt on screen (set a tick after each stp:ready). */
   current = $state('');
   keptFor = $state('');
+  /* v2.1.179: 📌 Keep in Pocket with the Pocket off opens it to turn on; turning on then keeps that prompt. */
+  keepAsk = $state(false);
   #buildPending = false;
   #fromThought = false;
 
@@ -62,6 +64,10 @@ class Pocket {
     const box = document.getElementById('thoughts');
     if (this.nudge && box && box.value.trim() === this.nudge.trim()) { this.saveThought(box.value, { quiet: true }); clearBox(box); }
     this.nudge = '';
+    if (this.keepAsk) {
+      this.keepAsk = false;
+      if (this.current && this.#keep() === true) this.say('📌 Pocket is on, and this prompt is kept with its note.', 5000);
+    }
     return true;
   }
   turnOff() {
@@ -138,7 +144,14 @@ class Pocket {
     const out = document.getElementById('output'), card = document.getElementById('result');
     const ok = out && out.value.trim() && !(card && (card.hidden || card.classList.contains('cooking')));
     this.current = ok ? out.value : '';
+    this.keepAsk = false;
     if (ok && this.#fromThought) this.#keep();
+  }
+  /* 📌 Keep in Pocket with the Pocket off: open it at Turn on Pocket, and keep this prompt once it's on. */
+  keepOrAsk() {
+    if (this.data) return this.keepNow();
+    this.keepAsk = true; this.open = true;
+    return false;
   }
   /* 📌 Keep in Pocket under a finished prompt. */
   keepNow() {

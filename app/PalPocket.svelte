@@ -50,7 +50,7 @@
   <p class="ptoast" id="pocketToast" role="status">{pocket.toast}</p>
 {/if}
 
-<dialog class="pocket" id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => (pocket.open = false)} aria-labelledby="pocketTitle">
+<dialog class="pocket" id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => { pocket.open = false; pocket.keepAsk = false; }} aria-labelledby="pocketTitle">
   <div class="sheet" bind:this={sheet}>
     <div class="top">
       <h2 id="pocketTitle">🗂️ Pocket</h2>
@@ -64,7 +64,8 @@
       {#if pocket.blocked}
         <p class="note" id="pocketBlocked" role="status">This browser can't keep things, so the Pocket stays off. Private browsing does this. Try a regular Safari or Chrome tab.</p>
       {:else}
-        <button type="button" class="primary" id="pocketOn" onclick={() => pocket.turnOn()}>Turn on Pocket</button>
+        {#if pocket.keepAsk}<p class="note" id="pocketKeepAsk">📌 Turn on Pocket and this prompt is kept right away, with its note.</p>{/if}
+        <button type="button" class="primary" id="pocketOn" onclick={() => pocket.turnOn()}>{pocket.keepAsk ? 'Turn on and keep it' : 'Turn on Pocket'}</button>
       {/if}
       <p class="hint">Off by default. Turn it off anytime and everything in it is deleted.</p>
     {:else}

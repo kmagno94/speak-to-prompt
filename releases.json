@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.179",
+      "date": "2026-12-18",
+      "title": "🗂️ Pocket on a finished prompt: a row right under the prompt instead of the ⋯ menu (#121)",
+      "items": [
+        "On a finished prompt, the Pocket is no longer tucked in the ⋯ menu. Right under the prompt there's now a row: 🗂️ Pocket · N (opens it) and 📌 Keep in Pocket.",
+        "The row shows on every finished prompt, even with the Pocket off. Tapping 📌 Keep in Pocket then opens the Pocket with Turn on and keep it, and one tap turns it on and keeps that prompt with its note.",
+        "On small phones the 🗂️ drops its word so both buttons fit on one line. The main screen keeps 🗂️ Pocket in the bottom bar."
+      ],
+      "checks": [
+        {
+          "say": "Pocket off, paste the note below and Write my prompt",
+          "see": "Under the prompt: 🗂️ Pocket and 📌 Keep in Pocket on one row. Nothing about Pocket in the ⋯ menu",
+          "paste": "ok so I'm hosting my book club next thursday, 8 people, we're doing a mystery novel, I want a few discussion questions and maybe a theme snack that's not too much work, one person is gluten free"
+        },
+        {
+          "say": "Tap 📌 Keep in Pocket",
+          "see": "The Pocket opens with Turn on Pocket and this prompt is kept right away, and a Turn on and keep it button"
+        },
+        {
+          "say": "Tap Turn on and keep it, then close the Pocket",
+          "see": "A toast says the Pocket is on and the prompt is kept; the row reads 🗂️ Pocket · 1 and ✓ In your Pocket"
+        },
+        {
+          "say": "Tap 🗂️ Pocket · 1",
+          "see": "The Pocket opens with that prompt and its note"
+        }
+      ]
+    },
+    {
       "version": "2.1.178",
       "date": "2026-12-18",
       "title": "🗂️ Pocket moves to the bottom dock, within thumb reach, and is now just called Pocket (#121)",

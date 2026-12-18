@@ -387,7 +387,7 @@
     <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
     <div class="sx"><OutputMore /></div>
-    <!-- 📌 Keep in Pocket (v2.1.176): only when the Pocket is on; kept only on a tap. -->
+    <!-- 🗂️ Pocket row (v2.1.179): 🗂️ Pocket · N and 📌 Keep in Pocket on every finished prompt; kept only on a tap (v2.1.176). -->
     <div class="sx"><PocketKeep onopen={() => pocketUi.open()} /></div>
     <!-- ☑️ Copy both (Package C2): long notes only, Copy prompt adds your original note under the prompt. -->
     <div class="sx"><CopyBoth /></div>
