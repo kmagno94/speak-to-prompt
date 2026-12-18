@@ -104,9 +104,20 @@ class Pocket {
       if (go && !go.hidden && !go.disabled) go.click(); else if (form && form.requestSubmit) form.requestSubmit();
     }, 60);
   }
+  /* 📌 Add to it. v2.1.177 (Test lab 12/18: "Nothing happens when I click add to it"): the box was left off screen
+     and, on iPhone, focusing it a tick later never raised the keyboard. Now the sheet closes, the box comes to the
+     middle of the screen and takes focus inside the same tap, and a toast says what to do next. */
   startAdd(id) {
+    const t = this.data && this.data.thoughts.find((x) => x.id === id);
+    if (!t) return;
     this.addTo = id; this.open = false;
-    setTimeout(() => document.getElementById('thoughts')?.focus(), 0);
+    const box = document.getElementById('thoughts');
+    if (box) {
+      box.scrollIntoView({ block: 'center' });
+      try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); }
+    }
+    const name = t.parts[0].text.replace(/\s+/g, ' ').trim().split(' ').slice(0, 4).join(' ');
+    this.say('📌 Adding to “' + name + '”. Type the rest in the box, then tap 📌 Add to it.', 6000);
   }
   touch(kind, id) { if (this.data) this.#save(touch(this.data, kind, id)); }
   toss(kind, id) { if (this.data) { this.#save(toss(this.data, kind, id)); if (kind === 'thought' && this.addTo === id) this.addTo = ''; } }

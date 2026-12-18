@@ -30,6 +30,8 @@
     if (!pocket.open && dialog.open) dialog.close();
   });
   function close() { pocket.open = false; }
+  /* Close the sheet right away (not a tick later), so the box can take focus inside this tap and iPhone shows the keyboard. */
+  function addTo(id) { if (dialog?.open) dialog.close(); pocket.startAdd(id); }
   function backdrop(e) { if (e.target === dialog) close(); }
 
   const first = (t, n = 80) => { const s = t.replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
@@ -93,7 +95,7 @@
               <p class="meta">{t.parts.length > 1 ? t.parts.length + ' pieces · ' : ''}{ago(t.at, now) === 'just now' ? 'Saved just now' : (t.parts.length > 1 ? 'Added ' : 'Saved ') + ago(t.at, now)}</p>
               <div class="btns">
                 <button type="button" class="go" onclick={() => pocket.build(t.id)}>✨ Build it</button>
-                <button type="button" onclick={() => pocket.startAdd(t.id)}>📌 Add to it</button>
+                <button type="button" onclick={() => addTo(t.id)}>📌 Add to it</button>
                 <button type="button" class="toss" aria-label="Toss this thought" onclick={() => pocket.toss('thought', t.id)}>🗑️ Toss</button>
               </div>
             {/if}
