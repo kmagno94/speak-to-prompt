@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.180",
+      "date": "2026-12-18",
+      "title": "✏️ Pocket: Add to it puts your thought back in the box to change or keep typing (#121)",
+      "items": [
+        "✏️ Add to it on a saved thought (or just tapping its words) now puts the whole thought back in the words box, with the cursor at the end. Change any of it or keep typing.",
+        "📌 Save to Pocket then updates that same thought. It stays one thought with no separate pieces, moves to the top, and its clock starts over. A line above the button says which thought you're editing, and ✕ stops editing and leaves the thought as it was.",
+        "Words you were already typing stay, under the thought. On a finished prompt, the thought takes the place of the words you just built.",
+        "Tapping Write my prompt while editing builds it just like ✨ Build it: it leaves your thoughts and the prompt is kept by itself."
+      ],
+      "checks": [
+        {
+          "say": "Pocket on, paste the note below, tap 📌 Save for later",
+          "see": "Got it 📌, the box empties, the Pocket count goes up",
+          "paste": "ok so my neighbor Priya asked me to water her plants while she's in Lisbon for two weeks, there's like 14 of them, some get water every day and the cactus basically never, I need a little schedule"
+        },
+        {
+          "say": "Open 🗂️ Pocket, tap ✏️ Add to it on that thought",
+          "see": "The Pocket closes and the whole thought is back in the box, cursor at the end, keyboard up; a toast says it's back in the box"
+        },
+        {
+          "say": "Change a word and add a line, then tap 📌 Save to Pocket",
+          "see": "Saved 📌, the box empties; in the Pocket it's still one thought, now with your changes, and no pieces count"
+        },
+        {
+          "say": "In the Pocket, tap the thought's words themselves",
+          "see": "Same thing: it goes back in the box to edit"
+        },
+        {
+          "say": "With it in the box, tap Write my prompt",
+          "see": "It builds, the thought leaves your thoughts, and the prompt shows up under ✨ Kept prompts"
+        }
+      ]
+    },
+    {
       "version": "2.1.179",
       "date": "2026-12-18",
       "title": "🗂️ Pocket on a finished prompt: a row right under the prompt instead of the ⋯ menu (#121)",

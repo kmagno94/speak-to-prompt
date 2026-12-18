@@ -11803,22 +11803,23 @@ await check("pal's pocket: off by default saves nothing; kept prompts keep the s
   await p.click('#pocketSave');
   await p.waitForSelector('#pocketToast');
   expect(/Got it 📌/.test(await p.textContent('#pocketToast')) && (await p.inputValue('#thoughts')) === '' && (await p.textContent('#pocketCount')) === '1', 'Got it 📌, the box empties, the badge says 1');
-  /* Add to it */
+  /* Add to it (v2.1.180): the thought goes back in the box; type on and 📌 Save to Pocket updates the same thought. */
   await pocketOpen(p);
   await p.click('#pocketSheet [data-kind="thought"] button:has-text("Add to it")');
   await p.waitForFunction(() => !document.getElementById('pocketSheet').open);
-  await p.fill('#thoughts', '12 kids and one needs gluten free'); await p.dispatchEvent('#thoughts', 'input');
-  expect(/Add to “party for Leo saturday”/.test(await p.textContent('#pocketSave')), 'the button says which thought it adds to');
+  expect((await p.inputValue('#thoughts')) === 'party for Leo saturday', 'the thought is back in the box');
+  await p.keyboard.type(', 12 kids and one needs gluten free');
+  expect(/Save to Pocket/.test(await p.textContent('#pocketSave')) && /Editing “party for Leo saturday”/.test(await p.textContent('#pocketEditing')), 'the button saves to the Pocket and says which thought you are editing');
   await p.click('#pocketSave');
   let pk = await pocketRead(p);
-  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 2 && (await p.textContent('#pocketCount')) === '1', 'two pieces, one thought: ' + JSON.stringify(pk));
+  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 1 && pk.thoughts[0].parts[0].text === 'party for Leo saturday, 12 kids and one needs gluten free' && (await p.textContent('#pocketCount')) === '1' && (await p.inputValue('#thoughts')) === '', 'one thought, one piece, the box empties: ' + JSON.stringify(pk));
   /* Build it */
   await pocketOpen(p);
-  expect(/2 pieces/.test(await p.textContent('#pocketSheet [data-kind="thought"]')), 'the card says 2 pieces');
+  expect(!/pieces/.test(await p.textContent('#pocketSheet [data-kind="thought"]')), 'no pieces count, it is just one thought');
   await p.click('#pocketSheet [data-kind="thought"] button:has-text("Build it")');
   await p.waitForFunction(() => /gluten free/.test(document.getElementById('output').value), null, { timeout: 15000 });
   const out = await p.inputValue('#output');
-  expect(/\(\w{3}, \w{3} \d+, \d+:\d\d [AP]M\) party for Leo saturday/.test(out) && /12 kids and one needs gluten free/.test(out), 'both pieces, each with its time line, went into the build: ' + out.slice(0, 300));
+  expect(/party for Leo saturday, 12 kids and one needs gluten free/.test(out), 'the edited thought went into the build: ' + out.slice(0, 300));
   await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('stp-pocket') || localStorage.getItem('stg:stp-pocket') || 'null'); return v && v.prompts.length === 1; });
   pk = await pocketRead(p);
   const kn = JSON.stringify(pk.prompts[0].note || '');
@@ -11901,35 +11902,75 @@ await check("pal's pocket: a finished prompt is kept only when you tap 📌 Keep
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check("pal's pocket: 📌 Add to it brings the words box to the middle of the screen with the cursor in it and a toast saying what to do, from a scrolled page and from a finished prompt; typing on the keyboard and tapping 📌 Add to it makes one thought with 2 pieces (Test lab 12/18, v2.1.177)", async () => {
+await check("pal's pocket: ✏️ Add to it puts the thought back in the words box (v2.1.180): the box comes to the middle with the cursor at the end, you change it or keep typing, and 📌 Save to Pocket updates the same thought as one piece; tapping the words does the same; words already in the box stay under it; on a finished prompt it takes the built words' place; Write my prompt builds it like ✨ Build it (Test lab 12/18, v2.1.177)", async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 390, height: 844 });
   const now = Date.now();
-  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', parts: [{ text: 'party for Leo saturday', at: now - 60000 }], at: now - 60000 }], prompts: [] });
+  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', parts: [{ text: 'party for Leo saturday', at: now - 60000 }], at: now - 60000 },
+    { id: 't2', parts: [{ text: 'garden plan', at: now - 120000 }, { text: 'tomatoes by the fence', at: now - 90000 }], at: now - 90000 }], prompts: [] });
   await p.reload(); await p.waitForSelector('#thoughts');
   const where = () => p.evaluate(() => { const b = document.getElementById('thoughts'), r = b.getBoundingClientRect(), s = document.getElementById('pocketSave'), q = s && s.getBoundingClientRect();
-    return { focused: document.activeElement === b, boxInView: r.top >= 0 && r.top < innerHeight - 40, saveInView: !!q && q.top >= 0 && q.bottom <= innerHeight, sheet: document.getElementById('pocketSheet').open }; });
-  const addTo = async (label, words) => {
+    return { focused: document.activeElement === b, caretAtEnd: b.selectionStart === b.value.length, boxInView: r.top >= 0 && r.top < innerHeight - 40, saveInView: !!q && q.top >= 0 && q.bottom <= innerHeight, sheet: document.getElementById('pocketSheet').open }; });
+  const card = (name) => '#pocketSheet [data-kind="thought"]:has-text("' + name + '")';
+  const open = async (label, name, how = 'button') => {
     await pocketOpen(p);
-    await p.click('#pocketSheet [data-kind="thought"] button:has-text("Add to it")');
+    if (how === 'words') await p.click(card(name) + ' .words'); else await p.click(card(name) + ' button:has-text("Add to it")');
     const w = await where();
-    expect(!w.sheet && w.focused && w.boxInView && w.saveInView, label + ': the sheet closes, the box is on screen with the cursor in it, and 📌 Add to it is on screen: ' + JSON.stringify(w));
-    expect(/Adding to “party for Leo saturday”\. Type the rest in the box, then tap 📌 Add to it\./.test(await p.textContent('#pocketToast')), label + ': a toast says what to do next');
-    await p.keyboard.type(words);
-    expect(/Add to “party for Leo saturday”/.test(await p.textContent('#pocketSave')) && !(await p.isDisabled('#pocketSave')), label + ': typing turns on 📌 Add to “party for Leo saturday”');
-    await p.click('#pocketSave');
+    expect(!w.sheet && w.focused && w.caretAtEnd && w.boxInView && w.saveInView, label + ': the sheet closes, the box is on screen with the cursor at the end, and 📌 Save to Pocket is on screen: ' + JSON.stringify(w));
   };
-  /* From a page scrolled down. */
+  const thought = async (id) => (await pocketRead(p)).thoughts.find((t) => t.id === id);
+  /* From a page scrolled down: the words come back, type on, save. */
   await p.evaluate(() => scrollTo(0, 600));
-  await addTo('scrolled', '12 kids and one needs gluten free');
-  let pk = await pocketRead(p);
-  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 2 && /gluten free/.test(pk.thoughts[0].parts[1].text) && (await p.textContent('#pocketCount')) === '1', 'still one thought, now 2 pieces: ' + JSON.stringify(pk.thoughts));
-  /* From a finished prompt. */
+  await open('scrolled', 'party for Leo');
+  expect((await p.inputValue('#thoughts')) === 'party for Leo saturday', 'the thought is back in the box, word for word');
+  expect(/“party for Leo saturday” is back in the box\. Change it or keep typing, then tap 📌 Save to Pocket\./.test(await p.textContent('#pocketToast')), 'a toast says what to do next');
+  await p.keyboard.type(' at 2pm');
+  await p.click('#pocketSave');
+  let t = await thought('t1'), pk = await pocketRead(p);
+  expect(pk.thoughts.length === 2 && t.parts.length === 1 && t.parts[0].text === 'party for Leo saturday at 2pm' && pk.thoughts[0].id === 't1' && (await p.inputValue('#thoughts')) === '' && (await p.textContent('#pocketCount')) === '2', 'still the same thought, now edited, one piece, moved to the top: ' + JSON.stringify(pk.thoughts));
+  /* Change it, not just add: tap the words, rewrite the time. */
+  await open('tap the words', 'party for Leo', 'words');
+  await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace');
+  await p.keyboard.type('4pm');
+  await p.click('#pocketSave');
+  expect((await thought('t1')).parts[0].text === 'party for Leo saturday at 4pm' && (await pocketRead(p)).thoughts.length === 2, 'tapping the words edits it in place: ' + JSON.stringify(await thought('t1')));
+  /* An older thought in two pieces comes back as one, and saves as one. Words you were typing stay, under it. */
+  await p.fill('#thoughts', 'ask about compost'); await p.dispatchEvent('#thoughts', 'input');
+  await open('two pieces, box not empty', 'garden plan');
+  expect((await p.inputValue('#thoughts')) === 'garden plan\ntomatoes by the fence\n\nask about compost', 'both pieces on their own lines, your words kept under them: ' + JSON.stringify(await p.inputValue('#thoughts')));
+  await p.click('#pocketSave');
+  t = await thought('t2');
+  expect(t.parts.length === 1 && /tomatoes by the fence\n\nask about compost$/.test(t.parts[0].text), 'saved as one piece: ' + JSON.stringify(t));
+  /* ✕ stops editing: the thought stays as it was. */
+  await open('cancel', 'party for Leo');
+  await p.keyboard.type(' bring cake');
+  await p.click('#pocketAddCancel');
+  expect((await thought('t1')).parts[0].text === 'party for Leo saturday at 4pm' && /📌 Save for later/.test(await p.textContent('#pocketSave')), '✕ leaves the thought alone and the button goes back to Save for later');
+  await p.fill('#thoughts', ''); await p.dispatchEvent('#thoughts', 'input');
+  /* From a finished prompt: the thought takes the built words' place. */
   await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
-  await addTo('after a prompt', 'budget is 150 dollars');
+  await open('after a prompt', 'party for Leo');
+  expect((await p.inputValue('#thoughts')) === 'party for Leo saturday at 4pm', 'after a prompt the box holds just the thought, not the 5k words: ' + JSON.stringify(await p.inputValue('#thoughts')));
+  /* Write my prompt while editing: built like ✨ Build it (leaves the thoughts, the prompt is kept by itself). */
+  await p.keyboard.type(', budget 150 dollars');
+  await menuTap(p, '#reset');
+  if (!(await p.inputValue('#thoughts'))) {
+    await open('after New', 'party for Leo');
+    await p.keyboard.type(', budget 150 dollars');
+  }
+  await p.click('#build');
+  await p.waitForFunction(() => /150 dollars/.test(document.getElementById('output').value), null, { timeout: 15000 });
+  await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('stp-pocket') || localStorage.getItem('stg:stp-pocket') || 'null'); return v && v.prompts.length === 1; });
   pk = await pocketRead(p);
-  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 3 && /150 dollars/.test(pk.thoughts[0].parts[2].text), 'after a prompt too: one thought, 3 pieces: ' + JSON.stringify(pk.thoughts));
-  expect(!/—/.test(await p.textContent('#pocketToast')), 'no em dashes');
+  expect(pk.thoughts.length === 1 && pk.thoughts[0].id === 't2' && pk.prompts[0].prompt === (await p.inputValue('#output')), 'Write my prompt builds the edited thought: it leaves the thoughts and the prompt is kept: ' + JSON.stringify(pk).slice(0, 300));
+  /* 320: the Editing line is readable (not cut to ✏️ …), the buttons are 44px, nothing spills. */
+  await menuTap(p, '#reset'); await p.fill('#thoughts', ''); await p.dispatchEvent('#thoughts', 'input');
+  await p.setViewportSize({ width: 320, height: 640 });
+  await open('320', 'garden plan');
+  const fit = await p.evaluate(() => { const e = document.getElementById('pocketEditing'), s = document.getElementById('pocketSave'), x = document.getElementById('pocketAddCancel');
+    return { full: e.scrollWidth <= e.clientWidth + 1, text: e.textContent, sh: Math.round(s.getBoundingClientRect().height), xw: Math.round(x.getBoundingClientRect().width), sw: document.documentElement.scrollWidth }; });
+  expect(fit.full && /Editing “garden plan tomatoes by”/.test(fit.text) && fit.sh >= 44 && fit.xw >= 44 && fit.sw <= 320, '320: the Editing line reads in full, 44px taps: ' + JSON.stringify(fit));
+  expect(!/—/.test(await p.textContent('body')), 'no em dashes');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

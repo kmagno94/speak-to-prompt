@@ -7,7 +7,7 @@
    - the 🔗 #pocket=words drop-in link saves a thought (Got it 📌), and the address is cleared right
      after reading. Pocket off: the words go in the box with a turn-on nudge.
    Turning it on also asks the browser to keep this site's storage (#87's persist()). */
-import { POCKET_KEY, parsePocket, empty, count, addThought, addPart, keepPrompt, touch, toss, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS } from './pocket.js';
+import { POCKET_KEY, parsePocket, empty, count, addThought, editThought, editText, keepPrompt, touch, toss, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS } from './pocket.js';
 import { persistStorage } from './homecard.svelte.js';
 import { titleWords } from './notetitle.js';
 import { myNote } from './note.svelte.js';
@@ -78,17 +78,17 @@ class Pocket {
   /* 📌 Save for later (or Add to it, when one is picked). Returns true when kept. */
   saveThought(words, { quiet = false } = {}) {
     if (!this.data) return false;
-    const r = this.addTo ? addPart(this.data, this.addTo, words) : addThought(this.data, words);
+    const r = this.addTo ? editThought(this.data, this.addTo, words) : addThought(this.data, words);
     if (!r.ok) {
       if (r.why === 'full') this.say("Pocket's thoughts are full (10). Build or toss one first.", 6000);
       else if (r.why === 'long') this.say('That\'s more than the Pocket holds (' + PIECE_MAX.toLocaleString('en-US') + ' characters).', 6000);
-      else if (r.why === 'gone') { this.addTo = ''; this.say('That thought is gone. Tap Save for later to start a new one.'); }
+      else if (r.why === 'gone') { this.addTo = ''; this.say('That thought is gone. Tap 📌 Save for later to start a new one.'); }
       return false;
     }
     const added = !!this.addTo;
     if (!this.#save(r.pk)) return false;
     this.addTo = '';
-    if (!quiet || r.secret) this.say((added ? 'Added 📌' : 'Got it 📌') + (r.secret ? ' Pal left out ' + r.secret + '.' : ''), r.secret ? 6000 : 3000);
+    if (!quiet || r.secret) this.say((added ? 'Saved 📌' : 'Got it 📌') + (r.secret ? ' Pal left out ' + r.secret + '.' : ''), r.secret ? 6000 : 3000);
     return true;
   }
 
@@ -110,20 +110,38 @@ class Pocket {
       if (go && !go.hidden && !go.disabled) go.click(); else if (form && form.requestSubmit) form.requestSubmit();
     }, 60);
   }
-  /* 📌 Add to it. v2.1.177 (Test lab 12/18: "Nothing happens when I click add to it"): the box was left off screen
-     and, on iPhone, focusing it a tick later never raised the keyboard. Now the sheet closes, the box comes to the
-     middle of the screen and takes focus inside the same tap, and a toast says what to do next. */
+  /* 📌 Add to it. v2.1.177 (Test lab 12/18): the sheet closes, the box comes to the middle of the screen and takes focus
+     inside the same tap (so iPhone raises the keyboard), and a toast says what to do next.
+     v2.1.180 (Kevin 12/18): the thought's words go back in the box to change or keep typing; 📌 Save to Pocket then
+     updates that same thought (one thought, one piece). Words already in the box stay, under the thought's. */
   startAdd(id) {
     const t = this.data && this.data.thoughts.find((x) => x.id === id);
     if (!t) return;
     this.addTo = id; this.open = false;
     const box = document.getElementById('thoughts');
     if (box) {
+      /* Words you were typing stay, under the thought's. On a finished prompt the box still holds what was just built,
+         so the thought takes its place instead. */
+      const mine = editText(t), card = document.getElementById('result');
+      const built = !!card && !card.hidden && !!this.current;
+      const had = built ? '' : box.value.trim();
+      setBox(box, !had || had === mine.trim() ? mine : mine + '\n\n' + had);
       box.scrollIntoView({ block: 'center' });
       try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); }
+      try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) {}
     }
-    const name = t.parts[0].text.replace(/\s+/g, ' ').trim().split(' ').slice(0, 4).join(' ');
-    this.say('📌 Adding to “' + name + '”. Type the rest in the box, then tap 📌 Add to it.', 6000);
+    const name = t.parts[0].text.replace(/\s+/g, ' ').trim().split(' ').slice(0, 4).join(' ').replace(/[,.;:!?]+$/, '');
+    this.say('✏️ “' + name + '” is back in the box. Change it or keep typing, then tap 📌 Save to Pocket.', 6000);
+  }
+  /* Write my prompt while a Pocket thought is in the box: same as ✨ Build it (it leaves the thoughts, and the
+     prompt is kept by itself). */
+  buildingEdit() {
+    if (!this.data || !this.addTo) return;
+    const box = document.getElementById('thoughts');
+    if (!box || !box.value.trim()) return;
+    this.#save(toss(this.data, 'thought', this.addTo));
+    this.addTo = '';
+    this.#buildPending = true;
   }
   touch(kind, id) { if (this.data) this.#save(touch(this.data, kind, id)); }
   toss(kind, id) { if (this.data) { this.#save(toss(this.data, kind, id)); if (kind === 'thought' && this.addTo === id) this.addTo = ''; } }
@@ -213,7 +231,7 @@ export function watchPocket() {
   pocket.load();
   const form = document.getElementById('form');
   const box = document.getElementById('thoughts');
-  const onBuild = () => { if (box) pocket.rememberWords(box.value); };
+  const onBuild = () => { if (box) { pocket.buildingEdit(); pocket.rememberWords(box.value); } };
   const onReady = () => setTimeout(() => pocket.keepFinished(), 0);
   const onHash = () => pocket.dropIn();
   /* Another tab turned it on or off, or changed it. */

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { tidyNote, empty, addThought, addPart, thoughtText, keepPrompt, touch, toss, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
+import { tidyNote, empty, addThought, addPart, editThought, editText, thoughtText, keepPrompt, touch, toss, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
   MAX_THOUGHTS, MAX_PROMPTS, PIECE_MAX, WRINKLE_MS, BALL_MS } from '../app/lib/pocket.js';
 import { collect, accept, merge, putIn, summary, hasStuff, sealDrop, openDrop, newDrop, toCode, fromCode, newPin, CARRY_KEYS, NEVER } from '../app/lib/carry.js';
 
@@ -149,4 +149,24 @@ test('Move: Merge keeps both Pockets (each card once, newest first, within the c
   const store = { 'stp-pocket': 'x' };
   putIn({}, (k, v) => { store[k] = v; }, (k) => { delete store[k]; });
   assert.ok(!('stp-pocket' in store), 'Replace with a device that has no Pocket clears this one');
+});
+
+test('Add to it, v2.1.180: the thought goes back in the box as words only, and saving replaces it with one piece', () => {
+  let r = addThought(empty(), 'party for Leo saturday', T0);
+  const id = r.id;
+  r = addPart(r.pk, id, '12 kids', T0 + 1000);
+  r = addThought(r.pk, 'garden plan', T0 + 2000);
+  const t = r.pk.thoughts.find((x) => x.id === id);
+  assert.equal(editText(t), 'party for Leo saturday\n12 kids', 'pieces on their own lines, no times');
+  const e = editThought(r.pk, id, '  party for Leo saturday at 4pm, 12 kids  ', T0 + DAY);
+  assert.ok(e.ok);
+  assert.equal(e.pk.thoughts.length, 2, 'still two thoughts: edited, not added');
+  assert.equal(e.pk.thoughts[0].id, id, 'it moves to the top');
+  assert.deepEqual(e.pk.thoughts[0].parts, [{ text: 'party for Leo saturday at 4pm, 12 kids', at: T0 + DAY }], 'one piece, fresh clock');
+  assert.equal(e.pk.thoughts[0].at, T0 + DAY);
+  assert.equal(editThought(r.pk, id, '   ').why, 'empty');
+  assert.equal(editThought(r.pk, 'nope', 'x').why, 'gone');
+  assert.equal(editThought(r.pk, id, 'x'.repeat(6001)).why, 'long');
+  const sec = editThought(r.pk, id, 'wifi password: Tiger!2291 for the sitter');
+  assert.ok(sec.secret === 'a password' && !JSON.stringify(sec.pk).includes('Tiger!2291'), 'runs through the Secret spotter');
 });

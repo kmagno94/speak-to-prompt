@@ -88,11 +88,12 @@
                 <button type="button" class="toss" onclick={() => pocket.toss('thought', t.id)}>Toss</button>
               </div>
             {:else}
-              <p class="words">{first(all, 160)}</p>
+              <!-- v2.1.180: tap the words to put them back in the box, same as ✏️ Add to it. -->
+              <button type="button" class="words" aria-label={'Put back in the box: ' + first(all, 60)} onclick={() => addTo(t.id)}>{first(all, 160)}</button>
               <p class="meta">{t.parts.length > 1 ? t.parts.length + ' pieces · ' : ''}{ago(t.at, now) === 'just now' ? 'Saved just now' : (t.parts.length > 1 ? 'Added ' : 'Saved ') + ago(t.at, now)}</p>
               <div class="btns">
                 <button type="button" class="go" onclick={() => pocket.build(t.id)}>✨ Build it</button>
-                <button type="button" onclick={() => addTo(t.id)}>📌 Add to it</button>
+                <button type="button" onclick={() => addTo(t.id)}>✏️ Add to it</button>
                 <button type="button" class="toss" aria-label="Toss this thought" onclick={() => pocket.toss('thought', t.id)}>🗑️ Toss</button>
               </div>
             {/if}
@@ -212,7 +213,8 @@
   .pbody { padding: 2px 14px 14px; }
   .pbody .full { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); user-select: text; -webkit-user-select: text; }
   .pbody textarea { width: 100%; box-sizing: border-box; }
-  .card .words { font-size: 15px; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .words { width: 100%; min-height: var(--tap); margin: 0; padding: 2px 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 400; text-align: left; cursor: pointer;
+    font-size: 15px; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .card textarea { font: inherit; font-size: 14px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   .card.wrinkled { transform: rotate(-0.6deg);
     background-image: linear-gradient(118deg, transparent 46%, rgba(0, 0, 0, 0.05) 48%, transparent 50%), linear-gradient(62deg, transparent 60%, rgba(0, 0, 0, 0.045) 62%, transparent 64%), linear-gradient(160deg, transparent 28%, rgba(0, 0, 0, 0.04) 30%, transparent 32%); }
