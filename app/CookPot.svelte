@@ -190,7 +190,7 @@
     land(ms(1) ? 'smooth' : 'auto');
   }
   /* D1 (Pal's tours, Door 1): Explore also opens Pal's tour (PalTour.svelte) over the page while it keeps cooking.
-     D3: only until all 7 stops are stamped; after that Explore just hands the page back (🛂 Tour in the footer
+     D3: only until all the stops are stamped (8 since #117); after that Explore just hands the page back (🛂 Tour in the footer
      still replays it). Explore lands at the top of the page (Agent Inbox: it used to drop you at the very bottom). */
   async function explore() {
     ui.exploring = true;

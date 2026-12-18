@@ -472,11 +472,13 @@ export function startApp() {
     if (copyCounted || !countedFor || !e.target || !e.target.closest) return;
     if (e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai")) { copyCounted = true; count("copied"); }
   }, true);
-  function showResult(text, madeBy, title) {
+  /* kept (#121 Pal's Pocket, Use again): a kept prompt comes back as the result. Nothing was built, so it isn't counted. */
+  function showResult(text, madeBy, title, kept) {
     notify("result");
     text = food.cap(text);   /* ⚡ Quick Find: Amazon prompts are held to 500 characters */
     var forWhat = session || text;
-    if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; count("built"); tipNudge.built(); }
+    if (kept) { countedFor = forWhat; copyCounted = true; }
+    else if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; count("built"); tipNudge.built(); }
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
@@ -499,7 +501,7 @@ export function startApp() {
     result.hidden = false;
     /* One tick later (AGT-239): the big Build button above steps away first, so the scroll lands on the heading. */
     setTimeout(function () { if (!result.hidden) result.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
-    countRun();   /* first-timer count for the time strip (v2.1.33) */
+    if (!kept) countRun();   /* first-timer count for the time strip (v2.1.33) */
     window.dispatchEvent(new Event("stp-ready"));   /* a prompt just finished: the dock's Copy prompt pulses once (#31) */
     glideToPrompt();
   }
@@ -728,6 +730,16 @@ export function startApp() {
     startOver();
     thoughts.focus();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  /* 🗂️ Pal's Pocket, Use again (#121): start over (Undo still brings back what was there) and show the kept
+     prompt as the result. No Gemini call, no build. The Pocket keeps the prompt only, not the words behind it. */
+  window.addEventListener("jp:pocket-use", function (e) {
+    var d = e.detail || {};
+    if (!d.prompt || busy) return;
+    snapForUndo();
+    startOver();
+    showResult(d.prompt, "From your 🗂️ Pocket", d.title || "", true);
+    if (d.note) myNote.set(d.note);   /* v2.1.175: its saved 📝 note comes back with it */
   });
 
   /* Undo for New prompt (#19): for a few seconds, what was on screen is kept in memory (never

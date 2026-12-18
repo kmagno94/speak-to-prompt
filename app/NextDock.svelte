@@ -44,6 +44,7 @@
   import { context } from './lib/context.svelte.js';
   import { savectx } from './lib/savectx.svelte.js';
   import { ui } from './lib/ui.svelte.js';
+  import { pocket } from './lib/pocket.svelte.js';
   import { questionName } from './lib/qname.js';
   import { cook } from './lib/cook.svelte.js';
 
@@ -310,6 +311,15 @@
     <button type="button" class="savebtn" id="dockSave" hidden={moment !== 'result'} aria-label="Save: copy the prompt and save it as a note" title="Save a note (your prompt stays copied)"><span class="si" aria-hidden="true">📝</span><span class="w">Save</span></button>
     <button type="button" class="primary main copybig" class:alt={showBuild} id="copy" hidden={!showCopy}>Copy prompt</button>
     <!-- B3: the one Write my prompt (#build). app.js sets disabled and the busy label (ui.buildLabel), so Svelte leaves disabled alone. -->
+    <!-- 🗂️ Pocket (v2.1.178, Kevin 12/18: "somewhere a little more reachable"): its door sits here by your thumb, left of
+         Write my prompt on the main screen, with the count. With a finished prompt it's the 🗂️ Pocket row right under the prompt
+         (PocketKeep.svelte, v2.1.179: Kevin didn't want it buried in ⋯, and this row has no room). -->
+    {#if moment === 'input'}
+      <button type="button" class="pocketbtn" class:on={pocket.on} id="pocketChip" aria-haspopup="dialog" aria-label={pocket.on ? 'Pocket, ' + pocket.n + (pocket.n === 1 ? ' thing' : ' things') : 'Pocket, off'} onclick={() => (pocket.open = true)}>
+        <span class="pi" aria-hidden="true">🗂️</span><span class="pw">Pocket</span>
+        {#if pocket.on}{#key pocket.n}<b class="badge" id="pocketCount" aria-hidden="true">{pocket.n}</b>{/key}{/if}
+      </button>
+    {/if}
     <button type="submit" form="form" class="primary main" id="build" hidden={!showBuild}>{ui.buildLabel || (moment === 'redo' ? 'Rebuild' : 'Write my prompt')}</button>
     <button type="button" class="skipq" id="qaSkipDock" hidden={moment !== 'qa' || chat.done} disabled={chat.busy} aria-label="Skip all questions and write my prompt now" onclick={() => chat.finish(true)}>Skip all</button>
     <button type="button" class="primary main" id="qaGo" class:ready={chat.done && !chat.busy} hidden={moment !== 'qa'} disabled={chat.busy || (chat.typing && !chat.done)} onclick={() => chat.next()}>{nextLabel}</button>
@@ -387,6 +397,13 @@
   /* Under 360 (iPhone SE and smaller): tighter buttons so Copy prompt fits beside ↻ New and ⋯ instead of cutting to Copy pro... (C1 screenshot check). */
   @media (max-width: 359px) { .bar { gap: 6px; } .bar button.main, .bar button.alt + button.main { padding: 8px 10px; font-size: 16px; } .bar button.newbtn { padding: 8px 10px; font-size: 16px; } }
   /* #114 📝 Save: the quiet button next to ↻ New, same shape. 320px phones: just the 📝. */
+  /* 🗂️ Pocket's door (v2.1.178): a square as tall as Write my prompt, the word under the icon, the count on its corner. */
+  .bar button.pocketbtn { position: relative; flex: none; display: grid; justify-items: center; align-content: center; gap: 1px; width: 60px; min-height: 56px; padding: 4px 0; border-radius: var(--radius-row, 16px); background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); box-shadow: 0 4px 0 var(--line); font-family: var(--display); font-weight: 700; font-size: 12px; line-height: 1.1; }
+  .bar button.pocketbtn.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); }
+  .bar button.pocketbtn .pi { font-size: 22px; line-height: 1; }
+  .bar button.pocketbtn .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 20px; color: #fff; background: var(--coral, var(--accent)); }
+  @media (prefers-reduced-motion: no-preference) { .bar button.pocketbtn .badge { animation: pbump 0.3s ease-out; } }
+  @keyframes pbump { 50% { transform: scale(1.25); } }
   .bar button.savebtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 12px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
   .bar button.savebtn:hover { background: var(--accent-soft); }
   .bar button.savebtn:global(.landed) { background: var(--accent-soft); border-color: var(--accent); }

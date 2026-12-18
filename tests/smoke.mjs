@@ -39,13 +39,13 @@ const CORE = [
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
-  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'field notes (F2):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
+  'AI app links:', 'calm first screen (#29)', 'tool belt (B1):', 'tool belt (B2):', 'shapeshifting dock (B3):', 'results plate (C1):', 'trail (C2):', 'copy both (C2):', 'back means back (C3):', 'pal tour (D1):', 'pal tour (D3):', 'first run (D2):', 'sous-chef act (E2):', 'field notes (F2):', 'picture show (#117):', 'result extras stay in view', 'run stats: logs numbers only', 'number check flags a changed version',
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:'
+  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -4056,7 +4056,7 @@ await check('first-run door (F1): a replay from 🧭 Start runs all the way thro
   await withKey(p);
   await tourDoor(p); await frThrough(p);
   expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && !(await p.$('#tourCard')), 'it finishes and gets out of the way');
-  expect(JSON.parse((await lsRead(p, 'stp-passport')) || '[]').includes('firstrun'), 'stamp #1 is on the passport');
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').includes('firstrun'), 'stamp #1 is on the passport');
   expect(!p.calls.length, 'no AI calls, even with a key: the practice run is all templates');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -5006,7 +5006,8 @@ await check('crumple pal notes: cream notes with Pal\'s pick, each idea keeps it
   expect(emoji === shownEmoji, 'the bubble shows that note\'s emoji: ' + emoji + ' vs ' + shownEmoji);
   await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 3000 });
   await p.click('#ideasTry');
-  await p.waitForFunction(() => window.__palState().stop === 'box' && window.__palState().mood === 'pal-listen', null, { timeout: 4000 });
+  /* #124: on the box his face follows Prompt strength, so a full idea can earn wide eyes or cheers */
+  await p.waitForFunction(() => window.__palState().stop === 'box' && /^pal-(listen|peek|cheers)$/.test(window.__palState().mood), null, { timeout: 4000 });
   expect((await p.inputValue('#thoughts')).length > 10, 'the idea goes into the box');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -10381,8 +10382,12 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('pal tour (D1): Explore opens Pal\'s tour over the page while it cooks: a spotlight on each stop (Start, Boost, Context, Options, the strip, the dock) with one line, Next and Skip, a passport stamp per stop, the results belt preview, and Order up! with Jump to my prompt', async () => {
-  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true });
+/* #117 🎬 Pal's Picture Show: each tour stop plays a clip about 1s after the spotlight lands, and the stamp lands when
+   it starts. CLIP_FAST shortens the lead and the frames so tour checks don't wait on them. */
+const CLIP_FAST = { __clipLead: 40, __clipMs: 60 };
+async function clipStarted(p) { await p.waitForSelector('#tourClip:not([data-state="wait"])', { timeout: 6000 }); }
+await check('pal tour (D1): Explore opens Pal\'s tour over the page while it cooks: a spotlight on each stop (Start, Find, Boost, Context, Options, the strip, the dock) with one line, Next and Skip, a passport stamp per stop once its clip starts, the results belt clip, and Order up! with Jump to my prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true, hooks: CLIP_FAST });
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore');
@@ -10392,6 +10397,7 @@ await check('pal tour (D1): Explore opens Pal\'s tour over the page while it coo
     const st = await p.$eval('#tourStop', (e) => e.dataset.stop).catch(() => null);
     if (!st) break;
     seen.push(st);
+    await clipStarted(p);
     const s = await p.evaluate(() => {
       const ring = document.getElementById('tourRing'), card = document.getElementById('tourCard').getBoundingClientRect();
       const r = ring && ring.getBoundingClientRect();
@@ -10400,19 +10406,19 @@ await check('pal tour (D1): Explore opens Pal\'s tour over the page while it coo
     });
     expect(s.line.length > 10 && !/—/.test(s.line) && s.skip && s.next >= 44, st + ': one line, Next and Skip: ' + JSON.stringify(s));
     expect(s.stamps >= seen.length, st + ': each stop stamps the passport: ' + s.stamps);
-    if (st === 'belt') expect(!s.ring && (await p.textContent('#tourBelt')).replace(/\s+/g, ' ').includes('Hear') && (await p.textContent('#tourBelt')).includes('Notes'), 'the results belt preview shows the 5 tools in the card');
+    if (st === 'belt') { await p.waitForSelector('#tourClip[data-state="ended"]'); const t = (await p.textContent('#tourClip')).replace(/\s+/g, ' '); expect(!s.ring && t.includes('Hear') && t.includes('Notes'), 'the results belt clip shows the 5 tools in the card: ' + t); }
     else expect(s.ring && !s.overlap && s.tapThrough, st + ': a spotlight the card never covers, and it never catches a tap: ' + JSON.stringify(s));
     if (st === 'belt') break;
     await p.click('#tourNext'); await p.waitForTimeout(150);
   }
-  expect(['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'].every((k) => seen.includes(k)), 'the stops: ' + seen.join(', '));
-  expect((await p.evaluate(() => JSON.parse(localStorage.getItem('stp-passport') || localStorage.getItem('stg:stp-passport') || '[]'))).length >= 7, 'the passport is saved (stop names only)');
+  expect(['start', 'find', 'boost', 'context', 'options', 'strip', 'dock', 'belt'].every((k) => seen.includes(k)), 'the stops: ' + seen.join(', '));
+  expect((await p.evaluate(() => JSON.parse(localStorage.getItem('stp-passport-v2') || localStorage.getItem('stg:stp-passport-v2') || '[]'))).length >= 8, 'the passport is saved (stop names only)');
   /* Back to the start: Back closes the tour like a pouch, and the page stays in Explore. */
   await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
   await p.click('#cookBack'); await p.waitForSelector('#cookScreen');
-  /* D3 (12/10): with all 7 stamped, Explore just hands the page back; 🛂 Tour in the footer starts it over. */
+  /* D3 (12/10): with all 8 stamped (#117), Explore just hands the page back; 🛂 Tour in the footer starts it over. */
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
-  expect(!(await p.$('#tourCard')), 'D3: at 7/7 Explore no longer auto-starts the tour');
+  expect(!(await p.$('#tourCard')), 'D3: at 8/8 Explore no longer auto-starts the tour');
   await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
   expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', '🛂 Tour starts the tour over');
   await p.goBack({ timeout: 3000 }).catch(() => {}); await p.waitForSelector('#tourCard', { state: 'detached', timeout: 6000 }).catch(() => {});
@@ -10436,8 +10442,8 @@ await check('pal tour (D1): Skip ends it mid-tour and the page stays usable', as
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
-  await p.click('#tourNext'); await p.click('#tourNext');
-  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'two Nexts land on Context');
+  await p.click('#tourNext'); await p.click('#tourNext'); await p.click('#tourNext');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'three Nexts land on Context (#117: Find is stop 2)');
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
   expect(!!(await p.$('#cookPill')) && !(await p.$('#tourRing')), 'Skip ends the tour, still exploring with the pill');
   await p.click('#moreOpts summary');
@@ -10534,8 +10540,8 @@ await check('sous-chef act (E2): dev tools off, nothing changes: no ticket, no R
 
 /* D3 (SPEC LOCKED 12/10): tour doors + the question stop. */
 const TOUR_ASK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] };
-const ALL_STAMPS = ['start', 'boost', 'context', 'options', 'strip', 'dock', 'belt'];
-async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp-passport', JSON.stringify(k)); localStorage.setItem('stg:stp-passport', JSON.stringify(k)); }, ALL_STAMPS); await p.reload(); }
+const ALL_STAMPS = ['start', 'find', 'boost', 'context', 'options', 'strip', 'dock', 'belt'];
+async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp-passport-v2', JSON.stringify(k)); localStorage.setItem('stg:stp-passport-v2', JSON.stringify(k)); }, ALL_STAMPS); await p.reload(); }
 async function footerTourText(p) { return (await p.textContent('#tourFooter')).replace(/\s+/g, ' ').trim(); }
 /* The tour card never sits on the footer or the 💡 Ideas button: scrolled all the way down, the footer ends above the card. */
 async function tourClear(p) {
@@ -10547,22 +10553,22 @@ async function tourClear(p) {
   });
 }
 
-await check('pal tour (D3): 🛂 Tour sits in the footer next to 🛟 Help with its stamps, Take Pal\'s tour sits in 🧭 Start, both open the tour before a cook and stamps carry over; at 7/7 the footer just says 🛂 Tour', async () => {
-  const p = await page({ calm: true });
-  expect(/^🛂 Tour 0\/7$/.test(await footerTourText(p)), 'footer shows stamps: ' + await footerTourText(p));
+await check('pal tour (D3): 🛂 Tour sits in the footer next to 🛟 Help with its stamps, Take Pal\'s tour sits in 🧭 Start, both open the tour before a cook and stamps carry over; at 8/8 the footer just says 🛂 Tour', async () => {
+  const p = await page({ calm: true, hooks: CLIP_FAST });
+  expect(/^🛂 Tour 0\/8$/.test(await footerTourText(p)), 'footer shows stamps: ' + await footerTourText(p));
   expect(await p.evaluate(() => document.getElementById('helpFooter').nextElementSibling?.id === 'tourFooter'), '🛂 Tour sits right next to 🛟 Help');
   await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
   expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start' && !!(await p.$('#tourRing')), 'opens on Start with a spotlight, no cook needed');
-  await p.click('#tourNext'); await p.waitForTimeout(150);
+  await clipStarted(p); await p.click('#tourNext'); await p.waitForTimeout(150); await clipStarted(p);
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
-  expect(/^🛂 Tour 2\/7$/.test(await footerTourText(p)), 'stamps carry over: ' + await footerTourText(p));
+  expect(/^🛂 Tour 2\/8$/.test(await footerTourText(p)), 'stamps carry over: ' + await footerTourText(p));
   await p.click('#startTool');
-  expect((await p.textContent('#startPalTour')).includes("Take Pal's tour") && (await p.textContent('#startPalTour')).includes('2/7'), 'the Start pouch door shows the stamps too');
+  expect((await p.textContent('#startPalTour')).includes("Take Pal's tour") && (await p.textContent('#startPalTour')).includes('2/8'), 'the Start pouch door shows the stamps too');
   await p.click('#startPalTour'); await p.waitForSelector('#tourCard');
   const clear = await tourClear(p);
   expect(clear.footer && clear.ideas, 'no overlap with the footer or 💡 Ideas at 390px: ' + JSON.stringify(clear));
   await stampAll(p);
-  expect(await footerTourText(p) === '🛂 Tour' && !(await p.$('#startPalStamps')), 'at 7/7 the footer just says 🛂 Tour: ' + await footerTourText(p));
+  expect(await footerTourText(p) === '🛂 Tour' && !(await p.$('#startPalStamps')), 'at 8/8 the footer just says 🛂 Tour: ' + await footerTourText(p));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -10590,7 +10596,7 @@ await check('pal tour (D3): a question mid-tour shows inside the tour card (Quic
   await p.waitForSelector('#tourStop', { timeout: 6000 });
   expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'start', 'the tour picks up where it was');
   await p.click('#tourNext'); await p.waitForTimeout(150);
-  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'boost', 'and keeps going');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'find', 'and keeps going (#117: ⚡ Find is next)');
   expect(!(await p.$('#cookScreen')) && !!(await p.$('#cookPill')), 'still exploring while the prompt writes');
   if (p.releaseSlow) p.releaseSlow();
   await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
@@ -10619,7 +10625,7 @@ await check('pal tour (D3): Skip all in the tour card writes the prompt with no 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a question only turns the pill into 🙋 Pal has a question · Answer, and Answer opens it', async () => {
+await check('pal tour (D3): at 8/8 Explore lands at the top with no tour; a question only turns the pill into 🙋 Pal has a question · Answer, and Answer opens it', async () => {
   const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
   await stampAll(p);
   await withKey(p); await p.fill('#thoughts', 'plan my roast week');
@@ -10627,7 +10633,7 @@ await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a ques
   await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill'); await p.waitForTimeout(300);
-  expect(!(await p.$('#tourCard')), 'no tour at 7/7');
+  expect(!(await p.$('#tourCard')), 'no tour at 8/8');
   expect(await p.evaluate(() => scrollY) < 5, 'Explore lands at the top of the page: ' + await p.evaluate(() => scrollY));
   await p.waitForSelector('#cookAsk', { timeout: 15000 });
   expect((await p.textContent('#cookAsk')).includes('Pal has a question') && (await p.textContent('#cookBack')).trim() === 'Answer' && !(await p.$('#cookScreen')), 'the pill asks, no takeover');
@@ -10640,39 +10646,39 @@ await check('pal tour (D3): at 7/7 Explore lands at the top with no tour; a ques
 const lsGet = (p, k) => p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k);
 /* Package F2 (SPEC LOCKED 12/10): 📓 Pal's Field Notes, one crumpled-paper page per tour stop, unfolded by its stamp. */
 const fnPages = (p) => p.$$eval('#fieldNotes .page', (l) => l.map((x) => ({ key: x.dataset.key, open: x.classList.contains('open'), fresh: x.classList.contains('fresh'), t: x.textContent.replace(/\s+/g, ' ').trim() })));
-await check('field notes (F2): 📓 Field Notes sits next to 🛂 Tour with N/7; earned pages are unfolded paper with short casual tips, locked ones say Earn this stamp and where; Take the tour starts the tour; no em dashes', async () => {
+await check('field notes (F2): 📓 Field Notes sits next to 🛂 Tour with N/8; earned pages are unfolded paper with short casual tips, locked ones say Earn this stamp and where; Take the tour starts the tour; no em dashes', async () => {
   const p = await page();
-  await p.evaluate(() => { const k = JSON.stringify(['firstrun', 'start', 'boost', 'options']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await p.reload();
+  await p.evaluate(() => { const k = JSON.stringify(['firstrun', 'start', 'boost', 'options']); localStorage.setItem('stp-passport-v2', k); localStorage.setItem('stg:stp-passport-v2', k); }); await p.reload();
   expect(await p.evaluate(() => document.getElementById('tourFooter').nextElementSibling?.id === 'notesFooter'), '📓 Field Notes sits right after 🛂 Tour');
-  expect(/📓 Field Notes 3\/7/.test(await p.textContent('#notesFooter')) && !(await p.$('#notesNew')), 'it counts the 3 tour stamps (the tutorial stamp is not a page), nothing new yet');
+  expect(/📓 Field Notes 3\/8/.test(await p.textContent('#notesFooter')) && !(await p.$('#notesNew')), 'it counts the 3 tour stamps (the tutorial stamp is not a page), nothing new yet');
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
   const pages = await fnPages(p);
-  expect(pages.map((x) => x.key).join() === 'start,boost,context,options,strip,dock,belt', 'one page per tour stop, in tour order: ' + pages.map((x) => x.key).join());
+  expect(pages.map((x) => x.key).join() === 'start,find,boost,context,options,strip,dock,belt', 'one page per tour stop, in tour order: ' + pages.map((x) => x.key).join());
   expect(pages.filter((x) => x.open).map((x) => x.key).join() === 'start,boost,options', 'earned stamps unfold their pages');
   expect(pages.filter((x) => !x.open).every((x) => /Earn this stamp/.test(x.t) && /Take Pal's tour and stop at/.test(x.t)), 'locked pages say Earn this stamp and where: ' + JSON.stringify(pages.filter((x) => !x.open)));
-  expect(/Talk it out/.test(pages[0].t) && /free Gemini key/.test(pages[3].t) && /never to this site/.test(pages[3].t), 'written from the old sheet: Talk it out, and the free key lines');
+  expect(/Talk it out/.test(pages[0].t) && /free Gemini key/.test(pages[4].t) && /never to this site/.test(pages[4].t), 'written from the old sheet: Talk it out, and the free key lines');
   expect(!pages.some((x) => x.fresh), 'no unfold replay for pages earned before this visit');
-  expect(/3\/7 pages unfolded/.test(await p.textContent('#fnCount')), 'the count up top');
+  expect(/3\/8 pages unfolded/.test(await p.textContent('#fnCount')), 'the count up top');
   expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
   await p.click('#fnTour'); await p.waitForSelector('#tourCard');
   expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Take the tour closes the notes and starts the tour');
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
   await stampAll(p);
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
-  expect((await fnPages(p)).every((x) => x.open) && !(await p.$('#fnTour')) && /You found them all/.test(await p.textContent('#fnCount')), '7/7: every page open, no Take the tour');
+  expect((await fnPages(p)).every((x) => x.open) && !(await p.$('#fnTour')) && /You found them all/.test(await p.textContent('#fnCount')), '8/8: every page open, no Take the tour');
   await p.click('#fnDone');
   expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)), 'Done closes it');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('field notes (F2): a stamp earned on the tour unfolds its page: ✨ on 📓 Field Notes, the page plays its unfold once, then it is just open', async () => {
-  const p = await page();
+  const p = await page({ hooks: CLIP_FAST });
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
-  expect((await fnPages(p)).every((x) => !x.open) && /0\/7/.test(await p.textContent('#fnCount')), 'no stamps: every page is still a crumpled ball');
+  expect((await fnPages(p)).every((x) => !x.open) && /0\/8/.test(await p.textContent('#fnCount')), 'no stamps: every page is still a crumpled ball');
   await p.click('#fnClose');
-  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]');
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]'); await clipStarted(p);
   await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
-  expect(await p.isVisible('#notesNew') && /1\/7/.test(await p.textContent('#notesFooter')), 'the footer shows a new page');
+  expect(await p.isVisible('#notesNew') && /1\/8/.test(await p.textContent('#notesFooter')), 'the footer shows a new page');
   await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
   let pages = await fnPages(p);
   expect(pages[0].open && pages[0].fresh && pages.slice(1).every((x) => !x.open), 'the Start page unfolds, playing its unfold');
@@ -10687,18 +10693,211 @@ await check('field notes (F2): a stamp earned on the tour unfolds its page: ✨ 
 
 await check('field notes (F2): big and simple mode gets bigger text and fewer words, and the sheet fits at 320 with no sideways scroll', async () => {
   const n = await page();
-  await n.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await n.reload();
+  await n.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport-v2', k); localStorage.setItem('stg:stp-passport-v2', k); }); await n.reload();
   await n.click('#notesFooter'); await n.waitForSelector('#fieldNotes[open]');
-  const small = await n.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  const small = await n.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector(':scope > p')).fontSize), words: [...x.querySelectorAll(':scope > p, :scope > h3')].map((e) => e.textContent).join(' ').trim().split(/\s+/).length }));
   const b = await page({ hash: '#simple' });
-  await b.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport', k); localStorage.setItem('stg:stp-passport', k); }); await b.reload();
+  await b.evaluate(() => { const k = JSON.stringify(['start']); localStorage.setItem('stp-passport-v2', k); localStorage.setItem('stg:stp-passport-v2', k); }); await b.reload();
   await b.waitForSelector('#notesFooter'); await b.click('#notesFooter'); await b.waitForSelector('#fieldNotes[open]');
-  const big = await b.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector('p')).fontSize), words: x.textContent.trim().split(/\s+/).length }));
+  const big = await b.$eval('#fieldNotes .page.open', (x) => ({ size: parseFloat(getComputedStyle(x.querySelector(':scope > p')).fontSize), words: [...x.querySelectorAll(':scope > p, :scope > h3')].map((e) => e.textContent).join(' ').trim().split(/\s+/).length }));
   expect(big.size >= small.size + 4 && big.words < small.words / 2, 'bigger text, fewer words: ' + JSON.stringify({ small, big }));
   await b.setViewportSize({ width: 320, height: 640 }); await b.waitForTimeout(200);
   const fit = await b.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
   expect(fit, 'no sideways scroll at 320');
   expect(!n.errors.length && !b.errors.length, 'page errors: ' + n.errors.concat(b.errors).join('; '));
+});
+
+/* #117 🎬 Pal's Picture Show (SPEC LOCKED 12/16): tour + Field Notes clips. */
+const setStamps = (p, k) => p.evaluate((k) => { const v = JSON.stringify(k); localStorage.setItem('stp-passport-v2', v); localStorage.setItem('stg:stp-passport-v2', v); }, k);
+const clipOf = (p, sel = '#tourClip') => p.$eval(sel, (e) => ({ state: e.dataset.state, frame: +e.dataset.frame, frames: +e.dataset.frames, ex: +e.dataset.ex, text: e.textContent.replace(/\s+/g, ' ').trim() }));
+await check('picture show (#117): a tour stop shows where the tool is, then about 1s later its clip autoplays once and stops on its last frame with ↻ Replay; the stamp lands when the clip starts; Next skips right away; ⚡ Find is stop 2 of 8', async () => {
+  const p = await page({ calm: true, hooks: { __clipLead: 900, __clipMs: 150 } });
+  await p.click('#tourFooter'); await p.waitForSelector('#tourStop[data-stop="start"]');
+  expect(/1 of 8/.test(await p.textContent('#tourCount')) && !!(await p.$('#tourRing')), 'the spotlight lands first, 1 of 8');
+  let c = await clipOf(p);
+  expect(c.state === 'wait' && c.frame === 0, 'the clip waits about 1s: ' + JSON.stringify(c));
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').length === 0, 'no stamp before the clip starts');
+  await p.waitForSelector('#tourClip[data-state="playing"]', { timeout: 4000 });
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').join() === 'start', 'the stamp lands when the clip starts');
+  await p.waitForSelector('#tourClip[data-state="ended"]', { timeout: 6000 });
+  c = await clipOf(p);
+  expect(c.frame === c.frames - 1 && await p.isVisible('#tourClip .replay') && /When you'd use it/.test(c.text), 'stops on its last frame with ↻ Replay and the When you\'d use it line: ' + JSON.stringify(c));
+  expect((await p.$eval('#tourClip .replay', (e) => e.getBoundingClientRect().height)) >= 44, 'Replay is 44px');
+  await p.click('#tourClip .replay');
+  c = await clipOf(p);
+  expect(c.state === 'playing' && c.frame === 0, 'Replay plays it again from the top: ' + JSON.stringify(c));
+  await p.click('#tourNext');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'find' && /2 of 8/.test(await p.textContent('#tourCount')), 'Next skips right away to ⚡ Find');
+  expect(await p.$eval('#tourStop', (e) => e.dataset.stop) === 'find' && (await clipOf(p)).state === 'wait', 'the new stop waits for its own clip');
+  expect(await p.waitForFunction(() => { const g = document.getElementById('tourRing'), b = document.getElementById('findBtn'); if (!g || !b) return false; const r = g.getBoundingClientRect(), f = b.getBoundingClientRect(); return r.left <= f.left + 1 && r.right >= f.right - 1 && r.top <= f.top + 1 && r.bottom >= f.bottom - 1; }, null, { timeout: 3000 }).then(() => true, () => false), 'the spotlight is on ⚡ Find');
+  await p.click('#tourNext');
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').join() === 'start', 'skipping before the clip starts earns no stamp');
+  expect(!/—/.test(await p.textContent('#tourCard')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): Order up! pauses the clip and the clip holds its frame; the card is the Order up! card', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW, calm: true, hooks: { __clipLead: 40, __clipMs: 4000 } });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
+  await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
+  await p.waitForSelector('#tourClip[data-state="playing"]', { timeout: 6000 });
+  if (p.releaseSlow) p.releaseSlow();
+  await p.waitForSelector('#tourOrderUp', { timeout: 15000 });
+  const a = await clipOf(p);
+  expect(a.state === 'held' && !(await p.isVisible('#tourClip')), 'the clip is held and hidden under Order up!: ' + JSON.stringify(a));
+  await p.waitForTimeout(600);
+  const b = await clipOf(p);
+  expect(b.frame === a.frame && b.state === 'held', 'it does not move on under Order up!');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): Field Notes pages play their clip (a little real-life story) on the paper when you tap the box, with Ways to use it chips that replay it with a different example (Find: Food, Amazon, YouTube); the ⚡ Find page counts N/8', async () => {
+  const p = await page({ hooks: { __clipMs: 120 } });
+  await setStamps(p, ['start', 'find']); await p.reload();
+  expect(/Field Notes 2\/8/.test(await p.textContent('#notesFooter')), 'N/8 in the footer');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const sel = '#fieldNotes .page[data-key="find"] .palclip';
+  expect(/Find it fast/.test(await p.textContent('#fieldNotes .page[data-key="find"]')), 'the ⚡ Find page');
+  let c = await clipOf(p, sel);
+  expect(c.state === 'idle' && c.frame === 0 && await p.isVisible(sel + ' .playbtn'), 'waits on its first frame for a tap: ' + JSON.stringify(c));
+  expect(/11pm, new town, starving/.test(await p.textContent(sel + ' .scene')), 'it opens on a real situation (v2.1.174 stories): ' + await p.textContent(sel + ' .screen'));
+  const chips = await p.$$eval(sel + ' .way', (l) => l.map((x) => ({ t: x.textContent.trim(), h: x.getBoundingClientRect().height })));
+  expect(chips.map((x) => x.t.replace(/^\S+\s/, '')).join() === 'Food,Amazon,YouTube' && chips.every((x) => x.h >= 44), 'Ways to use it: Food, Amazon, YouTube at 44px: ' + JSON.stringify(chips));
+  await p.click(sel + ' .playbtn');
+  await p.waitForSelector(sel + '[data-state="ended"]', { timeout: 5000 });
+  const food = (await clipOf(p, sel)).text;
+  expect(/Maps/.test(food), 'the Food example ends on Maps: ' + food);
+  await p.click(sel + ' .way:nth-of-type(2)');
+  c = await clipOf(p, sel);
+  expect(c.ex === 1 && c.state === 'playing' && c.frame === 0, 'a chip replays it from the top with its example: ' + JSON.stringify(c));
+  await p.waitForSelector(sel + '[data-state="ended"]', { timeout: 5000 });
+  expect(/Amazon/.test((await clipOf(p, sel)).text) && (await clipOf(p, sel)).text !== food, 'with a different example');
+  expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): a locked Field Notes page shows a blurred first frame and Earn this stamp to watch, and its 🛂 Take the tour jumps straight to that page\'s stop', async () => {
+  const p = await page({ calm: true, hooks: CLIP_FAST });
+  await setStamps(p, ['start']); await p.reload();
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const lock = '#fieldNotes .page.locked[data-key="context"]';
+  const s = await p.$eval(lock, (x) => ({ t: x.textContent.replace(/\s+/g, ' '), blur: getComputedStyle(x.querySelector('.stage')).filter, play: !!x.querySelector('.playbtn'), btn: x.querySelector('.fngo').getBoundingClientRect().height }));
+  expect(/Earn this stamp to watch/.test(s.t) && /blur/.test(s.blur) && !s.play && s.btn >= 44, 'blurred first frame, Earn this stamp to watch, a 44px Take the tour: ' + JSON.stringify(s));
+  await p.click(lock + ' .fngo');
+  await p.waitForSelector('#tourStop');
+  expect(!(await p.evaluate(() => document.getElementById('fieldNotes').open)) && await p.$eval('#tourStop', (e) => e.dataset.stop) === 'context', 'the notes close and the tour opens on 📎 Context');
+  await clipStarted(p);
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').includes('context'), 'watching it earns that stamp');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): a clip is a player you watch: ⏸ pauses, a tap on the picture pauses instead of going back to the start, ▶ plays on, the scrub bar seeks and keeps playing, arrow keys step a frame, ↻ Replay restarts, all 44px and it fits at 320', async () => {
+  const p = await page({ hooks: { __clipMs: 700 } });
+  await setStamps(p, ['dock']); await p.reload();
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  const sel = '#fieldNotes .page[data-key="dock"] .palclip';
+  await p.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
+  const sizes = await p.$$eval(sel + ' .pp, ' + sel + ' .replay, ' + sel + ' .scrub', (l) => l.map((x) => Math.round(x.getBoundingClientRect().height)));
+  expect(sizes.length === 3 && sizes.every((h) => h >= 44), 'play, scrub and Replay are 44px: ' + sizes);
+  expect(/0:00 \/ 0:0\d/.test(await p.textContent(sel + ' .time')), 'the time shows: ' + await p.textContent(sel + ' .time'));
+  await p.click(sel + ' .pp');
+  await p.waitForFunction((s) => +document.querySelector(s).dataset.frame >= 1, sel, { timeout: 4000 });
+  await p.click(sel + ' .pp');
+  let c = await clipOf(p, sel);
+  expect(c.state === 'held' && c.frame >= 1 && await p.$eval(sel + ' .pp', (e) => e.dataset.on) === 'play', '⏸ pauses mid clip: ' + JSON.stringify(c));
+  await p.waitForTimeout(900);
+  expect((await clipOf(p, sel)).frame === c.frame, 'it stays put while paused');
+  await p.click(sel + ' .screen');
+  let d = await clipOf(p, sel);
+  expect(d.state === 'playing' && d.frame === c.frame, 'a tap on the picture plays on from the same spot, not the start: ' + JSON.stringify(d));
+  await p.click(sel + ' .screen');
+  d = await clipOf(p, sel);
+  expect(d.state === 'held' && d.frame >= c.frame, 'another tap pauses it again, no restart: ' + JSON.stringify(d));
+  /* Scrub to the third frame while paused: it holds there, and the caption follows. */
+  const seek = (v, done) => p.$eval(sel + ' .scrub', (e, [v, done]) => { e.value = String(v * +e.max); e.dispatchEvent(new Event('input', { bubbles: true })); if (done) e.dispatchEvent(new Event('change', { bubbles: true })); }, [v, done]);
+  await seek(0.3, true);
+  c = await clipOf(p, sel);
+  expect(c.frame === 1 && c.state === 'held' && /Same spot, new outfit/.test(c.text), 'scrubbing while paused holds on that frame, caption and all: ' + JSON.stringify(c));
+  await p.focus(sel + ' .scrub'); await p.keyboard.press('ArrowRight');
+  expect((await clipOf(p, sel)).frame === 2, 'ArrowRight steps a frame');
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
+  expect((await clipOf(p, sel)).frame === 0, 'ArrowLeft steps back');
+  /* Scrub while playing: it keeps playing from the new spot. */
+  await p.click(sel + ' .pp');
+  await seek(0.55, true);
+  c = await clipOf(p, sel);
+  expect(c.state === 'playing' && c.frame === 2, 'scrubbing while playing keeps playing from there: ' + JSON.stringify(c));
+  await p.waitForSelector(sel + '[data-state="ended"]', { timeout: 5000 });
+  c = await clipOf(p, sel);
+  expect(c.frame === c.frames - 1, 'it ends on its last frame');
+  await p.click(sel + ' .replay');
+  c = await clipOf(p, sel);
+  expect(c.state === 'playing' && c.frame === 0, '↻ Replay starts it from the top: ' + JSON.stringify(c));
+  const fit = await p.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  expect(fit, 'fits at 320');
+  expect(!/—/.test(await p.textContent('#fieldNotes')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): Reduce Motion gets a 3-panel comic strip in the tour card and Field Notes, nothing plays, and it fits at 320', async () => {
+  const p = await page({ calm: true, reduced: true });
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.click('#tourFooter'); await p.waitForSelector('#tourClip');
+  const c = await clipOf(p);
+  const panels = await p.$$eval('#tourClip .panel', (l) => l.length);
+  expect(c.state === 'strip' && panels === 3 && !(await p.$('#tourClip .playbtn')) && !(await p.$('#tourClip .replay')), 'a 3-panel strip: ' + JSON.stringify(c) + ' panels ' + panels);
+  expect(JSON.parse((await lsRead(p, 'stp-passport-v2')) || '[]').includes('start'), 'the strip counts as watching it');
+  const fit = await p.evaluate(() => { const c = document.getElementById('tourCard'), r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && c.scrollWidth <= c.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; });
+  expect(fit, 'the card fits at 320, no sideways scroll');
+  await p.click('#tourSkip'); await p.waitForSelector('#tourCard', { state: 'detached' });
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect(await p.$$eval('#fieldNotes .page.open .panel', (l) => l.length) === 3, 'Field Notes shows the strip too');
+  const fit2 = await p.evaluate(() => { const d = document.querySelector('#fieldNotes .sheet'); return d.scrollWidth <= d.clientWidth + 1; });
+  expect(fit2, 'Field Notes fits at 320');
+  await p.click('#fieldNotes .page.open .way:nth-of-type(2)');
+  expect(/insurance/i.test(await p.textContent('#fieldNotes .page.open .strip')), 'a Ways to use it chip swaps the strip\'s example (📄 A confusing letter)');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): big and simple mode plays 3 steps with bigger captions', async () => {
+  const p = await page({ calm: true, hash: '#simple', hooks: CLIP_FAST });
+  await p.waitForSelector('#tourFooter'); await p.click('#tourFooter'); await p.waitForSelector('#tourClip');
+  await p.waitForSelector('#tourClip[data-state="ended"]', { timeout: 6000 });
+  const c = await clipOf(p);
+  const size = await p.$eval('#tourClip .cap', (e) => parseFloat(getComputedStyle(e).fontSize));
+  expect(c.frames === 3 && size >= 20, '3 steps, bigger captions: ' + JSON.stringify(c) + ' ' + size);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('picture show (#117): fresh passport at 0/8 on the v2 key; anyone with old stamps sees "Pal got a new camera" once, then the old key is gone', async () => {
+  const p = await page({ calm: true, hooks: CLIP_FAST });
+  await p.evaluate(() => { const v = JSON.stringify(['firstrun', 'start', 'boost', 'context']); localStorage.setItem('stp-passport', v); localStorage.setItem('stg:stp-passport', v); }); await p.reload();
+  expect(/^🛂 Tour 0\/8$/.test(await footerTourText(p)) && /Field Notes 0\/8/.test(await p.textContent('#notesFooter')), 'old stamps are ignored: 0/8');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect((await p.textContent('#fnCamera')).trim() === 'Pal got a new camera 📸 8 new clips to collect.', 'the camera line: ' + await p.textContent('#fnCamera').catch(() => ''));
+  await p.click('#fnDone');
+  expect(!(await p.evaluate(() => localStorage.getItem('stp-passport'))), 'the old key is removed once it has shown');
+  await p.click('#notesFooter'); await p.waitForSelector('#fieldNotes[open]');
+  expect(!(await p.$('#fnCamera')), 'only once');
+  await p.click('#fnDone');
+  await p.reload();
+  await p.click('#tourFooter'); await p.waitForSelector('#tourCard');
+  expect(!(await p.$('#tourCamera')), 'not in the tour either after a reload');
+  /* Someone who opens the tour first sees it there instead. */
+  const q = await page({ calm: true, hooks: CLIP_FAST });
+  await q.evaluate(() => { const v = JSON.stringify(['dock']); localStorage.setItem('stp-passport', v); localStorage.setItem('stg:stp-passport', v); }); await q.reload();
+  await q.click('#tourFooter'); await q.waitForSelector('#tourCard');
+  expect((await q.textContent('#tourCamera')).trim() === 'Pal got a new camera 📸 8 new clips to collect.', 'the tour shows it first');
+  await clipStarted(q); await q.click('#tourNext');
+  expect(!(await q.$('#tourCamera')), 'it goes with the first stop');
+  /* The tutorial's stamp alone was never a tour stamp: no camera line. */
+  const r = await page({ calm: true });
+  await r.evaluate(() => { const v = JSON.stringify(['firstrun']); localStorage.setItem('stp-passport', v); localStorage.setItem('stg:stp-passport', v); }); await r.reload();
+  await r.click('#notesFooter'); await r.waitForSelector('#fieldNotes[open]');
+  expect(!(await r.$('#fnCamera')), 'no camera line for the tutorial stamp alone');
+  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
 });
 
 await check('first run (D2): a first visit opens Pal\'s tutorial after the title snap: Let\'s go, Mad Libs chips type a messy note, one question with You pick, the demo cook, Order up! with your picks glowing and Copy, then Pal walks the real page to the box and Write my prompt, stamp #1, under 60s with no key and no calls', async () => {
@@ -10746,7 +10945,7 @@ await check('first run (D2): a first visit opens Pal\'s tutorial after the title
   });
   expect(end.onBuild && end.jumble, 'the last stop spotlights Write my prompt with Jumble lit in the strip: ' + JSON.stringify(end));
   expect(await p.isVisible('#tourFirstStamp') && /#1/.test(await p.textContent('#tourFirstStamp')), 'passport stamp #1 on finish');
-  expect(JSON.parse((await lsGet(p, 'stp-passport')) || '[]').includes('firstrun'), 'stamp #1 is saved (a stop name only)');
+  expect(JSON.parse((await lsGet(p, 'stp-passport-v2')) || '[]').includes('firstrun'), 'stamp #1 is saved (a stop name only)');
   await p.click('#tourNext'); await p.waitForSelector('#tourCard', { state: 'detached' });
   const secs = (Date.now() - t0) / 1000;
   expect(secs < 60, 'under 60 seconds, took ' + secs);
@@ -11027,8 +11226,9 @@ await check('shapeshifting dock (B3): one dock at the bottom in every stage, Wri
   /* Jumble */
   expect(!(await p.$('#form #build')) && !(await p.$('#dockBuild')), 'the mid-page Write my prompt is gone, there is only the dock one');
   await p.fill('#thoughts', 'game night friday, maybe 6 people, cheap snacks'); await p.evaluate(() => document.activeElement.blur());
-  const j = await spot('#build'), jb = await bar();
-  expect(j && j.inDock && j.onTop && (await p.textContent('#build')).trim() === 'Write my prompt' && j.w >= jb.w - 2 && j.b >= 844 - 110, 'Jumble: Write my prompt, full width, pinned at the bottom ' + JSON.stringify({ j, jb }));
+  const j = await spot('#build'), jb = await bar(), pk = await spot('#pocketChip');
+  /* v2.1.178: the 🗂️ Pocket door sits at the left of the dock, so Write my prompt fills the rest of the row. */
+  expect(j && j.inDock && j.onTop && pk && pk.inDock && (await p.textContent('#build')).trim() === 'Write my prompt' && j.r >= jb.r - 2 && j.l > pk.r && j.l - pk.r <= 16 && j.w >= jb.w - pk.w - 20 && j.b >= 844 - 110, 'Jumble: Write my prompt fills the row next to 🗂️ Pocket, pinned at the bottom ' + JSON.stringify({ j, jb, pk }));
   expect(!(await p.$('#nextDock #micBtn')) && !(await p.$('#nextDock #talkLink')), 'Talk it out stays by the box, not in the dock');
   /* Rides on the keyboard while typing (and on top of the keyboard coach bar when it shows). */
   await p.focus('#thoughts'); await fakeKeyboard(p, 300); await p.waitForTimeout(250);
@@ -11568,6 +11768,423 @@ await check('more options tabs (#114): Everyday · Look · 🛠️ Dev (Dev only
   await p.click('#noShortcut').catch(() => p.evaluate(() => document.getElementById('noShortcut').click()));
   await p.waitForFunction(() => document.getElementById('memoGuide').open && !document.getElementById('memoGuide').closest('[hidden]'));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🗂️ Pal's Pocket (#121, SPEC LOCKED 12/16): opt-in, this phone only. Thoughts (Save for later, Add to it, Build it) and
+   kept prompts (Copy, Use again, Delete), crumpling with age, a #pocket= drop-in link, and Move. Rules: tests/pocket.test.mjs. */
+const pocketRead = async (p) => JSON.parse((await lsRead(p, 'stp-pocket')) || 'null');
+const pocketSeed = (p, pk) => p.evaluate((v) => localStorage.setItem('stp-pocket', JSON.stringify(v)), pk);
+/* v2.1.178: the door is in the bottom dock (🗂️ Pocket left of Write my prompt) on the main screen. */
+/* v2.1.179: on a finished prompt it's the 🗂️ Pocket row right under the prompt (#pocketResult), not ⋯. */
+async function pocketOpen(p) { if (await p.isVisible('#pocketChip')) await p.click('#pocketChip'); else await p.click('#pocketResult'); await p.waitForSelector('#pocketSheet[open]'); }
+async function pocketClose(p) { await p.click('#pocketClose'); await p.waitForFunction(() => !document.getElementById('pocketSheet').open); }
+
+await check("pal's pocket: off by default saves nothing; kept prompts keep the same 📝 note as the finished prompt; turning on shows Safari's 7-day heads-up; Save for later, Add to it and Build it; the prompt lands on the prompts side; Use again; the Secret spotter; Turn off empties it", async () => {
+  const p = await page({ calm: true });
+  expect(/off/.test(await p.getAttribute('#pocketChip', 'aria-label')) && !(await p.$('#pocketCount')), 'the 🗂️ chip starts off, no badge');
+  const chip = await p.$eval('#pocketChip', (e) => { const r = e.getBoundingClientRect(), b = document.getElementById('build').getBoundingClientRect(); return { h: r.height, w: r.width, dock: !!e.closest('#nextDock'), left: r.right <= b.left + 1, row: Math.abs(r.top + r.height / 2 - (b.top + b.height / 2)) < 12, low: r.bottom > innerHeight - 120 }; });
+  expect(Math.round(chip.h) >= 44 && Math.round(chip.w) >= 44 && chip.dock && chip.left && chip.row && chip.low, 'the 🗂️ Pocket door is a 44px tap in the bottom dock, left of Write my prompt: ' + JSON.stringify(chip));
+  expect(/^\s*🗂️\s*Pocket\s*$/.test(await p.textContent('#pocketChip')) && !/Pal's Pocket/.test(await p.textContent('body')), 'it just says Pocket, never Pal\'s Pocket');
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.dispatchEvent('#thoughts', 'input');
+  expect(!(await p.isVisible('#pocketSave')), 'off: no Save for later');
+  await p.click('#build'); await done(p);
+  expect((await pocketRead(p)) === null, 'off: a finished prompt is not kept, nothing saved');
+  await menuTap(p, '#reset');
+  await pocketOpen(p);
+  const heads = await p.textContent('#pocketHeadsOn');
+  expect(/if you don't open JumblePal for 7 days, Safari might empty it/.test(heads) && /Home Screen/.test(heads) && !/—/.test(await p.textContent('#pocketSheet')), 'the Safari heads-up at opt-in, no em dash');
+  await p.click('#pocketOn');
+  await p.waitForSelector('#pocketLine');
+  expect(/7 days/.test(await p.textContent('#pocketHeads')), 'the heads-up again at the bottom of the Pocket');
+  await pocketClose(p);
+  expect(/Nothing leaves your phone unless you move it/.test(await p.textContent('#saveChip')), 'the privacy chip says where it stays');
+  /* Save for later */
+  await p.fill('#thoughts', 'party for Leo saturday'); await p.dispatchEvent('#thoughts', 'input');
+  await p.click('#pocketSave');
+  await p.waitForSelector('#pocketToast');
+  expect(/Got it 📌/.test(await p.textContent('#pocketToast')) && (await p.inputValue('#thoughts')) === '' && (await p.textContent('#pocketCount')) === '1', 'Got it 📌, the box empties, the badge says 1');
+  /* Add to it (v2.1.180): the thought goes back in the box; type on and 📌 Save to Pocket updates the same thought. */
+  await pocketOpen(p);
+  await p.click('#pocketSheet [data-kind="thought"] button:has-text("Add to it")');
+  await p.waitForFunction(() => !document.getElementById('pocketSheet').open);
+  expect((await p.inputValue('#thoughts')) === 'party for Leo saturday', 'the thought is back in the box');
+  await p.keyboard.type(', 12 kids and one needs gluten free');
+  expect(/Save to Pocket/.test(await p.textContent('#pocketSave')) && /Editing “party for Leo saturday”/.test(await p.textContent('#pocketEditing')), 'the button saves to the Pocket and says which thought you are editing');
+  await p.click('#pocketSave');
+  let pk = await pocketRead(p);
+  expect(pk.thoughts.length === 1 && pk.thoughts[0].parts.length === 1 && pk.thoughts[0].parts[0].text === 'party for Leo saturday, 12 kids and one needs gluten free' && (await p.textContent('#pocketCount')) === '1' && (await p.inputValue('#thoughts')) === '', 'one thought, one piece, the box empties: ' + JSON.stringify(pk));
+  /* Build it */
+  await pocketOpen(p);
+  expect(!/pieces/.test(await p.textContent('#pocketSheet [data-kind="thought"]')), 'no pieces count, it is just one thought');
+  await p.click('#pocketSheet [data-kind="thought"] button:has-text("Build it")');
+  await p.waitForFunction(() => /gluten free/.test(document.getElementById('output').value), null, { timeout: 15000 });
+  const out = await p.inputValue('#output');
+  expect(/party for Leo saturday, 12 kids and one needs gluten free/.test(out), 'the edited thought went into the build: ' + out.slice(0, 300));
+  await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('stp-pocket') || localStorage.getItem('stg:stp-pocket') || 'null'); return v && v.prompts.length === 1; });
+  pk = await pocketRead(p);
+  const kn = JSON.stringify(pk.prompts[0].note || '');
+  expect(pk.thoughts.length === 0 && pk.prompts[0].prompt === out && /party for Leo saturday/.test(kn) && /gluten free/.test(kn), 'Build it moves the thought to the prompts side, with its 📝 note: ' + JSON.stringify(pk.prompts[0]).slice(0, 300));
+  /* v2.1.175: the kept note is the same 📝 note the finished prompt shows, word for word. */
+  await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
+  const resultNote = { title: await p.textContent('#noteTitle'), body: (await p.textContent('#noteBody')).replace(/\s+/g, ' ').trim() };
+  /* Use again */
+  await menuTap(p, '#reset');
+  await pocketOpen(p);
+  const kt = await p.textContent('#pocketSheet [data-kind="prompt"] .title');
+  expect(/party for Leo saturday/i.test(kt), 'the kept prompt is titled from its words: ' + kt);
+  const nsel = '#pocketSheet [data-kind="prompt"] .notecard';
+  const nh = await p.$eval(nsel + ' .nhead', (e) => ({ t: e.querySelector('b').textContent, h: Math.round(e.getBoundingClientRect().height), open: e.getAttribute('aria-expanded') }));
+  expect(nh.t === resultNote.title && nh.h >= 44 && nh.open === 'false', 'the kept prompt shows the same 📝 note card, closed, with the same title: ' + JSON.stringify({ nh, resultNote }));
+  await p.click(nsel + ' .nhead'); await p.waitForSelector(nsel + ' .nbody');
+  const kb = (await p.textContent(nsel + ' .nbody')).replace(/\s+/g, ' ').trim();
+  expect(kb === resultNote.body && /12 kids and one needs gluten free/.test(kb), 'tap it: the whole note, the same as under the finished prompt: ' + kb.slice(0, 200));
+  expect(!(await p.$('#pocketSheet #noteCard, #pocketSheet #noteBody')), 'the Pocket copy never takes the page\'s note ids');
+  await p.click('#pocketSheet [data-kind="prompt"] button:has-text("Use again")');
+  await p.waitForSelector('#result:not([hidden])');
+  expect((await p.inputValue('#output')) === out && /From your 🗂️ Pocket/.test(await p.textContent('#madeBy')), 'Use again shows the kept prompt as the result');
+  await p.click('#noteToggle'); await p.waitForSelector('#noteBody');
+  expect((await p.textContent('#noteTitle')) === resultNote.title && (await p.textContent('#noteBody')).replace(/\s+/g, ' ').trim() === resultNote.body, 'Use again brings its 📝 note back too');
+  /* The Secret spotter */
+  await menuTap(p, '#reset');
+  await p.fill('#thoughts', 'wifi password: Tiger!2291 for the sitter'); await p.dispatchEvent('#thoughts', 'input');
+  await p.click('#pocketSave');
+  await p.waitForFunction(() => /left out a password/.test(document.getElementById('pocketToast')?.textContent || ''));
+  expect(!JSON.stringify(await pocketRead(p)).includes('Tiger!2291'), 'a password never sits in the Pocket');
+  /* Turn off */
+  await pocketOpen(p);
+  await p.click('#pocketOff');
+  expect(/This empties your Pocket \(2 things\)/.test(await p.textContent('#pocketSheet .off')), 'Turn off asks first');
+  await p.click('#pocketOffYes');
+  await pocketClose(p);
+  expect((await pocketRead(p)) === null && /Nothing is saved/.test(await p.textContent('#saveChip')) && !(await p.$('#pocketCount')), 'off again: emptied, and Nothing is saved is true again');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check("pal's pocket: a finished prompt is kept only when you tap 📌 Keep in Pocket (Build it from a thought still keeps by itself); a kept prompt reads in full in a ✨ Your prompt fold like the 📝 note card; 44px, fits at 320 (v2.1.176)", async () => {
+  const p = await page({ calm: true });
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  /* v2.1.179: with the Pocket off the row still shows; 📌 Keep in Pocket opens it at Turn on, and turning on keeps this prompt. */
+  await p.waitForSelector('#pocketKeep[data-kept="0"]');
+  expect((await pocketRead(p)) === null && /^🗂️\s?Pocket$/.test((await p.textContent('#pocketResult')).trim()), 'Pocket off: the row shows, nothing saved yet');
+  await p.click('#pocketKeep'); await p.waitForSelector('#pocketSheet[open]');
+  expect(/kept right away/.test(await p.textContent('#pocketKeepAsk')) && /Turn on and keep it/.test(await p.textContent('#pocketOn')), 'the sheet says turning on keeps this prompt');
+  await p.click('#pocketOn'); await p.waitForSelector('#pocketLine');
+  const on1 = await pocketRead(p);
+  expect(on1.prompts.length === 1 && on1.prompts[0].prompt === (await p.inputValue('#output')), 'turned on and kept in one go: ' + JSON.stringify(on1).slice(0, 200));
+  await pocketClose(p);
+  expect((await p.getAttribute('#pocketKeep', 'data-kept')) === '1' && /· 1/.test(await p.textContent('#pocketResult')), 'the row now says ✓ In your Pocket and 🗂️ Pocket · 1');
+  await p.evaluate(() => localStorage.removeItem('stp-pocket'));
+  await menuTap(p, '#reset');
+  await pocketSeed(p, { on: true, thoughts: [], prompts: [] }); await p.reload(); await p.waitForSelector('#thoughts');
+  await p.setViewportSize({ width: 320, height: 700 });
+  await p.fill('#thoughts', 'ok so my sister Dana is moving to Tucson in March, packing plan week by week, her Corolla plus one rented trailer'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#pocketKeep[data-kept="0"]');
+  await p.waitForTimeout(300);
+  expect((await pocketRead(p)).prompts.length === 0, 'not saved by default: nothing kept until you tap');
+  const kb = await p.$eval('#pocketKeep', (e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) }));
+  expect(kb.t === '📌 Keep in Pocket' && kb.h >= 44, 'the Keep in Pocket button, 44px: ' + JSON.stringify(kb));
+  await p.click('#pocketKeep');
+  await p.waitForSelector('#pocketKeep[data-kept="1"]');
+  const out = await p.inputValue('#output');
+  const pk = await pocketRead(p);
+  expect(pk.prompts.length === 1 && pk.prompts[0].prompt === out && /Tucson/.test(JSON.stringify(pk.prompts[0].note)), 'one tap keeps the prompt and its 📝 note');
+  expect(/Kept in your Pocket/.test(await p.textContent('#pocketToast')) && /In your Pocket/.test(await p.textContent('#pocketKeep')), 'it says so, and the button turns into ✓ In your Pocket');
+  await p.click('#pocketKeep'); await p.waitForSelector('#pocketSheet[open]');
+  const fold = '#pocketSheet [data-kind="prompt"] .pfold';
+  const h = await p.$eval(fold + ' .phead', (e) => ({ open: e.getAttribute('aria-expanded'), h: Math.round(e.getBoundingClientRect().height), t: e.textContent }));
+  expect(h.open === 'false' && h.h >= 44 && /Your prompt/.test(h.t), 'the prompt sits in a closed fold with a preview: ' + JSON.stringify(h));
+  await p.click(fold + ' .phead');
+  expect((await p.textContent(fold + ' .pbody .full')) === out, 'tap it: the whole prompt, word for word');
+  expect(await p.evaluate(() => { const d = document.querySelector('#pocketSheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= 320; }), 'fits at 320 with it open');
+  await p.click(fold + ' .phead');
+  expect(!(await p.$(fold + ' .pbody')), 'tap again: closed');
+  expect(!/—/.test(await p.textContent('#pocketSheet')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check("pal's pocket: ✏️ Add to it puts the thought back in the words box (v2.1.180): the box comes to the middle with the cursor at the end, you change it or keep typing, and 📌 Save to Pocket updates the same thought as one piece; tapping the words does the same; words already in the box stay under it; on a finished prompt it takes the built words' place; Write my prompt builds it like ✨ Build it (Test lab 12/18, v2.1.177)", async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  const now = Date.now();
+  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', parts: [{ text: 'party for Leo saturday', at: now - 60000 }], at: now - 60000 },
+    { id: 't2', parts: [{ text: 'garden plan', at: now - 120000 }, { text: 'tomatoes by the fence', at: now - 90000 }], at: now - 90000 }], prompts: [] });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  const where = () => p.evaluate(() => { const b = document.getElementById('thoughts'), r = b.getBoundingClientRect(), s = document.getElementById('pocketSave'), q = s && s.getBoundingClientRect();
+    return { focused: document.activeElement === b, caretAtEnd: b.selectionStart === b.value.length, boxInView: r.top >= 0 && r.top < innerHeight - 40, saveInView: !!q && q.top >= 0 && q.bottom <= innerHeight, sheet: document.getElementById('pocketSheet').open }; });
+  const card = (name) => '#pocketSheet [data-kind="thought"]:has-text("' + name + '")';
+  const open = async (label, name, how = 'button') => {
+    await pocketOpen(p);
+    if (how === 'words') await p.click(card(name) + ' .words'); else await p.click(card(name) + ' button:has-text("Add to it")');
+    const w = await where();
+    expect(!w.sheet && w.focused && w.caretAtEnd && w.boxInView && w.saveInView, label + ': the sheet closes, the box is on screen with the cursor at the end, and 📌 Save to Pocket is on screen: ' + JSON.stringify(w));
+  };
+  const thought = async (id) => (await pocketRead(p)).thoughts.find((t) => t.id === id);
+  /* From a page scrolled down: the words come back, type on, save. */
+  await p.evaluate(() => scrollTo(0, 600));
+  await open('scrolled', 'party for Leo');
+  expect((await p.inputValue('#thoughts')) === 'party for Leo saturday', 'the thought is back in the box, word for word');
+  expect(/“party for Leo saturday” is back in the box\. Change it or keep typing, then tap 📌 Save to Pocket\./.test(await p.textContent('#pocketToast')), 'a toast says what to do next');
+  await p.keyboard.type(' at 2pm');
+  await p.click('#pocketSave');
+  let t = await thought('t1'), pk = await pocketRead(p);
+  expect(pk.thoughts.length === 2 && t.parts.length === 1 && t.parts[0].text === 'party for Leo saturday at 2pm' && pk.thoughts[0].id === 't1' && (await p.inputValue('#thoughts')) === '' && (await p.textContent('#pocketCount')) === '2', 'still the same thought, now edited, one piece, moved to the top: ' + JSON.stringify(pk.thoughts));
+  /* Change it, not just add: tap the words, rewrite the time. */
+  await open('tap the words', 'party for Leo', 'words');
+  await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace');
+  await p.keyboard.type('4pm');
+  await p.click('#pocketSave');
+  expect((await thought('t1')).parts[0].text === 'party for Leo saturday at 4pm' && (await pocketRead(p)).thoughts.length === 2, 'tapping the words edits it in place: ' + JSON.stringify(await thought('t1')));
+  /* An older thought in two pieces comes back as one, and saves as one. Words you were typing stay, under it. */
+  await p.fill('#thoughts', 'ask about compost'); await p.dispatchEvent('#thoughts', 'input');
+  await open('two pieces, box not empty', 'garden plan');
+  expect((await p.inputValue('#thoughts')) === 'garden plan\ntomatoes by the fence\n\nask about compost', 'both pieces on their own lines, your words kept under them: ' + JSON.stringify(await p.inputValue('#thoughts')));
+  await p.click('#pocketSave');
+  t = await thought('t2');
+  expect(t.parts.length === 1 && /tomatoes by the fence\n\nask about compost$/.test(t.parts[0].text), 'saved as one piece: ' + JSON.stringify(t));
+  /* ✕ stops editing: the thought stays as it was. */
+  await open('cancel', 'party for Leo');
+  await p.keyboard.type(' bring cake');
+  await p.click('#pocketAddCancel');
+  expect((await thought('t1')).parts[0].text === 'party for Leo saturday at 4pm' && /📌 Save for later/.test(await p.textContent('#pocketSave')), '✕ leaves the thought alone and the button goes back to Save for later');
+  await p.fill('#thoughts', ''); await p.dispatchEvent('#thoughts', 'input');
+  /* From a finished prompt: the thought takes the built words' place. */
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  await open('after a prompt', 'party for Leo');
+  expect((await p.inputValue('#thoughts')) === 'party for Leo saturday at 4pm', 'after a prompt the box holds just the thought, not the 5k words: ' + JSON.stringify(await p.inputValue('#thoughts')));
+  /* Write my prompt while editing: built like ✨ Build it (leaves the thoughts, the prompt is kept by itself). */
+  await p.keyboard.type(', budget 150 dollars');
+  await menuTap(p, '#reset');
+  if (!(await p.inputValue('#thoughts'))) {
+    await open('after New', 'party for Leo');
+    await p.keyboard.type(', budget 150 dollars');
+  }
+  await p.click('#build');
+  await p.waitForFunction(() => /150 dollars/.test(document.getElementById('output').value), null, { timeout: 15000 });
+  await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('stp-pocket') || localStorage.getItem('stg:stp-pocket') || 'null'); return v && v.prompts.length === 1; });
+  pk = await pocketRead(p);
+  expect(pk.thoughts.length === 1 && pk.thoughts[0].id === 't2' && pk.prompts[0].prompt === (await p.inputValue('#output')), 'Write my prompt builds the edited thought: it leaves the thoughts and the prompt is kept: ' + JSON.stringify(pk).slice(0, 300));
+  /* 320: the Editing line is readable (not cut to ✏️ …), the buttons are 44px, nothing spills. */
+  await menuTap(p, '#reset'); await p.fill('#thoughts', ''); await p.dispatchEvent('#thoughts', 'input');
+  await p.setViewportSize({ width: 320, height: 640 });
+  await open('320', 'garden plan');
+  const fit = await p.evaluate(() => { const e = document.getElementById('pocketEditing'), s = document.getElementById('pocketSave'), x = document.getElementById('pocketAddCancel');
+    return { full: e.scrollWidth <= e.clientWidth + 1, text: e.textContent, sh: Math.round(s.getBoundingClientRect().height), xw: Math.round(x.getBoundingClientRect().width), sw: document.documentElement.scrollWidth }; });
+  expect(fit.full && /Editing “garden plan tomatoes by”/.test(fit.text) && fit.sh >= 44 && fit.xw >= 44 && fit.sw <= 320, '320: the Editing line reads in full, 44px taps: ' + JSON.stringify(fit));
+  expect(!/—/.test(await p.textContent('body')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a ball with Still want this one?), Keep flattens, Toss deletes; the 13th prompt drops the oldest with a heads-up (12 max); fits at 320px with 44px taps; Reduce Motion keeps the states still", async () => {
+  const p = await page();
+  const DAY = 86400000, now = Date.now();
+  const prompts = Array.from({ length: 12 }, (_, i) => ({ id: 'p' + i, title: 'Kept ' + i, prompt: 'Kept prompt number ' + i, note: 'note for kept ' + i, made: now - (i + 1) * 60000, at: now - (i + 1) * 60000 }));
+  prompts[11].at = now - 9 * DAY;   /* the oldest built is also a ball */
+  await pocketSeed(p, { on: true, thoughts: [
+    { id: 'fresh', parts: [{ text: 'fresh idea', at: now - DAY }], at: now - DAY },
+    { id: 'wrinkly', parts: [{ text: 'four day old idea', at: now - 4 * DAY }], at: now - 4 * DAY },
+    { id: 'old', parts: [{ text: 'eight day old idea', at: now - 8 * DAY }], at: now - 8 * DAY }], prompts });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  expect((await p.textContent('#pocketCount')) === '15', 'the badge counts thoughts and prompts');
+  await pocketOpen(p);
+  const ages = await p.$$eval('#pocketSheet [data-kind="thought"]', (els) => els.map((e) => e.dataset.age));
+  expect(ages.join() === 'flat,wrinkled,ball', 'by age: ' + ages.join());
+  const ball = '#pocketSheet [data-kind="thought"][data-age="ball"]';
+  expect(/Still want this one\?/.test(await p.textContent(ball)), 'the ball asks Still want this one?');
+  await p.click(ball + ' button:has-text("Keep")');
+  await p.waitForFunction(() => [...document.querySelectorAll('#pocketSheet [data-kind="thought"]')].every((e) => e.dataset.age !== 'ball'));
+  expect((await pocketRead(p)).thoughts.find((t) => t.id === 'old').at > now - 60000, 'Keep flattens it (its clock starts over)');
+  await p.click('#pocketSheet [data-kind="prompt"][data-age="ball"] button:has-text("Toss")');
+  expect((await pocketRead(p)).prompts.length === 11, 'Toss deletes it');
+  await pocketClose(p);
+  await pocketSeed(p, { on: true, thoughts: [], prompts }); await p.reload(); await p.waitForSelector('#thoughts');
+  await p.fill('#thoughts', 'plan a picnic for the book club'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#pocketKeep[data-kept="0"]'); await p.click('#pocketKeep');
+  await p.waitForFunction(() => /Pocket's full, oldest one goes: Kept 11/.test(document.getElementById('pocketToast')?.textContent || ''));
+  const pk = await pocketRead(p);
+  expect(pk.prompts.length === 12 && !pk.prompts.some((x) => x.id === 'p11') && /picnic/.test(pk.prompts[0].prompt) && /plan a picnic for the book club/.test(JSON.stringify(pk.prompts[0].note)), 'the 13th keeps 12 and drops the oldest, and keeps its note');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* 320px, Reduce Motion */
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+  await ctx.addInitScript((stg) => { const k = stg ? 'stg:' : ''; localStorage.setItem(k + 'stp-started', '1'); localStorage.setItem(k + 'stp-firsttime-got', '1'); localStorage.setItem(k + 'stp-firstrun', '1'); localStorage.setItem(k + 'jp.homecard.v1', '1'); }, process.env.APP_CHANNEL === 'staging');
+  const q = await ctx.newPage(); const errs = []; q.on('pageerror', (x) => errs.push(x.message));
+  await q.goto(BASE); await q.waitForSelector('#thoughts');
+  await pocketSeed(q, { on: true, thoughts: [{ id: 'w', parts: [{ text: 'a four day old thought about the garden', at: now - 4 * DAY }], at: now - 4 * DAY }, { id: 'b', parts: [{ text: 'old', at: now - 8 * DAY }], at: now - 8 * DAY }], prompts: prompts.slice(0, 3) });
+  await q.reload(); await q.waitForSelector('#thoughts');
+  expect(await q.evaluate(() => document.documentElement.scrollWidth <= 320), 'the header with the 🗂️ chip fits at 320px');
+  await pocketOpen(q);
+  const fit = await q.evaluate(() => {
+    const s = document.querySelector('#pocketSheet .sheet');
+    const small = [...s.querySelectorAll('button')].filter((b) => b.getClientRects().length && Math.round(b.getBoundingClientRect().height) < 44).map((b) => b.textContent.trim());
+    const w = document.querySelector('#pocketSheet [data-age="wrinkled"]'), cs = getComputedStyle(w);
+    return { over: s.scrollWidth - s.clientWidth, small, still: cs.transitionDuration.split(',').every((d) => parseFloat(d) === 0), turned: cs.transform !== 'none' };
+  });
+  expect(fit.over <= 0 && !fit.small.length, 'the Pocket fits at 320px with 44px taps: ' + JSON.stringify(fit));
+  expect(fit.still && fit.turned, 'Reduce Motion: the wrinkled state shows, with no movement: ' + JSON.stringify(fit));
+  expect(!errs.length, 'page errors: ' + errs.join('; '));
+  await ctx.close();
+});
+
+await check("pal's pocket: the #pocket= drop-in link saves a thought (Got it 📌, badge ticks up, the address is cleared); off, the words go in the box with a turn-on nudge that saves them; blocked storage keeps it off", async () => {
+  const p = await page();
+  await pocketSeed(p, { on: true, thoughts: [], prompts: [] });
+  await p.goto('about:blank'); await p.goto(BASE + '#pocket=buy%20milk+and%20eggs'); await p.waitForSelector('#thoughts');
+  await p.waitForSelector('#pocketToast');
+  expect(/Got it 📌/.test(await p.textContent('#pocketToast')) && (await p.textContent('#pocketCount')) === '1', 'Got it 📌 and the badge ticks up');
+  expect((await p.evaluate(() => location.hash)) === '' && (await pocketRead(p)).thoughts[0].parts[0].text === 'buy milk and eggs' && (await p.inputValue('#thoughts')) === '', 'the hash is cleared and the words are in the Pocket, not the box');
+  await p.evaluate(() => { location.hash = '#pocket=call%20the%20vet'; });
+  await p.waitForFunction(() => document.getElementById('pocketCount')?.textContent === '2');
+  /* Off */
+  const q = await page();
+  await q.goto(BASE + '#pocket=ideas%20for%20Maya%27s%20party'); await q.waitForSelector('#pocketNudge');
+  expect((await q.inputValue('#thoughts')) === "ideas for Maya's party" && (await q.evaluate(() => location.hash)) === '' && (await pocketRead(q)) === null, 'off: the words go in the box, nothing is saved, the hash is cleared');
+  expect(/Turn on Pocket to save these for later\?/.test(await q.textContent('#pocketNudge')), 'the turn-on nudge');
+  await q.click('#pocketNudgeOn');
+  await q.waitForSelector('#pocketSheet[open]');
+  await q.click('#pocketOn');
+  await q.waitForFunction(() => document.getElementById('pocketCount')?.textContent === '1');
+  expect((await q.inputValue('#thoughts')) === '' && (await pocketRead(q)).thoughts[0].parts[0].text === "ideas for Maya's party", 'turning on saves the dropped words');
+  /* Storage blocked */
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/stp-pocket/.test(k)) throw new Error('QuotaExceededError'); return set.call(this, k, v); }; });
+  const r = await ctx.newPage(); const errs = []; r.on('pageerror', (x) => errs.push(x.message));
+  await r.goto(BASE); await r.waitForSelector('#thoughts');
+  await r.click('#pocketChip'); await r.waitForSelector('#pocketBlocked');
+  expect(/can't keep things/.test(await r.textContent('#pocketBlocked')) && !(await r.$('#pocketOn')), "blocked: the switch says this browser can't keep things and stays off");
+  expect(!errs.length && !p.errors.length && !q.errors.length, 'page errors: ' + errs.concat(p.errors, q.errors).join('; '));
+  await ctx.close();
+});
+
+await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.1.178): fits next to Write my prompt at 320, its count shows, it steps aside during questions, and once a prompt is up it's the 🗂️ Pocket row under the prompt, not in ⋯ (v2.1.179)", async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 640 });
+  const now = Date.now();
+  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', parts: [{ text: 'gift ideas for Nina', at: now }], at: now }], prompts: [] });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  const fit = await p.evaluate(() => { const c = document.getElementById('pocketChip').getBoundingClientRect(), b = document.getElementById('build').getBoundingClientRect(); return { c: [c.left, c.right, c.width, c.height], b: [b.left, b.right, b.width, b.height], sw: document.documentElement.scrollWidth }; });
+  expect(fit.c[0] >= 0 && fit.b[1] <= 320 && fit.c[1] <= fit.b[0] && fit.b[2] >= 160 && fit.c[3] >= 44 && fit.sw <= 320, 'at 320 the Pocket and a wide Write my prompt share the dock, nothing spills: ' + JSON.stringify(fit));
+  expect((await p.textContent('#pocketCount')) === '1' && /Pocket, 1 thing/.test(await p.getAttribute('#pocketChip', 'aria-label')), 'the count shows on the door and is read out');
+  await withKey(p); await p.fill('#thoughts', 'plan a quiet birthday dinner'); await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])');
+  expect(!(await p.isVisible('#pocketChip')), 'during questions the dock is about the questions');
+  await writeNow(p); await done(p);
+  expect(!(await p.isVisible('#pocketChip')), 'on the result the dock is about the prompt');
+  /* v2.1.179: not buried in ⋯; a 🗂️ Pocket row sits right under the prompt. */
+  await p.click('#dockMore');
+  expect(!(await p.$('#dockPocket')) && !/Pocket/.test(await p.textContent('#dockMenu')), 'the ⋯ menu has no Pocket item');
+  await p.click('#dockMore');
+  const row = await p.evaluate(() => { const o = document.getElementById('output').getBoundingClientRect(), d = document.getElementById('pocketResult').getBoundingClientRect(), k = document.getElementById('pocketKeep').getBoundingClientRect(); return { gap: Math.round(d.top - o.bottom), dh: Math.round(d.height), kh: Math.round(k.height), right: Math.round(Math.max(d.right, k.right)), sw: document.documentElement.scrollWidth }; });
+  expect(row.gap >= 0 && row.gap < 90 && row.dh >= 44 && row.kh >= 44 && row.right <= 320 && row.sw <= 320, 'the 🗂️ Pocket row sits right under the prompt, 44px taps, fits at 320: ' + JSON.stringify(row));
+  const kt = await p.$eval('#pocketKeep', (e) => e.getBoundingClientRect().top), dt = await p.$eval('#pocketResult', (e) => e.getBoundingClientRect().top);
+  expect(Math.abs(kt - dt) < 4, 'at 320 🗂️ and 📌 Keep in Pocket share one row: ' + kt + ' vs ' + dt);
+  expect(/🗂️\sPocket\s·\s1/.test(await p.textContent('#pocketResult')) && /Open Pocket, 1 thing/.test(await p.getAttribute('#pocketResult', 'aria-label')), 'it shows the count');
+  await p.click('#pocketResult'); await p.waitForSelector('#pocketSheet[open]');
+  expect(/🗂️ Pocket/.test(await p.textContent('#pocketSheet h2')) && !/Pal's/.test(await p.textContent('#pocketSheet')), 'the sheet is just Pocket');
+  await pocketClose(p);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets, never the key)", async () => {
+  const a = await page(), c = await page();
+  const none = (route) => route.fulfill({ status: 404, body: '{}' });
+  await a.route('https://relay.test/report/move', none); await c.route('https://relay.test/report/move', none);
+  const now = Date.now();
+  await pocketSeed(a, { on: true, thoughts: [{ id: 'a1', parts: [{ text: 'garden plan for spring', at: now }], at: now }], prompts: [{ id: 'ap', title: 'Garden', prompt: 'Plan my garden', made: now, at: now }] });
+  await a.evaluate(() => localStorage.setItem('stp-gemini-key', 'AIzaFAKEKEYFORTEST'));
+  await pocketSeed(c, { on: true, thoughts: [{ id: 'c1', parts: [{ text: 'dentist on tuesday', at: now }], at: now }], prompts: [] });
+  await a.reload(); await c.reload();
+  await a.click('#moveDeviceBtn'); await a.click('#moveSend'); await a.click('#moveMakeCode');
+  await a.waitForSelector('#myCode');
+  const code = await a.inputValue('#myCode'), pin = (await a.textContent('#myPin')).replace(/\D/g, '');
+  expect(!/garden/i.test(code), 'the code is locked');
+  await c.click('#moveDeviceBtn'); await c.click('#moveGet');
+  if (!(await c.isVisible('#moveCodeText'))) await c.click('#moveCodeIn summary');
+  await c.fill('#moveCodeText', code); await c.fill('#movePin', pin); await c.click('#moveCodeGo');
+  await c.waitForSelector('#moveMerge');
+  expect(/Pocket/.test(await c.textContent('#moveGetAsk')) && !/Pal's/.test(await c.textContent('#moveGetAsk')), 'the confirm step names the Pocket: ' + await c.textContent('#moveGetAsk'));
+  await c.click('#moveMerge');
+  await c.waitForTimeout(2500); await c.waitForSelector('#thoughts');
+  const pk = await pocketRead(c);
+  expect(pk.thoughts.length === 2 && pk.prompts.length === 1 && (await c.textContent('#pocketCount')) === '3', 'Merge keeps both: ' + JSON.stringify(pk));
+  expect(!(await lsRead(c, 'stp-gemini-key')), 'never the key');
+});
+
+/* 👀 Pal follows you to the box (#124, slice 2 of the #121 package): scroll the title away with about half the box on
+   screen and, once the page settles, Pal hops onto the box; scroll back up and he goes back to the title. */
+const palAt = (p, stop, mood, timeout = 6000) => p.waitForFunction(([s, m]) => { const x = window.__palState(); return x.stop === s && (!m || x.mood === m); }, [stop, mood], { timeout });
+/* Scrolls so the title (Pal's seat) is just off the top and the box sits under it. */
+const toBox = (p) => p.evaluate(() => { const s = document.getElementById('palSeat').getBoundingClientRect(); window.scrollTo(0, window.scrollY + s.bottom + 12); });
+const toTop = (p) => p.evaluate(() => window.scrollTo(0, 0));
+
+await check('pal follows you to the box (#124): scrolling down to the box hops him there (pal-listen) after a short settle, scrolling back up sends him home, a fast scroll past never bounces him, and he still peeks at idea notes from the box', async () => {
+  const p = await page();
+  await palAt(p, 'title', 'pal-idle');
+  await p.waitForFunction(() => !document.querySelector('h1').classList.contains('snap'), null, { timeout: 4000 });
+  const room = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  expect(room > 200, 'the page scrolls: ' + room);
+  /* A fast scroll past: down and straight back up, well inside the settle time */
+  await toBox(p); await p.waitForTimeout(60); await toTop(p);
+  const bounced = await p.evaluate(() => new Promise((ok) => { let moved = false; const iv = setInterval(() => { if (window.__palState().stop !== 'title') moved = true; }, 20); setTimeout(() => { clearInterval(iv); ok(moved); }, 900); }));
+  expect(!bounced, 'a fast scroll past the box doesn\'t make Pal bounce');
+  /* Scroll down and stay */
+  await toBox(p);
+  const early = await p.evaluate(() => window.__palState().stop);
+  expect(early === 'title', 'he waits for the scroll to settle first, got ' + early);
+  await palAt(p, 'box', 'pal-listen');
+  expect(await p.evaluate(() => !!document.getElementById('pal').closest('.ideabox')), 'he perches on the words box');
+  /* The idea notes: he peeks from the box with that note's emoji */
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '🌮' } })));
+  await palAt(p, 'box', 'pal-peek', 2000);
+  expect((await p.textContent('#pal .palbubble')) === '🌮', 'the idea note\'s emoji pops over him');
+  await palAt(p, 'box', 'pal-listen', 3000);
+  /* Scroll back up: home to the title */
+  await toTop(p);
+  await palAt(p, 'title', 'pal-idle');
+  expect(await p.evaluate(() => document.getElementById('pal').parentElement.id === 'palSeat'), 'back in his seat');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('pal follows you to the box (#124): on the box his face climbs with Prompt strength (listening, wide eyes at Solid, cheers at Strong); questions and the result still win over the scroll hop; big and simple mode unchanged; Reduce Motion fades', async () => {
+  const p = await page();
+  await palAt(p, 'title', 'pal-idle');
+  const say = async (t) => { await p.fill('#thoughts', t); await p.dispatchEvent('#thoughts', 'input'); };
+  await say('need ideas about garden stuff');
+  await palAt(p, 'box', 'pal-listen');
+  await say('help me plan dinner for my family under 40 dollars');
+  await p.waitForSelector('#coachLevel'); 
+  expect(/Solid/.test(await p.textContent('#coachLevel')), 'Solid: ' + await p.textContent('#coachLevel'));
+  await palAt(p, 'box', 'pal-peek', 3000);
+  await say('help me plan a dinner for my family of 5 under 40 dollars this weekend as a short list');
+  expect(/Strong|Ready to shine/.test(await p.textContent('#coachLevel')), 'Strong: ' + await p.textContent('#coachLevel'));
+  await palAt(p, 'box', 'pal-cheers', 3000);
+  expect(!p.calls.length, 'no AI call for his faces');
+  /* Active steps win: with the box in view, a build still takes him to the questions, then the prompt */
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await say('memo');   /* a strong note skips the questions (v2.1.31), so a short one */
+  await toBox(p); await p.waitForTimeout(500);
+  await p.click('#build');
+  await p.waitForSelector('#qa:not([hidden])');
+  await palAt(p, 'ask', 'pal-ask');
+  await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+  await palAt(p, 'result', 'pal-done');
+  await p.waitForTimeout(800);
+  expect((await p.evaluate(() => window.__palState().stop)) === 'result', 'the result keeps him even after the page scrolls');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* Big and simple mode: no scroll hop */
+  const b = await page();
+  await b.goto(BASE + '#simple'); await b.waitForFunction(() => document.documentElement.classList.contains('simple') && window.__palState);
+  const before = await b.evaluate(() => window.__palState().stop);
+  await b.evaluate(() => { document.documentElement.style.minHeight = '3000px'; window.scrollTo(0, 600); }); await b.waitForTimeout(900);
+  expect((await b.evaluate(() => window.__palState().stop)) === before, 'big mode keeps its own steps, no scroll hop: ' + before);
+  expect(!b.errors.length, 'page errors: ' + b.errors.join('; '));
+  /* Reduce Motion: he fades to the box instead of hopping */
+  const r = await page({ reduced: true });
+  await palAt(r, 'title', 'pal-idle');
+  await r.evaluate(() => { window.__palAnims = []; const a = Element.prototype.animate; Element.prototype.animate = function (k, o) { if (this.id === 'pal') window.__palAnims.push(JSON.stringify(k)); return a.call(this, k, o); }; });
+  await toBox(r);
+  await palAt(r, 'box', 'pal-listen');
+  const anims = await r.evaluate(() => window.__palAnims);
+  expect(anims.length && anims.every((k) => /opacity/.test(k) && !/translate/.test(k)), 'Reduce Motion: a fade, no hop: ' + anims.join(' | '));
+  expect(!r.errors.length, 'page errors: ' + r.errors.join('; '));
 });
 
 /* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */

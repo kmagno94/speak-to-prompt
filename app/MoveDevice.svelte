@@ -209,7 +209,7 @@
     </div>
 
     {#if step === 'pick'}
-      <p>Take your context, ideas and settings to another phone, computer or browser. Your Gemini key stays behind: paste it again there.</p>
+      <p>Take your context, ideas, Pocket and settings to another phone, computer or browser. Your Gemini key stays behind: paste it again there.</p>
       <button type="button" class="big" id="moveGet" onclick={startGet}><span aria-hidden="true">📥</span><span><b>Bring my stuff here</b><small>This is the new device. It shows a code to scan.</small></span></button>
       <button type="button" class="big" id="moveSend" onclick={startSend}><span aria-hidden="true">📤</span><span><b>Send my stuff from here</b><small>This device has your stuff. It scans the code.</small></span></button>
 
@@ -270,7 +270,7 @@
     {:else if step === 'confirmGet'}
       <p id="moveGetAsk">Bring in {summary(incoming)}?</p>
       {#if mineToo}
-        <p class="warn">This device has its own stuff too. Merge keeps both: every context piece, idea and remembered fact from each, and this device's own settings. Your Gemini key here stays as it is.</p>
+        <p class="warn">This device has its own stuff too. Merge keeps both: every context piece, idea, remembered fact and Pocket card from each, and this device's own settings. Your Gemini key here stays as it is.</p>
         <button type="button" class="primary" id="moveMerge" onclick={() => bringIn(true)}>Merge (keep both)</button>
         <button type="button" class="secondary" id="moveReplace" onclick={() => bringIn(false)}>Replace with the other device's</button>
       {:else}

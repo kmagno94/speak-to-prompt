@@ -7,6 +7,7 @@
   import { onDestroy, tick } from 'svelte';
   import { SAMPLE } from './lib/examples.js';
   import { reduceMotion } from './lib/motion.js';
+  import { runBeats } from './lib/beats.js';
 
   let { unlock } = $props();
 
@@ -15,31 +16,29 @@
   let step = $state(1);
   let lit = $state(0);
   let box = $state();
-  let timer = 0;
+  let halt = () => {};
   let follow = true;   // keep each new step on screen until you scroll for yourself
 
-  const stop = () => clearTimeout(timer);
+  const stop = () => halt();
   const finish = () => { stop(); step = 5; lit = 2; };
   async function reveal() {
     await tick();
     if (follow) box?.lastElementChild?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
   }
-  function play(i) {
-    if (i >= BEATS.length) return;
-    const [wait, s, l] = BEATS[i];
-    timer = setTimeout(() => {
+  /* #117: the beat runner lives in lib/beats.js now, shared with Pal's Picture Show clips. */
+  function play() {
+    halt = runBeats(BEATS, ([, s, l]) => {
       const grew = s !== step;
       step = s; lit = l;
       if (grew) reveal();
-      play(i + 1);
-    }, window.__sampleMs ?? wait);
+    }, '__sampleMs');
   }
-  function replay() { stop(); step = 1; lit = 0; follow = true; play(0); }
+  function replay() { stop(); step = 1; lit = 0; follow = true; play(); }
   const mine = () => { follow = false; };
   const moves = ['touchstart', 'wheel', 'keydown'];
   moves.forEach((n) => window.addEventListener(n, mine, { passive: true }));
   onDestroy(() => { stop(); moves.forEach((n) => window.removeEventListener(n, mine)); });
-  if (reduceMotion) finish(); else play(0);
+  if (reduceMotion) finish(); else play();
 </script>
 
 <div class="run" id="sampleRun" role="group" aria-label="Sample, not your words">

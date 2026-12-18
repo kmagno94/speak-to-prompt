@@ -2,6 +2,379 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.180",
+      "date": "2026-12-18",
+      "title": "✏️ Pocket: Add to it puts your thought back in the box to change or keep typing (#121)",
+      "items": [
+        "✏️ Add to it on a saved thought (or just tapping its words) now puts the whole thought back in the words box, with the cursor at the end. Change any of it or keep typing.",
+        "📌 Save to Pocket then updates that same thought. It stays one thought with no separate pieces, moves to the top, and its clock starts over. A line above the button says which thought you're editing, and ✕ stops editing and leaves the thought as it was.",
+        "Words you were already typing stay, under the thought. On a finished prompt, the thought takes the place of the words you just built.",
+        "Tapping Write my prompt while editing builds it just like ✨ Build it: it leaves your thoughts and the prompt is kept by itself."
+      ],
+      "checks": [
+        {
+          "say": "Pocket on, paste the note below, tap 📌 Save for later",
+          "see": "Got it 📌, the box empties, the Pocket count goes up",
+          "paste": "ok so my neighbor Priya asked me to water her plants while she's in Lisbon for two weeks, there's like 14 of them, some get water every day and the cactus basically never, I need a little schedule"
+        },
+        {
+          "say": "Open 🗂️ Pocket, tap ✏️ Add to it on that thought",
+          "see": "The Pocket closes and the whole thought is back in the box, cursor at the end, keyboard up; a toast says it's back in the box"
+        },
+        {
+          "say": "Change a word and add a line, then tap 📌 Save to Pocket",
+          "see": "Saved 📌, the box empties; in the Pocket it's still one thought, now with your changes, and no pieces count"
+        },
+        {
+          "say": "In the Pocket, tap the thought's words themselves",
+          "see": "Same thing: it goes back in the box to edit"
+        },
+        {
+          "say": "With it in the box, tap Write my prompt",
+          "see": "It builds, the thought leaves your thoughts, and the prompt shows up under ✨ Kept prompts"
+        }
+      ]
+    },
+    {
+      "version": "2.1.179",
+      "date": "2026-12-18",
+      "title": "🗂️ Pocket on a finished prompt: a row right under the prompt instead of the ⋯ menu (#121)",
+      "items": [
+        "On a finished prompt, the Pocket is no longer tucked in the ⋯ menu. Right under the prompt there's now a row: 🗂️ Pocket · N (opens it) and 📌 Keep in Pocket.",
+        "The row shows on every finished prompt, even with the Pocket off. Tapping 📌 Keep in Pocket then opens the Pocket with Turn on and keep it, and one tap turns it on and keeps that prompt with its note.",
+        "On small phones the 🗂️ drops its word so both buttons fit on one line. The main screen keeps 🗂️ Pocket in the bottom bar."
+      ],
+      "checks": [
+        {
+          "say": "Pocket off, paste the note below and Write my prompt",
+          "see": "Under the prompt: 🗂️ Pocket and 📌 Keep in Pocket on one row. Nothing about Pocket in the ⋯ menu",
+          "paste": "ok so I'm hosting my book club next thursday, 8 people, we're doing a mystery novel, I want a few discussion questions and maybe a theme snack that's not too much work, one person is gluten free"
+        },
+        {
+          "say": "Tap 📌 Keep in Pocket",
+          "see": "The Pocket opens with Turn on Pocket and this prompt is kept right away, and a Turn on and keep it button"
+        },
+        {
+          "say": "Tap Turn on and keep it, then close the Pocket",
+          "see": "A toast says the Pocket is on and the prompt is kept; the row reads 🗂️ Pocket · 1 and ✓ In your Pocket"
+        },
+        {
+          "say": "Tap 🗂️ Pocket · 1",
+          "see": "The Pocket opens with that prompt and its note"
+        }
+      ]
+    },
+    {
+      "version": "2.1.178",
+      "date": "2026-12-18",
+      "title": "🗂️ Pocket moves to the bottom dock, within thumb reach, and is now just called Pocket (#121)",
+      "items": [
+        "The 🗂️ Pocket button now sits at the bottom of the screen, left of Write my prompt, with its count on it. Before, it was a small chip at the top of the page, a long reach on a phone.",
+        "While questions are up or Pal is cooking, the dock is about that step, so the Pocket steps aside. Once a prompt is up, it's in the ⋯ menu as 🗂️ Pocket with its count.",
+        "Pal's Pocket is now just Pocket everywhere: the button, the sheet, Turn on Pocket, privacy and Move."
+      ],
+      "checks": [
+        {
+          "say": "On the main screen, look at the bottom bar",
+          "see": "🗂️ Pocket to the left of Write my prompt, both easy to reach with a thumb, nothing cut off at a small phone width"
+        },
+        {
+          "say": "Tap 🗂️ Pocket",
+          "see": "The sheet opens with the title 🗂️ Pocket; Turn on Pocket if it's off. Nowhere says Pal's Pocket"
+        },
+        {
+          "say": "Pocket on, paste the note below and Write my prompt",
+          "see": "No Pocket button during questions or cooking; on the finished prompt, ⋯ has 🗂️ Pocket · N, and it opens the Pocket",
+          "paste": "ok so my cousin Dara's moving into her first apartment next month and I want to put together a little housewarming box, budget like 60 bucks, she cooks a lot but has zero kitchen stuff, and she hates clutter so nothing cutesy"
+        }
+      ]
+    },
+    {
+      "version": "2.1.177",
+      "date": "2026-12-18",
+      "title": "🗂️ Fix: 📌 Add to it in Pal's Pocket now takes you to the box, ready to type (Test lab 12/18)",
+      "items": [
+        "Tapping 📌 Add to it on a thought closed the Pocket but left the words box off screen, and on iPhone the keyboard never came up, so it looked like nothing happened.",
+        "Now the Pocket closes, the box comes to the middle of the screen with the cursor in it (the keyboard opens), and a toast says Adding to “your thought”. Type the rest in the box, then tap 📌 Add to it.",
+        "Works from a scrolled page and from a finished prompt."
+      ],
+      "checks": [
+        {
+          "say": "In the Pocket, tap 📌 Add to it on a thought",
+          "see": "The Pocket closes, the box is in the middle of the screen with the keyboard up, and a toast says Adding to “…”"
+        },
+        {
+          "say": "Type more, then tap 📌 Add to “…” under the box",
+          "see": "Still one thought, now 2 pieces"
+        },
+        {
+          "say": "Build any prompt, scroll down, then do 📌 Add to it again",
+          "see": "It still jumps to the box, ready to type"
+        }
+      ]
+    },
+    {
+      "version": "2.1.176",
+      "date": "2026-12-18",
+      "title": "🗂️ Pal's Pocket keeps a prompt only when you tap 📌 Keep in Pocket, and shows the full prompt in a fold (#121)",
+      "items": [
+        "With the Pocket on, a finished prompt is no longer kept by itself. Tap 📌 Keep in Pocket under it to keep the prompt and its 📝 note; the button turns into ✓ In your Pocket, and tapping that opens the Pocket.",
+        "A prompt you build from a saved Pocket thought (Build it) is still kept by itself, since you already chose to save it.",
+        "Each kept prompt now has a ✨ Your prompt fold, like the 📝 note card: closed to a preview, tap to read the whole prompt, tap again to close."
+      ],
+      "checks": [
+        {
+          "say": "Pocket on, paste the note below and Write my prompt",
+          "see": "📌 Keep in Pocket under the prompt, and nothing in the Pocket yet",
+          "paste": "ok so I want to start running again, I used to do 5ks but it's been like 2 years, I have bad knees and only 30 minutes in the mornings, can you make me a plan"
+        },
+        {
+          "say": "Tap 📌 Keep in Pocket",
+          "see": "Kept in your Pocket, with its note, and the button says ✓ In your Pocket"
+        },
+        {
+          "say": "Tap ✓ In your Pocket, then ✨ Your prompt on the card",
+          "see": "The whole prompt opens; tap again to close it"
+        },
+        {
+          "say": "Save a thought, then Build it in the Pocket",
+          "see": "That prompt lands in the Pocket without tapping Keep"
+        }
+      ]
+    },
+    {
+      "version": "2.1.175",
+      "date": "2026-12-17",
+      "title": "🗂️ Pal's Pocket keeps the same 📝 note your finished prompt shows: summary, to-dos, your answers and your words (#121)",
+      "items": [
+        "Every prompt the Pocket keeps now saves the whole 📝 note from its result: the title, the summary, key ideas, to-dos, open questions, your answers and your words.",
+        "It shows in the Pocket as the very same note card as under a finished prompt: closed to its title, tap to open the full picture, tap again to close.",
+        "↩ Use again brings the note back under the prompt too.",
+        "Everything goes through the Secret spotter. A very long note is trimmed to 6,000 characters, losing open questions and key ideas before your own words. A full Pocket still fits 📲 Move's QR code. Prompts kept before this keep their plain words."
+      ],
+      "checks": [
+        {
+          "say": "Turn on the Pocket, paste the note below and Write my prompt, then open the 📝 note under the prompt",
+          "see": "Its title, summary, to-dos and your words",
+          "paste": "ok so the gym keeps charging me $45 a month even though I cancelled in October, I have the cancellation email, can you help me call them and get my money back"
+        },
+        {
+          "say": "Open 🗂️ and tap the 📝 note on the kept prompt",
+          "see": "The same card with the same title and the same full note"
+        },
+        {
+          "say": "Tap ↩ Use again, then the 📝 note under the prompt",
+          "see": "The note came back with the prompt"
+        }
+      ]
+    },
+    {
+      "version": "2.1.174",
+      "date": "2026-12-16",
+      "title": "🎬 Pal's Picture Show clips are little real-life stories now: who, what they tap, what they get (#117)",
+      "items": [
+        "Every clip opens on someone's real situation (an internet bill that jumped $30, a letter from insurance, a leak the landlord ignored), then shows them using the real buttons with their own words, and ends on the prompt they walk away with.",
+        "🧭 Start now shows the real starters (📞 Phone call script, 📄 Confusing letter, 🎭 Practice a hard talk) and their real questions, instead of Not sure? Pick a goal. Its tour line and Field Notes page say Know what you need, not how to ask.",
+        "✨ Boost uses the real + Who's it for? / + Any limits? / + Add a detail or two lines, ⚙️ Options shows Quick and the Fine-tune it sliders (Tone, My level), 📎 Context shows saving once and the piece riding along next time, and the 🗺️ strip shows fixing one answer without starting over.",
+        "Each clip runs about 6 to 10 seconds on the same player (play, pause, scrub, Replay). Reduce Motion still gets 3 panels, big mode still 3 steps."
+      ],
+      "checks": [
+        {
+          "say": "Open 🛂 Tour and watch the Start clip",
+          "see": "It opens on Internet bill jumped $30, then Start, Phone call script, Lower my bill, your details in orange, and the prompt"
+        },
+        {
+          "say": "📓 Field Notes, open the Start page, tap 🎭 A hard talk",
+          "see": "Ceiling leak, ignored 3 times, then My landlord, the facts, and a prompt that plays the landlord"
+        },
+        {
+          "say": "Watch the ✨ Boost and ⚙️ Options clips in the tour",
+          "see": "Boost picks + Any limits? and finishes the line; Options picks Quick for a meeting in 5 minutes"
+        },
+        {
+          "say": "Reduce Motion on, open the tour",
+          "see": "3 panels per clip, the first one is the situation"
+        }
+      ]
+    },
+    {
+      "version": "2.1.173",
+      "date": "2026-12-16",
+      "title": "🗂️ Pal's Pocket keeps your note with each prompt, and holds 12 kept prompts instead of 20 (#121)",
+      "items": [
+        "Every prompt the Pocket keeps now saves the note it was built from. The card shows 📝 Your note with its first words; tap it to read the whole note.",
+        "Kept prompts go up to 12 (was 20), so it stays a short list of the ones that matter. The 13th pushes out the oldest built, with the same heads-up.",
+        "The note goes through the Secret spotter too, and is capped at 6,000 characters like everything else. A full Pocket still fits 📲 Move's QR code.",
+        "Prompts kept before this update have no note and still load. Anyone already past 12 keeps the 12 newest."
+      ],
+      "checks": [
+        {
+          "say": "Turn on the Pocket, paste the note below and Write my prompt, then open 🗂️",
+          "see": "The kept prompt shows 📝 Your note: with the first words of your note",
+          "paste": "ok so um, my neighbor Priya asked me to water her tomatoes while she is in Lisbon for 10 days, can you make me a little daily checklist, oh and the hose by the shed leaks so use the watering can"
+        },
+        {
+          "say": "Tap 📝 Your note",
+          "see": "The whole note opens; tap again to close it"
+        },
+        {
+          "say": "Look at the Kept prompts heading",
+          "see": "It counts out of 12, like 1/12"
+        },
+        {
+          "say": "Save a thought, then Build it",
+          "see": "The kept prompt's note is the thought, each piece with its time"
+        }
+      ]
+    },
+    {
+      "version": "2.1.172",
+      "date": "2026-12-16",
+      "title": "🎬 Pal's Picture Show clips are now a player you watch: play, pause, scrub, replay (#117 rework)",
+      "items": [
+        "The flipbook swipe is gone. Every clip has a player row under the picture: ▶ and ⏸, a scrub bar, the time, and ↻ Replay.",
+        "A tap on the picture plays or pauses it. It never jumps back to the start unless the clip has ended, which was the bug where the Start clip kept going back to the beginning.",
+        "Drag the scrub bar to any point. If it was playing, it keeps playing from there. Arrow keys on the bar step one frame at a time.",
+        "Unchanged: the tour still autoplays each clip about 1s after the spotlight lands, Order up! still holds it, Ways to use it chips still replay with a new example, locked pages stay blurred, Reduce Motion still gets the 3-panel strip, big mode still plays 3 steps."
+      ],
+      "checks": [
+        {
+          "say": "Open 🛂 Tour and let the Start clip play, then tap ⏸ halfway",
+          "see": "It stops on that frame and the button turns back into ▶"
+        },
+        {
+          "say": "Tap the picture itself",
+          "see": "It plays on from the same spot, not from the start"
+        },
+        {
+          "say": "Drag the scrub bar back and forth",
+          "see": "The picture and caption follow your finger; let go and it keeps playing if it was playing"
+        },
+        {
+          "say": "Let it finish, then tap ↻",
+          "see": "It plays again from the top"
+        },
+        {
+          "say": "In 📓 Field Notes, tap ▶ on an open page, then a Ways to use it chip",
+          "see": "The clip plays, and the chip replays it with the new example"
+        },
+        {
+          "say": "Turn on Reduce Motion and open the tour",
+          "see": "The 3-panel strip, no player row"
+        }
+      ]
+    },
+    {
+      "version": "2.1.171",
+      "date": "2026-12-16",
+      "title": "👀 Pal follows you to the box: scroll down to What's on your mind and Crumple Pal hops onto it (#124, slice 2)",
+      "items": [
+        "Scroll the title away with about half the words box on screen and, once the page settles for a moment, Pal hops onto the box and listens. A fast scroll past doesn't make him bounce. Scroll back up and he hops back to the title.",
+        "On the box he still peeks at each 💡 idea note with its emoji, so people scrolling down finally see him react.",
+        "While you type, his face climbs with Prompt strength: listening, wide eyes at Solid, cheers at Strong. Worked out on the phone, no AI call.",
+        "Questions, cooking, the result and error messages always win over the scroll hop. Big and simple mode is unchanged. Reduce Motion: he fades instead of hopping."
+      ],
+      "checks": [
+        {
+          "say": "Scroll down until the JumblePal title is just off the top and the box is on screen, then stop",
+          "see": "After a beat Pal hops onto the box with his listening face"
+        },
+        {
+          "say": "Wait for an idea note to swipe in",
+          "see": "Pal peeks at it from the box with that note's emoji over him"
+        },
+        {
+          "say": "Scroll back up to the top",
+          "see": "Pal hops back to his seat by the title"
+        },
+        {
+          "say": "Flick past the box fast and straight back up",
+          "see": "Pal stays by the title, no bounce"
+        },
+        {
+          "say": "Type: help me plan a dinner for my family of 5 under 40 dollars this weekend as a short list",
+          "see": "His face goes listening, then wide eyes, then cheers as the strength bar fills"
+        }
+      ]
+    },
+    {
+      "version": "2.1.170",
+      "date": "2026-12-16",
+      "title": "🗂️ Pal's Pocket: save thoughts for later and keep the prompts you build, on this phone only (#121, slice 1)",
+      "items": [
+        "A 🗂️ chip next to the privacy chip opens Pal's Pocket. It's off by default and nothing is saved until you turn it on. Turning it on shows the heads-up: if you don't open JumblePal for 7 days, Safari might empty it, so pop by once a week or add JumblePal to your Home Screen.",
+        "💭 Thoughts: with words in the box, 📌 Save for later puts them in the Pocket (up to 10). Add to it adds a new piece later, and Build it puts every piece in the box with its day and time, builds it, and moves it to the prompts side.",
+        "✨ Kept prompts: every prompt finished while the Pocket is on is kept (up to 20) with Copy, Use again and Delete. The 21st pushes out the oldest, with a heads-up.",
+        "Cards crumple with age: a few wrinkles after 3 days, a crumpled ball after 7 asking Still want this one? Keep flattens it, Toss deletes it. Nothing is ever deleted on its own. Reduce Motion shows the same states without movement.",
+        "A 🔗 link like jumblepal.com/#pocket=buy milk saves the words straight to the Pocket (Got it 📌). With the Pocket off, the words go in the box with a turn-on nudge.",
+        "The Pocket comes along with 📲 Move (Merge or Replace, never your key). The Secret spotter blanks out passwords and keys before anything is kept. With the Pocket on, the privacy chip says Nothing leaves your phone unless you move it."
+      ],
+      "checks": [
+        {
+          "say": "Tap the 🗂️ chip at the top, then Turn on Pal's Pocket",
+          "see": "The 7-day Safari heads-up shows first; after turning on, the chip shows a 0 badge and the privacy chip says Nothing leaves your phone unless you move it"
+        },
+        {
+          "say": "Type a thought and tap 📌 Save for later",
+          "see": "Got it 📌, the box empties, the badge says 1"
+        },
+        {
+          "say": "In the Pocket, tap 📌 Add to it on that card, type more, tap 📌 Add to ...",
+          "see": "Still one thought, now 2 pieces"
+        },
+        {
+          "say": "Tap ✨ Build it",
+          "see": "Both pieces build, each with its day and time, and the finished prompt shows under ✨ Kept prompts"
+        },
+        {
+          "say": "New prompt, then in the Pocket tap ↩ Use again",
+          "see": "The kept prompt is back as the result, From your 🗂️ Pocket"
+        },
+        {
+          "say": "Open jumblepal.com/#pocket=call the vet",
+          "see": "Got it 📌, the badge ticks up and the address bar is clean"
+        },
+        {
+          "say": "Turn off Pal's Pocket at the bottom",
+          "see": "It asks first, then empties; the chip says Nothing is saved again"
+        }
+      ]
+    },
+    {
+      "version": "2.1.169",
+      "date": "2026-12-16",
+      "title": "🎬 Pal's Picture Show: every tour stop and Field Notes page plays a short clip, and ⚡ Find joins the tour",
+      "items": [
+        "Each 🛂 Tour stop puts the spotlight on the tool first, then about a second later a short clip plays in the card: a tiny copy of the tool, Pal's paw tapping through it, one caption a step, and a When you'd use it line. It stops on its last frame with ↻ Replay. Next skips right away.",
+        "⚡ Find is now stop 2, so the tour covers all 8: Start, Find, Boost, Context, Options, the map, the dock and the results belt. The stamp lands when the clip starts.",
+        "📓 Field Notes: tap a page's box to play its clip on the paper, and Ways to use it chips replay it with a different example (Find: Food, Amazon, YouTube). New ⚡ Find page, now N/8. Locked pages show a blurred first frame, Earn this stamp to watch, and 🛂 Take the tour jumps straight to that stop.",
+        "Swipe sideways across any clip to flip through it frame by frame. Reduce Motion shows a 3-panel comic strip instead, and big and simple mode plays 3 steps with bigger captions. Order up! pauses the clip.",
+        "Fresh passport for everyone at 0/8. If you had stamps before, Pal says once: Pal got a new camera 📸 8 new clips to collect. Still only stop names are saved, never anything typed."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🛂 Tour 0/8 in the footer",
+          "see": "The coral ring lands on 🧭 Start, then about a second later a clip plays in the card and stops on its last frame with ↻ Replay; the footer says 🛂 Tour 1/8"
+        },
+        {
+          "say": "Tap Next",
+          "see": "2 of 8: the ring is on ⚡ Find and its clip plays (Pick Food, Say it your way, One tap and it opens)"
+        },
+        {
+          "say": "Skip, open 📓 Field Notes, tap the ⚡ Find page's box, then tap 🛒 Amazon under Ways to use it",
+          "see": "The clip plays on the paper, then replays with the rain boots example ending on Open in Amazon"
+        },
+        {
+          "say": "Tap 🛂 Take the tour on the locked 📎 Context page",
+          "see": "The notes close and the tour opens right on 📎 Context"
+        },
+        {
+          "say": "Swipe sideways across any clip",
+          "see": "It flips frame by frame and holds where you stop"
+        }
+      ]
+    },
+    {
       "version": "2.1.168",
       "date": "2026-12-16",
       "title": "🧪 Staging bar: Pulse pill, Pal's face on Pulse, and 👀 View as a normal user",
