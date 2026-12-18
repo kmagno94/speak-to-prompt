@@ -79,6 +79,7 @@
   import FirstTime from './FirstTime.svelte';
   import MoveDevice from './MoveDevice.svelte';
   import NoteCard from './NoteCard.svelte';
+  import PocketKeep from './PocketKeep.svelte';
   import CopyBoth from './CopyBoth.svelte';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
@@ -388,6 +389,8 @@
     <div class="sx"><PromptXray /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
     <div class="sx"><OutputMore /></div>
+    <!-- 📌 Keep in Pocket (v2.1.176): only when the Pocket is on; kept only on a tap. -->
+    <div class="sx"><PocketKeep onopen={() => pocketUi.open()} /></div>
     <!-- ☑️ Copy both (Package C2): long notes only, Copy prompt adds your original note under the prompt. -->
     <div class="sx"><CopyBoth /></div>
     <!-- 📋 Recipe card + 🔧 Under the hood (Package E1), under the prompt (C1) -->

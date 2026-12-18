@@ -26,6 +26,12 @@ class Pocket {
   focus = $state('');        // 'heads' scrolls the sheet to the heads-up
   #toastT = 0;
   #words = '';
+  /* v2.1.176: prompts are kept only when you tap 📌 Keep in Pocket, except one built from a Pocket thought (Build it),
+     which you already chose to save. current is the prompt on screen (set a tick after each stp:ready). */
+  current = $state('');
+  keptFor = $state('');
+  #buildPending = false;
+  #fromThought = false;
 
   get on() { return !!this.data; }
   get n() { return count(this.data); }
@@ -81,7 +87,7 @@ class Pocket {
   }
 
   /* Build it: the words go in the box, the thought leaves the Pocket, and the build starts.
-     The finished prompt lands on the prompts side by itself (keepFinished). */
+     The finished prompt lands on the prompts side by itself (keepFinished): you chose to save this one already. */
   build(id) {
     const t = this.data && this.data.thoughts.find((x) => x.id === id);
     const box = document.getElementById('thoughts');
@@ -90,6 +96,7 @@ class Pocket {
     this.#save(toss(this.data, 'thought', id));
     if (this.addTo === id) this.addTo = '';
     this.open = false;
+    this.#buildPending = true;
     setBox(box, text);
     setTimeout(() => {
       const go = document.getElementById('build');
@@ -110,25 +117,44 @@ class Pocket {
     if (!p) return;
     this.touch('prompt', id);
     this.open = false;
+    this.#fromThought = false;
     window.dispatchEvent(new CustomEvent('jp:pocket-use', { detail: { prompt: p.prompt, title: p.title, note: p.note } }));
   }
 
-  /* While on, a finished prompt is kept (called one tick after stp:ready, once the prompt is on the card). */
+  /* A tick after stp:ready, once the prompt is on the card: note what's on screen, and keep it only when it was
+     built from a Pocket thought. Anything else waits for 📌 Keep in Pocket (keepNow). */
   keepFinished() {
-    if (!this.data) return;
     const out = document.getElementById('output'), card = document.getElementById('result');
-    if (!out || !out.value.trim() || (card && (card.hidden || card.classList.contains('cooking')))) return;
+    const ok = out && out.value.trim() && !(card && (card.hidden || card.classList.contains('cooking')));
+    this.current = ok ? out.value : '';
+    if (ok && this.#fromThought) this.#keep();
+  }
+  /* 📌 Keep in Pocket under a finished prompt. */
+  keepNow() {
+    if (!this.data || !this.current) return false;
+    const done = this.#keep();
+    if (done === true) this.say('📌 Kept in your Pocket, with its note.', 4000);
+    return done;
+  }
+  #keep() {
+    if (!this.data) return false;
+    const out = document.getElementById('output');
+    if (!out || !out.value.trim()) return false;
     const named = document.querySelector('#chatName:not([hidden]) b')?.textContent || '';
     /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
     const title = named || titleWords(this.#words.replace(/^\([^)\n]*\d:\d\d [AP]M\) /gm, '')) || titleWords(out.value) || 'Prompt';
     /* v2.1.175: the same 📝 note the finished prompt shows; just the words when there's no note yet. */
     const note = myNote.parts ? $state.snapshot(myNote.parts) : this.#words;
     const r = keepPrompt(this.data, { prompt: out.value, title, note });
-    if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 6000); return; }
-    if (!r.kept || !this.#save(r.pk)) return;
-    if (r.dropped) this.say("Pocket's full, oldest one goes: " + (r.dropped.title || 'a kept prompt'), 7000);
+    if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 6000); return false; }
+    if (!r.kept || !this.#save(r.pk)) return false;
+    this.keptFor = out.value;
+    if (r.dropped) { this.say("Pocket's full, oldest one goes: " + (r.dropped.title || 'a kept prompt'), 7000); return 'dropped'; }
+    return true;
   }
-  rememberWords(w) { this.#words = String(w || ''); }
+  /* Is the prompt on screen in the Pocket already? */
+  get keptNow() { return !!this.current && !!this.data && (this.keptFor === this.current || this.data.prompts.some((p) => p.prompt === this.current)); }
+  rememberWords(w) { this.#words = String(w || ''); this.#fromThought = this.#buildPending; this.#buildPending = false; }
 
   /* 🔗 Drop-in link (round 5). The hash is cleared right after reading, Pocket on or off. */
   dropIn() {

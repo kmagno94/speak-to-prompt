@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.176",
+      "date": "2026-12-18",
+      "title": "🗂️ Pal's Pocket keeps a prompt only when you tap 📌 Keep in Pocket, and shows the full prompt in a fold (#121)",
+      "items": [
+        "With the Pocket on, a finished prompt is no longer kept by itself. Tap 📌 Keep in Pocket under it to keep the prompt and its 📝 note; the button turns into ✓ In your Pocket, and tapping that opens the Pocket.",
+        "A prompt you build from a saved Pocket thought (Build it) is still kept by itself, since you already chose to save it.",
+        "Each kept prompt now has a ✨ Your prompt fold, like the 📝 note card: closed to a preview, tap to read the whole prompt, tap again to close."
+      ],
+      "checks": [
+        {
+          "say": "Pocket on, paste the note below and Write my prompt",
+          "see": "📌 Keep in Pocket under the prompt, and nothing in the Pocket yet",
+          "paste": "ok so I want to start running again, I used to do 5ks but it's been like 2 years, I have bad knees and only 30 minutes in the mornings, can you make me a plan"
+        },
+        {
+          "say": "Tap 📌 Keep in Pocket",
+          "see": "Kept in your Pocket, with its note, and the button says ✓ In your Pocket"
+        },
+        {
+          "say": "Tap ✓ In your Pocket, then ✨ Your prompt on the card",
+          "see": "The whole prompt opens; tap again to close it"
+        },
+        {
+          "say": "Save a thought, then Build it in the Pocket",
+          "see": "That prompt lands in the Pocket without tapping Keep"
+        }
+      ]
+    },
+    {
       "version": "2.1.175",
       "date": "2026-12-17",
       "title": "🗂️ Pal's Pocket keeps the same 📝 note your finished prompt shows: summary, to-dos, your answers and your words (#121)",

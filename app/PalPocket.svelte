@@ -13,7 +13,8 @@
   let dialog = $state(), sheet = $state();
   let asking = $state(false);     // Turn off asks first
   let copied = $state('');        // the id just copied
-  let seeing = $state('');        // a prompt opened to read in full
+  let seeing = $state('');        // copy failed: the prompt opened as a box to select and copy by hand
+  let reading = $state('');       // v2.1.176: the prompt whose ✨ Your prompt fold is open
   let now = $state(Date.now());
   const where = typeof navigator !== 'undefined' ? platform(navigator.userAgent, navigator.maxTouchPoints) : 'desktop';
   const home = typeof window !== 'undefined' && standalone();
@@ -22,7 +23,7 @@
   $effect(() => {
     if (!dialog) return;
     if (pocket.open && !dialog.open) {
-      now = Date.now(); asking = false; seeing = '';
+      now = Date.now(); asking = false; seeing = ''; reading = '';
       dialog.showModal();
       tick().then(() => { if (pocket.focus === 'heads') document.getElementById('pocketHeads')?.scrollIntoView({ block: 'center' }); pocket.focus = ''; });
     }
@@ -36,7 +37,7 @@
 
   async function copy(p) {
     try { await navigator.clipboard.writeText(p.prompt); copied = p.id; pocket.touch('prompt', p.id); setTimeout(() => { if (copied === p.id) copied = ''; }, 2500); }
-    catch (e) { seeing = p.id; copied = ''; pocket.say("Couldn't copy by itself here. It's open below: copy it by hand.", 5000); }
+    catch (e) { seeing = p.id; reading = p.id; copied = ''; pocket.say("Couldn't copy by itself here. It's open below: copy it by hand.", 5000); }
   }
   function moveOpen() { close(); setTimeout(() => window.dispatchEvent(new Event('stp-move-open')), 0); }
   function turnOff() { pocket.turnOff(); asking = false; }
@@ -124,11 +125,23 @@
                 <!-- v2.1.175: the same 📝 note card the finished prompt shows (title, summary, to-dos, your answers, your words). -->
                 <NoteCard note={p.note} />
               {/if}
-              {#if seeing === p.id}
-                <textarea readonly rows="6" value={p.prompt} aria-label="The kept prompt" onfocus={(e) => e.currentTarget.select()}></textarea>
-              {:else}
-                <p class="words">{first(p.prompt, 80)}</p>
-              {/if}
+              <!-- v2.1.176: the full prompt, in a fold that works like the 📝 note card: closed to a preview, tap to read it all. -->
+              <div class="pfold">
+                <button type="button" class="phead" aria-expanded={reading === p.id} aria-controls="pfold-{p.id}" onclick={() => (reading = reading === p.id ? '' : p.id)}>
+                  <span class="ic" aria-hidden="true">✨</span>
+                  <span class="pw"><b>Your prompt</b><small>{reading === p.id ? 'Tap to close' : first(p.prompt, 90)}</small></span>
+                  <span class="chev" class:up={reading === p.id} aria-hidden="true">›</span>
+                </button>
+                {#if reading === p.id}
+                  <div class="pbody" id="pfold-{p.id}">
+                    {#if seeing === p.id}
+                      <textarea readonly rows="8" value={p.prompt} aria-label="The kept prompt" onfocus={(e) => e.currentTarget.select()}></textarea>
+                    {:else}
+                      <p class="full">{p.prompt}</p>
+                    {/if}
+                  </div>
+                {/if}
+              </div>
               <div class="btns">
                 <button type="button" class="go" onclick={() => copy(p)}>{copied === p.id ? '✓ Copied' : '📋 Copy'}</button>
                 <button type="button" onclick={() => pocket.useAgain(p.id)}>↩ Use again</button>
@@ -194,6 +207,17 @@
   /* The cards: paper notes that crumple with age (round 4). */
   .card { display: grid; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper, var(--surface)); min-width: 0; }
   .card .title { font-weight: 800; }
+  .pfold { border: 1px solid var(--line); border-radius: var(--r-md, 14px); background: var(--bg); overflow: hidden; }
+  .phead { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 0; border-radius: 0; background: transparent; padding: 10px 14px; min-height: 56px; }
+  .phead .ic { font-size: 22px; line-height: 1; }
+  .pw { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .pw b { font-size: 16px; color: var(--ink); }
+  .pw small { font-size: 14px; color: var(--muted); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .chev { font-size: 24px; color: var(--muted); rotate: 90deg; }
+  .chev.up { rotate: -90deg; }
+  .pbody { padding: 2px 14px 14px; }
+  .pbody .full { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); user-select: text; -webkit-user-select: text; }
+  .pbody textarea { width: 100%; box-sizing: border-box; }
   .card .words { font-size: 15px; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .card textarea { font: inherit; font-size: 14px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   .card.wrinkled { transform: rotate(-0.6deg);
