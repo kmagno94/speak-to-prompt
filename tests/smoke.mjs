@@ -11855,6 +11855,38 @@ await check("pal's pocket: off by default saves nothing; kept prompts keep the s
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check("pal's pocket: a finished prompt is kept only when you tap 📌 Keep in Pocket (Build it from a thought still keeps by itself); a kept prompt reads in full in a ✨ Your prompt fold like the 📝 note card; 44px, fits at 320 (v2.1.176)", async () => {
+  const p = await page({ calm: true });
+  await p.fill('#thoughts', 'help me plan a 5k'); await p.click('#build'); await done(p);
+  expect(!(await p.$('#pocketKeep')), 'Pocket off: no Keep in Pocket button');
+  await menuTap(p, '#reset');
+  await pocketSeed(p, { on: true, thoughts: [], prompts: [] }); await p.reload(); await p.waitForSelector('#thoughts');
+  await p.setViewportSize({ width: 320, height: 700 });
+  await p.fill('#thoughts', 'ok so my sister Dana is moving to Tucson in March, packing plan week by week, her Corolla plus one rented trailer'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#pocketKeep[data-kept="0"]');
+  await p.waitForTimeout(300);
+  expect((await pocketRead(p)).prompts.length === 0, 'not saved by default: nothing kept until you tap');
+  const kb = await p.$eval('#pocketKeep', (e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) }));
+  expect(kb.t === '📌 Keep in Pocket' && kb.h >= 44, 'the Keep in Pocket button, 44px: ' + JSON.stringify(kb));
+  await p.click('#pocketKeep');
+  await p.waitForSelector('#pocketKeep[data-kept="1"]');
+  const out = await p.inputValue('#output');
+  const pk = await pocketRead(p);
+  expect(pk.prompts.length === 1 && pk.prompts[0].prompt === out && /Tucson/.test(JSON.stringify(pk.prompts[0].note)), 'one tap keeps the prompt and its 📝 note');
+  expect(/Kept in your Pocket/.test(await p.textContent('#pocketToast')) && /In your Pocket/.test(await p.textContent('#pocketKeep')), 'it says so, and the button turns into ✓ In your Pocket');
+  await p.click('#pocketKeep'); await p.waitForSelector('#pocketSheet[open]');
+  const fold = '#pocketSheet [data-kind="prompt"] .pfold';
+  const h = await p.$eval(fold + ' .phead', (e) => ({ open: e.getAttribute('aria-expanded'), h: Math.round(e.getBoundingClientRect().height), t: e.textContent }));
+  expect(h.open === 'false' && h.h >= 44 && /Your prompt/.test(h.t), 'the prompt sits in a closed fold with a preview: ' + JSON.stringify(h));
+  await p.click(fold + ' .phead');
+  expect((await p.textContent(fold + ' .pbody .full')) === out, 'tap it: the whole prompt, word for word');
+  expect(await p.evaluate(() => { const d = document.querySelector('#pocketSheet'); return d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= 320; }), 'fits at 320 with it open');
+  await p.click(fold + ' .phead');
+  expect(!(await p.$(fold + ' .pbody')), 'tap again: closed');
+  expect(!/—/.test(await p.textContent('#pocketSheet')), 'no em dashes');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a ball with Still want this one?), Keep flattens, Toss deletes; the 13th prompt drops the oldest with a heads-up (12 max); fits at 320px with 44px taps; Reduce Motion keeps the states still", async () => {
   const p = await page();
   const DAY = 86400000, now = Date.now();
@@ -11879,6 +11911,7 @@ await check("pal's pocket: crumple states by faked dates (3 days wrinkled, 7 a b
   await pocketClose(p);
   await pocketSeed(p, { on: true, thoughts: [], prompts }); await p.reload(); await p.waitForSelector('#thoughts');
   await p.fill('#thoughts', 'plan a picnic for the book club'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#pocketKeep[data-kept="0"]'); await p.click('#pocketKeep');
   await p.waitForFunction(() => /Pocket's full, oldest one goes: Kept 11/.test(document.getElementById('pocketToast')?.textContent || ''));
   const pk = await pocketRead(p);
   expect(pk.prompts.length === 12 && !pk.prompts.some((x) => x.id === 'p11') && /picnic/.test(pk.prompts[0].prompt) && /plan a picnic for the book club/.test(JSON.stringify(pk.prompts[0].note)), 'the 13th keeps 12 and drops the oldest, and keeps its note');

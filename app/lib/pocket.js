@@ -1,7 +1,7 @@
 /* 🗂️ Pal's Pocket (#121, SPEC LOCKED 12/16, all 5 rounds; merges AGT-35 Thought shelf and AGT-74 Prompt drawer).
    One opt-in place on this phone that keeps two things:
      💭 thoughts: words not built yet (📌 Save for later, Add to it, Build it). Up to 10.
-     ✨ kept prompts: every prompt finished while the Pocket is on, with the same 📝 note the finished prompt
+     ✨ kept prompts: a finished prompt you keep with 📌 Keep in Pocket (v2.1.176; Build it keeps by itself), with the same 📝 note the finished prompt
         shows (v2.1.175: title, summary, key ideas, to-dos, open questions, your answers, your words), so you get
         the full picture back (Copy, Use again, Delete). Up to 12 (Kevin 12/16: fewer, so people keep what matters);
         the 13th pushes the oldest out, with a heads-up.
