@@ -188,6 +188,10 @@ On the staging build only, a 🧪 button at the bottom left (with **Show my Idea
 - **Hedged call.** A main Flash-Lite step (questions, a Flash-Lite write, label fix) with 3.1 right behind 3.5 fires ONE extra call on 3.1 after 6s; the first answer wins and the other is cancelled. Short helper calls (stand-in test, tip questions) don't hedge.
 - Staging `#sideroad`: the ping reads as slow without sending anything.
 
+### 🧪 Context bench (dev tools, v2.1.183, AGT-295 step 3)
+
+On the 🛠️ Dev tab, under the Flow bench. `contextbench.json` holds one made-up person's My context (8 pieces, about 3,750 characters) and 6 asks that each need different pieces. Rows (`app/lib/ctxbench.js`): **A** writer no context, **B** 600-char cut, **C1** first 1,200 (plain cut), **C2** 1,200 picked by Gemini Embedding (closest whole pieces to the ask), **D** all of it (today), **E** all of it with no context for the grader (control), **F** D written by Flash (control). Grader gets the full context except in E. Flash-Lite rows run each ask 3 times, F once (Flash is 20 a day). The first Flash-Lite writes, the other Flash-Lite grades every row. One `batchEmbedContents` call fingerprints the 8 pieces and 6 asks. Calls go one at a time, at least 4.5s apart per model; results are saved after every run (`stp-ctxbench`, bench words only), so a reload resumes, and Run again redoes only errors. **Copy results** gives the table plus two calls: does C2 beat C1 (higher average, as many graded runs, no more timeouts; only then does Embedding get built) and which brief size wrote best.
+
 ### Auto mode (v2.1.43, #56)
 
 With a key there is nothing to pick: Options says **Options · Auto**.

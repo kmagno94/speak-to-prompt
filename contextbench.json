@@ -1,0 +1,71 @@
+{
+  "note": "Context bench (dev tools, v2.1.183, AGT-295): one made-up person's My context (8 pieces, about 3,800 characters) and 6 asks that each need different pieces. Every row gets the same asks; only the writer's slice of the context changes. Fictional people and details only. Don't tune the app to these.",
+  "updated": "2026-12-19",
+  "today": "Saturday, December 19, 2026",
+  "pieces": [
+    {
+      "title": "About me and how I like answers",
+      "text": "I'm Rina Castellanos, 34, I live alone in a one bedroom apartment in Tacoma, Washington. I like answers short and casual, bullet points over paragraphs, no corporate fluff, and please don't over-explain basics. If something has steps, number them. If you're not sure about something, just say so instead of guessing. I'm a night owl, so most of my free time is after 8pm on weeknights. I have ADHD and do best with small, concrete next steps rather than big plans."
+    },
+    {
+      "title": "Day job",
+      "text": "I'm a project coordinator at Halvorsen Pike, a 40 person architecture firm. I track 6 active projects in Asana and do most email in Outlook. Every Friday by 3pm I send a status update to the two principals, Greg and Anneliese, covering each project's phase, what moved this week, blockers, and next week's deadlines. Greg likes it skimmable, Anneliese wants budget flags called out. I usually start it at 2:30 and panic. Our fiscal year ends June 30."
+    },
+    {
+      "title": "Loop and Thread yarn shop",
+      "text": "Side business: Loop and Thread, a small Etsy shop selling hand-dyed yarn, about 35 sales a month. Mostly fingering weight merino and a merino silk blend, $26 to $32 a skein. I dye in batches of 12 on Sunday mornings in my kitchen with acid dyes. Colorways are named after Pacific Northwest places. Best seller is Ruby Beach (deep reds with gray speckles). I photograph skeins by the back bedroom window for the natural light. Shipping is USPS ground advantage, ships within 3 business days."
+    },
+    {
+      "title": "Home network",
+      "text": "Internet is Ziply Fiber 1 gig. Router is an eero Pro 6E with two eero 6 nodes, one in the living room and one in the hallway. The back bedroom (my yarn photo and work from home room) is the farthest from the router, behind the bathroom. I have a Synology DS224+ NAS in the hall closet with my yarn photos and work backups. Devices: iPhone 16, a 2023 MacBook Air, an iPad, a Sonos speaker, and a Nest thermostat. The eero app shows the back bedroom at 2 bars most afternoons. I'm not super techy but I can follow clear steps."
+    },
+    {
+      "title": "Half marathon training",
+      "text": "Training for the Portland Half Marathon on May 2, 2027. Goal is under 2:10. I run 4 days a week: Tuesday and Thursday easy 4 miles, Wednesday intervals or tempo, Sunday long run after dyeing. Current long run is 9 miles at about 10:45 a mile. My left IT band flares up after 8 or more miles, a physical therapist gave me hip and glute exercises I keep skipping. I run in Hoka Clifton 9s, about 300 miles on them."
+    },
+    {
+      "title": "Biscuit the greyhound",
+      "text": "My dog Biscuit is a 7 year old retired racing greyhound, 68 pounds, adopted 2 years ago. He's sweet but anxious: thunder, fireworks, and the garbage truck send him shaking under the desk. He eats twice a day, 2 cups of kibble at 7am and 6pm. He wears a fleece coat when it's under 45 degrees because greyhounds get cold. My vet is Dr. Amara Osei at Proctor Animal Clinic. He's never tried calming meds."
+    },
+    {
+      "title": "Spanish class",
+      "text": "I'm taking an evening Spanish class at Tacoma Community College, level B1, Tuesdays 6 to 8:30pm, taught by Profesora Lucía Ferrer. We have a 3 minute spoken presentation due January 26 and weekly vocab quizzes. My weak spots are the subjunctive and listening at normal speed. I practice with a podcast on my runs. I'd like to visit Oaxaca able to order food and chat with shop owners without switching to English."
+    },
+    {
+      "title": "Money and the Oaxaca trip",
+      "text": "Rent is $1,650 a month and my lease renews March 1, 2027; the landlord hinted at a raise. Take home pay is about $4,300 a month from the day job, plus roughly $600 a month profit from the yarn shop, which swings a lot. I'm saving $400 a month toward a 10 day trip to Oaxaca in October 2027 for Día de Muertos, budget $3,200 total, $1,450 saved so far. I use YNAB. I'd rather cut takeout than cut the trip."
+    }
+  ],
+  "cases": [
+    {
+      "id": "Q1",
+      "name": "Wifi in the back room",
+      "raw": "ok so the wifi in the back room keeps cutting out like every afternoon, which is where I take all my yarn photos and also work from home on fridays, and uploads to the shop just hang. idk if I need another thing or move something, can you figure out what to try first"
+    },
+    {
+      "id": "Q2",
+      "name": "Next 4 weeks of runs",
+      "raw": "um can you plan my next four weeks of running, my knee or whatever thing on the outside of my leg has been grumpy after long runs and I keep not doing the exercises lol, I still wanna be on track for the race"
+    },
+    {
+      "id": "Q3",
+      "name": "Friday update",
+      "raw": "I need a way to write the friday update faster, I always leave it to the last half hour and it's a mess, maybe a template I can fill in during the week? the two bosses want different things from it"
+    },
+    {
+      "id": "Q4",
+      "name": "New Year's fireworks",
+      "raw": "new years eve is coming and the neighbors always do fireworks till like 1am, how do I keep my dog calm, last year was rough, should I talk to the vet or is that overkill"
+    },
+    {
+      "id": "Q5",
+      "name": "Tidepool listing",
+      "raw": "I'm launching a new colorway called Tidepool, it's like teal and sea green with little speckles of orange, can you write me a listing that actually sells, my descriptions are always kinda flat"
+    },
+    {
+      "id": "Q6",
+      "name": "Can I still afford Oaxaca",
+      "raw": "if my rent goes up like 75 bucks when the lease renews can I still do the oaxaca trip, what would I have to change, be honest"
+    }
+  ]
+}

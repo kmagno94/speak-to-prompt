@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'context bench (v2.1.183)', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -189,7 +189,15 @@ async function page(opts = {}) {
     /* v2.1.182: 3.7 Flash is retired from the lineup (it routes to 3.8), so the fixture's middle Flash is a stand-in,
        gemini-3.65-flash, to keep the three-Flash cycling checks honest. The real lineup has its own check (speed lanes). */
     const models = opts.models || ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
-    if (u.includes('/models?')) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ models: models.map(n => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] })) }) });
+    if (u.includes('/models?')) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ models: models.map(n => ({ name: 'models/' + n, supportedGenerationMethods: /embedding/.test(n) ? ['embedContent', 'batchEmbedContents'] : ['generateContent'] })) }) });
+    /* 🧪 Context bench (v2.1.183): Gemini Embedding. Each text becomes word counts in 32 buckets, so close texts get close vectors (opts.embedFail: 503). */
+    if (u.includes(':batchEmbedContents')) {
+      const reqs = JSON.parse(r.request().postData()).requests || [];
+      (p.embeds = p.embeds || []).push({ model: (u.match(/models\/([^:]+):/) || [])[1], n: reqs.length });
+      if (opts.embedFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
+      const vec = (t) => { const v = new Array(32).fill(0); (String(t).toLowerCase().match(/[a-z]{4,}/g) || []).forEach(w => { let k = 0; for (const ch of w.slice(0, 5)) k = (k * 31 + ch.charCodeAt(0)) % 32; v[k]++; }); return v; };
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ embeddings: reqs.map(q => ({ values: vec(q.content.parts[0].text) })) }) });
+    }
     const model = (u.match(/models\/([^:]+):/) || [])[1];
     const body = JSON.parse(r.request().postData());
     const ask = body.contents[0].parts[0].text;
@@ -1667,6 +1675,42 @@ await check('speed lanes (v2.1.182): the warm-up ping fires once while you type 
   await withKey(r); await r.type('#thoughts', 'potluck plan'); await r.waitForTimeout(800);
   expect(!(r.pings || []).length, 'a key with one Flash-Lite has no side road, so no ping');
   expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
+});
+
+await check('context bench (v2.1.183): 7 rows on the same 6 asks, Flash-Lite writes and the other Flash-Lite grades every row, one Embedding call picks C2, E grades with no context, results survive a reload, Start over clears', async () => {
+  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-embedding-2'];
+  const writeFn = (ask) => { const m = ask.match(/CONTEXT THE PERSON PICKED FOR THIS REQUEST[^\n]*\n([\s\S]*)$/); return 'BENCH PROMPT ' + (m ? m[1].length : 0); };
+  const p = await page({ models, writeFn, hooks: { __ctxPaceMs: 0, __ctxRuns: 1, __pingDelayMs: 999999 } });
+  await devOn(p); await withKey(p); await moreTab(p, 'dev');
+  await p.click('#cbFold > summary'); await p.click('#cbRun');
+  await p.waitForFunction(() => /^Done\./.test(document.getElementById('cbInfo').textContent), null, { timeout: 90000 });
+  const writes = p.calls.filter(c => !c.intake);
+  expect(writes.length === 42 && p.grades.length === 42, '6 asks x 7 rows, one run each here: ' + writes.length + ' writes, ' + p.grades.length + ' grades');
+  expect(writes.filter(c => c.model === 'gemini-3.8-flash').length === 6 && writes.filter(c => c.model === 'gemini-3.5-flash-lite').length === 36, 'Flash-Lite writes, Flash only for the control row: ' + [...new Set(writes.map(c => c.model))].join());
+  expect(p.grades.every(g => g.model === 'gemini-3.1-flash-lite'), 'the same Flash-Lite grades every row, never the writer');
+  expect((p.embeds || []).length === 1 && p.embeds[0].n === 14 && p.embeds[0].model === 'gemini-embedding-2', 'one Embedding call for 8 pieces + 6 asks: ' + JSON.stringify(p.embeds));
+  const lens = writes.map(c => { const m = c.text.match(/CONTEXT THE PERSON PICKED FOR THIS REQUEST[^\n]*\n([\s\S]*)$/); return m ? m[1].length : 0; });
+  expect(lens.filter(n => n === 0).length === 6 && lens.some(n => n > 0 && n <= 600) && lens.filter(n => n > 3400).length === 18, 'none, 600, 1,200 and the full context reach the writer: ' + lens.join());
+  const noBg = p.grades.filter(g => !/BACKGROUND THE PERSON GAVE/.test(g.text)).length;
+  expect(noBg === 6, 'only row E grades with no context: ' + noBg);
+  expect(!writes.some(c => /Rina|Tacoma/.test(c.text) && !/CONTEXT THE PERSON PICKED/.test(c.text)), 'row A writes see no context');
+  const table = await p.textContent('#cbOut');
+  expect(['A', 'B', 'C1', 'C2', 'D', 'E', 'F'].every(id => table.includes(id)) && /6\/6/.test(table) && /C2 \d\.\d\d vs C1 \d\.\d\d/.test(await p.textContent('#cbVerdict')), 'the table and the C2 vs C1 verdict show: ' + table.slice(0, 300));
+  await p.click('#cbCopy');
+  const clip = await p.evaluate(() => navigator.clipboard.readText());
+  expect(/CONTEXT BENCH/.test(clip) && /Grader \(all rows\): gemini-3\.1-flash-lite/.test(clip) && /Embedding: gemini-embedding-2/.test(clip), 'Copy results: ' + clip.slice(0, 300));
+  await p.reload(); await moreTab(p, 'dev'); await p.click('#cbFold > summary');
+  expect(!(await p.isHidden('#cbOut')) && /6\/6/.test(await p.textContent('#cbOut')), 'results survive a reload');
+  await withKey(p); const n0 = p.calls.length; await p.click('#cbRun');
+  await p.waitForFunction(() => /Every run is done/.test(document.getElementById('cbInfo').textContent), null, { timeout: 15000 });
+  expect(p.calls.length === n0, 'Run again with nothing left sends nothing');
+  await p.click('#cbReset');
+  expect(await p.isHidden('#cbOut') && !(await p.evaluate(() => localStorage.getItem('stp-ctxbench') || localStorage.getItem('stg:stp-ctxbench'))), 'Start over clears it');
+  const q = await page({ models: models.slice(0, 4), writeFn, hooks: { __ctxPaceMs: 0, __ctxRuns: 1, __pingDelayMs: 999999 } });
+  await devOn(q); await withKey(q); await moreTab(q, 'dev'); await q.click('#cbFold > summary'); await q.click('#cbRun');
+  await q.waitForFunction(() => /^Done\./.test(document.getElementById('cbInfo').textContent), null, { timeout: 90000 });
+  expect(/C2 has no graded runs/.test(await q.textContent('#cbVerdict')) && q.calls.filter(c => !c.intake).length === 36, 'no Embedding model: C2 is skipped, the rest runs');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
 await check('model routing: full prompts left counts only Flash writes, and every Flash-Lite shows on the usage list (Test lab #2, v2.1.25)', async () => {

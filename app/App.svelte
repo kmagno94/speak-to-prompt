@@ -557,6 +557,19 @@
           <div id="flowOut" class="benchout" hidden></div>
           </div>
           </details>
+          <!-- 🧪 Context bench (v2.1.183, AGT-295 step 3): how much of My context the writer should get, and whether Embedding beats a plain cut. -->
+          <details class="benchfold" id="cbFold">
+          <summary><span class="srchead">Context bench</span> <small id="cbSum">How much My context should the writer get?</small></summary>
+          <div class="benchbody">
+          <div class="row">
+            <button type="button" id="cbRun">Run context bench</button>
+            <button type="button" id="cbCopy" disabled>Copy results</button>
+            <button type="button" id="cbReset" class="linkish">Start over</button>
+          </div>
+          <p class="hint" id="cbInfo">6 made-up asks, one made-up My context, 7 rows (no context, 600, plain 1,200, Embedding 1,200, all of it, all with no context for the grader, and all on Flash). Flash-Lite writes, the other Flash-Lite grades every row. About 114 writes and 114 grades on your key, one at a time, roughly 20 to 30 minutes; a reload picks up where it stopped.</p>
+          <div id="cbOut" class="benchout" hidden></div>
+          </div>
+          </details>
           <p class="srchead">Bench builder</p>
           <div class="row">
             <button type="button" id="bbBuild">Build bench cases</button>

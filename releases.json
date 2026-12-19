@@ -2,6 +2,31 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.183",
+      "date": "2026-12-19",
+      "title": "🧪 Context bench: how much of My context should the writer get? (dev tools, AGT-295)",
+      "items": [
+        "A new Context bench on the 🛠️ Dev tab runs 6 made-up asks against one made-up My context, with only the writer's slice of the context changing: none, 600 characters, the first 1,200, 1,200 picked by Gemini Embedding, or all of it.",
+        "Two controls: all of it with no context for the grader, and all of it written by Flash instead of Flash-Lite.",
+        "Flash-Lite writes and the other Flash-Lite grades every row, 3 runs per ask (the Flash row once, to save your 20 a day). Embedding is one call for the whole bench.",
+        "It goes one call at a time so your free limits stay safe, saves after every run, and picks up where it stopped after a reload. Copy results gives the table plus whether Embedding beats a plain cut."
+      ],
+      "checks": [
+        {
+          "say": "More options, 🛠️ Dev tab, open Context bench, tap Run context bench (key saved)",
+          "see": "Fingerprinting the context with Gemini Embedding, then Ran 1 of 114... and a table that fills in row by row"
+        },
+        {
+          "say": "After a few runs, reload the page and open Context bench again",
+          "see": "The table is still there; tap Run context bench and it picks up where it stopped"
+        },
+        {
+          "say": "When it says Done, tap Copy results and paste it to Claude",
+          "see": "CONTEXT BENCH with all 7 rows, the writer, grader and Embedding model names, and a C2 vs C1 line"
+        }
+      ]
+    },
+    {
       "version": "2.1.182",
       "date": "2026-12-19",
       "title": "⚡ Speed lanes: a warm-up ping, a 6 second backup lane, and no more 3.7 Flash (AGT-293)",

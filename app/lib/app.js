@@ -27,7 +27,8 @@ import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
 import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
-import { noteTitle, beltNote } from './notetitle.js';   /* #114: the 📝 Save note, made on the phone */
+import { noteTitle, beltNote } from './notetitle.js';
+import { CB_ROWS, CB_RUNS, cbJobs, cbSummary, cbVerdict, cbReport, writerSlice, embedPick, pieceText, fullBlock } from './ctxbench.js';   /* 🧪 Context bench (dev tools, v2.1.183) */   /* #114: the 📝 Save note, made on the phone */
 
 export function startApp() {
   /* What you copy is the prompt only. Nothing is tacked onto the end any more: the writer
@@ -2445,6 +2446,143 @@ export function startApp() {
       lines.push("--- Prompt ---", c.prompt);
     });
     return lines.join("\n");
+  }
+  /* 🧪 Context bench (dev tools, v2.1.183, SPEC LOCKED 12/18, AGT-295 step 3 of 5). Rows, cuts,
+     the Embedding pick and the verdict are in lib/ctxbench.js; this runs the calls on your key.
+     contextbench.json has one made-up person's My context and 6 asks. Every Flash-Lite row runs
+     each ask 3 times, the Flash control row once, all graded by the same Flash-Lite (the other
+     lane, never the writer). Gemini Embedding fingerprints the 8 pieces and 6 asks in ONE call.
+     Calls go one at a time, at least 4.5s apart per model, so a free key's 15 a minute is never
+     hit. Results are kept on this phone (bench words only) after every run, so a reload or a
+     lock screen picks up where it stopped; Run again redoes only errors (timeouts are data). */
+  var CB_KEY = "stp-ctxbench", CB_PACE = window.__ctxPaceMs != null ? window.__ctxPaceMs : 4500, CB_RETRY_MS = window.__ctxRetryMs || 10000, CB_WRITE_LIMIT = 45000;
+  var cbState = null, cbRunning = false, cbText = "", cbLast = {};
+  try { cbState = JSON.parse(lsGet(CB_KEY) || "null"); } catch (e) { cbState = null; }
+  function cbSave() { lsSet(CB_KEY, JSON.stringify(cbState)); }
+  function cbPace(model) {
+    var wait = Math.max(0, (cbLast[model] || 0) + CB_PACE - Date.now());
+    cbLast[model] = Date.now() + wait;
+    return new Promise(function (r) { setTimeout(r, wait); });
+  }
+  /* One call on exactly this model; a busy answer gets one more try after a short wait. A timeout is data, not retried. */
+  function cbAsk(text, asJson, model, limit, retried) {
+    return askGemini(text, asJson, [model], asJson ? "low" : "quick", null, limit).catch(function (e) {
+      if (retried || !busyErr(e) || e.status === "timeout") throw e;
+      return new Promise(function (r) { setTimeout(r, CB_RETRY_MS); }).then(function () { return cbAsk(text, asJson, model, limit, true); });
+    });
+  }
+  function cbEmbedModel(key) {
+    return callGoogle("models?pageSize=1000", key).then(function (body) {
+      var ms = (body.models || []).filter(function (m) { return /embedding/.test(m.name || "") && (m.supportedGenerationMethods || m.supportedActions || []).some(function (x) { return /embedContent/.test(x); }); })
+        .map(function (m) { return m.name.replace(/^models\//, ""); });
+      ms.sort(function (a, b) { return (/embedding-2/.test(b) ? 1 : 0) - (/embedding-2/.test(a) ? 1 : 0) || (b < a ? -1 : 1); });
+      return ms[0] || "";
+    });
+  }
+  function cbEmbed(key, model, texts) {
+    return callGoogle("models/" + model + ":batchEmbedContents", key, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requests: texts.map(function (t) { return { model: "models/" + model, content: { parts: [{ text: t }] } }; }) })
+    }).then(function (b) { return (b && b.embeddings || []).map(function (e) { return e.values || []; }); });
+  }
+  function cbOne(j, d) {
+    var row = CB_ROWS.filter(function (r) { return r.id === j.row; })[0], c = d.cases.filter(function (x) { return x.id === j.case; })[0];
+    var base = { row: row.id, case: c.id, run: j.run };
+    var slice = writerSlice(row, d.pieces, cbState.picks && cbState.picks[c.id]);
+    var writer = row.flash ? cbState.meta.flash : cbState.meta.writer;
+    if (slice === null || !writer) return Promise.resolve(Object.assign(base, { skipped: slice === null ? "no embedding" : "no Flash on this key" }));
+    session = { raw: c.raw, known: "", today: d.today, memFacts: [], bench: true, answers: [], questions: [] };
+    var text = writerText(true);
+    if (slice) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + slice;
+    var t0 = 0, secs = null;
+    return cbPace(writer).then(function () { t0 = Date.now(); return cbAsk(text, false, writer, CB_WRITE_LIMIT); }).then(function (w) {
+      secs = Math.round((Date.now() - t0) / 100) / 10;
+      var prompt = cleanPrompt(w.text), grader = cbState.meta.grader;
+      var bg = row.grader === "full" ? fullBlock(d.pieces) : "";
+      return cbPace(grader).then(function () { return cbAsk(gradePrompt(prompt, c.raw, [], lessons.grader, lessons.items, d.today, bg), true, grader, 30000); }).then(function (g) {
+        var gr = gradeFrom(g.text, lessons.items);
+        if (!gr) throw new Error("Couldn't read the grade.");
+        return Object.assign(base, { grade: gr.craft, invented: gr.invented, missing: gr.missing, secs: secs, chars: slice.length, writer: w.model, grader: g.model });
+      });
+    }).catch(function (e) {
+      if (e && e.status === "timeout" && secs == null) return Object.assign(base, { timeout: true, err: "write timed out", secs: Math.round((Date.now() - t0) / 100) / 10 });
+      return Object.assign(base, { err: (e && e.message) || "failed", secs: secs });
+    });
+  }
+  function cbShow() {
+    var el = document.getElementById("cbOut");
+    if (!cbState || !cbState.results || !Object.keys(cbState.results).length) { el.hidden = true; document.getElementById("cbCopy").disabled = true; return; }
+    var sum = cbSummary(cbState.results, GRADE_PASS), v = cbVerdict(sum);
+    cbText = cbReport(sum, v, cbState.meta);
+    function f(x, n) { return x == null ? "-" : x.toFixed(n); }
+    el.innerHTML = "<table><thead><tr><th>Row</th><th>Runs</th><th>Grade</th><th>Pass</th><th>Write s</th><th>Timeouts</th></tr></thead><tbody>" + sum.map(function (s) {
+      return "<tr><td>" + esc(s.id) + "<small>" + esc(s.label) + "</small></td><td>" + s.n + "/" + s.tried + "</td><td>" + f(s.grade, 2) + "<small>invented " + s.invented + "</small></td><td>" + (s.pass == null ? "-" : Math.round(s.pass * 100) + "%") + "</td><td>" + f(s.secs, 1) + "</td><td>" + s.timeouts + (s.errors ? "<small>" + s.errors + " errors</small>" : "") + "</td></tr>";
+    }).join("") + "</tbody></table><p class=\"benchsum\" id=\"cbVerdict\">" + esc(v.embed.why) + "</p>" + (v.brief ? "<p class=\"hint\">Best brief size on Flash-Lite so far: " + esc(v.brief.id) + "</p>" : "");
+    el.hidden = false;
+    document.getElementById("cbCopy").disabled = false;
+  }
+  function cbRun() {
+    if (cbRunning) return;
+    var info = document.getElementById("cbInfo"), btn = document.getElementById("cbRun");
+    var key = gkey.value.trim() || gemini.key;
+    if (!key) { info.textContent = "Add your Gemini key first."; return; }
+    cbRunning = true; btn.disabled = true;
+    var keep = session, data = null, total = 0, done = 0;
+    ensureModel(key).then(function () {
+      return fetch("contextbench.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("contextbench.json didn't load"); return r.json(); });
+    }).then(function (d) {
+      data = d;
+      var L = laneLites().length ? laneLites() : gemini.plan.intake.filter(function (m) { return /lite/.test(m); });
+      if (!L.length) throw new Error("No Flash-Lite model on this key.");
+      var F = gemini.plan.write.filter(function (m) { return !/lite/.test(m); });
+      if (!cbState || cbState.v !== d.updated) cbState = { v: d.updated, results: {}, picks: null };
+      cbState.meta = { writer: L[0], grader: L[1] || L[0], flash: F[0] || "", embed: cbState.meta && cbState.meta.embed || "", when: new Date().toISOString().slice(0, 16).replace("T", " ") };
+      if (cbState.picks) return;
+      info.textContent = "Fingerprinting the context with Gemini Embedding (one call)...";
+      return cbEmbedModel(key).then(function (m) {
+        if (!m) { cbState.picks = {}; cbState.meta.embed = "none on this key"; return; }
+        var texts = d.pieces.map(pieceText).concat(d.cases.map(function (c) { return c.raw; }));
+        return cbEmbed(key, m, texts).then(function (vecs) {
+          if (vecs.length !== texts.length) throw new Error("Embedding sent back " + vecs.length + " of " + texts.length);
+          var pv = vecs.slice(0, d.pieces.length);
+          cbState.picks = {};
+          d.cases.forEach(function (c, i) { cbState.picks[c.id] = embedPick(d.pieces, pv, vecs[d.pieces.length + i], 1200); });
+          cbState.meta.embed = m;
+        });
+      }).catch(function (e) { cbState.picks = null; cbState.meta.embed = "failed (" + ((e && e.message) || "?") + "), C2 skipped this run"; });
+    }).then(function () {
+      cbSave();
+      var all = cbJobs(data.cases, window.__ctxRuns || CB_RUNS);
+      var todo = all.filter(function (j) { var r = cbState.results[j.id]; return !r || (r.err && !r.timeout) || (r.skipped && r.skipped === "no embedding" && cbState.picks && cbState.picks[j.case]); });
+      total = todo.length; done = 0;
+      if (!total) { info.textContent = "Every run is done. Copy results, or Start over for a fresh bench."; return; }
+      info.textContent = "Running " + total + " of " + all.length + " (one at a time so your free limits stay safe). Keep this screen open; a reload picks up where it stopped.";
+      var chain = Promise.resolve();
+      todo.forEach(function (j) {
+        chain = chain.then(function () {
+          if (!cbState.picks && j.row === "C2") return;   /* Embedding failed this run: C2 waits for the next Run */
+          return cbOne(j, data).then(function (r) {
+            cbState.results[j.id] = r; cbSave(); cbShow(); done++;
+            info.textContent = "Ran " + done + " of " + total + " \u00b7 row " + j.row + ", " + j.case + " run " + j.run + (r.err ? " (" + r.err + ")" : "") + ". Keep this screen open.";
+          });
+        });
+      });
+      return chain.then(function () { info.textContent = "Done. " + (document.getElementById("cbVerdict") || { textContent: "" }).textContent + " Copy results for Claude."; });
+    }).catch(function (e) { info.textContent = "Couldn't run the context bench: " + ((e && e.message) || "unknown"); })
+      .then(function () { session = keep; cbRunning = false; btn.disabled = false; cbSave(); cbShow(); });
+  }
+  if (__DEV_OK__) {   /* context bench: left out of the live build (AGT-251) */
+  document.getElementById("cbRun").addEventListener("click", cbRun);
+  document.getElementById("cbCopy").addEventListener("click", function () {
+    if (!cbText || !navigator.clipboard) return;
+    navigator.clipboard.writeText(cbText).then(function () { document.getElementById("cbInfo").textContent = "Copied. Paste it to Claude."; }, function () {});
+  });
+  document.getElementById("cbReset").addEventListener("click", function () {
+    if (cbRunning) return;
+    cbState = null; try { localStorage.removeItem(CB_KEY); } catch (e) {}
+    cbShow(); document.getElementById("cbInfo").textContent = "Cleared. Run context bench starts fresh.";
+  });
+  if (cbState) { try { cbShow(); } catch (e) { cbState = null; } }
   }
   if (__DEV_OK__) {   /* bench builder, bench and draft copies: left out of the live build (AGT-251) */
   document.getElementById("bbBuild").addEventListener("click", bbBuild);
