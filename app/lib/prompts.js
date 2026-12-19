@@ -274,7 +274,7 @@ export function withLessons(write, lessons) {
    Scores are 1.00 to 5.00 (two decimals); GRADE_PASS is the bar a prompt must reach. */
 export const GRADE_MISSING = ['role', 'task', 'context', 'format', 'success', 'constraints', 'steps', 'ending'];
 export const GRADE_PASS = 4.5;
-export function gradePrompt(prompt, raw, answers, calibration, lessons, today) {
+export function gradePrompt(prompt, raw, answers, calibration, lessons, today, background) {
   const ls = (lessons || []).filter((l) => l && l.id && l.text);
   const out = [
     "You are a strict senior prompt engineer reviewing one prompt written by a prompt-building tool. Compare the person's raw thoughts with the prompt to grade. Judge how well the prompt sets an AI up to give this person a great result, not how long it is or how polite it sounds. Be hard to impress: most decent prompts land in the 3s or low 4s.",
@@ -294,6 +294,11 @@ export function gradePrompt(prompt, raw, answers, calibration, lessons, today) {
   out.push("", "PERSON'S RAW THOUGHTS:", '"""', raw, '"""');
   const a = (answers || []).filter((x) => x && x.answer);
   if (a.length) out.push("", "THEIR ANSWERS TO FOLLOW-UP QUESTIONS:", a.map((x) => "Q: " + x.question + "\nA: " + x.answer).join("\n\n"));
+  /* v2.1.181 (3.0 stall fix, Kevin 12/19): the writer is told to work My context and saved
+     memory into the prompt, so the grader has to see them too. Without this, every context
+     fact read as made up (invented), and capGrade pinned the score at exactly 3.00. */
+  const bg = String(background || "").trim();
+  if (bg) out.push("", "BACKGROUND THE PERSON GAVE FOR THIS REQUEST (their saved context, standing context, and saved memory; every fact here counts as something they said, so a prompt that uses it is not invented, and it can cover the context label):", '"""', bg, '"""');
   out.push("", "PROMPT TO GRADE:", '"""', prompt, '"""');
   return out.join("\n");
 }

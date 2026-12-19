@@ -251,7 +251,7 @@ JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The sp
 - **Speak › Answer › Copy** at the top shows where you are: numbered, labeled, a check when done, and "Skipped in Quick" when there are no questions.
 - **One message style** for empty, error, warning, and success notes (`Message.svelte`): an icon and a plain title, one line on what to do next, and a button. Gemini failing still gives the quick prompt, with Try again, Fix my key, or when the limit comes back.
 - **Copy is the finish line:** one big button that turns into a check. Long prompts get Show the whole prompt.
-- **Quality check** (when the grader runs): a 5-step meter, the score, a plain label, and one tip. Under the bar, the tip names each weak spot (up to 3) and offers **💬 Ask me, then rewrite** (see below).
+- **Quality check** (when the grader runs): a 5-step meter, the score, a plain label, and one tip. Since v2.1.181 the grader also gets everything the writer was given as background (picked My context, your core, saved memory facts) in its own section (`gradeBackground` in `app/lib/app.js`, the `background` argument of `gradePrompt`), so a prompt that uses your context is not marked invented. Before that, any context fact read as made up and the invented cap pinned the grade at exactly 3.00 (the 12/19 3.0 stall). Under the bar, the tip names each weak spot (up to 3) and offers **💬 Ask me, then rewrite** (see below).
 - **Gentle input notes** for one word, very long notes, and other languages. The build always goes ahead.
 - **Motion** is small and uses shared tokens (150 to 300 ms, ease-out, transform and opacity only), with a welcome under a second. Reduce Motion turns it all off.
 

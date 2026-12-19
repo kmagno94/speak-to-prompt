@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.181",
+      "date": "2026-12-19",
+      "title": "🎯 Quality check sees your My context, so prompts that use it stop sticking at 3.0",
+      "items": [
+        "The grader now gets the same My context, standing context, and saved memory the writer used, marked as things you gave it.",
+        "Before, any fact from your context looked made up to the grader, so it marked the prompt invented and the score got capped at exactly 3.0, every round.",
+        "Only the context pieces you picked for that prompt go along. No context picked works exactly like before."
+      ],
+      "checks": [
+        {
+          "say": "Open More options and turn on Show run stats. Open My context, add a piece titled Bakery with the text below, then pick it for this prompt",
+          "see": "The Bakery chip shows as picked (1 added to this prompt)",
+          "paste": "I run a tiny weekend bakery stall called Crumb Theory at the Elmwood farmers market. Saturdays only, 8am to 1pm. Best sellers are cardamom buns and a rye sourdough. I bake alone, max about 60 items a market."
+        },
+        {
+          "say": "Paste the note below and tap Write my prompt, answer or skip the questions",
+          "see": "The prompt mentions things from the Bakery piece (Saturdays, the buns, the 60 item limit)",
+          "paste": "ok so um I want to try a new pastry for the holidays at the stall, something that won't wreck my timing, maybe like two options and how many to make, idk, I always sell out of the buns by like 11"
+        },
+        {
+          "say": "Look at the 🎯 Quality check line under the prompt",
+          "see": "The line does NOT say added something you didn't say, and the score is not pinned at exactly 3.0 (it can still be under the bar for other reasons, like format)"
+        },
+        {
+          "say": "Unpick Bakery, build the same note again",
+          "see": "Still graded normally, no errors"
+        }
+      ]
+    },
+    {
       "version": "2.1.180",
       "date": "2026-12-18",
       "title": "✏️ Pocket: Add to it puts your thought back in the box to change or keep typing (#121)",

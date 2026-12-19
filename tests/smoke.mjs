@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -4467,6 +4467,29 @@ await check('quality grade: with run stats on, the fast model grades the prompt 
   await f.waitForTimeout(300); await f.click('#copy'); await f.waitForTimeout(400);
   expect(sentF[0] && sentF[0].action === 'copied' && sentF[0].grade === undefined && await f.isHidden('#gradeNote'), 'a failed grade should not block the run: ' + JSON.stringify(sentF[0]));
   expect(!p.errors.length && !q.errors.length && !f.errors.length, 'page errors: ' + p.errors.concat(q.errors, f.errors).join('; '));
+});
+
+await check('grader sees context (v2.1.181): the picked My context goes to the grader as background the person gave, so a prompt that uses it is not marked invented; no context, no background section', async () => {
+  const p = await page({ intake: noQ, write: 'Roast week prompt: roast days are Tuesday and Friday', grade: { craft: 4.2, rearranged: false, invented: false, missing: ['format'] } });
+  await p.evaluate(() => localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Roastery', text: 'Roast days are Tuesday and Friday.' }, { id: 'b', title: 'Class', text: 'Taking a Python class.' }])));
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await p.click('#moreOpts summary'); await p.check('#statsToggle');
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.click('#contextRow .ctxchip:has-text("Roastery")');
+  await p.fill('#thoughts', 'plan my roast week'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  const ask = p.grades[0].text;
+  expect(/BACKGROUND THE PERSON GAVE FOR THIS REQUEST[\s\S]*not invented/.test(ask) && ask.includes('Roast days are Tuesday and Friday.'), 'the grader should get the picked context as background');
+  expect(!ask.includes('Taking a Python class.'), 'only the picked piece goes to the grader');
+  expect(ask.indexOf('BACKGROUND THE PERSON GAVE') > ask.indexOf('PERSON\'S RAW THOUGHTS:') && ask.indexOf('BACKGROUND THE PERSON GAVE') < ask.indexOf('PROMPT TO GRADE:'), 'background sits between their words and the prompt');
+  const q = await page({ intake: noQ, write: 'Plain prompt', grade: { craft: 4.2, rearranged: false, invented: false, missing: ['format'] } });
+  await q.click('#moreOpts summary'); await q.check('#statsToggle');
+  await withKey(q); await q.fill('#thoughts', 'plan my week'); await q.click('#build'); await done(q);
+  await q.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  expect(!/BACKGROUND THE PERSON GAVE/.test(q.grades[0].text), 'no context picked: no background section');
+  const { gradePrompt } = await import('../app/lib/prompts.js');
+  expect(/Saved memory:\n- Has a dog/.test(gradePrompt('P', 'raw', [], [], [], '', 'Saved memory:\n- Has a dog')), 'memory facts ride in the background section');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
 await check('stricter grader: caps soft scores, uses grader calibration from lessons.json, and logs the grader version', async () => {

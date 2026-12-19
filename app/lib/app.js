@@ -48,10 +48,20 @@ export function startApp() {
     if (core.background) parts.push(core.background);   /* core */
     return parts.join("\n\n");
   }
-  /* The grader treats your core as something you said, so working it in isn't "made up". */
+  /* The grader's view of what you said: your answers here, and everything the writer was given
+     as background (picked My context, your core, saved memory) in gradeBackground, so working it
+     in isn't "made up". v2.1.181: My context and memory used to be missing, so any context fact
+     read as invented and the grade was capped at exactly 3.00. */
   function gradeAnswers() {
-    var a = (session && session.answers) || [];
-    return core.background ? a.concat([{ question: "My standing context (my core)", answer: core.background }]) : a;
+    return (session && session.answers) || [];
+  }
+  function gradeBackground() {
+    if (!session) return "";
+    var parts = [];
+    if (session.known) parts.push(session.known);   /* picked My context + your core (knownText) */
+    var mem = session.memFacts || [];
+    if (mem.length) parts.push("Saved memory:\n- " + mem.join("\n- "));
+    return parts.join("\n\n");
   }
   function picks(ans) { return (ans || []).filter(function (a) { return a.answer === HANDOFF; }).length; }
   /* You pick answers are the app's words, not yours: the X-ray and the dropped-detail check skip them. */
@@ -3974,8 +3984,9 @@ export function startApp() {
     return flashes.length ? flashes.slice(0, 1) : lites;
   }
   function gradeOnce(prompt, raw, answers, today, items, grader, writer) {
+    var background = gradeBackground();
     return function () {
-      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today), true, route("grade", writer), "low", null, 30000, GRADE_HEDGE_MS).then(function (r) {
+      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today, background), true, route("grade", writer), "low", null, 30000, GRADE_HEDGE_MS).then(function (r) {
         var g = gradeFrom(r.text, items); if (!g) throw new Error("Couldn't read the grade.");
         g = numberDock(g, session ? promptFlags(prompt) : null);   /* the number check flagged: docked */
         g.model = r.model; g.history = r.history || []; return g;
