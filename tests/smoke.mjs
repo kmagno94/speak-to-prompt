@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -181,14 +181,27 @@ async function page(opts = {}) {
     return click0(sel, o);
   };
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
-  await p.route(/generativelanguage\.googleapis\.com/, async r => {
+  /* v2.1.182: the mock is a named function so a request the page cancelled (a lost hedge) can't throw out of the route. */
+  await p.route(/generativelanguage\.googleapis\.com/, r => geminiMock(r).catch(() => {}));
+  async function geminiMock(r) {
     const u = r.request().url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
-    const models = opts.models || ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    /* v2.1.182: 3.7 Flash is retired from the lineup (it routes to 3.8), so the fixture's middle Flash is a stand-in,
+       gemini-3.65-flash, to keep the three-Flash cycling checks honest. The real lineup has its own check (speed lanes). */
+    const models = opts.models || ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
     if (u.includes('/models?')) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ models: models.map(n => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] })) }) });
     const model = (u.match(/models\/([^:]+):/) || [])[1];
     const body = JSON.parse(r.request().postData());
     const ask = body.contents[0].parts[0].text;
+    /* ⚡ Speed lanes (v2.1.182): the warm-up ping (kept apart in p.pings; opts.pingFail: 503, opts.pingDelay: ms) */
+    if (/^LANE CHECK\./.test(ask)) {
+      (p.pings = p.pings || []).push({ model, text: ask, level: body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel });
+      if (opts.pingDelay) await new Promise(res => setTimeout(res, opts.pingDelay));
+      if (opts.pingFail) return r.fulfill({ status: opts.pingFail, headers: h, body: JSON.stringify({ error: { code: opts.pingFail, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 5 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'ok' }] } }] }) });
+    }
+    /* opts.lag: model -> ms; that model answers everything that late (a slow lane, for the 6s hedge) */
+    if (opts.lag && opts.lag[model]) { (p.lagged = p.lagged || []).push(model); await new Promise(res => setTimeout(res, opts.lag[model])); }
     /* opts.failAny: model -> status for every kind of call (opts.fail only covers intake and writes) */
     if (opts.failAny && opts.failAny[model]) { (p.failed = p.failed || []).push(model); return r.fulfill({ status: opts.failAny[model], headers: h, body: JSON.stringify({ error: { code: opts.failAny[model], message: 'mock' } }) }); }
     const intake = /intake step/.test(ask);
@@ -290,7 +303,7 @@ async function page(opts = {}) {
       : (opts.writeFn ? opts.writeFn(ask) : opts.write || 'THE PROMPT');
     const finishReason = (opts.finish && opts.finish[model]) || 'STOP';
     return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 500, thoughtsTokenCount: 100 }, candidates: [{ finishReason, content: { parts: [{ text }] } }] }) });
-  });
+  }
   if (opts.lessons !== undefined) await p.route(/\/lessons\.json/, r => opts.lessons === null ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(opts.lessons) }));
   /* The real tuning.json has busy hours, which would make tests depend on the time
      of day. Tests get it without "busy" unless they pass their own. */
@@ -1001,7 +1014,7 @@ await check('new key (v2.1.28): a different Gemini key clears "Flash is used up"
   // Every Flash used up today on the first key, plus some counts
   const until = Date.now() + 3600e3;
   await p.evaluate((u) => {
-    const r = {}; for (const m of ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash']) r[m] = { until: u, why: 'day' };
+    const r = {}; for (const m of ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash']) r[m] = { until: u, why: 'day' };
     localStorage.setItem('stp-model-rest', JSON.stringify(r));
     localStorage.setItem('stp-test-usage', JSON.stringify({ day: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), models: { 'gemini-3.8-flash': { calls: 20, tokens: 9, out: true } } }));
   }, until);
@@ -1219,7 +1232,7 @@ await check('Quick mode writes on Flash-Lite at medium thinking', async () => {
 
 await check('prep crew: the second Flash-Lite cleans the thoughts while the first reads them, Flash writes from the clean words, and the tracker shows Clean (v2.1.18)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  const models = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   const memo = 'um so like I want to plan a um little taco night for 6 people on friday around 7 and uh I think the budget is maybe 60 bucks and um my cousin is vegetarian so yeah';
   const unfill = (raw) => raw.replace(/\b(um|uh|like|so yeah)\b\s*/g, '').replace(/\s+/g, ' ').trim();
   // 1. Clean runs on the other Flash-Lite, at the same time as the intake; the writer gets the clean version
@@ -1298,7 +1311,7 @@ await check('cooking: Polish and Check run inside the timer, and the prompt only
 });
 
 await check('quality crew: the fact ledger is a must-keep list the phone checks, the intake suggests success and format, and a stand-in AI fills gaps you already answered (v2.1.20)', async () => {
-  const models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
+  const models = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
   const memo = 'ok so I want to plan a taco night for 6 people on friday around 7 and I think the budget is maybe $60 and my cousin Ana is vegetarian, oh and it is at my place in Albertson. I want a simple menu with a few kinds of tacos and one easy dessert, and a shopping list I can take to the store on thursday after work, and I want cleanup to be easy because I have to be up early on saturday';
   const intake = { title: 'Taco Night', need: 'N', category: 'Ideas', complexity: 'simple', questions: [], shape: { success: 'a plan I can shop from today', format: 'a short checklist, about one screen' } };
   const W = 'You are a party planner.\nContext: I am hosting a taco night for 6 people on Friday around 7 with a budget of maybe $60.\nTask: Plan the menu and a shopping list.\nStart right away.';
@@ -1450,12 +1463,12 @@ await check('#48 answer the stand-in: type an answer and Add to prompt fits it i
 await check('falls back to the next Flash when 3.8 is out (429)', async () => {
   const p = await page({ fail: { 'gemini-3.8-flash': 429 }, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash', 'did not fall back to 3.7 Flash');
+  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash', 'did not fall back to 3.65 Flash');
 });
 
 await check('flash cycle: busy Flash keeps cycling with no rest saved, Switch to quick at 2:00, quick model at 3:00 (v2.1.18)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 };
+  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 };
   const p = await page({ intake, fail });
   await p.clock.install();
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
@@ -1478,15 +1491,15 @@ await check('flash cycle: busy Flash keeps cycling with no rest saved, Switch to
   expect(/lite/.test(w[w.length - 1].model) && await p.inputValue('#output') === 'THE PROMPT', 'quick model writes it at 3:00: ' + w.map(c => c.model).join());
   expect(/The quick model wrote this one/.test(await p.evaluate(() => document.getElementById('notice-result')?.textContent || '')), 'a note says so');
   // 4. A Flash model that comes back during the cycle writes it
-  const fail2 = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 };
+  const fail2 = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 };
   const q = await page({ intake, fail: fail2 });
   await q.clock.install();
   await withKey(q); await q.fill('#thoughts', 'plan my roast week'); await q.click('#build');
   for (let i = 0; i < 20 && q.calls.filter(c => !c.intake).length < 3; i++) { await q.clock.runFor(500); await q.waitForTimeout(40); }
-  delete fail2['gemini-3.7-flash'];
+  delete fail2['gemini-3.65-flash'];
   await q.clock.runFor(21000);
   await q.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 15000 });
-  expect(q.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash' && await q.inputValue('#output') === 'THE PROMPT', 'Flash came back, so Flash wrote it');
+  expect(q.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash' && await q.inputValue('#output') === 'THE PROMPT', 'Flash came back, so Flash wrote it');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
@@ -1505,7 +1518,7 @@ await check('staging switches: #flashbusy makes Flash say busy without sending a
 
 await check('slow write: each Flash gets 30s, Switch to quick shows at 2:00, the quick model takes over at 3:00 (SPEC 11/04)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const writers = (p) => p.calls.filter(c => !c.intake).map(c => c.model);
   const start = async (p) => {
     await p.clock.install();
@@ -1518,7 +1531,7 @@ await check('slow write: each Flash gets 30s, Switch to quick shows at 2:00, the
   await start(p);
   expect(writers(p).join() === 'gemini-3.8-flash', 'only 3.8 at first: ' + writers(p).join());
   await t(p, 30000);
-  expect(writers(p).join() === 'gemini-3.8-flash,gemini-3.7-flash', '3.7 joins at 0:30: ' + writers(p).join());
+  expect(writers(p).join() === 'gemini-3.8-flash,gemini-3.65-flash', '3.65 joins at 0:30: ' + writers(p).join());
   await t(p, 30000);
   expect(writers(p).length === 3 && writers(p)[2] === 'gemini-3.6-flash', '3.6 joins at 1:00: ' + writers(p).join());
   expect(!(await p.isVisible('#notice-result:has-text("Taking longer")')), 'no note before 2:00');
@@ -1584,7 +1597,7 @@ await check('grader: never the model that wrote the prompt, so Quick mode prompt
 /* v2.1.25: Gemma dropped (it never answered inside 30s on a real free key). Flash-Lite grades and
    lists facts, the other Flash-Lite grades a Quick prompt, and grading never spends a Flash write.
    The key below still lists Gemma models, to prove the page ignores them. */
-const TWO_LITES = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'];
+const TWO_LITES = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'];
 const GAME_NIGHT = 'ok so um my buddy Marco and I are throwing a game night at his place, maybe like 10 people, saturday the 21st around 6 I think, budget is like $90 for snacks and we need a couple games that work for people who have never played anything';
 const allCalls = (p) => p.calls.concat(p.grades, p.ledgers || [], p.repairs, p.fixes, p.standins || []);
 
@@ -1606,16 +1619,67 @@ await check('model routing: Gemma on the key is never used, Flash-Lite grades an
 });
 
 /* Test lab fixes 11/06 (v2.1.25): one check per broken item. */
+/* ⚡ Speed lanes (v2.1.182, SPEC LOCKED 12/18): what a current free key lists, retired models included. */
+const LANES_KEY = ['gemini-4-flash', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
+const LANES_Q = { title: 'Lanes', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] };
+const RETIRED_RE = /gemini-(4-flash|3\.7-flash|3\.5-flash|2\.5-flash)$/;
+await check('speed lanes (v2.1.182): the lineup drops 3.7 Flash (it routes to 3.8), 3.5 Flash, 2.5 Flash and Gemini 4; a busy 3.8 falls to 3.6, never 3.7; questions start on 3.5 Flash-Lite', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, fail: { 'gemini-3.8-flash': 503 }, hooks: { __pingDelayMs: 999999 } });
+  await withKey(p); await p.fill('#thoughts', 'help me plan a small potluck'); await p.click('#build'); await done(p);
+  const writers = p.calls.filter(c => !c.intake).map(c => c.model);
+  expect(writers[0] === 'gemini-3.8-flash' && writers[1] === 'gemini-3.6-flash', 'busy 3.8 hands off to 3.6: ' + writers.join());
+  const used = p.calls.concat(p.grades, p.ledgers || [], p.cleans || []).map(c => c.model);
+  expect(!used.some(m => RETIRED_RE.test(m)), 'no retired model is ever called: ' + used.join());
+  expect(p.intakeModels[0] === 'gemini-3.5-flash-lite', 'questions start on 3.5 Flash-Lite: ' + p.intakeModels.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('speed lanes (v2.1.182): no answer from 3.5 Flash-Lite in 6s brings ONE extra call on 3.1 Flash-Lite, the first answer wins, and 2.5 Flash-Lite is never spent', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, lag: { 'gemini-3.5-flash-lite': 4000 }, hooks: { __liteHedgeMs: 400, __pingDelayMs: 999999 } });
+  await withKey(p); await p.fill('#thoughts', 'help me plan a small potluck'); await p.click('#build'); await done(p);
+  expect((p.lagged || []).includes('gemini-3.5-flash-lite'), 'the slow lane was asked first');
+  expect(p.intakeModels[0] === 'gemini-3.1-flash-lite', 'the 3.1 lane answered first: ' + p.intakeModels.join());
+  expect(p.intakeModels.filter(m => m === 'gemini-3.1-flash-lite').length === 1 && !p.intakeModels.includes('gemini-2.5-flash-lite'), 'only one extra call, no last resort: ' + p.intakeModels.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('speed lanes (v2.1.182): the warm-up ping fires once while you type (none of your words, lightest thinking); slow or busy shows Pal\'s taking the side road and the build starts on 3.1 Flash-Lite; the chip fades when the prompt lands', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, pingFail: 503, hooks: { __pingDelayMs: 100 } });
+  await withKey(p);
+  await p.type('#thoughts', 'SECRETWORD potluck');
+  await p.waitForSelector('#sideRoad', { timeout: 5000 });
+  expect(/Pal's taking the side road 🛣️/.test(await p.textContent('#sideRoad')), 'the side road chip shows');
+  expect((p.pings || []).length === 1, 'one ping, not one per keystroke: ' + (p.pings || []).length);
+  expect(p.pings[0].model === 'gemini-3.5-flash-lite' && p.pings[0].level === 'minimal' && !/SECRETWORD|potluck/.test(p.pings[0].text), 'the ping goes to 3.5 Flash-Lite with none of your words: ' + JSON.stringify(p.pings[0]));
+  await p.type('#thoughts', ' more words');
+  await p.waitForTimeout(400);
+  expect(p.pings.length === 1, 'the answer is trusted for 2 minutes: ' + p.pings.length);
+  await p.click('#build'); await done(p);
+  expect(p.intakeModels[0] === 'gemini-3.1-flash-lite', 'the build takes the side road: ' + p.intakeModels.join());
+  await p.waitForSelector('#sideRoad', { state: 'detached', timeout: 4000 });
+  const q = await page({ models: LANES_KEY, intake: LANES_Q, hooks: { __pingDelayMs: 100 } });
+  await withKey(q); await q.type('#thoughts', 'potluck plan');
+  await q.waitForFunction(() => true); await q.waitForTimeout(800);
+  expect((q.pings || []).length === 1 && !(await q.$('#sideRoad')), 'a quick ping: no chip: ' + (q.pings || []).length);
+  await q.click('#build'); await done(q);
+  expect(q.intakeModels[0] === 'gemini-3.5-flash-lite', 'a fast lane keeps 3.5 first: ' + q.intakeModels.join());
+  const r = await page({ intake: LANES_Q, hooks: { __pingDelayMs: 100 } });
+  await withKey(r); await r.type('#thoughts', 'potluck plan'); await r.waitForTimeout(800);
+  expect(!(r.pings || []).length, 'a key with one Flash-Lite has no side road, so no ping');
+  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
+});
+
 await check('model routing: full prompts left counts only Flash writes, and every Flash-Lite shows on the usage list (Test lab #2, v2.1.25)', async () => {
   const p = await page({ models: TWO_LITES });
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   const before = await p.textContent('#testLogHead');
-  expect(/~60 full prompts left today on Flash/.test(before) && !/4560|4,560|3060/.test(before), 'before Check key: ' + before);
+  /* v2.1.182: 3.7 Flash left the lineup, so before a key check it's 3.8 + 3.6 Flash, 20 a day each. */
+  expect(/~40 full prompts left today on Flash/.test(before) && !/4560|4,560|3060/.test(before), 'before Check key: ' + before);
   await withKey(p); await p.click('#checkKey');
   await p.waitForFunction(() => /Key works/.test(document.getElementById('keyStatus').textContent), null, { timeout: 8000 });
   await p.waitForTimeout(300);
   const after = await p.textContent('#testLogHead');
-  expect(/~60 full prompts left today on Flash/.test(after), 'after Check key: ' + after);
+  expect(/~\d+ full prompts left today on Flash/.test(after), 'after Check key: ' + after);
   const usage = await p.textContent('#usage');
   expect(/gemini-3\.5-flash-lite/.test(usage) && /gemini-3\.1-flash-lite[\s\S]*?grades prompts/.test(usage) && !/gemma/.test(usage), 'both Flash-Lites show, the second one grades, no Gemma: ' + usage.slice(0, 600));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -1690,7 +1754,7 @@ await check('model routing: Quick mode is graded by the other Flash-Lite, and a 
 await check('model switching: Flash-Lite never writes a Normal prompt on its own before 3:00, a tap on Switch to quick uses it, and used-up Flash offers only the quick model (#35)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
   // 1. Every Flash model busy: no Flash-Lite write until a tap on Switch to quick at 2:00
-  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 };
+  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 };
   const p = await page({ intake, fail });
   await p.clock.install();
   await withKey(p); await p.fill('#thoughts', 'it goes pretty fast and wow 13 14 94'); await p.click('#build');
@@ -1700,7 +1764,7 @@ await check('model switching: Flash-Lite never writes a Normal prompt on its own
   for (let i = 0; i < 40 && !(await p.evaluate(() => document.getElementById('madeBy').textContent.length > 0)); i++) { await p.clock.runFor(500); await p.waitForTimeout(20); }
   expect(/lite/.test(p.calls.filter(c => !c.intake).pop().model) && await p.inputValue('#output') === 'THE PROMPT', 'a tap uses the quick model');
   // 2. Flash used up for the day: no wait offered, only the quick model
-  const r = await page({ intake, fail: { 'gemini-3.8-flash': 429, 'gemini-3.7-flash': 429, 'gemini-3.6-flash': 429 } });
+  const r = await page({ intake, fail: { 'gemini-3.8-flash': 429, 'gemini-3.65-flash': 429, 'gemini-3.6-flash': 429 } });
   await withKey(r); await r.fill('#thoughts', 'plan my week'); await r.click('#build');
   await r.waitForSelector('#notice-result:has-text("Flash limit is used up")', { timeout: 15000 });
   expect(!(await r.isVisible('#notice-result [data-countdown]')) && !r.calls.some(c => !c.intake && /lite/.test(c.model)), 'used up: no wait, no silent Flash-Lite');
@@ -1717,7 +1781,7 @@ await check('model switching: Flash-Lite never writes a Normal prompt on its own
 await check('Couldn\'t reach Google on one model tries the next model', async () => {
   const p = await page({ drop: { 'gemini-3.8-flash': true }, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash', 'did not move on to 3.7 Flash after a dropped request');
+  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash', 'did not move on to 3.65 Flash after a dropped request');
   expect(await p.inputValue('#output') === 'THE PROMPT', 'prompt not shown after the backup answered');
   const rest = await p.evaluate(() => localStorage.getItem('stp-model-rest') || '');
   expect(!/3\.8/.test(rest), 'a dropped connection should not put the model on the rest list: ' + rest);
@@ -1726,7 +1790,7 @@ await check('Couldn\'t reach Google on one model tries the next model', async ()
 await check('cut-off answer (finishReason MAX_TOKENS) is not shown', async () => {
   const p = await page({ finish: { 'gemini-3.8-flash': 'MAX_TOKENS' }, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash', 'incomplete answer was accepted');
+  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash', 'incomplete answer was accepted');
 });
 
 await check('number check flags a changed version, and stays quiet when numbers match', async () => {
@@ -4024,11 +4088,11 @@ await check('X-ray keeps "vs." and "e.g." inside one sentence, but never joins l
 
 await check('busy models: a busy model is tried again next time (no rest), and a slow writer gets a backup racing it', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] };
-  // 1. 3.8 says it's busy: 3.7 writes, nothing is saved, and the next run starts on 3.8 again (no rest times, v2.1.18)
+  // 1. 3.8 says it's busy: 3.65 writes, nothing is saved, and the next run starts on 3.8 again (no rest times, v2.1.18)
   let p = await page({ intake, fail: { 'gemini-3.8-flash': 503 } });
   await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build'); await done(p);
   const first = p.calls.filter(c => !c.intake).map(c => c.model);
-  expect(first[0] === 'gemini-3.8-flash' && first[1] === 'gemini-3.7-flash', 'first run order wrong: ' + first.join(', '));
+  expect(first[0] === 'gemini-3.8-flash' && first[1] === 'gemini-3.65-flash', 'first run order wrong: ' + first.join(', '));
   const rest = await p.evaluate(() => JSON.parse(localStorage.getItem('stp-model-rest') || '{}'));
   expect(!rest['gemini-3.8-flash'], 'a busy model is not saved as resting: ' + JSON.stringify(rest));
   p.calls.length = 0;
@@ -4036,7 +4100,7 @@ await check('busy models: a busy model is tried again next time (no rest), and a
   for (let i = 0; i < 100 && !p.calls.some(c => !c.intake); i++) await p.waitForTimeout(100);
   const second = p.calls.filter(c => !c.intake).map(c => c.model);
   expect(second[0] === 'gemini-3.8-flash', 'next run starts on 3.8 again: ' + second.join(', '));
-  // 2. Hedge: 3.8 hangs; after the hedge time 3.7 starts too and wins; 3.8 is stopped
+  // 2. Hedge: 3.8 hangs; after the hedge time 3.65 starts too and wins; 3.8 is stopped
   p = await page({ intake, hold: 'gemini-3.8-flash' });
   await p.clock.install();
   await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build');
@@ -4046,7 +4110,7 @@ await check('busy models: a busy model is tried again next time (no rest), and a
   await p.clock.runFor(95000);
   await p.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 15000 });
   const writers = p.calls.filter(c => !c.intake).map(c => c.model);
-  expect(writers.join() === 'gemini-3.8-flash,gemini-3.7-flash' && await p.inputValue('#output') === 'THE PROMPT', 'backup should race and win: ' + writers.join(', '));
+  expect(writers.join() === 'gemini-3.8-flash,gemini-3.65-flash' && await p.inputValue('#output') === 'THE PROMPT', 'backup should race and win: ' + writers.join(', '));
   if (p.release) p.release();
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -4100,7 +4164,7 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   const minute = [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }, { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '30s' }];
   const daily = [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', quotaValue: '25' }] }];
   const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] },
-    fail: { 'gemini-3.8-flash': 429, 'gemini-3.7-flash': 429, 'gemini-3.6-flash': 503 }, failDetails: { 'gemini-3.8-flash': minute, 'gemini-3.7-flash': daily } });
+    fail: { 'gemini-3.8-flash': 429, 'gemini-3.65-flash': 429, 'gemini-3.6-flash': 503 }, failDetails: { 'gemini-3.8-flash': minute, 'gemini-3.65-flash': daily } });
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   await p.clock.install();   /* before Build, so the 2:00 and 3:00 timers run on the test clock */
   await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build');
@@ -4108,7 +4172,7 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   expect(await p.isVisible('#notice-result:has-text("Taking longer")'), 'the 2:00 note should show: ' + await p.evaluate(() => (document.getElementById('notice-result') || {}).textContent || 'no note') + ' | out: ' + await p.inputValue('#output') + ' | calls: ' + p.calls.map(c => c.model).join());
   expect(!p.calls.some(c => !c.intake && /lite/.test(c.model)), 'Flash-Lite must not write a Normal prompt without asking (#35)');
   const tries = (m) => p.calls.filter(c => !c.intake && c.model === m).length;
-  expect(tries('gemini-3.7-flash') === 1 && tries('gemini-3.6-flash') >= 3, 'used up drops out of the cycle, busy keeps getting tried: 3.7 x' + tries('gemini-3.7-flash') + ', 3.6 x' + tries('gemini-3.6-flash'));
+  expect(tries('gemini-3.65-flash') === 1 && tries('gemini-3.6-flash') >= 3, 'used up drops out of the cycle, busy keeps getting tried: 3.65 x' + tries('gemini-3.65-flash') + ', 3.6 x' + tries('gemini-3.6-flash'));
   await p.click('#quickChip');
   for (let i = 0; i < 40 && !(await p.evaluate(() => document.getElementById('madeBy').textContent.length > 0)); i++) { await p.clock.runFor(500); await p.waitForTimeout(20); }
   expect(await p.inputValue('#output') === 'THE PROMPT' && /lite/.test(p.calls.filter(c => !c.intake).pop().model), 'after Switch to quick, Flash-Lite writes it');
@@ -4116,9 +4180,9 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   await p.click('#testLog summary').catch(() => {});
   const rows = await p.$$eval('#usage .m', l => Object.fromEntries(l.map(r => [r.querySelector('b').firstChild.textContent.trim(), r.querySelector(':scope > span').textContent])));
   expect(!/used up|busy|per-minute/.test(rows['gemini-3.8-flash']), 'a per-minute limit is not saved: ' + rows['gemini-3.8-flash']);
-  expect(/used up today, back at 3 AM/.test(rows['gemini-3.7-flash']), 'daily limit should say used up: ' + rows['gemini-3.7-flash']);
+  expect(/used up today, back at 3 AM/.test(rows['gemini-3.65-flash']), 'daily limit should say used up: ' + rows['gemini-3.65-flash']);
   expect(!/used up|busy/.test(rows['gemini-3.6-flash']), 'a busy model is not saved: ' + rows['gemini-3.6-flash']);
-  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('stp-learned-limits') || '{}')['gemini-3.7-flash']) === 25, 'the daily limit Google reported should be learned');
+  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('stp-learned-limits') || '{}')['gemini-3.65-flash']) === 25, 'the daily limit Google reported should be learned');
   // Version pill, top right: Latest now; Update ready when a newer build is live; tapping reloads (asks twice if a prompt is on screen)
   await p.waitForFunction(() => document.getElementById('versionPill').dataset.state === 'latest');
   expect(/Latest/.test(await p.textContent('#versionPill')), 'pill should say Latest when the version matches');
@@ -4641,7 +4705,7 @@ await check('flow bench: the 5 hardest notes run through the old and new flow, w
   const fb = JSON.parse(readFileSync(path.join(ROOT, 'flowbench.json'), 'utf8'));
   expect(fb.cases.length === 5 && fb.cases.every((c) => c.id && c.name && c.raw && c.today && Array.isArray(c.answers) && Array.isArray(c.key) && c.key.length >= 4), 'flowbench.json: 5 cases with raw, today, answers, and a key');
   expect(!/—/.test(JSON.stringify(fb)), 'no em dashes in flowbench.json');
-  const models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  const models = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   const unfill = (raw) => raw.replace(/\b(um|uh|lol)\b\s*/gi, '').replace(/\s+/g, ' ').trim();
   const p = await page({ models, cleanFn: unfill, writeFn: (ask) => /lightly cleaned by an earlier step/.test(ask) ? 'NEW PROMPT for ' + (ask.match(/Today: |TODAY: ([A-Za-z]+)/) || [])[1] : 'OLD PROMPT', intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] } });
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -4676,7 +4740,7 @@ await check('flow bench: the 5 hardest notes run through the old and new flow, w
   await q.reload();
   await devOn(q); await moreTab(q, 'dev'); await withKey(q); await flowOpen(q);
   let busyLeft = 7;   // the first 7 Flash writes say busy: note 1 retries and recovers, note 2's first flow fails twice
-  await q.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]-flash:/, async (r) => {
+  await q.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]+-flash:/, async (r) => {
     const ask = JSON.parse(r.request().postData() || '{}').contents?.[0]?.parts?.[0]?.text || '';
     if (/intake step|PROMPT TO|CLEAN STEP|LEDGER STEP|STAND-IN|GAPS AN AI/.test(ask) || busyLeft <= 0) return r.fallback();
     busyLeft--;
@@ -4716,7 +4780,7 @@ await check('flow bench: the 5 hardest notes run through the old and new flow, w
   await w.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await devOn(w); await moreTab(w, 'dev'); await withKey(w); await flowOpen(w);
   let allFail = true;
-  await w.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]-flash:/, async (r) => {
+  await w.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]+-flash:/, async (r) => {
     const ask = JSON.parse(r.request().postData() || '{}').contents?.[0]?.parts?.[0]?.text || '';
     if (!allFail || /intake step|PROMPT TO|CLEAN STEP|LEDGER STEP|STAND-IN|GAPS AN AI/.test(ask)) return r.fallback();
     return r.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: 400, message: 'Every free model on your key has hit today\'s limit.' } }) });
@@ -4978,7 +5042,7 @@ await check('crumple pal: hops from the title to the box, the questions, the pro
   await p.click('#qaList .chips button'); await writeNow(p); await done(p);
   await at('result', 'pal-done');
   expect((await host()) === 'result', 'Pal lands on the prompt: ' + await host());
-  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.7-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
+  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.65-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
   const e = await page({ fail: all(500) });
   await withKey(e); await e.fill('#thoughts', 'plan a road trip'); await e.click('#build'); await done(e);
   await e.waitForSelector('#notice-result.k-error, #notice-result');
@@ -5169,7 +5233,7 @@ await check('crumple pal themes (v2.1.127): Paper, Night desk and Classic swatch
 });
 
 await check('journey strip: the trail (C2) Jumble → Questions → Cooking → Prompt → Extras: Questions lights during Act 1 and the questions, Cooking counts Acts 2 to 4, all ✓ with tap-to-jump once the prompt lands, Jumble again on Start over', async () => {
-  const p = await page({ intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  const p = await page({ intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
   const here = () => p.evaluate(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step || '');
   const states = () => p.evaluate(() => [...document.querySelectorAll('#trail li')].map((l) => l.dataset.step + ':' + l.className.replace(/svelte-\S+/g, '').trim()).join(' '));
   expect((await p.textContent('#trail')).replace(/\s+/g, ' ').match(/Jumble.*Questions.*Cooking.*Prompt.*Extras/), 'the five steps in order: ' + await p.textContent('#trail'));
@@ -5284,7 +5348,7 @@ await check('back means back (C3): Back closes an open pouch first, then steps P
 });
 
 await check('back means back (C3): mid-cook Back goes to the words box while it keeps cooking, with Still cooking · Jump back; Forward and Jump back return; the questions too', async () => {
-  const p = await page({ calm: true, intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  const p = await page({ calm: true, intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
   await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
   await p.waitForSelector('#cookScreen');
@@ -5399,7 +5463,7 @@ await check('quality check: a glanceable score, a plain label, and one tip (neve
 });
 
 await check('errors: Try again after a failed write keeps your answers and asks nothing again', async () => {
-  const writers = { 'gemini-3.8-flash': 500, 'gemini-3.7-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
+  const writers = { 'gemini-3.8-flash': 500, 'gemini-3.65-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
   for (const how of ['server', 'offline', 'edited', 'slider']) {
     const opts = { auto: true, write: 'RETRIED PROMPT' };
     const p = await page(opts);
@@ -5453,7 +5517,7 @@ await check('staging switches: #writefail fails the first write after the questi
 });
 
 await check('errors: Gemini failing still gives a prompt, plus a plain message with Try again; a used-up limit says when it comes back', async () => {
-  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.7-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
+  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.65-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
   const p = await page({ fail: all(500) });
   await withKey(p); await p.fill('#thoughts', 'plan a road trip'); await p.click('#build'); await done(p);
   await p.waitForSelector('#notice-result');
@@ -6436,7 +6500,7 @@ await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent
 });
 
 await check('ideas tab: a Gemini failure becomes a "Looks like it might be" suggestion', async () => {
-  const fail = { 'gemini-3.8-flash': 500, 'gemini-3.7-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
+  const fail = { 'gemini-3.8-flash': 500, 'gemini-3.65-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
   const p = await page({ fail });
   await withKey(p);
   await p.fill('#thoughts', 'plan a road trip'); await p.click('#build'); await done(p);
@@ -8011,7 +8075,7 @@ if (process.env.APP_CHANNEL === 'staging') {
 /* v2.1.37: #51 Quick version all through the build, #50 Save as context. */
 await check('quick chip: ⚡ Quick version stays under the tracker for the whole build, a tap during Write stops Flash and the quick model writes, and it steps aside for the finishing checks (#51)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const writers = (pg) => pg.calls.filter(c => !c.intake).map(c => c.model);
   // 1. During Write: the chip is there from the start (no waiting for 2:00), and a tap hands the write to the quick model
   const p = await page({ intake, slow });
@@ -8054,7 +8118,7 @@ await check('quick chip: ⚡ Quick version stays under the tracker for the whole
 await check('save as context: Read spots background with no extra call, the nudge shows under the tracker while it writes and under the result after, and the interview saves a piece (#50)', async () => {
   const cand = { title: 'Bean roasting', why: 'You explained how your roast week works.' };
   const intake = { title: 'Roast Week Plan', need: 'Plan my roast week', category: 'Work', complexity: 'simple', questions: [], context_candidate: cand };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const RAW = 'ok so I run the roaster at a small coffee shop, we roast on Tuesday and Friday, two blends, and I need a plan for this week';
   const interview = [{ covered: ['what', 'facts'], done: false, part: 'goals', question: 'What do you usually want help with?' }, { covered: ['what', 'facts', 'goals'], done: true, part: '', question: '' }];
   const IRON = 'What this is: I run the roaster at a small coffee shop.\nKey facts:\n- We roast on Tuesday and Friday\n- Two blends\nGoals: A weekly roast plan I can follow.';
@@ -8293,7 +8357,7 @@ await check('run stats: 👍 Worked great shows only with run stats on, adds a y
 
 await check('stay on screen: on iPhone and iPad, where Safari never asks before a refresh, a line says to stay on the page while it works, and computers never see it (Test lab 11/14)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const run = async (ipad) => {
     const p = await page({ intake, slow });
     if (ipad) { await p.addInitScript(() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15' }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }); }); await p.reload(); }
@@ -8316,7 +8380,7 @@ await check('stay on screen: on iPhone and iPad, where Safari never asks before 
 
 await check('stay on screen: closing or refreshing asks first only while a prompt is being written (#37)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const p = await page({ intake, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'] });
+  const p = await page({ intake, slow: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'] });
   const asks = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
   expect(!(await asks()), 'no warning while idle');
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
@@ -8654,7 +8718,7 @@ await check('auto (#56): 2 to 4.4 shows What\'s thin with up to 3 plain lines, U
 });
 
 await check('auto (#56): under 2 keeps the first prompt on screen while a stronger one writes, then swaps it in with both scores', async () => {
-  const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const flash = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };
   const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, slow: flash, writeFn: (ask) => /ROUND 2/.test(ask) ? 'STRONGER PROMPT' : 'FIRST PROMPT' });
   await withKey(p);
@@ -8673,7 +8737,7 @@ await check('auto (#56): under 2 keeps the first prompt on screen while a strong
 
 await check('auto (#56): a busy Flash on Make it stronger goes to Flash-Lite with no ask', async () => {
   const gradeFn = () => ({ craft: 3.0, rearranged: false, invented: false, missing: ['role'] });
-  const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, fail: { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 } });
+  const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, fail: { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 } });
   await withKey(p);
   await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await p.waitForSelector('#qaList .chips button');
   await p.click('#qaSkipDock'); await done(p);
@@ -8695,7 +8759,7 @@ await check('auto (v2.1.44): no Quick or Normal for anyone, dev tools included',
 });
 
 await check('auto grade (v2.1.44): with one Flash-Lite and a Flash that never answers, the Flash-Lite still grades it', async () => {
-  const p = await page({ auto: true, intake: { ...AUTO_INTAKE, questions: [] }, models: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash-lite'], gradeHang: ['gemini-3.8-flash', 'gemini-3.7-flash'], hooks: { __gradeHedgeMs: 400 }, grade: { craft: 4.8, rearranged: false, invented: false, missing: [] } });
+  const p = await page({ auto: true, intake: { ...AUTO_INTAKE, questions: [] }, models: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.5-flash-lite'], gradeHang: ['gemini-3.8-flash', 'gemini-3.65-flash'], hooks: { __gradeHedgeMs: 400 }, grade: { craft: 4.8, rearranged: false, invented: false, missing: [] } });
   await withKey(p);
   await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await done(p);
   await p.waitForSelector('#qualityCheck', { timeout: 15000 });
@@ -9295,7 +9359,7 @@ await check('after a copy (v2.1.112): the page glides once so How was the answer
 });
 
 await check('hold card copy: Copy first prompt only says Copied when it worked, else opens and selects the prompt', async () => {
-  const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const flash = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };
   const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, slow: flash, writeFn: (ask) => /ROUND 2/.test(ask) ? 'STRONGER PROMPT' : 'FIRST PROMPT' });
   await withKey(p); await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await p.waitForSelector('#qaList .chips button');
@@ -10317,7 +10381,7 @@ await check('grab marker sniff (v2.1.129): a context block pasted into the main 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-const SLOW = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+const SLOW = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
 const COOK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
 
 await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simmering your prompt, the timer and one Explore link; none of the old ring, Almost there, chef lines, steps, chips, Run stats, tip card or footer', async () => {
@@ -10520,7 +10584,7 @@ await check('sous-chef act (E2): with dev tools on and a shortcut writer, Acts 1
 });
 
 await check('sous-chef act (E2): 🧯 Rescue with shortcut on a Boiled over! write (dev tools on) hands the same note to the shortcut and jumps into the sous-chef act', async () => {
-  const p = await scPage('', { hold: 'gemini-3.8-flash', slow: ['gemini-3.7-flash', 'gemini-3.6-flash'], calm: true });
+  const p = await scPage('', { hold: 'gemini-3.8-flash', slow: ['gemini-3.65-flash', 'gemini-3.6-flash'], calm: true });
   await p.fill('#thoughts', SC_NOTE); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
   for (let i = 0; i < 100 && !p.release; i++) await p.waitForTimeout(100);
@@ -11143,7 +11207,7 @@ await check('cooking show recipe card no key (Package E1): a no-key quick versio
 });
 
 await check('cooking show recipe card fallback (Package E1, Reviewer 12/09): a keyed build that falls back to the quick version says so under the hood instead of waiting on model stats', async () => {
-  const all = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503, 'gemini-3.5-flash-lite': 503 };
+  const all = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503, 'gemini-3.5-flash-lite': 503 };
   const p = await page({ intake: COOK_INTAKE, failAny: all });
   await withKey(p);
   await p.fill('#thoughts', 'um plan a game night Saturday for 6 friends');

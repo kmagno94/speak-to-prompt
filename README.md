@@ -181,6 +181,13 @@ On the staging build only, a 🧪 button at the bottom left (with **Show my Idea
 - The verdict: "Don't promote: 2 broken", or "All 14 work. Ready to promote v2.1.3" with a button that copies **Pre-flight passed, promote v2.1.3** for the Claude chat.
 - Live's version is passed in by the deploy, so the plan always matches what's actually live. Results are saved on this phone only (`stp-testlab` under `stg:`). The live build never shows it.
 
+### ⚡ Speed lanes (v2.1.182, AGT-293)
+
+- **Lineup.** `planModels` in `app/lib/app.js` builds the chain from the key's own model list, minus `RETIRED`: 3.7 Flash (it routes to 3.8 since Oct 8, 2026, so a fallback to it just called the same busy model again), 3.5 Flash, 2.5 Flash, and any Gemini 4 model. What's left: 3.5 Flash-Lite, 3.1 Flash-Lite (the hedge lane), 2.5 Flash-Lite (last resort), and 3.8 then 3.6 Flash for full rewrites.
+- **Warm-up ping.** Once, 1.5s after you start typing (key users whose key has a second Flash-Lite), one tiny call to 3.5 Flash-Lite with none of your words (`LANE CHECK`, lightest thinking, 1-word reply). Trusted for 2 minutes. Over 4s, busy, limited or unreachable: the **Pal's taking the side road 🛣️** chip shows just over the main button (no tap, gone once the prompt lands) and Flash-Lite steps start on 3.1 Flash-Lite with no hedge.
+- **Hedged call.** A main Flash-Lite step (questions, a Flash-Lite write, label fix) with 3.1 right behind 3.5 fires ONE extra call on 3.1 after 6s; the first answer wins and the other is cancelled. Short helper calls (stand-in test, tip questions) don't hedge.
+- Staging `#sideroad`: the ping reads as slow without sending anything.
+
 ### Auto mode (v2.1.43, #56)
 
 With a key there is nothing to pick: Options says **Options · Auto**.

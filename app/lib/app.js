@@ -84,8 +84,9 @@ export function startApp() {
   var TEST_FLAG = "stp-test", TEST_LOG = "stp-test-log", TEST_USAGE = "stp-test-usage";
   /* Free-tier daily request limits from Kevin's AI Studio (Oct 2026). Models not
      listed here show their count without a limit. */
-  var LIMITS = { "gemini-3.8-flash": 20, "gemini-3.7-flash": 20, "gemini-3.6-flash": 20, "gemini-3.5-flash-lite": 500, "gemini-3.1-flash-lite": 500 };   /* Gemma dropped in v2.1.25 */
-  var ASSUMED = { "gemini-3.7-flash": true };
+  /* v2.1.182 (Speed lanes, Kevin's AI Studio 12/18): 3.7 Flash is gone from the lineup (it routes to 3.8 since Oct 8, 2026). */
+  var LIMITS = { "gemini-3.8-flash": 20, "gemini-3.6-flash": 20, "gemini-3.5-flash-lite": 500, "gemini-3.1-flash-lite": 500, "gemini-2.5-flash-lite": 20 };   /* Gemma dropped in v2.1.25 */
+  var ASSUMED = {};
   /* Daily limits: from a Usage Check, else what Google itself said in a limit error
      (learned on this device), else the usual free-tier number. */
   var LEARNED_KEY = "stp-learned-limits";
@@ -937,7 +938,7 @@ export function startApp() {
     if (/^#stpback=/.test(h)) return;   /* a shortcut result (#53) is never a test switch */
     if (IS_STAGING && /chaos/.test(h)) {
       chaosOn = true;
-      if (!/lowgrade|writefail|flashbusy|slowtest/.test(h)) {
+      if (!/lowgrade|writefail|flashbusy|slowtest|sideroad/.test(h)) {
         try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
         notify("form", "info", "Chaos test is on", "Staging test. Every model call waits up to 8 seconds, and some act busy or fail. Build anything with your key and watch Pal. Reload to go back to normal.");
         return;
@@ -949,6 +950,12 @@ export function startApp() {
       notify("form", "info", "Low grade test is on", fakeLowGrade === "vlow"
         ? "Staging test. Build any prompt with your key: its first Quality check comes back as 1.6, so the first prompt stays on screen while a stronger one writes. Reload to go back to normal."
         : "Staging test. Build any prompt with your key: its first Quality check comes back under the bar (3.4), so you can try What's thin, Use it and Make it stronger. Reload to go back to normal.");
+      return;
+    }
+    if (IS_STAGING && /sideroad/.test(h)) {
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      fakeSideRoad = true; lane.at = 0;
+      notify("form", "info", "Side road test is on", "Staging test. With your key, start typing a note: the warm-up ping reads as slow without sending anything, so Pal's taking the side road shows and the build starts on the 3.1 Flash-Lite lane. Reload to go back to normal.");
       return;
     }
     if (IS_STAGING && /writefail/.test(h)) {
@@ -1239,6 +1246,13 @@ export function startApp() {
     var m = /gemini-(\d+(?:\.\d+)?)-flash/.exec(name);
     return m ? parseFloat(m[1]) : 0;
   }
+  /* Speed lanes (v2.1.182, SPEC LOCKED 12/18): models that never go in the chain.
+     3.7 Flash routes to 3.8 Flash since Oct 8, 2026 (a fallback to it just called the same busy
+     model again), 3.5 Flash and 2.5 Flash reroute too, and Gemini 4 models are 0/0 or 5 RPM on
+     the free tier. Lineup that's left: 3.5 Flash-Lite, 3.1 Flash-Lite (hedge lane), 2.5
+     Flash-Lite (last resort), and 3.8 / 3.6 Flash for full rewrites. */
+  var RETIRED = /^gemini-(3\.7-flash|3\.5-flash|2\.5-flash)(-\d+)?$/;
+  function retired(name) { return RETIRED.test(name) || flashVersion(name) >= 4; }
   /* Each Gemini model has its own free daily limit, so the page keeps a backup order.
      Writing uses the strongest Flash models first; questions use Flash-Lite first,
      which has a much larger free allowance. */
@@ -1247,7 +1261,7 @@ export function startApp() {
       var methods = m.supportedGenerationMethods || m.supportedActions || [];
       var n = m.name || "";
       return methods.indexOf("generateContent") !== -1 && /flash/.test(n) &&
-        !/live|tts|image|audio|thinking|exp|embedding/.test(n);
+        !/live|tts|image|audio|thinking|exp|embedding/.test(n) && !retired(n.replace(/^models\//, ""));
     });
     function byNewest(a, b) {
       var p = (/preview/.test(a.name) ? 1 : 0) - (/preview/.test(b.name) ? 1 : 0);
@@ -1592,13 +1606,79 @@ export function startApp() {
     awaySpans.forEach(function (s) { if (s[1] > t0) ms += s[1] - Math.max(s[0], t0); });
     return Math.max(0, ms);
   }
+  /* ⚡ Speed lanes (v2.1.182, SPEC LOCKED 12/18, AGT-293).
+     Warm-up ping: once, shortly after you start typing (key users only, and only when the key has
+     a second Flash-Lite lane to switch to), one tiny call to the first Flash-Lite with none of your
+     words in it: a 1-word reply at the lightest thinking. It learns whether 3.5 Flash-Lite is up and
+     how fast. The answer is trusted for 2 minutes; typing after that pings again.
+     Slow or busy: the "Pal's taking the side road 🛣️" chip shows over the Build button (no tap,
+     gone once the prompt lands) and Flash-Lite steps start on the 3.1 lane, with no hedge.
+     Up: the main Flash-Lite steps (questions, the write, label fixes) hedge to the 3.1 lane after 6s.
+     Staging #sideroad: the ping reads as slow without sending anything. */
+  var LANE_TRUST = 120000, LANE_SLOW_MS = 4000, LANE_WAIT_MS = 6000, PING_DELAY = window.__pingDelayMs || 1500;
+  var LITE_HEDGE_MS = window.__liteHedgeMs || 6000;
+  var lane = { at: 0, slow: false, ms: 0, pinging: false, timer: null }, fakeSideRoad = false;
+  function laneLites() { return gemini.plan ? gemini.plan.intake.filter(function (m) { return /lite/.test(m); }) : []; }
+  function sideRoad() { return lane.slow && Date.now() - lane.at < LANE_TRUST && laneLites().length > 1; }
+  function laneOrder(models) {
+    var L = laneLites();
+    if (!sideRoad() || models[0] !== L[0] || models.indexOf(L[1]) < 1) return models;
+    return [L[1]].concat(models.filter(function (m) { return m !== L[1]; }));
+  }
+  /* The main Flash-Lite steps only: very short helper calls (the stand-in test, tip questions) don't hedge. */
+  function laneHedge(models, limit) {
+    var L = laneLites();
+    return L.length > 1 && models[0] === L[0] && models[1] === L[1] && !sideRoad() && !(limit && limit < 20000);
+  }
+  function setLane(slow, ms) {
+    lane.at = Date.now(); lane.slow = slow; lane.ms = ms;
+    if (slow) ui.sideRoad = true; else if (!busy) ui.sideRoad = false;
+  }
+  function laneKey() { return gemini.key || gkey.value.trim(); }   /* a typed key counts before Check key */
+  function lanePing() {
+    var key = laneKey();
+    if (!key || lane.pinging || busy || Date.now() - lane.at < LANE_TRUST) return;
+    lane.pinging = true;
+    ensureModel(key).then(function () {
+      var L = laneLites();
+      if (L.length < 2) return;
+      var m = L[0], t0 = Date.now(), ctrl = window.AbortController ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, LANE_WAIT_MS) : null;
+      var call = IS_STAGING && fakeSideRoad
+        ? new Promise(function (res, rej) { setTimeout(function () { var b = new Error("Staging test: slow lane."); b.status = "timeout"; rej(b); }, 300); })
+        : callGoogle("models/" + m + ":generateContent", gemini.key, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "LANE CHECK. Reply with the one word: ok" }] }], generationConfig: { thinkingConfig: { thinkingLevel: "minimal" }, maxOutputTokens: 8 } }),
+          signal: ctrl ? ctrl.signal : undefined });
+      return call.then(function (res) {
+        var um = (res && res.usageMetadata) || {};
+        testLog.request(m, um.totalTokenCount || 0, false);
+        var ms = Date.now() - t0;
+        setLane(ms > LANE_SLOW_MS, ms);
+      }, function (e) {
+        var st = e && e.status;
+        /* Busy, limited, timed out, or unreachable: take the side road. Anything else (a setting the
+           model turns down) says nothing about speed, so the lanes stay as they are. */
+        if (st === "timeout" || st === "network" || st === 429 || st === 500 || st === 503) { testLog.miss(m, st === "timeout" ? "warm-up ping slow" : "warm-up ping busy"); setLane(true, Date.now() - t0); }
+      }).then(function () { clearTimeout(timer); });
+    }).catch(function () {}).then(function () { lane.pinging = false; });
+  }
+  thoughts.addEventListener("input", function () {
+    if (!laneKey() || lane.timer || lane.pinging || Date.now() - lane.at < LANE_TRUST) return;
+    lane.timer = setTimeout(function () { lane.timer = null; lanePing(); }, PING_DELAY);
+  });
   function askGemini(text, asJson, models, level, onModel, limit, hedgeAfter, handle) {
     var started = Date.now();
     var history = [];
+    if (laneOrder(models) !== models) { models = laneOrder(models); history.push("warm-up ping found " + laneLites()[0] + " slow, so " + models[0] + " went first"); }
+    /* Hedged call (v2.1.182): a Flash-Lite step with the 3.1 lane right behind it gets ONE extra
+       call after 6s, first answer wins, the slower one is cancelled. Skipped when the ping found
+       the first lane slow (the side road already starts on 3.1). */
     var fresh = models.filter(function (m) { return !resting(m); });
     var tired = models.filter(function (m) { return resting(m); });
     tired.forEach(function (m) { history.push(m + " skipped (used up today)"); });
     var list = fresh.concat(tired);
+    var liteLane = laneHedge(list, limit);   /* on the final order: a used-up 3.5 goes to the back, so no hedge */
     function payload(withThinking, model) {
       var cfg = {}, gem = isGemma(model);
       /* Gemma (v2.1.22) doesn't take Gemini's JSON switch or thinking level, so it gets
@@ -1674,12 +1754,13 @@ export function startApp() {
         if (ctrl) live.push(ctrl);
         var tAttempt = Date.now();
         var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, limit || TIME_LIMIT) : null;
-        var hedge = hedgeAfter && i < list.length - 1 ? setTimeout(function () {
+        var hAfter = liteLane && i === 0 && pass === 1 ? (hedgeAfter ? Math.min(hedgeAfter, LITE_HEDGE_MS) : LITE_HEDGE_MS) : hedgeAfter;
+        var hedge = hAfter && i < list.length - 1 ? setTimeout(function () {
           if (done || next !== i + 1) return;
           history.push(model + " was slow, so " + list[next] + " started too after " + Math.round((Date.now() - tAttempt - awayMs(tAttempt)) / 1000) + "s");   /* time away in another app is left out */
           cookSwitch();
           startNext();
-        }, hedgeAfter) : null;
+        }, hAfter) : null;
         var settled = false;
         function settle() { if (settled) return; settled = true; running--; clearTimeout(timer); clearTimeout(hedge); }
         /* Staging #flashbusy: Flash answers "busy" without anything being sent. */
@@ -3534,6 +3615,7 @@ export function startApp() {
       : viaSc ? askShortcut(scText(), run, onWriter) : askGemini(text, false, models, depth.level, onWriter, WRITE_LIMIT, hedgeAfter, handle)).then(function (r) {
       if (slowWrite && slowWrite.run === run) { if (slowWrite.offered) notify("result"); stopSlowWrite(); }
       if (run !== writeRun) { setBusy(false); return; }
+      ui.sideRoad = false;   /* ⚡ the side road chip fades once the prompt lands (v2.1.182) */
       var draft = cleanPrompt(r.text);
       /* Auto-Repair: check the draft on the phone; only a real problem costs a Gemini call. */
       var before = fullCheck(draft);

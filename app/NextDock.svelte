@@ -302,6 +302,11 @@
     </div>
   </div>
 
+  <!-- ⚡ Speed lanes (v2.1.182): the warm-up ping found the first Flash-Lite slow, so the build takes the 3.1 lane.
+       No tap needed; it sits just over the main button and fades once the prompt lands. -->
+  {#if ui.sideRoad && !showCopy}
+    <div class="sideroad" id="sideRoad" role="status" aria-live="polite">Pal's taking the side road 🛣️</div>
+  {/if}
   <!-- #56 (v2.1.43): the ⚡ Quick version chip moved to the top of the questions card as Skip all questions. -->
   <div class="bar">
     <!-- A1 (v2.1.139): New prompt left the ⋯ menu. ↻ New sits left of Copy prompt (never above it) and shows with the questions and the finished prompt; the 6s Undo covers a mis-tap. It's the one #reset (app.js and the Undo snapshot hang on it); on the questions and Rebuild screens it's just the symbol so the main button keeps its room. -->
@@ -468,6 +473,15 @@
   }
 
   /* The 6 second Undo after New prompt (#19): a small dark pill above the dock, centered. */
+  .sideroad {
+    position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; white-space: nowrap; pointer-events: none;
+    padding: 3px 12px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 700;
+    background: var(--surface); color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sideroad { animation: sideroadin var(--dur-reveal) var(--ease); }
+    @keyframes sideroadin { from { opacity: 0; translate: -50% 6px; } }
+  }
   .undo {
     position: fixed; z-index: 36; left: 50%; translate: -50% 0;
     display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 18px; border-radius: 999px; overflow: hidden;

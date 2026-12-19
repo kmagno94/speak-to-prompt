@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.182",
+      "date": "2026-12-19",
+      "title": "⚡ Speed lanes: a warm-up ping, a 6 second backup lane, and no more 3.7 Flash (AGT-293)",
+      "items": [
+        "🧱 3.7 Flash is out of the lineup. It quietly sends you to 3.8 Flash, so when 3.8 was busy the backup just knocked on the same busy door. 3.5 Flash, 2.5 Flash and Gemini 4 models stay out too. A busy 3.8 now hands off to 3.6.",
+        "🏓 Shortly after you start typing, Pal sends one tiny warm-up ping to 3.5 Flash-Lite (none of your words) to see if it's quick today. It counts for 2 minutes.",
+        "🛣️ If it's slow or busy, a small Pal's taking the side road chip shows over the main button and your build starts on 3.1 Flash-Lite instead. No tap needed; it goes away once your prompt lands.",
+        "🏁 If 3.5 Flash-Lite hasn't answered a main step in 6 seconds, one backup call goes to 3.1 Flash-Lite, the first answer wins, and the slower one is stopped so it doesn't spend your free turns."
+      ],
+      "checks": [
+        {
+          "say": "Tap the #sideroad test link, then with your key start typing the note below",
+          "see": "A small Pal's taking the side road 🛣️ chip shows just over the main button",
+          "paste": "ok so my cousin Teodora is turning 9 and wants a dinosaur party in our backyard, like 12 kids, saturday afternoon, I need a simple game plan and a snack list that isn't all sugar"
+        },
+        {
+          "say": "Tap Write my prompt and go through the questions",
+          "see": "It builds normally; the chip stays while it cooks and is gone once the prompt shows"
+        },
+        {
+          "say": "Turn on Show run stats, reload (no test link), type the note again and build",
+          "see": "No chip. Step by step shows 3.5 Flash-Lite doing the questions"
+        },
+        {
+          "say": "In More options, look at Today's usage",
+          "see": "No 3.7 Flash row anywhere"
+        }
+      ]
+    },
+    {
       "version": "2.1.181",
       "date": "2026-12-19",
       "title": "🎯 Quality check sees your My context, so prompts that use it stop sticking at 3.0",
