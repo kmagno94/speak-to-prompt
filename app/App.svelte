@@ -566,7 +566,7 @@
             <button type="button" id="cbCopy" disabled>Copy results</button>
             <button type="button" id="cbReset" class="linkish">Start over</button>
           </div>
-          <p class="hint" id="cbInfo">6 made-up asks, one made-up My context, 7 rows (no context, 600, plain 1,200, Embedding 1,200, all of it, all with no context for the grader, and all on Flash). Flash-Lite writes, the other Flash-Lite grades every row. About 114 writes and 114 grades on your key, one at a time, roughly 20 to 30 minutes; a reload picks up where it stopped.</p>
+          <p class="hint" id="cbInfo">6 made-up asks, one made-up My context, 7 rows (no context, 600, plain 1,200, Embedding 1,200, all of it, all with no context for the grader, and all on Flash). Flash-Lite writes, the other Flash-Lite grades every row, and row G has Gemini Decision 2 grade the same prompts next to it. About 114 writes, 114 grades and 114 quick Decision 2 checks on your key, one at a time, roughly 25 to 35 minutes; a reload picks up where it stopped.</p>
           <div id="cbOut" class="benchout" hidden></div>
           </div>
           </details>

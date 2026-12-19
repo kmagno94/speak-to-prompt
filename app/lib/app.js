@@ -28,7 +28,7 @@ import { IS_STAGING } from './channel.js';
 import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
 import { noteTitle, beltNote } from './notetitle.js';
-import { CB_ROWS, CB_RUNS, cbJobs, cbSummary, cbVerdict, cbReport, writerSlice, embedPick, pieceText, fullBlock } from './ctxbench.js';   /* 🧪 Context bench (dev tools, v2.1.183) */   /* #114: the 📝 Save note, made on the phone */
+import { CB_ROWS, CB_RUNS, cbJobs, cbSummary, cbVerdict, cbReport, cbGraders, writerSlice, embedPick, pieceText, fullBlock, DG_MODEL, dgRequest, dgGrade } from './ctxbench.js';   /* 🧪 Context bench (dev tools, v2.1.183; row G v2.1.184) */   /* #114: the 📝 Save note, made on the phone */
 
 export function startApp() {
   /* What you copy is the prompt only. Nothing is tacked onto the end any more: the writer
@@ -2454,7 +2454,10 @@ export function startApp() {
      lane, never the writer). Gemini Embedding fingerprints the 8 pieces and 6 asks in ONE call.
      Calls go one at a time, at least 4.5s apart per model, so a free key's 15 a minute is never
      hit. Results are kept on this phone (bench words only) after every run, so a reload or a
-     lock screen picks up where it stopped; Run again redoes only errors (timeouts are data). */
+     lock screen picks up where it stopped; Run again redoes only errors (timeouts are data).
+     Row G (v2.1.184, fold-in 12/19): every prompt the Flash-Lite grader scores also goes to Gemini
+     Decision 2 (Decisions API, same key) with the 6-item rubric and one yes/no per context fact the
+     ask needs. A Decision miss never fails the run: it's noted, and Run again fills it in later. */
   var CB_KEY = "stp-ctxbench", CB_PACE = window.__ctxPaceMs != null ? window.__ctxPaceMs : 4500, CB_RETRY_MS = window.__ctxRetryMs || 10000, CB_WRITE_LIMIT = 45000;
   var cbState = null, cbRunning = false, cbText = "", cbLast = {};
   try { cbState = JSON.parse(lsGet(CB_KEY) || "null"); } catch (e) { cbState = null; }
@@ -2485,6 +2488,28 @@ export function startApp() {
       body: JSON.stringify({ requests: texts.map(function (t) { return { model: "models/" + model, content: { parts: [{ text: t }] } }; }) })
     }).then(function (b) { return (b && b.embeddings || []).map(function (e) { return e.values || []; }); });
   }
+  /* Row G: Decision 2 grades one prompt the Flash-Lite grader already scored. Adds dg, dsecs, dfacts, dthin, dconf
+     (or dgErr). A key without Decision 2 (400, 403, 404) turns G off for this bench instead of failing every run. */
+  function cbDecide(r, c, bg) {
+    var model = cbState.meta.decision;
+    if (!model || !r.prompt) return Promise.resolve(r);
+    var key = gemini.key || gkey.value.trim(), t0 = 0;
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 30000);
+    return cbPace(model).then(function () {
+      t0 = Date.now();
+      return callGoogle("decisions", key, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dgRequest(r.prompt, c.raw, bg, c.facts)), signal: ctl.signal });
+    }).then(function (body) {
+      var g = dgGrade(body, bg ? (c.facts || []).length : 0);
+      if (!g) throw new Error("Couldn't read Decision 2's answers.");
+      delete r.dgErr;
+      return Object.assign(r, { dg: g.grade, dsecs: Math.round((Date.now() - t0) / 100) / 10, dfacts: g.facts, dthin: g.thin, dconf: g.conf, drubric: g.rubric });
+    }).catch(function (e) {
+      if (e && (e.status === 400 || e.status === 403 || e.status === 404) && !/quota/i.test(e.message || "")) {
+        cbState.meta.decision = ""; cbState.meta.decisionNote = "Decision 2 not on this key (" + e.status + "), G skipped";
+      }
+      return Object.assign(r, { dgErr: (e && e.message) || "Decision 2 failed" });
+    }).then(function (x) { clearTimeout(timer); return x; });
+  }
   function cbOne(j, d) {
     var row = CB_ROWS.filter(function (r) { return r.id === j.row; })[0], c = d.cases.filter(function (x) { return x.id === j.case; })[0];
     var base = { row: row.id, case: c.id, run: j.run };
@@ -2499,25 +2524,30 @@ export function startApp() {
       secs = Math.round((Date.now() - t0) / 100) / 10;
       var prompt = cleanPrompt(w.text), grader = cbState.meta.grader;
       var bg = row.grader === "full" ? fullBlock(d.pieces) : "";
-      return cbPace(grader).then(function () { return cbAsk(gradePrompt(prompt, c.raw, [], lessons.grader, lessons.items, d.today, bg), true, grader, 30000); }).then(function (g) {
+      var g0 = 0;
+      return cbPace(grader).then(function () { g0 = Date.now(); return cbAsk(gradePrompt(prompt, c.raw, [], lessons.grader, lessons.items, d.today, bg), true, grader, 30000); }).then(function (g) {
         var gr = gradeFrom(g.text, lessons.items);
         if (!gr) throw new Error("Couldn't read the grade.");
-        return Object.assign(base, { grade: gr.craft, invented: gr.invented, missing: gr.missing, secs: secs, chars: slice.length, writer: w.model, grader: g.model });
+        var done = Object.assign(base, { grade: gr.craft, invented: gr.invented, missing: gr.missing, secs: secs, gsecs: Math.round((Date.now() - g0) / 100) / 10, chars: slice.length, writer: w.model, grader: g.model, prompt: prompt });
+        return cbDecide(done, c, bg);
       });
     }).catch(function (e) {
       if (e && e.status === "timeout" && secs == null) return Object.assign(base, { timeout: true, err: "write timed out", secs: Math.round((Date.now() - t0) / 100) / 10 });
       return Object.assign(base, { err: (e && e.message) || "failed", secs: secs });
     });
   }
+  /* A graded run that Decision 2 hasn't scored yet (a miss last time): Run again fills in only G. */
+  function cbNeedsG(r) { return !!(r && typeof r.grade === "number" && r.prompt && typeof r.dg !== "number" && cbState.meta && cbState.meta.decision); }
   function cbShow() {
     var el = document.getElementById("cbOut");
     if (!cbState || !cbState.results || !Object.keys(cbState.results).length) { el.hidden = true; document.getElementById("cbCopy").disabled = true; return; }
-    var sum = cbSummary(cbState.results, GRADE_PASS), v = cbVerdict(sum);
-    cbText = cbReport(sum, v, cbState.meta);
+    var sum = cbSummary(cbState.results, GRADE_PASS), v = cbVerdict(sum), gv = cbGraders(cbState.results);
+    if (cbState.meta && cbState.meta.decisionNote) gv.why = cbState.meta.decisionNote + ". " + gv.why;
+    cbText = cbReport(sum, v, Object.assign({}, cbState.meta, { decision: cbState.meta && cbState.meta.decision || (cbState.meta && cbState.meta.decisionNote ? "off" : "") }), gv);
     function f(x, n) { return x == null ? "-" : x.toFixed(n); }
-    el.innerHTML = "<table><thead><tr><th>Row</th><th>Runs</th><th>Grade</th><th>Pass</th><th>Write s</th><th>Timeouts</th></tr></thead><tbody>" + sum.map(function (s) {
-      return "<tr><td>" + esc(s.id) + "<small>" + esc(s.label) + "</small></td><td>" + s.n + "/" + s.tried + "</td><td>" + f(s.grade, 2) + "<small>invented " + s.invented + "</small></td><td>" + (s.pass == null ? "-" : Math.round(s.pass * 100) + "%") + "</td><td>" + f(s.secs, 1) + "</td><td>" + s.timeouts + (s.errors ? "<small>" + s.errors + " errors</small>" : "") + "</td></tr>";
-    }).join("") + "</tbody></table><p class=\"benchsum\" id=\"cbVerdict\">" + esc(v.embed.why) + "</p>" + (v.brief ? "<p class=\"hint\">Best brief size on Flash-Lite so far: " + esc(v.brief.id) + "</p>" : "");
+    el.innerHTML = "<table><thead><tr><th>Row</th><th>Runs</th><th>Grade</th><th>Pass</th><th>Write s</th><th>Timeouts</th><th>G</th></tr></thead><tbody>" + sum.map(function (s) {
+      return "<tr><td>" + esc(s.id) + "<small>" + esc(s.label) + "</small></td><td>" + s.n + "/" + s.tried + "</td><td>" + f(s.grade, 2) + "<small>invented " + s.invented + "</small></td><td>" + (s.pass == null ? "-" : Math.round(s.pass * 100) + "%") + "</td><td>" + f(s.secs, 1) + "</td><td>" + s.timeouts + (s.errors ? "<small>" + s.errors + " errors</small>" : "") + "</td><td>" + (s.dn ? f(s.dg, 2) + "<small>of 5</small>" : "-") + "</td></tr>";
+    }).join("") + "</tbody></table><p class=\"benchsum\" id=\"cbVerdict\">" + esc(v.embed.why) + "</p><p class=\"benchsum\" id=\"cbGrader\">" + esc(gv.why) + "</p>" + (v.brief ? "<p class=\"hint\">Best brief size on Flash-Lite so far: " + esc(v.brief.id) + "</p>" : "");
     el.hidden = false;
     document.getElementById("cbCopy").disabled = false;
   }
@@ -2536,7 +2566,9 @@ export function startApp() {
       if (!L.length) throw new Error("No Flash-Lite model on this key.");
       var F = gemini.plan.write.filter(function (m) { return !/lite/.test(m); });
       if (!cbState || cbState.v !== d.updated) cbState = { v: d.updated, results: {}, picks: null };
-      cbState.meta = { writer: L[0], grader: L[1] || L[0], flash: F[0] || "", embed: cbState.meta && cbState.meta.embed || "", when: new Date().toISOString().slice(0, 16).replace("T", " ") };
+      var was = cbState.meta || {};
+      cbState.meta = { writer: L[0], grader: L[1] || L[0], flash: F[0] || "", embed: was.embed || "", when: new Date().toISOString().slice(0, 16).replace("T", " "),
+        decision: window.__ctxNoDecision ? "" : DG_MODEL, decisionNote: "" };   /* G: tried again on every Run, so a key that gains Decision 2 fills it in */
       if (cbState.picks) return;
       info.textContent = "Fingerprinting the context with Gemini Embedding (one call)...";
       return cbEmbedModel(key).then(function (m) {
@@ -2553,7 +2585,7 @@ export function startApp() {
     }).then(function () {
       cbSave();
       var all = cbJobs(data.cases, window.__ctxRuns || CB_RUNS);
-      var todo = all.filter(function (j) { var r = cbState.results[j.id]; return !r || (r.err && !r.timeout) || (r.skipped && r.skipped === "no embedding" && cbState.picks && cbState.picks[j.case]); });
+      var todo = all.filter(function (j) { var r = cbState.results[j.id]; return !r || (r.err && !r.timeout) || (r.skipped && r.skipped === "no embedding" && cbState.picks && cbState.picks[j.case]) || cbNeedsG(r); });
       total = todo.length; done = 0;
       if (!total) { info.textContent = "Every run is done. Copy results, or Start over for a fresh bench."; return; }
       info.textContent = "Running " + total + " of " + all.length + " (one at a time so your free limits stay safe). Keep this screen open; a reload picks up where it stopped.";
@@ -2561,7 +2593,9 @@ export function startApp() {
       todo.forEach(function (j) {
         chain = chain.then(function () {
           if (!cbState.picks && j.row === "C2") return;   /* Embedding failed this run: C2 waits for the next Run */
-          return cbOne(j, data).then(function (r) {
+          var had = cbState.results[j.id];
+          var step = had && typeof had.grade === "number" ? (cbNeedsG(had) ? cbDecide(had, data.cases.filter(function (x) { return x.id === j.case; })[0], CB_ROWS.filter(function (x) { return x.id === j.row; })[0].grader === "full" ? fullBlock(data.pieces) : "") : Promise.resolve(had)) : cbOne(j, data);
+          return step.then(function (r) {
             cbState.results[j.id] = r; cbSave(); cbShow(); done++;
             info.textContent = "Ran " + done + " of " + total + " \u00b7 row " + j.row + ", " + j.case + " run " + j.run + (r.err ? " (" + r.err + ")" : "") + ". Keep this screen open.";
           });

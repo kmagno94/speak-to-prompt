@@ -198,6 +198,16 @@ async function page(opts = {}) {
       const vec = (t) => { const v = new Array(32).fill(0); (String(t).toLowerCase().match(/[a-z]{4,}/g) || []).forEach(w => { let k = 0; for (const ch of w.slice(0, 5)) k = (k * 31 + ch.charCodeAt(0)) % 32; v[k]++; }); return v; };
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ embeddings: reqs.map(q => ({ values: vec(q.content.parts[0].text) })) }) });
     }
+    /* 🧪 Row G (v2.1.184): the Decisions API. Only answers when gemini-decision-2 is in the key's model list (else 404, like a key
+       without it). Rubric level 2.5 for every score question with "BENCH PROMPT" in the input, 0.9 yes on each fact. */
+    if (/\/v1beta\/decisions/.test(u)) {
+      const q = JSON.parse(r.request().postData());
+      (p.decisions = p.decisions || []).push({ model: q.model, keys: Object.keys(q.questions || {}), input: q.input, key: r.request().headers()['x-goog-api-key'] || '' });
+      if (!models.includes('gemini-decision-2')) return r.fulfill({ status: 404, headers: h, body: JSON.stringify({ error: { code: 404, message: 'models/gemini-decision-2 is not found' } }) });
+      const answers = {};
+      for (const [k, v] of Object.entries(q.questions)) answers[k] = v.type === 'score' ? { type: 'score', score: 2.5, confidence: 0.8, probabilities: { 2: 0.5, 3: 0.5 } } : { type: 'noul', noul: 0.9, confidence: 0.9 };
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ answers, usage: { total_tokens: 900 } }) });
+    }
     const model = (u.match(/models\/([^:]+):/) || [])[1];
     const body = JSON.parse(r.request().postData());
     const ask = body.contents[0].parts[0].text;
@@ -1678,7 +1688,7 @@ await check('speed lanes (v2.1.182): the warm-up ping fires once while you type 
 });
 
 await check('context bench (v2.1.183): 7 rows on the same 6 asks, Flash-Lite writes and the other Flash-Lite grades every row, one Embedding call picks C2, E grades with no context, results survive a reload, Start over clears', async () => {
-  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-embedding-2'];
+  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-embedding-2', 'gemini-decision-2'];
   const writeFn = (ask) => { const m = ask.match(/CONTEXT THE PERSON PICKED FOR THIS REQUEST[^\n]*\n([\s\S]*)$/); return 'BENCH PROMPT ' + (m ? m[1].length : 0); };
   const p = await page({ models, writeFn, hooks: { __ctxPaceMs: 0, __ctxRuns: 1, __pingDelayMs: 999999 } });
   await devOn(p); await withKey(p); await moreTab(p, 'dev');
@@ -1710,6 +1720,13 @@ await check('context bench (v2.1.183): 7 rows on the same 6 asks, Flash-Lite wri
   await devOn(q); await withKey(q); await moreTab(q, 'dev'); await q.click('#cbFold > summary'); await q.click('#cbRun');
   await q.waitForFunction(() => /^Done\./.test(document.getElementById('cbInfo').textContent), null, { timeout: 90000 });
   expect(/C2 has no graded runs/.test(await q.textContent('#cbVerdict')) && q.calls.filter(c => !c.intake).length === 36, 'no Embedding model: C2 is skipped, the rest runs');
+  /* Row G (v2.1.184): every graded prompt also went to Decision 2 on the person's own key; E without background or facts */
+  const ds = p.decisions || [];
+  expect(ds.length === 42 && ds.every(d => d.model === 'gemini-decision-2' && /BENCH PROMPT/.test(d.input)), 'Decision 2 grades the same 42 prompts: ' + ds.length);
+  expect(ds.every(d => d.key && d.key === ds[0].key) && ds.filter(d => !d.keys.includes('fact_1')).length === 6 && ds.filter(d => d.keys.includes('fact_4')).length === 36, 'one yes/no per fact except row E, on the same key');
+  expect(/G grader check/.test(clip) && /Decision 2 gemini-decision-2 avg 3\.50 \(1-5\)/.test(clip) && /^G: Decision 2/m.test(clip), 'Copy results has the G comparison: ' + clip.slice(clip.indexOf('G grader'), clip.indexOf('G grader') + 400));
+  expect(/3\.50/.test(table) && /Decision 2/.test(await p.textContent('#cbGrader')), 'the table shows G and the grader line');
+  expect((q.decisions || []).length === 1 && /not on this key/.test(await q.textContent('#cbGrader')), 'no Decision 2 on the key: one try, then G is off and the rest runs: ' + (q.decisions || []).length);
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 

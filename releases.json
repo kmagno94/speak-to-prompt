@@ -2,6 +2,31 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.184",
+      "date": "2026-12-19",
+      "title": "🧪 Context bench row G: Gemini Decision 2 as the grader (dev tools, AGT-295 fold-in)",
+      "items": [
+        "Every prompt the Flash-Lite grader scores in the Context bench also goes to Gemini Decision 2 on your own key, as row G.",
+        "Decision 2 scores a 6-item rubric (role, task, context used, format, tone, success criteria) from 1 to 5, plus one yes or no for each context fact that ask needs.",
+        "Copy results now adds a grader check: both graders' averages, seconds per grade, and how many land on 3.0, so you can see if the steady 3.0 goes away.",
+        "If your key doesn't have Decision 2, the bench says so once and runs everything else. The bench starts fresh once, because each ask now lists the facts it needs."
+      ],
+      "checks": [
+        {
+          "say": "More options, 🛠️ Dev tab, open Context bench, tap Run context bench (key saved)",
+          "see": "Ran 1 of 114... and the table fills in, now with a G column next to Timeouts"
+        },
+        {
+          "say": "Watch the line under the table while it runs",
+          "see": "A Decision 2 line comparing it with Flash-Lite (near 3.0 counts and seconds a grade), or Decision 2 not on this key"
+        },
+        {
+          "say": "When it says Done, tap Copy results and paste it to Claude",
+          "see": "CONTEXT BENCH with a G column, a G grader check line, and a G: verdict line"
+        }
+      ]
+    },
+    {
       "version": "2.1.183",
       "date": "2026-12-19",
       "title": "🧪 Context bench: how much of My context should the writer get? (dev tools, AGT-295)",

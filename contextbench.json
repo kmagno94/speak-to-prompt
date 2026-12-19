@@ -1,6 +1,6 @@
 {
   "note": "Context bench (dev tools, v2.1.183, AGT-295): one made-up person's My context (8 pieces, about 3,800 characters) and 6 asks that each need different pieces. Every row gets the same asks; only the writer's slice of the context changes. Fictional people and details only. Don't tune the app to these.",
-  "updated": "2026-12-19",
+  "updated": "2026-12-19 G",
   "today": "Saturday, December 19, 2026",
   "pieces": [
     {
@@ -40,32 +40,68 @@
     {
       "id": "Q1",
       "name": "Wifi in the back room",
-      "raw": "ok so the wifi in the back room keeps cutting out like every afternoon, which is where I take all my yarn photos and also work from home on fridays, and uploads to the shop just hang. idk if I need another thing or move something, can you figure out what to try first"
+      "raw": "ok so the wifi in the back room keeps cutting out like every afternoon, which is where I take all my yarn photos and also work from home on fridays, and uploads to the shop just hang. idk if I need another thing or move something, can you figure out what to try first",
+      "facts": [
+        "The back bedroom is the farthest room from the router, behind the bathroom",
+        "The router is an eero Pro 6E with eero 6 nodes in the living room and hallway",
+        "The eero app shows the back bedroom at 2 bars most afternoons",
+        "She likes short numbered steps and isn't super techy"
+      ]
     },
     {
       "id": "Q2",
       "name": "Next 4 weeks of runs",
-      "raw": "um can you plan my next four weeks of running, my knee or whatever thing on the outside of my leg has been grumpy after long runs and I keep not doing the exercises lol, I still wanna be on track for the race"
+      "raw": "um can you plan my next four weeks of running, my knee or whatever thing on the outside of my leg has been grumpy after long runs and I keep not doing the exercises lol, I still wanna be on track for the race",
+      "facts": [
+        "The race is the Portland Half Marathon on May 2, 2027, goal under 2:10",
+        "She runs 4 days a week, current long run 9 miles at about 10:45 a mile",
+        "Her left IT band flares up after 8 or more miles",
+        "She skips the hip and glute exercises her physical therapist gave her"
+      ]
     },
     {
       "id": "Q3",
       "name": "Friday update",
-      "raw": "I need a way to write the friday update faster, I always leave it to the last half hour and it's a mess, maybe a template I can fill in during the week? the two bosses want different things from it"
+      "raw": "I need a way to write the friday update faster, I always leave it to the last half hour and it's a mess, maybe a template I can fill in during the week? the two bosses want different things from it",
+      "facts": [
+        "The update goes to Greg and Anneliese every Friday by 3pm",
+        "It covers each project's phase, what moved, blockers, and next week's deadlines",
+        "Greg wants it skimmable and Anneliese wants budget flags called out",
+        "She tracks 6 projects in Asana and writes email in Outlook"
+      ]
     },
     {
       "id": "Q4",
       "name": "New Year's fireworks",
-      "raw": "new years eve is coming and the neighbors always do fireworks till like 1am, how do I keep my dog calm, last year was rough, should I talk to the vet or is that overkill"
+      "raw": "new years eve is coming and the neighbors always do fireworks till like 1am, how do I keep my dog calm, last year was rough, should I talk to the vet or is that overkill",
+      "facts": [
+        "Biscuit is a 7 year old retired racing greyhound, 68 pounds",
+        "He shakes under the desk at thunder, fireworks, and the garbage truck",
+        "Her vet is Dr. Amara Osei at Proctor Animal Clinic",
+        "He has never tried calming meds"
+      ]
     },
     {
       "id": "Q5",
       "name": "Tidepool listing",
-      "raw": "I'm launching a new colorway called Tidepool, it's like teal and sea green with little speckles of orange, can you write me a listing that actually sells, my descriptions are always kinda flat"
+      "raw": "I'm launching a new colorway called Tidepool, it's like teal and sea green with little speckles of orange, can you write me a listing that actually sells, my descriptions are always kinda flat",
+      "facts": [
+        "The shop is Loop and Thread on Etsy, selling hand-dyed yarn",
+        "Yarn is fingering weight merino or merino silk, $26 to $32 a skein",
+        "Colorways are named after Pacific Northwest places",
+        "She ships USPS ground advantage within 3 business days"
+      ]
     },
     {
       "id": "Q6",
       "name": "Can I still afford Oaxaca",
-      "raw": "if my rent goes up like 75 bucks when the lease renews can I still do the oaxaca trip, what would I have to change, be honest"
+      "raw": "if my rent goes up like 75 bucks when the lease renews can I still do the oaxaca trip, what would I have to change, be honest",
+      "facts": [
+        "Rent is $1,650 a month and the lease renews March 1, 2027",
+        "Take home is about $4,300 a month plus about $600 a month from the yarn shop",
+        "She saves $400 a month toward a $3,200 Oaxaca trip in October 2027, $1,450 saved",
+        "She would rather cut takeout than cut the trip"
+      ]
     }
   ]
 }
