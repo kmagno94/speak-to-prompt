@@ -111,6 +111,8 @@ When the double-check spots something its fix couldn't improve, the note says **
 
 ### Your core (testing)
 
+**Relevance filter (#125 Build 1, v2.1.186).** `app/lib/relevance.js` sorts Your core into style (always used) and facts. Facts from Your core and Tailored to you go to the Read step as one numbered list, and it picks only the ones this prompt would be worse without (`use_memory`, 2 at most). It gives picked My context pieces the same test (`skip_context`); a skipped one shows **Use it anyway**. No extra AI call, and no key means style only. Skipped facts never reach the writer, Polish or the grader, and an unrelated personal fact caps the grade at 3.5 (`offtopic`). `app/UsedFacts.svelte` is the 👀 **Pal used 1 thing about you** chip: **Take it out** (one small Flash-Lite call, only on a tap) or **Never use this one** (kept, marked `never`, with **Use again** where it's saved).
+
 Hidden unless **More options > Show my dev tools** is on (it turns itself on for a phone that already has a core). The switch also shows Improve this app.
 
 Set up once in **Not sure where to start? > Set up your core**, then every prompt ends with it, so the AI already knows you:

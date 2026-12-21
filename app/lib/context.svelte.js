@@ -62,6 +62,25 @@ class Context {
   squeezed = $derived(this.squeeze && this.squeeze.sig === this.sig ? this.squeeze : null);
   block = $derived(HEAD + '\n\n' + (this.squeezed ? this.squeezed.text : this.body));
 
+  /* The block without the pieces the Read step skipped (#125). A squeezed version keeps its short text
+     when every kept piece is still under its [Title] line; otherwise the pieces go in as written. */
+  blockWithout(ids) {
+    const kept = this.chosen.filter((c) => !(ids || []).includes(c.id));
+    if (kept.length === this.chosen.length) return this.active ? this.block : '';
+    if (!kept.length) return '';
+    const head = (c) => '[' + (c.title.trim() || 'Context') + ']';
+    let parts = kept.map((c) => head(c) + '\n' + c.text.trim());
+    if (this.squeezed) {
+      const found = {};
+      let at = '';
+      const heads = this.chosen.map(head);
+      this.squeezed.text.split('\n').forEach((l) => { if (heads.includes(l.trim())) { at = l.trim(); found[at] = []; } else if (at) found[at].push(l); });
+      const unique = new Set(heads).size === heads.length;
+      if (unique && kept.every((c) => found[head(c)] && found[head(c)].join('').trim())) parts = kept.map((c) => head(c) + '\n' + found[head(c)].join('\n').trim());
+    }
+    return HEAD + '\n\n' + parts.join('\n\n');
+  }
+
   /* Rough size of what picking adds (about 4 characters per token), shown under Build and
      logged in run stats, so you can see what context costs. rawTokens is before any squeeze. */
   rawTokens = $derived(this.active ? blockTokens(this.body) : 0);

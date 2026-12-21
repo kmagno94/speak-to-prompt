@@ -1,7 +1,7 @@
 import { food } from './food.svelte.js';
 import { homeCard } from './homecard.svelte.js';
 import { withFindRead, searchPrompt } from './finds.js';
-import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
+import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, removeFactPrompt, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
 import { memory, answerFact } from './memory.svelte.js';   /* Tailored to you, see memory.svelte.js */
@@ -17,6 +17,7 @@ import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
 import { recipeFor } from './show.js';
 import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
+import { factList, numbered, pickFacts, skippedPieces, sameFact } from './relevance.js';   /* #125: style always, facts only when the prompt needs them */
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
 import { context, blockTokens } from './context.svelte.js';   /* My context: main app, opt-in save, see context.svelte.js */
 import { report, RELAY, relayPost } from './report.svelte.js';
@@ -32,25 +33,31 @@ import { CB_ROWS, CB_RUNS, cbJobs, cbSummary, cbVerdict, cbReport, cbGraders, wr
 
 export function startApp() {
   /* What you copy is the prompt only. Nothing is tacked onto the end any more: the writer
-     works your core and My context into the prompt itself, using only what this request
-     needs (the no-key quick version puts both inside the prompt, before your thoughts). */
+     works your style, My context and the few facts about you this request needs into the prompt
+     itself (#125; the no-key quick version puts your style and My context inside the prompt, before your thoughts). */
   function extras(p) { return p; }
   function extraBlock() { return ""; }
-  /* Picked context and your core as plain text: count as things you said (number check, X-ray, grade). */
-  function knownText() {
-    var parts = context.active ? context.chosen.map(function (c) { return c.text.trim(); }) : [];
-    if (core.background) parts.push(core.background);   /* core */
+  /* #125: ids of picked context pieces this build leaves out (the Read step said it doesn't need them). */
+  function ctxSkips() { return (session && session.ctxSkip || []).map(function (p) { return p.id; }); }
+  function ctxBlock() { return context.active ? context.blockWithout(ctxSkips()) : ""; }
+  /* Picked context and your style as plain text: count as things you said (number check, X-ray, grade).
+     Skipped pieces and skipped facts are never in here, so the grader can't excuse one that slips in. */
+  function knownText(skips) {
+    var parts = context.active ? context.chosen.filter(function (c) { return (skips || []).indexOf(c.id) === -1; }).map(function (c) { return c.text.trim(); }) : [];
+    if (core.background) parts.push(core.background);   /* core, style only */
     return parts.join("\n");
   }
-  /* The background the no-key quick version puts inside the prompt: My context, then your core. */
+  /* The background the no-key quick version puts inside the prompt: My context, then your style.
+     No key means nothing checked your facts against this request, so none go in (#125). */
   function quickBackground() {
     var parts = [];
-    if (context.active) parts.push(context.block.replace(/^---\n[^\n]*\n\n?/, ""));
+    var ctx = ctxBlock();
+    if (ctx) parts.push(ctx.replace(/^---\n[^\n]*\n\n?/, ""));
     if (core.background) parts.push(core.background);   /* core */
     return parts.join("\n\n");
   }
   /* The grader's view of what you said: your answers here, and everything the writer was given
-     as background (picked My context, your core, saved memory) in gradeBackground, so working it
+     as background (picked My context, your style, the facts this prompt uses) in gradeBackground, so working it
      in isn't "made up". v2.1.181: My context and memory used to be missing, so any context fact
      read as invented and the grade was capped at exactly 3.00. */
   function gradeAnswers() {
@@ -59,7 +66,7 @@ export function startApp() {
   function gradeBackground() {
     if (!session) return "";
     var parts = [];
-    if (session.known) parts.push(session.known);   /* picked My context + your core (knownText) */
+    if (session.known) parts.push(session.known);   /* the My context pieces used + your style (knownText) */
     var mem = session.memFacts || [];
     if (mem.length) parts.push("Saved memory:\n- " + mem.join("\n- "));
     return parts.join("\n\n");
@@ -364,6 +371,9 @@ export function startApp() {
     else if (act === "roundback") backToBase();
     else if (act === "goquick") goQuick();
     else if (act === "worked") workedGreat();   /* #5 */
+    else if (act === "factout") factOut(e.detail.fact, false);   /* #125 */
+    else if (act === "factnever") factOut(e.detail.fact, true);
+    else if (act === "ctxanyway") contextAnyway(e.detail.id);
     else if (act === "savectx") saveAsContext(e.detail.where === "nudge" ? "nudge" : "result");   /* #50 */
     else if (act === "scrun") scRun();   /* #53: the Shortcut stand-in's card */
     else if (/^scother-/.test(act)) scOther(act.slice(8));
@@ -555,6 +565,7 @@ export function startApp() {
       reason ? "Quick version. " + reason : "Quick version.",   /* the key pitch lives in KeyNudge.svelte now (v2.1.23) */
       "");
     ui.quickResult = true;
+    ui.used = null;   /* #125: the quick version never holds a fact about you */
   }
 
 
@@ -633,6 +644,7 @@ export function startApp() {
   }
   /* Your note on screen (v2.1.118): the same note Save to Notes makes, in parts, for NoteCard.svelte. */
   function noteSync() {
+    usedSync();
     var s0 = session || { raw: thoughts.value.trim() }, n = s0.note || {};
     var list = function (v) { return Array.isArray(v) ? v.filter(Boolean).map(String) : []; };
     myNote.set({ headline: n.headline || s0.title || "", summary: n.summary || "", keyIdeas: list(n.keyIdeas), actionItems: list(n.actionItems), unknowns: list(n.unknowns),
@@ -2842,8 +2854,8 @@ export function startApp() {
     var list = ["Your thoughts"];
     if (step === "write" && session && session.round >= 2) list.push("Your edits");
     if (step === "write" && session && session.answers && session.answers.length) list.push("Your answers");
-    if (context.active) list.push("Your context");
-    if (core.active) list.push("Your core");
+    if (step === "write" ? ctxBlock() : context.active) list.push("Your context");
+    if (core.background) list.push("Your core");
     if (step === "write" && lessons.list.length) list.push("Lessons learned");
     return list;
   }
@@ -2893,6 +2905,7 @@ export function startApp() {
       })(data.note),
       shape: (function (sh) { sh = sh && typeof sh === "object" ? sh : {}; return { success: String(sh.success || "").trim().slice(0, 240), format: String(sh.format || "").trim().slice(0, 240) }; })(data.shape),
       memUse: Array.isArray(data.use_memory) ? data.use_memory : [],
+      ctxSkip: Array.isArray(data.skip_context) ? data.skip_context : [],
       memRemember: (Array.isArray(data.remember) ? data.remember : []).map(function (x) { return String(x || "").trim(); }).filter(Boolean).slice(0, 2),
       /* Save as context (#50): background worth keeping, spotted by this same call. */
       maps: String(data.maps || "").slice(0, 120),   /* #103: food mode only */
@@ -3037,6 +3050,7 @@ export function startApp() {
   };
 
   function geminiFlow(raw, key) {
+    ui.used = null;
     session = { raw: raw, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
     forceAsk = false;
     result.hidden = true;
@@ -3053,16 +3067,19 @@ export function startApp() {
     var onIntakeModel = startEstimate(document.getElementById("buildProg"), "Reading your thoughts", session.estIntake, "read", false);
     snapTo(document.getElementById("buildTrack"));
     var base = core.dev ? withStackHint(ANALYZE, STACK) : ANALYZE;
-    if (memory.active) base = withMemory(base, memory.numbered());   /* memory */
+    /* Facts about you (#125): Tailored to you and your core's facts in one list. Read picks the 2 at most this prompt needs. */
+    session.facts = factList(memory.active ? memory.usable : [], core.active ? core.usableFacts : []);
+    if (memory.active || session.facts.length) base = withMemory(base, numbered(session.facts), memory.active);
     if (food.active) base = withFindRead(base, food.find, food.covered());   /* #103: don't re-ask the taps; one more field, the find's search */
     base = withCandidate(base);   /* #50: the same Read call also spots background worth saving, no extra call */
     memory.suggestions = [];
-    var intakeText = "";
+    var intakeText = "", pieces = [];
     ensureModel(key).then(function () {
       return squeezeContext(onIntakeModel);
     }).then(function () {
       /* My context goes in after any squeeze, so the question step sees the same version the writer will. */
-      intakeText = (context.active ? withContext(base, context.block) : base) + "\n" + raw + '\n"""';
+      pieces = context.active ? context.chosen.map(function (c) { return { id: c.id, title: c.title }; }) : [];
+      intakeText = (context.active ? withContext(base, context.block, pieces.map(function (c) { return c.title; })) : base) + "\n" + raw + '\n"""';
       session.cleanP = Promise.all([startClean(raw), startLedger(raw)]);
       setSteps(document.getElementById("buildTrack"), "read", false);
       return askGemini(intakeText, true, gemini.plan.intake, "auto", onIntakeModel);
@@ -3081,8 +3098,11 @@ export function startApp() {
       session.note = intake.note;
       session.shape = intake.shape;
       if (session.note && !session.note.transcript && session.cleanP) session.cleanP.then(function () { if (session && session.note && !session.note.transcript && session.clean && session.clean.text) session.note.transcript = session.clean.text; });
-      /* memory: only the facts the intake picked go into writing the prompt. */
-      session.memFacts = memory.active ? memory.pick(intake.memUse) : [];
+      /* #125: only what the intake picked goes into writing the prompt, and only that reaches the grader. */
+      session.memFacts = pickFacts(session.facts, intake.memUse);
+      session.ctxSkip = skippedPieces(pieces, intake.ctxSkip);
+      session.known = knownText(ctxSkips());
+      usedSync();
       session.memRemember = memory.active ? intake.memRemember : [];
       session.complexity = intake.complexity;
       session.category = intake.category;
@@ -3181,6 +3201,43 @@ export function startApp() {
     };
   };
 
+  /* #125 What Pal used (UsedFacts.svelte): the facts about you in this prompt, and the picked context it
+     left out. Follows the prompt on screen (rounds, Undo). Facts show once a prompt is written. */
+  function usedSync(note) {
+    var s = session, facts = s && s.write && s.memFacts || [], skipped = s && s.ctxSkip || [];
+    ui.used = facts.length || skipped.length || note ? { facts: facts.slice(), skipped: skipped.slice(), busy: false, note: note || "" } : null;
+  }
+  /* Take a fact out of the finished prompt: one Flash-Lite call, kept only if nothing else was
+     rewritten. Never use this one also keeps it out of every later prompt, even if this take-out fails. */
+  function factOut(fact, never) {
+    if (!session || busy || gapBusy || !ui.used || ui.used.busy || (session.memFacts || []).indexOf(fact) === -1) return;
+    if (never) { memory.neverUse(fact); core.neverUse(fact); }
+    var mine = session, cur = output.value, later = never ? " Pal won't use it again." : "";
+    ui.used = Object.assign({}, ui.used, { busy: true, note: "" });
+    askGemini(removeFactPrompt(cur, fact), false, liteCrew(0), "low", null, 15000).then(function (r) { return cleanPrompt(r.text); }, function () { return null; }).then(function (fixed) {
+      if (session !== mine) return;
+      if (fixed === null || !fixed || output.value !== cur) return usedSync("Couldn't take it out just now, so your prompt is unchanged." + later);
+      if (fixed !== cur && !onlyTrimmed(fixed, cur)) return usedSync("Taking it out changed too much else, so your prompt is unchanged." + later);
+      session.memFacts = session.memFacts.filter(function (f) { return !sameFact(f, fact); });
+      if (fixed !== cur) gapSetPrompt(fixed);
+      usedSync((fixed === cur ? "It wasn't in this prompt's words, so nothing changed." : "Taken out of this prompt.") + later);
+    });
+  }
+  /* A take-out only shortens: most lines stay word for word, it isn't gutted, and no number is new. */
+  function onlyTrimmed(fixed, prompt) {
+    var lines = prompt.split("\n").map(function (l) { return l.trim(); }).filter(Boolean), kept = lines.filter(function (l) { return fixed.indexOf(l) !== -1; }).length;
+    var len = words(fixed) / Math.max(1, words(prompt));
+    return len >= 0.5 && len <= 1.02 && kept >= lines.length - Math.max(2, Math.floor(lines.length / 3)) && numberIssues(fixed).extra.length <= numberIssues(prompt).extra.length;
+  }
+  /* Use it anyway: before the prompt is written it just goes in; on a finished prompt it writes again with it. */
+  function contextAnyway(id) {
+    if (!session || busy || gapBusy || !(session.ctxSkip || []).some(function (p) { return p.id === id; })) return;
+    session.ctxSkip = session.ctxSkip.filter(function (p) { return p.id !== id; });
+    session.known = knownText(ctxSkips());
+    usedSync();
+    if (!result.hidden && session.write) { notify("result"); writeFinal(session.answers, session.write.depth === "quick"); }
+  }
+
   /* The questions are a chat now (ChatBuilder.svelte + chat.svelte.js). */
   function renderQuestions(intake) {
     chat.start(intake, "Your prompt: " + planText(intake.complexity, gemini.plan.write[0]));
@@ -3214,8 +3271,9 @@ export function startApp() {
     var sh0 = session.shape || {}, sh = { success: sh0.success && !strictAdds(sh0.success).length ? sh0.success : "", format: sh0.format };
     if (sh.success || sh.format) text += "\n\nSUGGESTED SHAPE (suggested by an earlier step, not the person's words. Use it only where they didn't say otherwise; their own words always win. It never makes a preference stronger and never adds safety, health, or strictness rules):" + (sh.success ? "\nA great result: " + sh.success : "") + (sh.format ? "\nFormat and length: " + sh.format : "");
     if (bare) return text;
-    if (context.active) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + context.block;
-    if (core.active) text += "\n\nTHE PERSON'S CORE (their standing context. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: who they are, how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.block;
+    var ctx = ctxBlock();   /* #125: without the pieces this request doesn't need */
+    if (ctx) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + ctx;
+    if (core.background) text += "\n\nTHE PERSON'S CORE (their standing style. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.background;
     if (session.reworkText) text += "\n\nROUND " + session.round + ": THE PERSON REWORKED THE PROMPT FROM ROUND " + (session.reworkOf || 1) + ". Their edited version is below, with what was weak noted at the top. Start from it: keep what works and every change they made, fix what was weak, and follow every rule above. The raw thoughts and answers above stay the source of truth for facts. Never copy the \"What was weak\" line into the prompt.\nEDITED PROMPT:\n\"\"\"\n" + session.reworkText + "\n\"\"\"";
     text = food.withWrite(text);   /* ⚡ Quick Find: Amazon prompts stay under 500 characters */
     if (session.memFacts && session.memFacts.length) text += "\n\nBACKGROUND THE PERSON SAVED ABOUT THEMSELVES (it matters for this request; work it in where it helps, in their voice, and don't list it back as a block):\n- " + session.memFacts.join("\n- ");   /* memory */
@@ -3491,8 +3549,8 @@ export function startApp() {
     var sh0 = session.shape || {};
     return shortWriteText({ raw: cleaned || session.raw, answers: session.answers, goal: session.goal && session.goal.text || "",
       shape: { success: sh0.success && !strictAdds(sh0.success).length ? sh0.success : "", format: sh0.format },
-      context: context.active ? context.block : "", today: session.today, items: session.ledger && session.ledger.items || [],
-      lessons: lessons.list, core: core.active ? core.facts : "", memory: session.memFacts || [],
+      context: ctxBlock(), today: session.today, items: session.ledger && session.ledger.items || [],
+      lessons: lessons.list, core: core.background, memory: session.memFacts || [],
       rework: session.round >= 2 ? session.reworkText || "" : "", reworkOf: session.reworkOf || 1 });
   }
   /* v2.1.47: a Rework round follows Write with too. It starts on the model the last round really
@@ -4002,6 +4060,7 @@ export function startApp() {
     var n = [];
     if (g.rearranged) n.push("It reads like your words rearranged, not clear instructions for the AI.");
     if (g.invented) n.push("It added something you didn't say.");
+    if (g.offtopic) n.push("It brings up something personal that has nothing to do with this request. Take that out.");
     g.missing.forEach(function (m) { n.push("It's missing " + (LABEL_NAMES[m] || m) + "."); });
     (g.broke || []).forEach(function (b) { n.push("It broke lesson " + b + "."); });
     if (g.numCheck) n.push("The number check flagged a number or date.");
@@ -4112,7 +4171,7 @@ export function startApp() {
     if (!g || g.pass) return [];
     var w = g.missing.slice();
     if (g.rearranged && w.indexOf("task") === -1) w.unshift("task");
-    if (!w.length && !g.invented && !g.numCheck) w.push("detail");
+    if (!w.length && !g.invented && !g.offtopic && !g.numCheck) w.push("detail");
     return w.slice(0, TIP_MAX);
   }
   function startGuided() {
@@ -4212,8 +4271,8 @@ export function startApp() {
     var ids = (items || []).map(function (l) { return l.id; });
     var broke = (Array.isArray(j.broke) ? j.broke : []).map(function (b) { return String(b).toUpperCase().trim(); })
       .filter(function (b, i, a) { return ids.indexOf(b) !== -1 && a.indexOf(b) === i; });
-    var re = j.rearranged === true, inv = j.invented === true, g = capGrade(c, miss, re, inv, broke);
-    return { craft: g, pass: g >= GRADE_PASS, rearranged: re, invented: inv, missing: miss, broke: broke };
+    var re = j.rearranged === true, inv = j.invented === true, off = j.offtopic === true, g = capGrade(c, miss, re, inv, broke, off);
+    return { craft: g, pass: g >= GRADE_PASS, rearranged: re, invented: inv, offtopic: off, missing: miss, broke: broke };
   }
   /* One grade: a promise of the parsed grade (with .model), or an error. */
   /* The grader is never the model that wrote the prompt, so it can't go easy on its own
@@ -4309,6 +4368,7 @@ export function startApp() {
     var n = [];
     if (g.rearranged) n.push("It reads like your words rearranged, not clear steps for the AI.");
     if (g.invented) n.push("It added something you didn't say.");
+    if (g.offtopic) n.push("It mentions something about you that doesn't fit this request.");
     g.missing.forEach(function (m) { n.push("Missing " + (LABEL_NAMES[m] || m) + "."); });
     if (g.numCheck) n.push("A number or date may not match what you said.");
     if (!n.length) n.push("It could be more specific about what you want.");
@@ -4337,6 +4397,7 @@ export function startApp() {
     var tip = g.pass ? "Paste it as is. It covers what a great answer needs."
       : g.numCheck ? "Check the numbers and dates in the Heads up note before you paste it."
       : g.invented ? "Check it didn't add anything you didn't say."
+      : g.offtopic ? "Take out the part about you that doesn't fit this request."
       : g.rearranged ? "Say what you want done, not only what's on your mind."
       : g.missing.length ? "It could say " + andList(g.missing.slice(0, TIP_MAX).map(function (m) { return LABEL_NAMES[m] || m; })) + "."
       : "A detail or two about what you want would sharpen it.";
@@ -4351,6 +4412,7 @@ export function startApp() {
     if (confirmNote(g)) notes.push(confirmNote(g));
     if (g.rearranged) notes.push("reads like your words rearranged");
     if (g.invented) notes.push("added something you didn't say");
+    if (g.offtopic) notes.push("mentions something about you that doesn't fit");
     if (g.missing.length) notes.push("could add: " + g.missing.map(function (m) { return m + (LABEL_NAMES[m] ? " (" + LABEL_NAMES[m] + ")" : ""); }).join(", "));
     if (g.broke.length) notes.push("broke lesson " + g.broke.join(", "));
     if (g.numCheck) notes.push("docked from " + g.numBefore.toFixed(2) + ": the number check flagged it");
@@ -4366,7 +4428,7 @@ export function startApp() {
      it helped but the prompt is still under the bar with something left to add. */
   function andList(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
   function fixList(g) { return g.missing.filter(function (m) { return LABEL_FIXES.indexOf(m) !== -1; }); }
-  function canFix(g) { return !g.pass && !g.rearranged && !g.invented && fixList(g).length > 0; }
+  function canFix(g) { return !g.pass && !g.rearranged && !g.invented && !g.offtopic && fixList(g).length > 0; }
   function fixLabel(prompt, run, target, g, fields, items, el, writer) {
     var t0 = Date.now(), first = g, best = g, cur = prompt, tries = 0, added = [], last = "", lastStatus = "kept original";
     function secs() { return Math.round((Date.now() - t0) / 100) / 10; }
@@ -4437,7 +4499,8 @@ export function startApp() {
      missing (the number check). score = how many things a fix would address. */
   function qualityCheck(prompt) {
     /* You pick (AGT-101): the app's own words, so a rewording never costs a repair call. */
-    var x = analyze(prompt, session.raw, withMem(ownAnswers(session.answers)));
+    /* #125: a saved fact the writer left out is never "dropped", or Polish would paste it back in. */
+    var x = analyze(prompt, session.raw, ownAnswers(session.answers));
     var dropped = x.sources.filter(function (s) { return !s.used && words(s.text) >= 4 && !isAside(s.text); }).map(function (s) { return s.text; });
     var n = numberIssues(prompt), strict = strictAdds(prompt);
     return { pct: x.pct, dropped: dropped, stray: n.extra, missingNums: n.missing, strict: strict, score: dropped.length + n.extra.length + n.missing.length + strict.length };
@@ -4509,14 +4572,15 @@ export function startApp() {
     var mem = (session && session.memFacts) || [];
     return (answers || []).concat(mem.map(function (f) { return { question: "Your saved memory", answer: f }; }));
   }
-  function saidText() { return ownText() + (session.known ? "\n" + session.known : ""); }
-  /* What you said for this prompt only: your thoughts, answers, and the memory facts picked for
-     it. Picked context and your core are background (session.known): their numbers count as
-     yours, but a skipped one is never "left out" (#3). */
-  function ownText() { return session.raw + "\n" + withMem(session.answers).map(function (a) { return a.answer; }).join("\n"); }
+  function saidText() { var bg = bgText(); return ownText() + (bg ? "\n" + bg : ""); }
+  /* What you said for this prompt only: your thoughts and answers. Picked context, your style and the
+     saved facts it uses are background (bgText): their numbers count as yours, but a skipped one is
+     never "left out" (#3; facts moved here in #125). */
+  function ownText() { return session.raw + "\n" + (session.answers || []).map(function (a) { return a.answer; }).join("\n"); }
+  function bgText() { return [session.known || ""].concat(session.memFacts || []).filter(Boolean).join("\n"); }
   /* Number check: lib/numcheck.js (shared with the grader bench). */
-  function numberIssues(promptText) { return numberIssuesFor(promptText, ownText(), session.known || ""); }
-  function promptFlags(promptText) { return numberFlags(promptText, ownText(), session.today || new Date(), session.known || ""); }
+  function numberIssues(promptText) { return numberIssuesFor(promptText, ownText(), bgText()); }
+  function promptFlags(promptText) { return numberFlags(promptText, ownText(), session.today || new Date(), bgText()); }
   /* The Heads up note: made-up or missing numbers, and a weekday that doesn't match its date. */
   function showNumberCheck(promptText) {
     var el = document.getElementById("numWarn");

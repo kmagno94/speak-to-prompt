@@ -113,12 +113,13 @@ export function tidy(k, v) {
   if (k === 'stp-memory') {
     if (!isObj(x)) return null;
     const facts = (Array.isArray(x.facts) ? x.facts : []).filter((f) => isObj(f) && typeof f.t === 'string' && f.t.trim()).slice(0, 100)
-      .map((f) => ({ t: f.t.slice(0, 500), at: typeof f.at === 'number' && isFinite(f.at) ? f.at : 0 }));
+      .map((f) => ({ t: f.t.slice(0, 500), at: typeof f.at === 'number' && isFinite(f.at) ? f.at : 0, ...(f.never === true ? { never: true } : {}) }));
     return JSON.stringify({ on: x.on === true, facts });
   }
   if (k === 'stp-core') {
     if (!isObj(x)) return null;
-    return JSON.stringify({ user: str(x.user, 20000), soul: str(x.soul, 20000), role: str(x.role, 200), identity: str(x.identity, 20000), on: x.on !== false });
+    const never = (Array.isArray(x.never) ? x.never : []).filter((n) => typeof n === 'string').slice(0, 100).map((n) => n.slice(0, 500));
+    return JSON.stringify({ user: str(x.user, 20000), soul: str(x.soul, 20000), role: str(x.role, 200), identity: str(x.identity, 20000), on: x.on !== false, ...(never.length ? { never } : {}) });
   }
   if (k === 'stp-tune') {
     if (!isObj(x)) return null;
@@ -282,7 +283,11 @@ export function merge(local, incoming) {
   if (local['stp-memory'] || incoming['stp-memory']) {
     const a = json(local['stp-memory'], {}), b = json(incoming['stp-memory'], {});
     const facts = (Array.isArray(a.facts) ? a.facts : []).filter((f) => f && f.t);
-    for (const f of Array.isArray(b.facts) ? b.facts : []) if (f && f.t && !facts.some((m) => same(m.t, f.t))) facts.push(f);
+    for (const f of Array.isArray(b.facts) ? b.facts : []) {
+      if (!f || !f.t) continue;
+      const mine = facts.find((m) => same(m.t, f.t));
+      if (!mine) facts.push(f); else if (f.never) mine.never = true;   /* Never use this one on either side counts */
+    }
     facts.sort((x, y) => (x.at || 0) - (y.at || 0));
     out['stp-memory'] = JSON.stringify({ on: !!(a.on || b.on), facts });
   }

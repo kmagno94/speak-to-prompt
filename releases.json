@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.186",
+      "date": "2026-12-21",
+      "title": "🧬 Core that knows when to butt in: facts about you stay out unless the prompt needs them (#125 Build 1)",
+      "items": [
+        "Your style (how you like answers, how the AI should act, its role) still shapes every prompt. A fact about you now goes in only if the prompt would be worse without it: 2 at most, from Your core and Tailored to you together. With no key, it's style only.",
+        "A context piece you picked that doesn't fit this request is left out, and Pal says so with Use it anyway.",
+        "New chip under a finished prompt: 👀 Pal used 1 thing about you. Tap it to take the fact out or choose Never use this one.",
+        "The Quality check never sees the skipped facts, and a prompt that brings up something personal and unrelated can't pass.",
+        "Fixed: Polish could paste a saved fact back in after the writer sensibly left it out."
+      ],
+      "checks": [
+        {
+          "say": "With your key saved, add \"I like my partner to be hardworking\" in More options, Tailored to you, then build: ok um I want a shortcut that starts my coffee timer and texts me when it's done, keep it simple",
+          "see": "A coffee timer prompt with nothing about a partner in it, and your style still showing"
+        },
+        {
+          "say": "Save \"I use an iPhone 16 on iOS 27\" too, build the same note, and look above the Quality check",
+          "see": "👀 Pal used 1 thing about you, if Pal used it. Tap it for Take it out and Never use this one"
+        },
+        {
+          "say": "Pick a context piece that has nothing to do with coffee, then build the same note",
+          "see": "Pal left out that piece, with Use it anyway"
+        },
+        {
+          "say": "Open the GitHub Actions run for this build: https://github.com/kmagno94/speak-to-prompt/actions/workflows/deploy.yml?query=branch%3Astaging",
+          "see": "Tests passed, including the relevance filter checks"
+        }
+      ]
+    },
+    {
       "version": "2.1.185",
       "date": "2026-12-21",
       "title": "🔐 Key safety: your Gemini key never goes in a web address",

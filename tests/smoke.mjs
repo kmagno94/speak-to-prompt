@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'context bench (v2.1.183)', 'key safety (v2.1.185)', 'come back: a request dropped while away', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'context bench (v2.1.183)', 'key safety (v2.1.185)', 'relevance filter (#125)', 'come back: a request dropped while away', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -298,6 +298,13 @@ async function page(opts = {}) {
       (p.irons = p.irons || []).push({ model, text: ask });
       if (opts.ironFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 200 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.iron != null ? opts.iron : 'What this is: MOCK NOTE' }] } }] }) });
+    }
+    /* Take it out (#125): opts.takeOutFn(prompt) is the prompt without the fact; default leaves it as is */
+    if (/^TAKE OUT STEP\./.test(ask)) {
+      const cur = (ask.split('\nPROMPT:\n\"\"\"\n')[1] || '').replace(/\n\"\"\"\s*$/, '');
+      (p.takeouts = p.takeouts || []).push({ model, text: ask });
+      if (opts.takeOutFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 120 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.takeOutFn ? opts.takeOutFn(cur) : cur }] } }] }) });
     }
     if (/CONTEXT SQUEEZE STEP/.test(ask)) {
       (p.squeezes = p.squeezes || []).push({ model, text: ask });
@@ -3317,9 +3324,10 @@ await check('core (USER, SOUL, IDENTITY): set up once, shapes every prompt but n
   await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   let out = await p.inputValue('#output');
   expect(!/MY CORE/.test(out), 'core should not be tacked on as a block: ' + out.slice(-200));
-  expect(out.indexOf('About me:') > -1 && out.indexOf('About me:') < out.indexOf('MY RAW THOUGHTS'), 'core should come before your thoughts, inside the prompt');
+  expect(out.indexOf('How I like answers:') > -1 && out.indexOf('How I like answers:') < out.indexOf('MY RAW THOUGHTS'), 'core should come before your thoughts, inside the prompt');
   expect(/help me plan my week\n"""$/.test(out.trimEnd()), 'the prompt should end with your thoughts, nothing after: ' + out.slice(-120));
-  expect(/About me:\n- Student\n- Visual: tables and lists\nI work at a coffee shop\./.test(out) && /How to work with me:\n- Be direct/.test(out) && /Your role with me: Coach\.\nKeep me on track with school\./.test(out), 'core block wrong: ' + out.slice(-300));
+  /* #125: no key means style only. Facts (Student, the coffee shop, school) stay out. */
+  expect(/How I like answers:\n- Visual: tables and lists\n/.test(out) && /How to work with me:\n- Be direct/.test(out) && /Your role with me: Coach\./.test(out) && !/Student|coffee shop|on track with school/.test(out), 'core style wrong: ' + out.slice(-300));
   // Kept after reload, and the switch turns it off
   await p.reload(); await p.waitForTimeout(300);
   expect(await p.isChecked('#coreToggle'), 'core not kept after reload');
@@ -3327,7 +3335,7 @@ await check('core (USER, SOUL, IDENTITY): set up once, shapes every prompt but n
   expect(!(await p.isChecked('#coreToggle')), 'switch did not turn off');
   await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   out = await p.inputValue('#output');
-  expect(!/MY CORE|About me:/.test(out), 'core added while switched off');
+  expect(!/MY CORE|How I like answers:|Be direct/.test(out), 'core added while switched off');
   // With a key: the writer uses the core to shape the prompt, and nothing is attached to the end
   await p.click('.coretoggle');
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build');
@@ -3335,7 +3343,8 @@ await check('core (USER, SOUL, IDENTITY): set up once, shapes every prompt but n
   const write = p.calls.filter(c => !c.intake).pop().text;
   expect(/THE PERSON'S CORE/.test(write) && /Be direct/.test(write) && /NOT attached/.test(write), 'writer did not get the core to shape the prompt');
   out = await p.inputValue('#output');
-  expect(!/MY CORE/.test(out) && !/About me:/.test(out), 'finished prompt should not have the core attached: ' + out.slice(0, 120));
+  expect(!/Student|coffee shop/.test(write), 'facts Read did not pick stay out of the writer (#125)');
+  expect(!/MY CORE/.test(out) && !/How I like answers:/.test(out), 'finished prompt should not have the core attached: ' + out.slice(0, 120));
   expect(!(await p.isVisible('#numWarn')), 'numbers in the core should not trigger the number check');
   // Delete
   await starterDoor(p); await p.click('#coreBtn'); await p.click('#coreClear'); await p.click('#coreClearYes');
@@ -3379,7 +3388,7 @@ await check('dev tools: hidden by default, switch shows them, an existing core t
   // Switch off: the core stops being added
   await q.click('#moreOpts summary'); await q.uncheck('#devTools');
   await q.fill('#thoughts', 'plan my week again'); await q.click('#build'); await done(q);
-  expect(!/MY CORE|About me:/.test(await q.inputValue('#output')) && !(await q.$('#coreToggle')), 'dev tools off should drop the core');
+  expect(!/MY CORE|How to work with me:|Be direct/.test(await q.inputValue('#output')) && !(await q.$('#coreToggle')), 'dev tools off should drop the core');
 });
 
 await check('starter answers: 5 at a time, same all window, new set every 3 hours, More options shows others', async () => {
@@ -4319,6 +4328,100 @@ await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt
   for (let i = 0; i < 50 && !p.calls.some(c => c.intake); i++) await p.waitForTimeout(100);
   expect(!/WHAT I ALREADY KNOW|"remember"/.test(p.calls.find(c => c.intake).text), 'memory off: no memory in the intake');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* #125 Build 1 (Kevin, 12/21: a Shortcut prompt said "I like my partner to be hardworking"). */
+const PLAIN = { title: 'Coffee Timer', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [] };
+const COFFEE = "ok um I want a shortcut that starts my coffee timer and texts me when it's done, keep it simple";
+const PARTNER = 'I like my partner to be hardworking';
+async function aboutMe(p, core, facts, ctx) {
+  await p.evaluate(([c, f, x]) => {
+    localStorage.setItem('stp-dev', '1');
+    if (c) localStorage.setItem('stp-core', JSON.stringify(c));
+    if (f) localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: f.map((t) => ({ t, at: '2026-12-21' })) }));
+    if (x) localStorage.setItem('stp-context', JSON.stringify(x));
+  }, [core, facts, ctx]);
+  await p.reload(); await p.waitForSelector('#thoughts');
+}
+const statsOn = async (p) => { await p.click('#moreOpts summary'); await p.check('#statsToggle'); };
+
+await check('relevance filter (#125): the coffee timer note builds with an unrelated personal fact left out of the writer, the grader and the no-key version, while style stays in', async () => {
+  const core = { user: '- Visual: tables and lists\n- ' + PARTNER, soul: '- Be direct\n- ' + PARTNER + ' too', role: 'Coach', identity: '', on: true };
+  const p = await page({ intake: { ...PLAIN, use_memory: [] }, write: 'Act as a Shortcuts expert. Build a simple shortcut that starts my coffee timer and texts me when it is done.' });
+  await aboutMe(p, core, ['My girlfriend is named Rosa', 'I use an iPhone 16']);
+  await statsOn(p); await withKey(p); await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  const read = p.calls.find((c) => c.intake).text;
+  expect(p.calls.filter((c) => c.intake).length === 1, 'the filter must ride the Read call, not add one');
+  expect(/1\. My girlfriend is named Rosa\n2\. I use an iPhone 16\n3\. I like my partner/.test(read) && /worse result without it/.test(read), 'Read should get every fact in one list, with the test: ' + read.slice(-900));
+  const all = p.calls.filter((c) => !c.intake).concat(p.grades, p.repairs, p.standins || []);
+  expect(p.grades.length > 0 && !all.some((c) => /hardworking|Rosa|iPhone 16/.test(c.text)), 'a skipped fact reached the writer, the grader or Polish');
+  const write = p.calls.filter((c) => !c.intake).pop().text;
+  expect(/Visual: tables and lists/.test(write) && /Be direct/.test(write) && /Coach/.test(write), 'style always goes in');
+  expect(!(await p.$('#usedFacts')), 'nothing used, no chip');
+  const q = await page(); await aboutMe(q, core, [PARTNER]);
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
+  const out = await q.inputValue('#output');
+  expect(/Be direct/.test(out) && !/hardworking/.test(out), 'no key: style only: ' + out.slice(-500));
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('relevance filter (#125): two facts at most, a skipped one is never pasted back by Polish, and the chip takes one out or never uses it again', async () => {
+  const facts = ['I use an iPhone 16 on iOS 27', 'My phone plan has free texts', 'I have a MacBook Air'];
+  const DRAFT = 'Act as a Shortcuts expert.\nBuild a simple shortcut that starts my coffee timer and texts me when it is done.\nI use an iPhone 16 on iOS 27.\nKeep it to a short numbered list.';
+  const p = await page({ intake: { ...PLAIN, use_memory: [1, 2, 3] }, write: DRAFT, takeOutFn: (t) => t.replace('I use an iPhone 16 on iOS 27.\n', '') });
+  await aboutMe(p, null, facts);
+  await withKey(p); await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  const write = p.calls.filter((c) => !c.intake).pop().text;
+  expect(/iPhone 16/.test(write) && /free texts/.test(write) && !/MacBook/.test(write), 'two facts at most');
+  expect(!p.repairs.some((c) => /are missing[\s\S]*free texts[\s\S]*RAW THOUGHTS/.test(c.text)), 'a fact the writer left out must not be sent to Polish as missing');
+  expect(/Pal used 2 things about you/.test(await p.textContent('#usedChip')), 'the chip counts them');
+  await p.click('#usedChip'); await p.click('#usedFacts li:has-text("iPhone 16") .factout');
+  await p.waitForFunction(() => /Taken out/.test(document.querySelector('#usedFacts .note').textContent));
+  expect(!/iPhone 16/.test(await p.inputValue('#output')) && /coffee timer/.test(await p.inputValue('#output')) && /used 1 thing about/.test(await p.textContent('#usedChip')), 'taken out, the rest stays');
+  await p.click('#usedFacts .factnever');
+  await p.waitForFunction(() => !document.getElementById('usedChip'));
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('stp-memory')).facts);
+  expect(saved.length === 3 && saved.filter((f) => f.never).map((f) => f.t).join() === 'My phone plan has free texts', 'never: still saved, marked: ' + JSON.stringify(saved));
+  await menuTap(p, '#reset'); p.calls.length = 0;
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  expect(!/free texts/.test(p.calls.map((c) => c.text).join()), 'a never fact is not even offered to Read');
+  // A take-out that rewrites the prompt is thrown away
+  const q = await page({ intake: { ...PLAIN, use_memory: [1] }, write: DRAFT, takeOutFn: () => 'Something else entirely.' });
+  await aboutMe(q, null, facts);
+  await withKey(q); await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
+  await q.click('#usedChip'); await q.click('#usedFacts .factout');
+  await q.waitForFunction(() => /unchanged/.test(document.querySelector('#usedFacts .note').textContent));
+  expect(await q.inputValue('#output') === DRAFT && /used 1 thing/.test(await q.textContent('#usedChip')), 'a bad take-out changes nothing');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('relevance filter (#125): a picked context piece that does not fit is left out and said so, and Use it anyway writes with it', async () => {
+  const ctx = [{ id: 'a', title: 'Kitchen gear', text: 'My coffee maker is a Moccamaster.' }, { id: 'b', title: 'Dating notes', text: 'Looking for someone hardworking.' }];
+  const p = await page({ intake: { ...PLAIN, skip_context: [2] }, write: 'Act as a Shortcuts expert. Build a simple shortcut that starts my coffee timer and texts me when it is done.' });
+  await aboutMe(p, null, null, ctx); await statsOn(p); await withKey(p);
+  await p.click('#contextRow .ctxchip:has-text("Kitchen gear")'); await p.click('#contextRow .ctxchip:has-text("Dating notes")');
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  const writes = () => p.calls.filter((c) => !c.intake);
+  expect(/Moccamaster/.test(writes()[0].text) && !/hardworking/.test(writes()[0].text), 'only the piece that fits goes to the writer');
+  expect(/Moccamaster/.test(p.grades[0].text) && !/hardworking/.test(p.grades[0].text), 'the skipped piece is hidden from the grader');
+  expect(/Pal left out Dating notes/.test(await p.textContent('#usedFacts')), 'Pal says what was left out');
+  const n = writes().length;
+  await p.click('#usedFacts .anyway');
+  for (let i = 0; i < 80 && writes().length === n; i++) await p.waitForTimeout(100);
+  expect(/hardworking/.test(writes().pop().text) && /Moccamaster/.test(writes().pop().text), 'Use it anyway writes with it');
+  await done(p); await p.waitForSelector('#output', { state: 'attached' });
+  expect(p.calls.filter((c) => c.intake).length === 1 && !(await p.$('#usedFacts .skip')), 'no second Read, and the line is gone');
+  // With questions: the line shows first, and using it there is just a tap
+  const q = await page({ intake: { title: 'T', need: 'N', category: 'C', complexity: 'standard', questions: [{ question: 'Which phone?', choices: ['iPhone', 'Android'] }], skip_context: [1] } });
+  await aboutMe(q, null, null, ctx); await withKey(q);
+  await q.click('#contextRow .ctxchip:has-text("Dating notes")');
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await q.waitForSelector('#usedFactsQa .anyway');
+  await q.click('#usedFactsQa .anyway'); await q.waitForSelector('#usedFactsQa', { state: 'detached' });
+  await writeNow(q); await done(q);
+  expect(q.calls.filter((c) => !c.intake).length === 1 && /hardworking/.test(q.calls.filter((c) => !c.intake)[0].text), 'one write, with the piece in it');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
 await check('run log scorecard: parses Worker comments and does the math exactly', async () => {
@@ -8519,7 +8622,8 @@ await check('shortcut writer: with dev tools on and Write with set to Shortcut, 
   await scTap(p, 'Copy and run shortcut');
   await p.waitForFunction(() => window.__scOpens.length === 1);
   const withCore = await p.evaluate(() => navigator.clipboard.readText());
-  expect(/ABOUT ME/.test(withCore) && /I roast coffee for a living/.test(withCore) && /Coach/.test(withCore), 'your core should ride along in the short text');
+  expect(/ABOUT ME/.test(withCore) && /Be direct/.test(withCore) && /Coach/.test(withCore), 'your style should ride along in the short text');
+  expect(!/I roast coffee for a living/.test(withCore), 'a fact Read did not pick stays out of the short text too (#125)');
   expect(withCore.indexOf('ABOUT ME') < withCore.indexOf('MY NOTES:') && /Now write the prompt\.$/.test(withCore), 'core goes before the notes');
   await p.evaluate(() => { document.getElementById('reset').click(); localStorage.removeItem('stp-core'); });
   await p.reload();

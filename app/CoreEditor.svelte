@@ -8,7 +8,7 @@
 </script>
 
 <div class="core" id="coreEditor">
-  <p class="intro">Set this once and it shapes every prompt, so you never have to re-explain yourself. It's built in, never tacked on the end. Tap to add (tap again to remove), or type your own.</p>
+  <p class="intro">Your style shapes every prompt. Facts about you only go in when a prompt would be worse without them, 2 at most. Tap to add (tap again to remove), or type your own.</p>
 
   <section>
     <h3><span>USER</span> About you</h3>
@@ -47,7 +47,15 @@
   {#if core.has}
     <details class="peek">
       <summary>See what the writer reads</summary>
-      <div class="block">{core.block}</div>
+      <div class="block" id="coreStyle">{core.style || 'No style lines yet.'}</div>
+      {#if core.facts.length}
+        <p class="hint">Facts, only when a prompt needs one:</p>
+        <ul class="facts" id="coreFacts">
+          {#each core.facts as f, i (i)}
+            <li>{f}{#if core.blocked.includes(f)} <b>(never used)</b> <button type="button" onclick={() => core.allow(f)}>Use again</button>{/if}</li>
+          {/each}
+        </ul>
+      {/if}
     </details>
   {/if}
 
@@ -79,5 +87,7 @@
   .peek { font-size: 14px; }
   .peek summary { font-weight: 700; cursor: pointer; color: var(--accent); }
   .peek .block { margin-top: 8px; white-space: pre-wrap; padding: 10px 12px; border-radius: 12px; background: var(--bubble); line-height: 1.45; }
+  .peek .hint { margin-top: 8px; }
+  .facts { margin: 4px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
   .danger { color: var(--danger); }
 </style>

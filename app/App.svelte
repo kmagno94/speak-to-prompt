@@ -67,6 +67,7 @@
   import NextDock from './NextDock.svelte';
   import QuickSwitch from './QuickSwitch.svelte';
   import ContextNudge from './ContextNudge.svelte';
+  import UsedFacts from './UsedFacts.svelte';
   import SaveContext from './SaveContext.svelte';
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { fromHash, exitSimple, isKept } from './lib/simple.js';
@@ -316,6 +317,7 @@
 
   <section class="card" id="qa" hidden>
     <RoundBanner place="qa" />
+    <UsedFacts place="qa" />
     <ChatBuilder />
     <p id="qaStatus" class="buildstatus" role="status"></p>
   </section>
@@ -345,6 +347,7 @@
     <div id="gapAsk" class="gapask" hidden></div>
     <p id="numWarn" class="numwarn" role="status" hidden></p>
     <RoundBanner place="result" />
+    {#if ui.ready}<UsedFacts place="result" />{/if}
     <QualityCheck />
     <p id="gradeNote" class="gradenote" role="status" hidden></p>
     <p id="chatName" class="chatname" hidden></p>

@@ -54,6 +54,7 @@ export const ui = $state({
   round: null,        // Rework rounds: { n, stage: edit | ask (v2.1.39, the tip's questions) | writing | built, viewing, from, count, max, scores }. Memory only
   compare: null,      // Compare rounds table (lib/compare.js) once 2+ rounds are built. Memory only
   grade: null,        // the Quality check for the prompt on screen: { score, pass, label, tip, working }
+  used: null,         // #125: { facts: [text], skipped: [{ id, title }], busy, note }, what Pal used about you and the picked context it left out. Memory only
   reading: false,     // Read is running on a Normal build, so Switch to Quick can show (v2.1.34)
   goQuick: false,     // Switch to Quick was tapped during Read: this build skips the questions
   /* ⚡ Quick version chip, Build to Ready (#51, v2.1.37). Memory only. */
