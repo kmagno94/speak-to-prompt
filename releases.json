@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.185",
+      "date": "2026-12-21",
+      "title": "🔐 Key safety: your Gemini key never goes in a web address",
+      "items": [
+        "Your Gemini key only travels in a hidden request header to Google, never in the web address, where it could end up in logs or browser history.",
+        "Before, if a call to Google dropped, the app retried with the key in the address. Now a dropped call just gets the usual retry, with the key still in the header."
+      ],
+      "checks": [
+        {
+          "say": "Build a prompt with your key saved, then turn on Airplane mode partway through and turn it back off",
+          "see": "Couldn't reach Google, or it picks back up on its own. Nothing else changes."
+        },
+        {
+          "say": "Open the GitHub Actions run for this build: https://github.com/kmagno94/speak-to-prompt/actions/workflows/deploy.yml?query=branch%3Astaging",
+          "see": "Tests passed, including the key safety check"
+        }
+      ]
+    },
+    {
       "version": "2.1.184",
       "date": "2026-12-19",
       "title": "🧪 Context bench row G: Gemini Decision 2 as the grader (dev tools, AGT-295 fold-in)",

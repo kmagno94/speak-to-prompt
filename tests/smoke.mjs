@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'context bench (v2.1.183)', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'context bench (v2.1.183)', 'key safety (v2.1.185)', 'come back: a request dropped while away', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -186,6 +186,9 @@ async function page(opts = {}) {
   async function geminiMock(r) {
     const u = r.request().url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
+    /* Key safety (v2.1.185): the key must never ride in the URL, only in the x-goog-api-key header */
+    if (/[?&]key=/.test(u)) (p.urlKeys = p.urlKeys || []).push(u);
+    if (!r.request().headers()['x-goog-api-key']) (p.noHeader = p.noHeader || []).push(u);
     /* v2.1.182: 3.7 Flash is retired from the lineup (it routes to 3.8), so the fixture's middle Flash is a stand-in,
        gemini-3.65-flash, to keep the three-Flash cycling checks honest. The real lineup has its own check (speed lanes). */
     const models = opts.models || ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
@@ -7610,6 +7613,16 @@ await check('stuck nudge: a quiet box gets one sentence to finish (in ✨ Boost 
   await p.waitForTimeout(6600);
   expect(await p.isVisible('#boostHint'), 'nudges stay: it comes back after every quiet stretch');
   await p.fill('#thoughts', ''); await p.click('#build');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('key safety (v2.1.185): a dropped call never retries with the key in the URL, and every Gemini call carries the key only in its header', async () => {
+  const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] }, dropOnce: 'gemini-3.5-flash-lite' });
+  await withKey(p); await p.fill('#thoughts', 'plan a yard sale saturday');
+  await p.click('#build'); await done(p);
+  expect(p.droppedOnce, 'the mock dropped a call');
+  expect(!(p.urlKeys || []).length, 'no URL carried the key: ' + (p.urlKeys || []).slice(0, 2).join(' '));
+  expect(!(p.noHeader || []).length, 'every call had the key header: ' + (p.noHeader || []).slice(0, 2).join(' '));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

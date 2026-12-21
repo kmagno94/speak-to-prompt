@@ -1358,13 +1358,12 @@ export function startApp() {
       });
     }
     function timedOut() { var t = new Error("Gemini took too long."); t.status = "timeout"; return t; }
+    /* Key safety (v2.1.185): the key only ever goes in the x-goog-api-key header, never in the URL,
+       where it could end up in logs or history. The old ?key= retry is gone; a dropped call is a
+       network error, and askGemini's usual retries (and the come-back retry) take it from there. */
     return fetch(API + path, Object.assign({}, options, { headers: headers })).then(handle, function () {
       if (options.signal && options.signal.aborted) throw timedOut();
-      var sep = path.indexOf("?") === -1 ? "?" : "&";
-      return fetch(API + path + sep + "key=" + encodeURIComponent(key), options).then(handle, function () {
-        if (options.signal && options.signal.aborted) throw timedOut();
-        var n = new Error("Couldn't reach Google. Check your connection and try again."); n.status = "network"; throw n;
-      });
+      var n = new Error("Couldn't reach Google. Check your connection and try again."); n.status = "network"; throw n;
     });
   }
 
