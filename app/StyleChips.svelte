@@ -1,5 +1,5 @@
 <script>
-  /* 🧬 Your style (#125 Build 2, SPEC LOCKED 12/21): tap chips at the top of Fine-tune, for everyone.
+  /* 🧬 Your style (#125 Build 2, SPEC LOCKED 12/21): tap chips in Fine-tune, under the sliders, for everyone.
      Starts empty, saves by itself. A fact typed into Add your own goes to Facts about you instead, so
      nothing personal rides along in every prompt. A core from before this build moved over by itself
      (core.svelte.js); its facts wait here for a Keep or a Toss. */

@@ -50,11 +50,10 @@
 <div class="optpanel" id="optionsPanel" hidden={!ui.optionsOpen}>
   {#if !ui.hasKey}<button type="button" class="unlock" id="optUnlock" onclick={unlock}><span aria-hidden="true">🔑</span> Unlock smarter prompts <small>free, 1 minute</small></button>{/if}
   <ModePicker />
-  <!-- Fine-tune, top to bottom (#125 Build 2): 🧬 Your style, 🎚️ Sliders, 🧠 Facts about you. -->
+  <!-- Fine-tune, top to bottom (#125 Build 2; Kevin moved the sliders on top 12/22): 🎚️ Sliders, 🧬 Your style, 🧠 Facts about you. -->
   <div class="tune" id="optionsTune">
     <p class="tunename">Fine-tune it</p>
-    <StyleChips />
-    <div class="tunehead part">
+    <div class="tunehead">
       <h3>🎚️ Sliders</h3>
       {#if starter.tuned}<button type="button" id="optTuneReset" class="reset" onclick={() => starter.resetTune()}>Reset to middle</button>{/if}
     </div>
@@ -67,6 +66,7 @@
       </div>
     {/each}
     <p class="tunenote" id="optTuneNote">{starter.tuneLines.length ? 'Goes in with your words when you build: ' + starter.tuneLines.map((t) => t.line).join(' ') : 'In the middle, the sliders add nothing.'}</p>
+    <div class="part"><StyleChips /></div>
     <details class="facts part" id="factsFold" bind:open={ui.factsOpen}>
       <summary>🧠 Facts about you{memory.facts.length ? ` · ${memory.facts.length}` : ''} <small>only when a prompt needs one</small></summary>
       <MemoryPanel />

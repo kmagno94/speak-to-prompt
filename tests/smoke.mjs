@@ -3309,7 +3309,7 @@ await check('your style (#125 Build 2): anyone can set it in Fine-tune, it saves
   expect(/Nothing is saved/.test(await p.textContent('#saveChip')) && !(await lsRead(p, 'stp-core')), 'starts off and empty');
   await p.click('#optionsChip'); await p.waitForSelector('#styleBox');
   const y = (sel) => p.$eval(sel, (e) => e.getBoundingClientRect().top);
-  expect(await y('#styleBox') < await y('#opt-tune-detail') && await y('#opt-tune-creative') < await y('#factsFold'), 'top to bottom: Your style, Sliders, Facts about you');
+  expect(await y('#opt-tune-creative') < await y('#styleBox') && await y('#styleBox') < await y('#factsFold'), 'top to bottom: Sliders, Your style, Facts about you');
   expect(!(await p.$('#styleOn')) && !(await p.isVisible('#memoryPanel')), 'no switch before there is a style, and the facts stay folded');
   const on = (id) => p.getAttribute(`[data-style="${id}"]`, 'aria-pressed');
   await p.click('[data-style="warm"]'); await p.click('[data-style="casual"]');

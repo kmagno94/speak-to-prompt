@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.188",
+      "date": "2026-12-22",
+      "title": "🎚️ Sliders back on top of Fine-tune (#125)",
+      "items": [
+        "Fine-tune now runs 🎚️ Sliders, 🧬 Your style, 🧠 Facts about you."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚙️ Auto (or Quick or Normal) under the box and look at Fine-tune it",
+          "see": "Sliders first, then Your style, then Facts about you"
+        }
+      ]
+    },
+    {
       "version": "2.1.187",
       "date": "2026-12-21",
       "title": "🧬 Your style, for everyone: tap chips at the top of Fine-tune (#125 Build 2)",
@@ -16,7 +30,7 @@
       "checks": [
         {
           "say": "Tap ⚙️ Auto (or Quick or Normal) under the box and look at Fine-tune it",
-          "see": "🧬 Your style at the top, then Sliders, then Facts about you. If you had a core, its old facts are listed with Keep and Toss"
+          "see": "🎚️ Sliders, then 🧬 Your style, then 🧠 Facts about you (the sliders moved on top in v2.1.188). If you had a core, its old facts are listed with Keep and Toss"
         },
         {
           "say": "Tap Casual, then Warm, then Tables and lists. Reload and open it again",

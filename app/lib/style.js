@@ -1,4 +1,4 @@
-/* 🧬 Your style (#125 Build 2, SPEC LOCKED 12/21): the tap chips at the top of Fine-tune.
+/* 🧬 Your style (#125 Build 2, SPEC LOCKED 12/21): the tap chips in Fine-tune, under the sliders.
    Style only. Every fact about you lives in one list, Tailored to you (memory.svelte.js), and goes in
    only when a prompt needs it (relevance.js). Sliders win when they clash with a chip.
    Pure functions (no storage, no page), so the unit tests and the live page share them. */

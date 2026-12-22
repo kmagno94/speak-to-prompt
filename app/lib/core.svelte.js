@@ -1,4 +1,4 @@
-/* Your core (#125 Build 2): 🧬 Your style, the tap chips at the top of ⚙️ Options, Fine-tune, for everyone.
+/* Your core (#125 Build 2): 🧬 Your style, the tap chips in ⚙️ Options, Fine-tune, under the sliders, for everyone.
    Style only, and it shapes every prompt (never tacked onto the end). Starts empty, saves by itself, on
    this browser only (localStorage). Facts about you live in one list, Tailored to you (memory.svelte.js).
    old: facts from a core made before Build 2, each waiting for a Keep or a Toss. They go into no prompt
