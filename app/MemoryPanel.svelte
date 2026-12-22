@@ -1,5 +1,5 @@
 <script>
-  /* Tailored to you, in More options for everyone (v2.1.96; it was inside Your core): the "Tailor prompts to me" switch, your saved
+  /* Tailored to you, at the bottom of ⚙️ Options, Fine-tune, for everyone (#125 Build 2; it was in More options): the "Tailor prompts to me" switch, your saved
      facts (tap ✕ to forget one), add your own, Export and Import memory.md
      (the share sheet can save it to iCloud Drive), and Forget everything. */
   import { memory, MAX_FACTS } from './lib/memory.svelte.js';
@@ -38,7 +38,7 @@
 </script>
 
 <section class="mem" id="memoryPanel">
-  <h3><span>TAILORED TO YOU</span> What it knows about you</h3>
+  <h3><span>TAILORED TO YOU</span></h3>
   <label class="check"><input type="checkbox" id="memoryOn" checked={memory.on} onchange={(e) => memory.setOn(e.target.checked)}> Tailor prompts to me</label>
   <p class="hint">Short facts like your devices, school, or job, so Gemini stops asking what you've already told it. A fact only goes into a prompt that would be worse without it, 2 at most. Works with a Gemini key. Saved on this browser only, never on a server.</p>
 
@@ -73,7 +73,7 @@
 </section>
 
 <style>
-  section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  section { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   h3 { margin: 0; font-family: var(--display); font-size: 18px; display: flex; align-items: center; gap: 8px; }
   h3 span { font-family: var(--body); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
   .hint { margin: 0; color: var(--muted); font-size: 14px; }

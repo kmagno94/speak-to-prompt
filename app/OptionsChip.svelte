@@ -14,6 +14,9 @@
   import { SLIDERS } from './lib/starters.js';
   import ModePicker from './ModePicker.svelte';
   import ContextRow from './ContextRow.svelte';
+  import StyleChips from './StyleChips.svelte';
+  import MemoryPanel from './MemoryPanel.svelte';
+  import { memory } from './lib/memory.svelte.js';
 
   import { cook } from './lib/cook.svelte.js';
   import { ms } from './lib/motion.js';
@@ -47,9 +50,12 @@
 <div class="optpanel" id="optionsPanel" hidden={!ui.optionsOpen}>
   {#if !ui.hasKey}<button type="button" class="unlock" id="optUnlock" onclick={unlock}><span aria-hidden="true">🔑</span> Unlock smarter prompts <small>free, 1 minute</small></button>{/if}
   <ModePicker />
+  <!-- Fine-tune, top to bottom (#125 Build 2): 🧬 Your style, 🎚️ Sliders, 🧠 Facts about you. -->
   <div class="tune" id="optionsTune">
-    <div class="tunehead">
-      <p>Fine-tune it</p>
+    <p class="tunename">Fine-tune it</p>
+    <StyleChips />
+    <div class="tunehead part">
+      <h3>🎚️ Sliders</h3>
       {#if starter.tuned}<button type="button" id="optTuneReset" class="reset" onclick={() => starter.resetTune()}>Reset to middle</button>{/if}
     </div>
     {#each SLIDERS as sl (sl.key)}
@@ -61,6 +67,10 @@
       </div>
     {/each}
     <p class="tunenote" id="optTuneNote">{starter.tuneLines.length ? 'Goes in with your words when you build: ' + starter.tuneLines.map((t) => t.line).join(' ') : 'In the middle, the sliders add nothing.'}</p>
+    <details class="facts part" id="factsFold" bind:open={ui.factsOpen}>
+      <summary>🧠 Facts about you{memory.facts.length ? ` · ${memory.facts.length}` : ''} <small>only when a prompt needs one</small></summary>
+      <MemoryPanel />
+    </details>
   </div>
 </div>
 
@@ -71,7 +81,14 @@
   @keyframes optin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   .tune { display: grid; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
   .tunehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-  .tunehead p { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .tunename { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .tunehead h3 { margin: 0; font-family: var(--display); font-size: 18px; }
+  .part { padding-top: 12px; border-top: 1px solid var(--line); }
+  .facts summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-family: var(--display); font-size: 18px; font-weight: 700; cursor: pointer; list-style: none; }
+  .facts summary::-webkit-details-marker { display: none; }
+  .facts summary::after { content: '▾'; margin-left: auto; font-size: 14px; color: var(--muted); }
+  .facts[open] summary::after { content: '▴'; }
+  .facts summary small { font-family: var(--body); font-size: 13px; font-weight: 500; color: var(--muted); }
   .reset { background: none; border: none; padding: 4px 2px; min-height: 0; box-shadow: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .slider { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; }
   .slider label { font-weight: 700; font-size: 15px; }

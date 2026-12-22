@@ -2,6 +2,41 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.187",
+      "date": "2026-12-21",
+      "title": "🧬 Your style, for everyone: tap chips at the top of Fine-tune (#125 Build 2)",
+      "items": [
+        "⚙️ Options, Fine-tune now runs top to bottom: 🧬 Your style, 🎚️ Sliders, 🧠 Facts about you. Your style is for everyone, starts empty, and saves by itself.",
+        "Tap how it talks to you (Casual, Straight to the point, Warm), how it lays things out (Step by step, Tables and lists, Short answers) and how it works with you (Give me one pick, Challenge me, Explain like I'm new), or add your own.",
+        "A slider wins when it clashes with a chip, and the screen says so. A fact typed into Add your own goes to Facts about you instead.",
+        "Tailored to you moved from More options to Facts about you, right under your style, so there is one list. Its old spot takes you there.",
+        "An old Your core moves over by itself: its style turns into chips and your own lines, and each fact waits for Keep or Toss. Nothing is deleted without a tap.",
+        "The privacy card says your style and saved facts stay in this browser, and go to Google only with your key on."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚙️ Auto (or Quick or Normal) under the box and look at Fine-tune it",
+          "see": "🧬 Your style at the top, then Sliders, then Facts about you. If you had a core, its old facts are listed with Keep and Toss"
+        },
+        {
+          "say": "Tap Casual, then Warm, then Tables and lists. Reload and open it again",
+          "see": "Only Warm and Tables and lists are on, and they're still on after the reload"
+        },
+        {
+          "say": "Tap Short answers, then slide Detail all the way to In depth",
+          "see": "Your Detail slider wins, so Short answers sits this one out"
+        },
+        {
+          "say": "In Add your own, type I like my partner to be hardworking and tap Add",
+          "see": "Pal says it sounds like a fact and puts it in Facts about you, not in your style"
+        },
+        {
+          "say": "Open the GitHub Actions run for this build: https://github.com/kmagno94/speak-to-prompt/actions/workflows/deploy.yml?query=branch%3Astaging",
+          "see": "Tests passed, including the your style checks"
+        }
+      ]
+    },
+    {
       "version": "2.1.186",
       "date": "2026-12-21",
       "title": "🧬 Core that knows when to butt in: facts about you stay out unless the prompt needs them (#125 Build 1)",
@@ -14,7 +49,7 @@
       ],
       "checks": [
         {
-          "say": "With your key saved, add \"I like my partner to be hardworking\" in More options, Tailored to you, then build: ok um I want a shortcut that starts my coffee timer and texts me when it's done, keep it simple",
+          "say": "With your key saved, add \"I like my partner to be hardworking\" in ⚙️ Options, Facts about you (with Tailor prompts to me ticked), then build: ok um I want a shortcut that starts my coffee timer and texts me when it's done, keep it simple",
           "see": "A coffee timer prompt with nothing about a partner in it, and your style still showing"
         },
         {

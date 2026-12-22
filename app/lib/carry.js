@@ -118,8 +118,14 @@ export function tidy(k, v) {
   }
   if (k === 'stp-core') {
     if (!isObj(x)) return null;
-    const never = (Array.isArray(x.never) ? x.never : []).filter((n) => typeof n === 'string').slice(0, 100).map((n) => n.slice(0, 500));
-    return JSON.stringify({ user: str(x.user, 20000), soul: str(x.soul, 20000), role: str(x.role, 200), identity: str(x.identity, 20000), on: x.on !== false, ...(never.length ? { never } : {}) });
+    const list = (l) => (Array.isArray(l) ? l : []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 100).map((n) => n.slice(0, 500));
+    /* A core from before Build 2 (an older copy of the app sent it): kept in its old shape, and core.svelte.js moves it over. */
+    if (['user', 'soul', 'role', 'identity'].some((f) => typeof x[f] === 'string' && x[f].trim())) {
+      const never = list(x.never);
+      return JSON.stringify({ user: str(x.user, 20000), soul: str(x.soul, 20000), role: str(x.role, 200), identity: str(x.identity, 20000), on: x.on !== false, ...(never.length ? { never } : {}) });
+    }
+    const old = (Array.isArray(x.old) ? x.old : []).filter((o) => isObj(o) && typeof o.t === 'string' && o.t.trim()).slice(0, 200).map((o) => ({ t: o.t.slice(0, 2000), ...(o.never === true ? { never: true } : {}) }));
+    return JSON.stringify({ picks: list(x.picks), own: list(x.own), on: x.on !== false, ...(old.length ? { old } : {}) });
   }
   if (k === 'stp-tune') {
     if (!isObj(x)) return null;

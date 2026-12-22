@@ -5,13 +5,9 @@
   import { CATEGORIES, SLIDERS } from './lib/starters.js';
   import { ms } from './lib/motion.js';
   import { core } from './lib/core.svelte.js';
-  import Lazy from './Lazy.svelte';
   import { startCategory, startLink } from './lib/startlink.js';
 
-  /* Your core is a dev tool: fetched the first time it opens (Lazy.svelte). */
-  const coreEditorPart = () => import('./CoreEditor.svelte');
   let draft = $state('');
-  let showCore = $state(false);
   let thread = $state();
   let card = $state();
 
@@ -97,7 +93,6 @@
     if (!cat) return;
     /* after this tick, so Start here has already seen the link and stepped aside */
     setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }, 0);
-    showCore = false;
     starter.begin();
     starter.pick(cat);
   }
@@ -134,20 +129,14 @@
 {#if starter.open}
   <div class="starter" id="starter" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
     <div class="head">
-      <b>{showCore ? 'Your core' : "Let's find a starting point"}</b>
+      <b>Let's find a starting point</b>
       <div class="headbtns">
-        {#if starter.cat && !starter.cat.dev && !showCore}<button type="button" class="corebtn" id="starterLink" onclick={copyLink}>{copied === 'Link copied' ? '✓ Link copied' : '🔗 Copy link'}</button>{/if}
-        {#if __DEV_OK__ && core.dev}<button type="button" class="corebtn" id="coreBtn" aria-pressed={showCore} onclick={() => (showCore = !showCore)}>
-          {showCore ? 'Back' : core.has ? '🧬 Your core' : '🧬 Set up your core'}
-        </button>{/if}
+        {#if starter.cat && !starter.cat.dev}<button type="button" class="corebtn" id="starterLink" onclick={copyLink}>{copied === 'Link copied' ? '✓ Link copied' : '🔗 Copy link'}</button>{/if}
         <button type="button" class="x" id="starterClose" aria-label="Close" onclick={() => starter.close()}>✕</button>
       </div>
     </div>
 
     {#if copied && copied !== 'Link copied'}<p class="linkout" id="starterLinkText">Copy this link: <span>{copied}</span></p>{/if}
-    {#if __DEV_OK__ && showCore}
-      <Lazy load={coreEditorPart} waiting="Opening your core…" onclose={() => (showCore = false)} />
-    {:else}
 
     <div class="thread" bind:this={thread} role="log" aria-live="polite">
       {#each starter.messages as m (m.id)}
@@ -216,7 +205,6 @@
         <button type="button" class="primary" id="starterBuild" onclick={() => useText(true)}>Write my prompt</button>
         <button type="button" id="starterUse" onclick={() => useText(false)}>Put it in the box</button>
       </div>
-    {/if}
     {/if}
   </div>
 {/if}

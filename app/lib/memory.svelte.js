@@ -6,11 +6,11 @@
    How it's used, so prompts don't get bulky:
    - The intake step sees the numbered facts, skips questions they answer, and
      picks which ones this request can't do without (use_memory; relevance.js, #125).
-   - Only those go into writing the prompt, 2 at most together with your core's facts.
+   - Only those go into writing the prompt, 2 at most.
    - After a run, "Remember for next time?" offers your answers and up to 2
      lasting facts Gemini spotted. Nothing is saved without a tap.
 
-   For everyone since v2.1.96: off by default, turned on in More options. It's used
+   For everyone since v2.1.96: off by default, turned on in ⚙️ Options, Fine-tune, Facts about you (it moved there from More options, #125 Build 2). It's used
    only with a Gemini key (the questions step picks the facts). */
 import { HANDOFF } from './chat.svelte.js';
 

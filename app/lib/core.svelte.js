@@ -1,34 +1,32 @@
-/* Your core: who you are (USER), how the AI should act (SOUL), and the AI's
-   role (IDENTITY). When "Use my core" is on, its STYLE lines shape every prompt.
-   Its FACTS about you go in only when the Read step says this prompt needs them
-   (#125, relevance.js). It is never tacked onto the end of the finished prompt.
+/* Your core (#125 Build 2): 🧬 Your style, the tap chips at the top of ⚙️ Options, Fine-tune, for everyone.
+   Style only, and it shapes every prompt (never tacked onto the end). Starts empty, saves by itself, on
+   this browser only (localStorage). Facts about you live in one list, Tailored to you (memory.svelte.js).
+   old: facts from a core made before Build 2, each waiting for a Keep or a Toss. They go into no prompt
+   while they wait.
 
-   DEVELOPMENT ONLY: saved in this browser (localStorage) while the app is being
-   shaped, like run stats. To remove later, delete this file, CoreEditor.svelte,
-   CoreToggle.svelte, and the lines in app.js marked "core". */
+   This file also holds the dev tools switch, View as and the writer picker. */
 import { DEV_OK } from './channel.js';
-import { sortCore, sameFact } from './relevance.js';
+import { sameFact } from './relevance.js';
+import { starter } from './starter.svelte.js';
+import { memory, MAX_FACTS, MAX_LEN } from './memory.svelte.js';
+import { pick, tidyPicks, clashes, styleText, isOld, fromOld, MAX_OWN, MAX_OWN_LEN } from './style.js';
 const KEY = 'stp-core';
-/* "Show my dev tools" (More options): Your core and Improve this app only show
-   when it's on. Off by default; turns itself on for a phone that already has a core. */
+/* "Show my dev tools" (More options): Improve this app, Write with and the rest only show when it's on.
+   Off by default; turns itself on for a phone that made a core while Your core was a dev tool. */
 const DEV_KEY = 'stp-dev';
 /* Writer (#53, v2.1.40, dev tools only): who writes the full prompt. 'flash' is the default for
    everyone; 'cloud', 'gpt' (ChatGPT), and 'device' hand the Flash write to the STP Flash Backup shortcut (Apple's
    Use Model). A setting, never your words. */
 const WRITER_KEY = 'stp-writer';
-const OLD_ASK = 'Ask before assuming';
-const NEW_ASK = 'Ask if something essential is missing';
 
 function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
 function write(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} }
 
 class Core {
-  user = $state('');       // USER.md: role, communication style, values, operating principles
-  soul = $state('');       // SOUL.md: voice, tone, behavior rules
-  role = $state('');       // IDENTITY.md: the AI's role (Coach, Chief of staff, ...)
-  identity = $state('');   // IDENTITY.md: what that role means for you
-  on = $state(true);       // the "Use my core" switch
-  never = $state([]);      // facts you said Never use this one to (#125); still in your core, never in a prompt
+  picks = $state([]);      // chip ids, see style.js
+  own = $state([]);        // Add your own lines
+  old = $state([]);        // [{ t, never? }]: facts from the old core, waiting for Keep or Toss
+  on = $state(true);       // the Use my style switch
   #dev = $state(false);    // the real "Show my dev tools" switch (saved as stp-dev)
   /* 👀 View as (AGT-292, 12/16, staging only): 'dev' or 'user'. Memory only, so a reload is back to Dev;
      never saved, never touches stp-dev. In 'user' every dev check below reads off. */
@@ -47,27 +45,25 @@ class Core {
     try { window.dispatchEvent(new CustomEvent('stp-viewas')); } catch (e) {}
   }
 
-  has = $derived(!!(this.user.trim() || this.soul.trim() || this.role || this.identity.trim()));
-  active = $derived(this.dev && this.on && this.has);   // is the core added to prompts right now
-
-  /* Style and facts, sorted (#125). style: what shapes every prompt. facts: only the ones a prompt needs. */
-  sorted = $derived(sortCore({ user: this.user, soul: this.soul, role: this.role, identity: this.identity }));
-  style = $derived(this.sorted.style);
-  facts = $derived(this.sorted.facts);
-  usableFacts = $derived(this.facts.filter((f) => !this.never.some((n) => sameFact(n, f))));
-  blocked = $derived(this.facts.filter((f) => this.never.some((n) => sameFact(n, f))));
-  neverUse(t) { if (!this.facts.some((f) => sameFact(f, t)) || this.never.some((n) => sameFact(n, t))) return; this.never = [...this.never, t]; this.save(); }
-  allow(t) { this.never = this.never.filter((n) => !sameFact(n, t)); this.save(); }
+  has = $derived(!!(this.picks.length || this.own.length));
+  active = $derived(this.on && this.has);   // does the style go into prompts right now
+  clash = $derived(clashes(this.picks, starter.tune));   // chips sitting out because a slider says otherwise
+  style = $derived(styleText(this.picks, this.own, starter.tune));
 
   constructor() {
-    const v = read();
-    if (v) { this.user = v.user || ''; this.soul = v.soul || ''; this.role = v.role || ''; this.identity = v.identity || ''; this.on = v.on !== false; this.never = Array.isArray(v.never) ? v.never.filter((n) => typeof n === 'string') : []; }
-    /* "Ask before assuming" clashed with every prompt's "start right away" ending. */
-    if (this.soul.includes(OLD_ASK)) { this.soul = this.soul.split(OLD_ASK).join(NEW_ASK); this.save(); }
+    const v = read(), made = isOld(v);
+    if (v && typeof v === 'object') {
+      const c = made ? fromOld(v) : v;
+      this.picks = tidyPicks(c.picks);
+      this.own = (Array.isArray(c.own) ? c.own : []).filter((l) => typeof l === 'string' && l.trim());
+      this.old = (Array.isArray(c.old) ? c.old : []).filter((o) => o && typeof o.t === 'string' && o.t.trim());
+      this.on = v.on !== false;
+      if (made) this.save();
+    }
     let d = null;
     try { d = localStorage.getItem(DEV_KEY); } catch (e) {}
-    this.#dev = DEV_OK && (d === '1' || (d === null && !!v));   /* live: never (AGT-251) */
-    if (DEV_OK && d === null && v) this.saveDev();
+    this.#dev = DEV_OK && (d === '1' || (d === null && made));   /* live: never (AGT-251) */
+    if (DEV_OK && d === null && made) this.saveDev();
     try { const w = localStorage.getItem(WRITER_KEY); if (w === 'cloud' || w === 'gpt' || w === 'device') this.writer = w;   /* a saved 'pro' (Cloud Pro, removed) goes back to Flash */ } catch (e) {}
   }
 
@@ -77,48 +73,40 @@ class Core {
   }
 
   save() {
-    write(this.has ? { user: this.user, soul: this.soul, role: this.role, identity: this.identity, on: this.on, ...(this.never.length ? { never: this.never } : {}) } : null);
+    write(this.has || this.old.length ? { picks: this.picks, own: this.own, on: this.on, ...(this.old.length ? { old: this.old } : {}) } : null);
   }
+  toggle(id) { this.picks = pick(this.picks, id); if (!this.has) this.on = true; this.save(); }
+  /* '' when it went in, else why not. Facts are the caller's to sort out (relevance.js isStyle). */
+  addOwn(line) {
+    const l = String(line || '').replace(/\s+/g, ' ').trim().slice(0, MAX_OWN_LEN);
+    if (!l) return 'empty';
+    if (this.own.some((o) => sameFact(o, l))) return 'same';
+    if (this.own.length >= MAX_OWN) return 'full';
+    this.own = [...this.own, l]; this.save();
+    return '';
+  }
+  removeOwn(l) { this.own = this.own.filter((o) => o !== l); if (!this.has) this.on = true; this.save(); }
+  /* Clears the style. Old facts still waiting stay put: those only go with their own tap. */
+  clear() { this.picks = []; this.own = []; this.on = true; this.save(); }
 
-  clear() {
-    this.user = this.soul = this.role = this.identity = '';
-    this.on = true;
-    this.never = [];
-    write(null);
-  }
-
-  /* Premade lines toggle: tap to add, tap again to remove. */
-  hasLine(field, line) {
-    return this[field].split('\n').some((l) => l.replace(/^-\s*/, '').trim() === line);
-  }
-  toggle(field, line) {
-    const lines = this[field].split('\n');
-    if (this.hasLine(field, line)) {
-      this[field] = lines.filter((l) => l.replace(/^-\s*/, '').trim() !== line).join('\n').replace(/^\n+|\n+$/g, '');
-    } else {
-      const cur = this[field].trim();
-      this[field] = (cur ? cur + '\n' : '') + '- ' + line;
+  /* Keep: the fact joins Tailored to you, "Never use this one" and all. '' when it moved, else why it
+     stayed: a full list would push an older fact out, and a long one would be cut short. */
+  keepOld(o) {
+    if (o.t.length > MAX_LEN) return 'long';
+    if (!memory.has(o.t)) {
+      if (memory.facts.length >= MAX_FACTS) return 'full';
+      memory.add(o.t);
     }
-    this.save();
+    if (o.never) memory.neverUse(o.t);
+    this.tossOld(o);
+    return '';
   }
+  tossOld(o) { this.old = this.old.filter((x) => !sameFact(x.t, o.t)); this.save(); }
 
-  /* What the core adds to every prompt when it's on: style only ("" when off or no style). */
+  /* What goes into every prompt ("" when off or nothing is set). */
   get background() { return this.active ? this.style : ''; }
 
   saveDev() { if (!DEV_OK) { this.#dev = false; return; } try { if (this.#dev) localStorage.setItem(DEV_KEY, '1'); else localStorage.setItem(DEV_KEY, '0'); } catch (e) {} }
 }
 
 export const core = new Core();
-
-/* Premade options, so you can tap instead of type. */
-export const CORE_OPTIONS = {
-  user: [
-    { group: 'Who I am', items: ['Student', 'Working full time', 'Working part time', 'Small business owner', 'Changing careers', 'Parent', 'Creator'] },
-    { group: 'How I like answers', items: ['Short and direct', 'Visual: tables and lists', 'Step by step', 'Casual, like a friend', 'Explain the why'] },
-    { group: 'What I value', items: ['Progress over perfection', 'Keep it simple', 'Learn by doing', 'Save money where I can', 'Protect my time'] }
-  ],
-  soul: [
-    { group: 'Voice and behavior', items: ['Be direct', 'Challenge me, with care', 'No hedging or filler', 'Ask if something essential is missing', 'Give one clear recommendation', 'Use plain words, no jargon', 'Keep me accountable', 'Celebrate wins briefly'] }
-  ],
-  roles: ['Coach', 'Chief of staff', 'Accountability partner', 'Tutor', 'Thinking partner', 'Expert advisor']
-};

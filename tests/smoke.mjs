@@ -43,7 +43,7 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
+  'your style (#125 Build 2)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
   'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
 ];
@@ -73,6 +73,12 @@ async function writeNow(p) {
 /* ⚡ Quick Find (12/10): the ⚡ Find tool opens the sheet, then the 🍜 Food chip opens Find food. */
 async function foodDoor(p) { await p.click('#findBtn'); await p.click('#findSheet [data-find="food"]'); }
 async function tourDoor(p) { if (!(await p.isVisible('#startTour'))) await p.click('#startTool'); await p.click('#startTour'); await p.waitForSelector('#firstRun[open] #frHello'); }
+/* #125 Build 2: Facts about you (Tailored to you) is the fold at the bottom of ⚙️ Options, Fine-tune. */
+async function factsOpen(p) {
+  if (!(await p.isVisible('#optionsPanel'))) await p.click('#optionsChip');
+  if (!(await p.evaluate(() => document.getElementById('factsFold').open))) await p.click('#factsFold > summary');
+  await p.waitForSelector('#memoryPanel');
+}
 function lsRead(p, k) { return p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k); }
 async function frClose(p) { await p.click('#frGot'); await p.waitForFunction(() => !document.getElementById('firstRun').open); }
 /* Plays Pal's tutorial to the end: Mad Libs, You pick, the demo cook, the plate, then Pal's walk on the real page. */
@@ -3242,49 +3248,45 @@ await check('idea strip: a swipe never counts as a tap; a clean tap still starts
   expect(await p.evaluate(() => document.activeElement.id) === 'thoughts', 'a clean tap should start typing');
 });
 
-await check('faster first load: the Test lab, Your core, and the Mic log are fetched only when first shown; a slow fetch says it is opening, a failed one says so with a reload button', async () => {
+await check('faster first load: the Test lab and the Mic log are fetched only when first shown; a slow fetch says it is opening, a failed one says so with a reload button', async () => {
   const stg = process.env.APP_CHANNEL === 'staging';
   const p = await page(); const got = [];
-  p.on('request', (r) => { const m = r.url().match(/\/assets\/(TestLab|CoreEditor|MicLog)-[^/]*\.js$/); if (m) got.push(m[1]); });
+  p.on('request', (r) => { const m = r.url().match(/\/assets\/(TestLab|MicLog)-[^/]*\.js$/); if (m) got.push(m[1]); });
   await p.reload(); await p.waitForLoadState('networkidle');
   expect(!got.length, 'a plain visit fetches none of them, got: ' + got.join(', '));
   await devOn(p); await moreTab(p, 'dev'); await p.waitForSelector('#micLogRow');
-  await starterDoor(p); await p.waitForSelector('#coreBtn');
-  expect(!got.includes('CoreEditor') && !got.includes('TestLab'), 'dev tools on fetches only what is on the page, got: ' + got.join(', '));
-  await p.click('#coreBtn'); await p.waitForSelector('#coreEditor #coreUser');
+  expect(!got.includes('TestLab'), 'dev tools on fetches only what is on the page, got: ' + got.join(', '));
   await p.click('#moreTabEveryday'); await p.check('#ideasToggle');
   if (stg) await p.waitForSelector('#labTab'); else await p.waitForTimeout(400);
-  expect(got.includes('CoreEditor') && got.includes('MicLog') && got.includes('TestLab') === stg, 'each is fetched when shown (Test lab on staging only), got: ' + got.join(', '));
+  expect(got.includes('MicLog') && got.includes('TestLab') === stg, 'each is fetched when shown (Test lab on staging only), got: ' + got.join(', '));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* The Mic log is the sample (Your core was, until it became Your style for everyone, #125 Build 2). */
+  const LOG = '#morePanelDev';
   const q = await page();
-  await q.route(/\/assets\/CoreEditor-[^/]*\.js$/, async (r) => { await new Promise((z) => setTimeout(z, 600)); r.abort(); });
-  await devOn(q); await starterDoor(q); await q.click('#coreBtn');
-  expect(/Opening your core/.test(await q.textContent('#starter [data-lazywait]')), 'a slow fetch says Opening your core instead of an empty card');
-  await q.waitForSelector('#starter [data-lazyfail] button');
-  expect(!(await q.$('#starter [data-lazywait]')), 'the waiting line goes away once the fetch settles');
-  await q.unroute(/\/assets\/CoreEditor-[^/]*\.js$/);
-  await Promise.all([q.waitForEvent('load'), q.click('#starter [data-lazyreload]')]);
-  await starterDoor(q); await q.click('#coreBtn'); await q.waitForSelector('#coreEditor');
+  await q.route(/\/assets\/MicLog-[^/]*\.js$/, (r) => r.abort());
+  await devOn(q); await moreTab(q, 'dev');
+  await q.waitForSelector(LOG + ' [data-lazyfail] button');
+  await q.unroute(/\/assets\/MicLog-[^/]*\.js$/);
+  await Promise.all([q.waitForEvent('load'), q.click(LOG + ' [data-lazyreload]')]);
+  await moreTab(q, 'dev'); await q.waitForSelector('#micLogRow');
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
   /* AGT-228: Try again opens the part with no reload, styles too. Still offline, it keeps both buttons. */
-  for (const part of [/\/assets\/CoreEditor-[^/]*\.js(\?.*)?$/, /\/assets\/CoreEditor-[^/]*\.(js|css)(\?.*)?$/]) {
+  for (const part of [/\/assets\/MicLog-[^/]*\.js(\?.*)?$/, /\/assets\/MicLog-[^/]*\.(js|css)(\?.*)?$/]) {
     const r = await page(); let loads = 0;
     await r.route(part, (x) => x.abort());
     await devOn(r); r.on('load', () => loads++);
     await r.fill('#thoughts', 'keep these words');
-    await starterDoor(r); await r.click('#coreBtn');
-    await r.waitForSelector('#starter [data-lazyretry]');
-    await r.click('#starter [data-lazyretry]'); await r.waitForTimeout(500);
-    await r.waitForSelector('#starter [data-lazyretry]');
-    expect(await r.isVisible('#starter [data-lazyreload]'), 'still failing keeps Reload the page as the fallback');
+    await moreTab(r, 'dev');
+    await r.waitForSelector(LOG + ' [data-lazyretry]');
+    await r.click(LOG + ' [data-lazyretry]'); await r.waitForTimeout(500);
+    await r.waitForSelector(LOG + ' [data-lazyretry]');
+    expect(await r.isVisible(LOG + ' [data-lazyreload]'), 'still failing keeps Reload the page as the fallback');
     await r.unroute(part);
-    await r.click('#starter [data-lazyretry]');
-    await r.waitForSelector('#coreEditor #coreUser', { timeout: 6000 });
-    const styled = await r.evaluate(() => [...document.styleSheets].some((s) => { try { return /CoreEditor-/.test(s.href || '') && s.cssRules.length > 0; } catch (e) { return false; } }));
+    await r.click(LOG + ' [data-lazyretry]');
+    await r.waitForSelector('#micLogRow', { timeout: 6000 });
+    const styled = await r.evaluate(() => [...document.styleSheets].some((s) => { try { return /MicLog-/.test(s.href || '') && s.cssRules.length > 0; } catch (e) { return false; } }));
     expect(loads === 0 && styled, 'opens without a page reload, with its styles: ' + JSON.stringify({ loads, styled }));
     expect(await r.inputValue('#thoughts') === 'keep these words', 'what was on screen is still there');
-    await r.click('#coreDone'); await r.waitForSelector('#coreEditor', { state: 'detached' }); await r.click('#coreBtn');
-    await r.waitForSelector('#coreEditor #coreUser', { timeout: 6000 });
     expect(!r.errors.length, 'page errors: ' + r.errors.join('; '));
   }
 });
@@ -3302,55 +3304,82 @@ await check('self-hosted fonts (v2.1.125): Fredoka and Nunito come from this sit
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('core (USER, SOUL, IDENTITY): set up once, shapes every prompt but never tacked on, switch, kept on reload, delete', async () => {
-  const p = await page(); await devOn(p);
-  expect(!(await p.$('#coreToggle')), 'no switch before a core exists');
-  await starterDoor(p); await p.click('#coreBtn');
-  await p.waitForSelector('#coreEditor');
-  await p.click('#coreEditor .chips button >> text=Student');
-  await p.click('#coreEditor .chips button >> text=Visual: tables and lists');
-  await p.fill('#coreUser', (await p.inputValue('#coreUser')) + '\nI work at a coffee shop.');
-  await p.click('#coreEditor .chips button >> text=Be direct');
-  await p.click('#coreEditor .chips button >> text=No hedging or filler');
-  await p.click('#coreEditor .chips button >> text=No hedging or filler');   // second tap removes it
-  expect(await p.getAttribute('#coreEditor .chips button >> text=Be direct', 'aria-pressed') === 'true', 'tapped option should show as picked');
-  expect(!/No hedging/.test(await p.inputValue('#coreSoul')), 'second tap should remove the line');
-  await p.click('#coreEditor .chips button >> text=Coach');
-  await p.fill('#coreIdentity', 'Keep me on track with school.');
-  expect((await p.inputValue('#coreSoul')).match(/Be direct/g).length === 1, 'premade line added twice');
-  await p.click('#coreDone'); await p.click('#starterClose');
-  expect(await p.isChecked('#coreToggle'), 'core should be on once set up');
-  // No-key quick version: the core sits inside the prompt's background, before your thoughts, never tacked on the end
-  await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+await check('your style (#125 Build 2): anyone can set it in Fine-tune, it saves by itself, shapes every prompt but is never tacked on, a slider wins a clash, a typed fact goes to Facts', async () => {
+  const p = await page({ calm: true });
+  expect(/Nothing is saved/.test(await p.textContent('#saveChip')) && !(await lsRead(p, 'stp-core')), 'starts off and empty');
+  await p.click('#optionsChip'); await p.waitForSelector('#styleBox');
+  const y = (sel) => p.$eval(sel, (e) => e.getBoundingClientRect().top);
+  expect(await y('#styleBox') < await y('#opt-tune-detail') && await y('#opt-tune-creative') < await y('#factsFold'), 'top to bottom: Your style, Sliders, Facts about you');
+  expect(!(await p.$('#styleOn')) && !(await p.isVisible('#memoryPanel')), 'no switch before there is a style, and the facts stay folded');
+  const on = (id) => p.getAttribute(`[data-style="${id}"]`, 'aria-pressed');
+  await p.click('[data-style="warm"]'); await p.click('[data-style="casual"]');
+  expect(await on('casual') === 'true' && await on('warm') === 'false', 'How it talks to me is pick one');
+  await p.click('[data-style="tables"]'); await p.click('[data-style="short"]'); await p.click('[data-style="steps"]'); await p.click('[data-style="steps"]');
+  expect(await on('tables') === 'true' && await on('short') === 'true' && await on('steps') === 'false', 'the other rows are pick any, and a second tap takes one off');
+  await p.fill('#styleAdd', 'Be honest with me'); await p.press('#styleAdd', 'Enter');
+  expect(/Be honest with me/.test(await p.textContent('#styleOwn')) && await p.isHidden('#result'), 'Add your own goes on the list, and Return never builds');
+  await p.fill('#styleAdd', 'I like my partner to be hardworking'); await p.click('#styleAddBtn');
+  expect(/sounds like a fact/.test(await p.textContent('#styleSaid')) && !/hardworking/.test(await p.textContent('#styleOwn')) && /hardworking/.test(await p.textContent('#memoryFacts')), 'a fact goes to Facts about you, not into the style');
+  expect(/Your style · this browser only/.test(await p.textContent('#saveChip')) && /Your style is saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer say it is kept');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing pushes the page sideways');
+  const small = await p.$$eval('#styleBox .chips button, #styleBox .x, #styleAddBtn', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.9).map((b) => b.textContent));
+  expect(!small.length, 'chips take a 44px tap: ' + small.join());
+  // Kept after a reload. No key: it sits inside the prompt, before your thoughts, never on the end
+  await p.reload(); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   let out = await p.inputValue('#output');
-  expect(!/MY CORE/.test(out), 'core should not be tacked on as a block: ' + out.slice(-200));
-  expect(out.indexOf('How I like answers:') > -1 && out.indexOf('How I like answers:') < out.indexOf('MY RAW THOUGHTS'), 'core should come before your thoughts, inside the prompt');
-  expect(/help me plan my week\n"""$/.test(out.trimEnd()), 'the prompt should end with your thoughts, nothing after: ' + out.slice(-120));
-  /* #125: no key means style only. Facts (Student, the coffee shop, school) stay out. */
-  expect(/How I like answers:\n- Visual: tables and lists\n/.test(out) && /How to work with me:\n- Be direct/.test(out) && /Your role with me: Coach\./.test(out) && !/Student|coffee shop|on track with school/.test(out), 'core style wrong: ' + out.slice(-300));
-  // Kept after reload, and the switch turns it off
-  await p.reload(); await p.waitForTimeout(300);
-  expect(await p.isChecked('#coreToggle'), 'core not kept after reload');
-  await p.click('.coretoggle');
-  expect(!(await p.isChecked('#coreToggle')), 'switch did not turn off');
-  await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+  expect(/How I like answers:\n- Casual, like a friend\n- Tables and lists\n- Short answers\n\nHow to work with me:\n- Be honest with me/.test(out) && !/hardworking/.test(out), 'style in, fact out: ' + out.slice(-400));
+  expect(out.indexOf('How I like answers:') < out.indexOf('MY RAW THOUGHTS') && /help me plan my week\n"""$/.test(out.trimEnd()), 'inside the prompt, with your thoughts last');
+  // Changing it after a build offers a rebuild; a slider that disagrees wins, and says so
+  await p.click('#optionsChip');
+  await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(/Detail slider wins, so Short answers sits this one out/.test(await p.textContent('#styleClash')), 'the clash is said out loud');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   out = await p.inputValue('#output');
-  expect(!/MY CORE|How I like answers:|Be direct/.test(out), 'core added while switched off');
-  // With a key: the writer uses the core to shape the prompt, and nothing is attached to the end
-  await p.click('.coretoggle');
-  await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build');
+  expect(/Detail: go deep/.test(out) && !/Short answers/.test(out) && /Tables and lists/.test(out), 'only the clashing chip sits out: ' + out.slice(-400));
+  // Off, then on with a key
+  if (!(await p.isVisible('#styleOn'))) await p.click('#optionsChip');
+  await p.uncheck('#styleOn');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+  expect(!/How I like answers:|Be honest/.test(await p.inputValue('#output')), 'switched off, nothing goes in');
+  if (!(await p.isVisible('#styleOn'))) await p.click('#optionsChip');
+  await p.check('#styleOn');
+  await withKey(p); await menuTap(p, '#reset'); await p.fill('#thoughts', 'memo'); await p.click('#build');
   await p.waitForSelector('#qa:not([hidden])'); await writeNow(p); await done(p);
-  const write = p.calls.filter(c => !c.intake).pop().text;
-  expect(/THE PERSON'S CORE/.test(write) && /Be direct/.test(write) && /NOT attached/.test(write), 'writer did not get the core to shape the prompt');
-  out = await p.inputValue('#output');
-  expect(!/Student|coffee shop/.test(write), 'facts Read did not pick stay out of the writer (#125)');
-  expect(!/MY CORE/.test(out) && !/How I like answers:/.test(out), 'finished prompt should not have the core attached: ' + out.slice(0, 120));
-  expect(!(await p.isVisible('#numWarn')), 'numbers in the core should not trigger the number check');
-  // Delete
-  await starterDoor(p); await p.click('#coreBtn'); await p.click('#coreClear'); await p.click('#coreClearYes');
-  expect(await p.evaluate(() => localStorage.getItem('stp-core')) === null, 'core not deleted from the phone');
-  expect(!(await p.$('#coreToggle')), 'switch should disappear after delete');
+  const write = p.calls.filter((c) => !c.intake).pop().text;
+  expect(/THE PERSON'S CORE/.test(write) && /Be honest with me/.test(write) && /NOT attached/.test(write) && /those win/.test(write) && !/hardworking/.test(write), 'the writer gets the style, and hears that the words and sliders win');
+  expect(!/How I like answers:/.test(await p.inputValue('#output')), 'nothing attached to the finished prompt');
+  // Clear
+  if (!(await p.isVisible('#styleClear'))) await p.click('#optionsChip');
+  await p.click('#styleClear'); await p.click('#styleClearYes');
+  expect(await lsRead(p, 'stp-core') === null && !(await p.$('#styleOn')), 'cleared off the phone');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('your style (#125 Build 2): an old core moves over by itself, and each old fact waits for Keep or Toss, in no prompt until then', async () => {
+  const OLD = { user: '- Student\n- Visual: tables and lists\nI work at a coffee shop.', soul: '- Be direct\n- Ask before assuming\n- I like my partner to be hardworking', role: 'Thinking partner', identity: '', on: true, never: ['I like my partner to be hardworking'] };
+  const p = await page({ intake: { title: 'T', need: 'N', category: 'C', complexity: 'simple', questions: [] } });
+  await p.evaluate((c) => localStorage.setItem('stp-core', JSON.stringify(c)), OLD);
+  await p.reload(); await p.waitForSelector('#oldFacts');
+  const old = () => p.$$eval('#oldFacts li > span:first-child', (l) => l.map((x) => x.textContent));
+  expect((await old()).join('|') === 'Student|I work at a coffee shop.|I like my partner to be hardworking', 'every old fact is listed: ' + (await old()).join('|'));
+  expect(await p.getAttribute('[data-style="tables"]', 'aria-pressed') === 'true' && await p.getAttribute('[data-style="direct"]', 'aria-pressed') === 'true', 'old style lines turn into chips');
+  expect(/Ask if something essential is missing/.test(await p.textContent('#styleOwn')) && /Be my thinking partner/.test(await p.textContent('#styleOwn')), 'the rest stay as your own lines');
+  await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build'); await done(p);
+  expect(!p.calls.some((c) => /Student|coffee shop|hardworking/.test(c.text)), 'a waiting fact goes nowhere');
+  await p.reload(); await p.waitForSelector('#oldFacts');
+  await p.click('#oldFacts .toss >> nth=0');
+  await p.click('#oldFacts .keepit >> nth=0'); await p.click('#oldFacts .keepit >> nth=0');
+  expect(!(await old()).length && /Tailor prompts to me is on/.test(await p.textContent('#oldFacts')), 'all sorted, and it says when Tailored to you is off');
+  const m = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-memory')));
+  expect(m.facts.map((f) => f.t).join('|') === 'I like my partner to be hardworking|I work at a coffee shop.' && m.facts[0].never === true && !m.facts[1].never && m.on === false, 'kept facts join the one list, Never use this one and all: ' + JSON.stringify(m));
+  await p.reload(); await p.waitForSelector('#styleBox');
+  expect(!(await p.$('#oldFacts')), 'the move is done once');
+  // A full list: Keep leaves the fact where it is instead of pushing an older one out
+  const q = await page();
+  await q.evaluate(() => { localStorage.setItem('stp-core', JSON.stringify({ user: '- Student' })); localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: Array.from({ length: 30 }, (_, i) => ({ t: 'fact ' + i, at: '2026-12-01' })) })); });
+  await q.reload(); await q.click('#oldFacts .keepit');
+  expect(/is full/.test(await q.textContent('#oldFacts')) && /Student/.test(await q.textContent('#oldFacts')) && (await q.$$('#memoryFacts li')).length === 30, 'nothing is lost when the list is full');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
 await check('starter: Improve this app writes a starting point with the app background built in', async () => {
@@ -3369,26 +3398,23 @@ await check('starter: Improve this app writes a starting point with the app back
     && /What I want back:/.test(box.split('\n').pop()), 'app starting text wrong: ' + box);
 });
 
-await check('dev tools: hidden by default, switch shows them, an existing core turns them on and gets the new ask wording', async () => {
+await check('dev tools: hidden by default, switch shows them, a core from the dev tools days turns them on, and a style set now never does', async () => {
   const p = await page();
   await starterDoor(p); await p.waitForSelector('#starter .cats button');
-  expect(!(await p.$('#coreBtn')) && !(await p.$('#starter .cats button >> text=Improve this app')), 'dev tools should be hidden by default');
+  expect(!(await p.$('#starter .cats button >> text=Improve this app')), 'dev tools should be hidden by default');
   await p.click('#starterClose');
   await p.click('#moreOpts summary'); await p.check('#devTools');
   await starterDoor(p); await p.waitForSelector('#starter .cats button');
-  expect(await p.isVisible('#coreBtn') && await p.isVisible('#starter .cats button >> text=Improve this app'), 'switch should show Your core and Improve this app');
-  // A phone that already has a core (Kevin's) gets dev tools on by itself, and the old chip is reworded
+  expect(await p.isVisible('#starter .cats button >> text=Improve this app') && !(await p.$('#coreBtn')), 'the switch shows Improve this app; Your core moved to Fine-tune');
   const q = await page();
-  await q.evaluate(() => localStorage.setItem('stp-core', JSON.stringify({ user: '- Student', soul: '- Ask before assuming\n- Be direct', role: 'Thinking partner', identity: '', on: true })));
-  await q.reload();
-  expect(await q.isChecked('#coreToggle'), 'existing core should switch dev tools on');
+  await q.evaluate(() => localStorage.setItem('stp-core', JSON.stringify({ user: '- Student', soul: '- Be direct', role: '', identity: '', on: true })));
+  await q.reload(); await q.click('#moreOpts summary');
+  expect(await q.isChecked('#devTools'), 'an old core should switch dev tools on');
+  await q.uncheck('#devTools');
   await q.fill('#thoughts', 'plan my week'); await q.click('#build'); await done(q);
-  const out = await q.inputValue('#output');
-  expect(/- Ask if something essential is missing/.test(out) && !/Ask before assuming/.test(out), 'old ask wording should be replaced: ' + out.slice(-200));
-  // Switch off: the core stops being added
-  await q.click('#moreOpts summary'); await q.uncheck('#devTools');
-  await q.fill('#thoughts', 'plan my week again'); await q.click('#build'); await done(q);
-  expect(!/MY CORE|How to work with me:|Be direct/.test(await q.inputValue('#output')) && !(await q.$('#coreToggle')), 'dev tools off should drop the core');
+  expect(/Straight to the point/.test(await q.inputValue('#output')), 'the style stays with dev tools off: it is for everyone');
+  const r = await page(); await r.click('[data-style="warm"]'); await r.reload(); await r.click('#moreOpts summary');
+  expect(!(await r.isChecked('#devTools')) && await r.getAttribute('[data-style="warm"]', 'aria-pressed') === 'true', 'setting a style never turns dev tools on');
 });
 
 await check('starter answers: 5 at a time, same all window, new set every 3 hours, More options shows others', async () => {
@@ -4280,15 +4306,16 @@ await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt
     questions: [{ question: 'Which Mac do you use?', choices: ['MacBook Air', 'iMac'] }],
     use_memory: [1, 9], remember: ['I study at WGU for cybersecurity'] };
   const p = await page({ intake, write: 'Act as a Shortcuts expert. On my iPhone 16 with iOS 27, build a shortcut that silences my phone at work.' });
-  const openMore = () => p.evaluate(() => { document.getElementById('moreOpts').open = true; });
   expect(/Nothing is saved/.test(await p.textContent('#saveChip')), 'memory off: the front still says nothing is saved');
-  // Turn it on and save two facts in More options (no dev tools)
-  await openMore(); await p.waitForSelector('#memoryPanel');
+  // Its old spot in More options is a door to it now. Turn it on and save two facts (no dev tools)
+  await p.click('#moreOpts summary'); await p.click('#memoryDoor'); await p.waitForSelector('#memoryPanel');
+  expect(await p.isVisible('#memoryOn'), 'the door opens Facts about you');
+  await factsOpen(p);
   await p.check('#memoryOn');
   await p.fill('#memoryAdd', 'I work at a coffee shop'); await p.click('#memoryAddBtn');
   await p.fill('#memoryAdd', 'I use an iPhone 16 on iOS 27'); await p.click('#memoryAddBtn');
   expect((await p.$$eval('#memoryFacts li', l => l.length)) === 2, 'two facts saved');
-  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Your core must not push the page sideways');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Facts must not push the page sideways');
   expect(/Tailored to you · this browser only/.test(await p.textContent('#saveChip')) && /saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
   // Build: intake sees the numbered facts (newest first); the writer gets only the picked one (1 = iPhone)
   await withKey(p); await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
@@ -4313,7 +4340,7 @@ await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt
   // Export and import
   await p.evaluate(() => { window.__md = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__md = { name: d.files[0].name, text: await d.files[0].text() }; }; });
   await menuTap(p, '#reset');
-  await openMore(); await p.waitForSelector('#memoryPanel');
+  await factsOpen(p);
   await p.click('#memoryExport'); await p.waitForFunction(() => window.__md);
   const md = await p.evaluate(() => window.__md);
   expect(md.name === 'memory.md' && /^# JumblePal memory/.test(md.text) && /- I work at a coffee shop/.test(md.text), 'export should be a memory.md file: ' + md.text);
@@ -4348,21 +4375,21 @@ const statsOn = async (p) => { await p.click('#moreOpts summary'); await p.check
 await check('relevance filter (#125): the coffee timer note builds with an unrelated personal fact left out of the writer, the grader and the no-key version, while style stays in', async () => {
   const core = { user: '- Visual: tables and lists\n- ' + PARTNER, soul: '- Be direct\n- ' + PARTNER + ' too', role: 'Coach', identity: '', on: true };
   const p = await page({ intake: { ...PLAIN, use_memory: [] }, write: 'Act as a Shortcuts expert. Build a simple shortcut that starts my coffee timer and texts me when it is done.' });
-  await aboutMe(p, core, ['My girlfriend is named Rosa', 'I use an iPhone 16']);
+  await aboutMe(p, core, [PARTNER, 'My girlfriend is named Rosa', 'I use an iPhone 16']);
   await statsOn(p); await withKey(p); await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
   await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
   const read = p.calls.find((c) => c.intake).text;
   expect(p.calls.filter((c) => c.intake).length === 1, 'the filter must ride the Read call, not add one');
-  expect(/1\. My girlfriend is named Rosa\n2\. I use an iPhone 16\n3\. I like my partner/.test(read) && /worse result without it/.test(read), 'Read should get every fact in one list, with the test: ' + read.slice(-900));
+  expect(/1\. I like my partner to be hardworking\n2\. My girlfriend is named Rosa\n3\. I use an iPhone 16/.test(read) && /worse result without it/.test(read), 'Read should get every fact in one list, with the test: ' + read.slice(-900));
   const all = p.calls.filter((c) => !c.intake).concat(p.grades, p.repairs, p.standins || []);
   expect(p.grades.length > 0 && !all.some((c) => /hardworking|Rosa|iPhone 16/.test(c.text)), 'a skipped fact reached the writer, the grader or Polish');
   const write = p.calls.filter((c) => !c.intake).pop().text;
-  expect(/Visual: tables and lists/.test(write) && /Be direct/.test(write) && /Coach/.test(write), 'style always goes in');
+  expect(/Tables and lists/.test(write) && /Straight to the point/.test(write) && /Be my coach/.test(write), 'style always goes in');
   expect(!(await p.$('#usedFacts')), 'nothing used, no chip');
   const q = await page(); await aboutMe(q, core, [PARTNER]);
   await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
   const out = await q.inputValue('#output');
-  expect(/Be direct/.test(out) && !/hardworking/.test(out), 'no key: style only: ' + out.slice(-500));
+  expect(/Straight to the point/.test(out) && !/hardworking/.test(out), 'no key: style only: ' + out.slice(-500));
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
@@ -4879,7 +4906,8 @@ await check('flow bench: the 5 hardest notes run through the old and new flow, w
   await devOn(p); await moreTab(p, 'dev'); await withKey(p);
   expect(!(await p.evaluate(() => document.getElementById('flowFold').open)) && !(await p.isVisible('#flowRun')) && /Not in use/.test(await p.textContent('#flowSum')) && await p.isVisible('#bbBuild'), 'the Flow bench starts as one closed row, with the Bench builder right under it (11/14)');
   await flowOpen(p);
-  await p.check('#coreToggle').catch(() => {});
+  if (!(await p.isVisible('#styleBox'))) await p.click('#optionsChip');
+  await p.click('[data-style="tables"]');
   await p.click('#flowRun');
   await p.waitForSelector('#flowOut:not([hidden])', { timeout: 60000 });
   const writes = p.calls.filter(c => !c.intake);
@@ -8196,7 +8224,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     expect(await p.$eval('#viewSticker', (el) => el.querySelector('svg.palicon use')?.getAttribute('href')) === '#pal-wink', 'the sticker is Crumple Pal');
     const off = await devParts();
     expect(!off.devTab && !off.devTools && !off.stats && !off.writer, 'Normal user: no dev parts: ' + JSON.stringify(off));
-    expect(!(await p.isVisible('#pasteImprove')) && !(await p.isVisible('#coreToggle')), 'no Improve this app paste or Use my core');
+    expect(!(await p.isVisible('#pasteImprove')), 'no Improve this app paste');
     expect(await p.evaluate(() => localStorage.getItem('stp-dev')) === before && before === '1', 'stp-dev is never written: ' + before);
     expect(await p.inputValue('#gkey') === 'FAKE', 'the key stays as it is');
     /* A whole build as a normal user: no dev row on the result. */
@@ -8622,7 +8650,7 @@ await check('shortcut writer: with dev tools on and Write with set to Shortcut, 
   await scTap(p, 'Copy and run shortcut');
   await p.waitForFunction(() => window.__scOpens.length === 1);
   const withCore = await p.evaluate(() => navigator.clipboard.readText());
-  expect(/ABOUT ME/.test(withCore) && /Be direct/.test(withCore) && /Coach/.test(withCore), 'your style should ride along in the short text');
+  expect(/ABOUT ME/.test(withCore) && /Straight to the point/.test(withCore) && /coach/.test(withCore), 'your style should ride along in the short text');
   expect(!/I roast coffee for a living/.test(withCore), 'a fact Read did not pick stays out of the short text too (#125)');
   expect(withCore.indexOf('ABOUT ME') < withCore.indexOf('MY NOTES:') && /Now write the prompt\.$/.test(withCore), 'core goes before the notes');
   await p.evaluate(() => { document.getElementById('reset').click(); localStorage.removeItem('stp-core'); });
@@ -12013,7 +12041,7 @@ await check('more options tabs (#114): Everyday · Look · 🛠️ Dev (Dev only
   const tabs = async () => p.$$eval('#moreOpts [role=tab]:not([hidden])', (l) => l.map((b) => b.textContent.trim()));
   expect((await tabs()).join(',') === 'Everyday,Look', 'dev tools off: two tabs: ' + (await tabs()).join(','));
   const on = async (sel) => p.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.closest('[hidden]') && e.getClientRects().length > 0; }, sel);
-  for (const s of ['#memoGuide', '#clearRecents', '#ideasToggle', '#memoryPanel', '#statsToggle', '#devTools']) expect(await on(s), 'Everyday shows ' + s);
+  for (const s of ['#memoGuide', '#clearRecents', '#ideasToggle', '#memoryDoor', '#statsToggle', '#devTools']) expect(await on(s), 'Everyday shows ' + s);
   for (const s of ['#simplePick', '#themeRow', '#beltHintsToggle']) expect(!(await on(s)), 'Everyday hides ' + s);
   await p.click('#moreTabLook');
   for (const s of ['#simplePick', '#themeRow', '#beltHintsToggle']) expect(await on(s), 'Look shows ' + s);

@@ -6,7 +6,6 @@
   import ChatBuilder from './ChatBuilder.svelte';
   import StartHelper from './StartHelper.svelte';
   import AskDoor from './AskDoor.svelte';
-  import CoreToggle from './CoreToggle.svelte';
   import WriterPicker from './WriterPicker.svelte';
   import ReportIssue from './ReportIssue.svelte';
   import GhostCoach from './GhostCoach.svelte';
@@ -41,9 +40,9 @@
   import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
   import { core } from './lib/core.svelte.js';
+  import { ms } from './lib/motion.js';
   import { memory } from './lib/memory.svelte.js';
   import MemorySuggest from './MemorySuggest.svelte';
-  import MemoryPanel from './MemoryPanel.svelte';
   import TipBanner from './TipBanner.svelte';
   import Lazy from './Lazy.svelte';
   import { lab } from './lib/testlab.svelte.js';
@@ -139,6 +138,12 @@
   function bigType() { ui.bigTyping = true; setTimeout(() => document.getElementById('thoughts')?.focus(), 0); }
   function bigOver() { document.getElementById('reset')?.click(); ui.bigTyping = false; document.getElementById('thoughts')?.blur(); }
   function leaveSimple() { ui.bigTyping = false; exitSimple(); ui.simple = false; ui.simpleKept = false; ui.simplePreview = false; }
+  /* #125 Build 2: Tailored to you moved from here to Fine-tune, so its old spot is a door to it. */
+  async function openFacts() {
+    ui.optionsOpen = true; ui.factsOpen = true;
+    await tick();
+    document.getElementById('factsFold')?.scrollIntoView({ block: 'start', behavior: ms(1) ? 'smooth' : 'auto' });
+  }
   /* v2.1.76: the first screen's door to big mode opens More options at its card (Preview it, Copy link). */
   function simpleDoor() {
     const more = document.getElementById('moreOpts'), card = document.getElementById('simplePick');
@@ -191,6 +196,8 @@
       <!-- The save chip is also the first-screen door to Your privacy (AGT-246). -->
       {#if memory.active}
         <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">🧠 Tailored to you ·</span> <span class="nw">this browser only <span class="chipgo" aria-hidden="true">›</span></span></button>
+      {:else if core.has}
+        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">🧬 Your style ·</span> <span class="nw">this browser only <span class="chipgo" aria-hidden="true">›</span></span></button>
       {:else if pocket.on}
         <!-- #121: with Pal's Pocket on, something is kept, so the chip says where it stays. -->
         <button type="button" class="chip tailored pocketon" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing leaves your phone unless you move <span class="nw">it <span class="chipgo" aria-hidden="true">›</span></span></button>
@@ -285,7 +292,6 @@
     <Notice where="form" />
     <div class="row buildrow">
       <!-- B3 shapeshifting dock: the mid-page Build my prompt button is gone. Write my prompt (#build) lives in the dock at the bottom (NextDock.svelte). -->
-      <div class="sx"><CoreToggle /></div>
       <div class="sx"><WriterPicker /></div>
       <div class="starterwrap sxh"><StartHelper /><AskDoor /></div>
     </div>
@@ -381,7 +387,7 @@
       {#if memory.active && memory.suggestions.length}
         <MemorySuggest />
       {:else if memory.active}
-        <p class="rmline" id="rememberNone">🧠 Nothing new to remember from this one. {memory.facts.length ? `You've got ${memory.facts.length} saved; change them in ⚙️ More options.` : 'Next time, things you keep explaining show up here to save.'}</p>
+        <p class="rmline" id="rememberNone">🧠 Nothing new to remember from this one. {memory.facts.length ? `You've got ${memory.facts.length} saved; change them in ⚙️ Options, Facts about you.` : 'Next time, things you keep explaining show up here to save.'}</p>
       {:else}
         <p class="rmline">🧠 Remember lets JumblePal keep a few facts about you (on this phone only), so you stop explaining them every time.</p>
         <button type="button" id="rememberOn" onclick={() => memory.setOn(true)}>Turn on Remember</button>
@@ -490,7 +496,7 @@
         {#if DEV}
         <div class="stats devonly">
           <label class="check"><input type="checkbox" id="devTools" bind:checked={core.dev} onchange={() => core.saveDev()}> Show my dev tools</label>
-          <p class="hint">Adds <b>Your core</b> and <b>Improve this app</b> to Not sure where to start?, the Use my core switch, and <b>Write with</b> under Build my prompt. For building the app, not for everyday users.</p>
+          <p class="hint">Adds <b>Improve this app</b> to Not sure where to start?, and <b>Write with</b> under Build my prompt. For building the app, not for everyday users.</p>
         </div>
         {/if}
         <!-- 🧭 Launchpad recents (#109): Clear recents. -->
@@ -502,7 +508,10 @@
           <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
           <p class="hint">A 💡 button opens a side panel to log bugs, ideas, and faster ways while you use the app, then send them to JumblePal (or, with dev tools on, copy them all into one Fix session for Claude). Saves only what you type there, in this browser.</p>
         </div>
-        <MemoryPanel />
+        <div class="stats">
+          <button type="button" id="memoryDoor" onclick={openFacts}>🧠 Tailored to you</button>
+          <p class="hint">Facts about you, and your style, are in ⚙️ Options under Fine-tune now. This takes you there.</p>
+        </div>
         {#if DEV}
         <div class="stats devonly">
           <label class="check"><input type="checkbox" id="statsToggle"> Show run stats and daily usage</label>
@@ -636,5 +645,5 @@
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
 
   <TipBanner place="foot" />
-  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in More options.</span>{/if}</footer>
+  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in ⚙️ Options, Facts about you.</span>{/if}{#if core.has || core.old.length}{' '}<span id="footerStyle">Your style is saved on this browser only.</span>{/if}</footer>
 </div>

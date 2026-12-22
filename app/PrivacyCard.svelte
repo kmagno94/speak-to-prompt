@@ -10,6 +10,9 @@
        country, hence the "which site sent you and your country" line.
      - Tailored to you (memory) is for everyone since v2.1.96 (More options), so its line is
        back on live (v2.1.95 had hidden it while it was staging only).
+     - Your style (#125 Build 2, core.svelte.js) is for everyone: saved on this browser, and sent to Google
+       only inside a build, as part of what the writer reads. Facts go only when Read picks them, but the
+       Read step itself sees the saved list while Tailored to you is on.
      - Move to another device (v2.1.118, lib/carry.js) sends only a locked copy through the Worker,
        deleted when picked up or within 10 minutes; the move code way sends nothing.
      - Pal's Pocket (#121, 12/16) is opt-in and stays on this phone; it moves only with Move.
@@ -36,7 +39,7 @@
       <h2 id="privacyTitle">Your words, your browser</h2>
       <button type="button" class="x" id="privacyClose" onclick={close} aria-label="Close">✕</button>
     </div>
-    <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is built right in your browser. With your own free Gemini key, your words go straight from your browser to Google, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. If you turn on Tailored to you or Pocket, what they keep stays in this browser, and you can delete it anytime. Moving devices sends a locked copy only your other device can open. If you send a report, it goes on our public bug list, so leave out private details. We count anonymous usage, like prompts built. We also count which site sent you and your country, never who you are. We never see or save your words.</p>
+    <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is built right in your browser. With your own free Gemini key, your words, style and saved facts go straight from your browser to Google, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. What you keep in Your style, Tailored to you or Pocket stays in this browser, and you can delete it anytime. Moving devices sends a locked copy only your other device can open. If you send a report, it goes on our public bug list, so leave out private details. We count anonymous usage, like prompts built. We also count which site sent you and your country, never who you are. We never see or save your words.</p>
     <TipBanner place="privacy" />
     <button type="button" class="primary" id="privacyDone" onclick={close}>Got it</button>
   </div>

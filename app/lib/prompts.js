@@ -39,18 +39,18 @@ export function withStackHint(analyze, stack) {
 /* The one test for anything about the person (#125, SPEC LOCKED 12/21). */
 const NEEDED = 'would the finished prompt get a clearly worse result without it? Yes means the request can\'t be done well without knowing it. If it is a maybe, or it only tells you what kind of person they are, the answer is no. Sharing a word or a mood with the request is not enough (for example, what they like in a partner never matters for a phone shortcut or a timer).';
 
-/* Facts about the person (Tailored to you, plus the facts in Your core): the intake step sees them,
+/* Facts about the person (Tailored to you, only while it's on): the intake step sees them,
    skips questions they answer, and picks the few this request can't do without (relevance.js caps it
-   at 2). remember: Tailored to you is on, so it may also suggest up to 2 lasting facts.
+   at 2). It may also suggest up to 2 lasting facts to remember.
    numbered: "1. ...\n2. ..." or ''. */
-export function withMemory(analyze, numbered, remember = true) {
+export function withMemory(analyze, numbered) {
   const known = numbered
     ? 'WHAT I ALREADY KNOW ABOUT THIS PERSON (they saved these on their own phone):\n' + numbered + '\n' +
       'Never ask a question these already answer. In your JSON, also add "use_memory": the numbers of the facts this request needs, most important first, 2 at most. Test each fact on its own: ' + NEEDED + ' Most requests need none, so an empty list is the usual answer.\n' +
       'Never put any of these facts in title, need, note, or shape.\n'
     : '';
-  const ask = remember ? 'Also add "remember": up to 2 short lasting facts about the person, stated in the raw thoughts, that would save them re-explaining next time (their devices, school, job, tools, or ongoing situation). First person, under 15 words each. Never health, money amounts, passwords, IDs, addresses, or facts about other people. Skip anything already known above. Use an empty list if nothing fits.\n\n' : '';
-  return known || ask ? analyze.replace('RAW THOUGHTS:', () => known + ask + 'RAW THOUGHTS:') : analyze;
+  const ask = 'Also add "remember": up to 2 short lasting facts about the person, stated in the raw thoughts, that would save them re-explaining next time (their devices, school, job, tools, or ongoing situation). First person, under 15 words each. Never health, money amounts, passwords, IDs, addresses, or facts about other people. Skip anything already known above. Use an empty list if nothing fits.\n\n';
+  return analyze.replace('RAW THOUGHTS:', () => known + ask + 'RAW THOUGHTS:');
 }
 
 /* My context: the question step sees every picked piece, so it never asks about something they

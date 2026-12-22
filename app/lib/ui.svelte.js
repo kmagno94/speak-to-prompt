@@ -67,6 +67,7 @@ export const ui = $state({
   hold: null,         // #56 under 2: the first prompt, kept on screen while a stronger one writes: { text, score }. Memory only
   openCompare: false, // #56: the Stronger version ready note's Compare opens the rounds table
   optionsOpen: rowsOpen(),   // the Options chip under the box is open (Mode, the sliders)
+  factsOpen: false,          // #125 Build 2: 🧠 Facts about you, the fold at the bottom of Fine-tune, is open
   contextOpen: rowsOpen()    // the My context chip next to it is open (v2.1.133: its own chip, so you can reach it while exploring)
 });
 

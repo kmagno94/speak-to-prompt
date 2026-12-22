@@ -1,10 +1,10 @@
 /* The relevance filter (#125 Build 1, SPEC LOCKED 12/21): what a prompt may know about you.
    Why: "I like my partner to be hardworking" landed in a prompt about making a Shortcut, because
-   Your core went into every prompt whole.
+   the old core went into every prompt whole.
 
    - Style (how you like answers, how the AI should act, its role) always goes in.
    - A fact about you goes in only if this prompt would be worse without it. A maybe stays out.
-     MAX_USED per prompt, from Your core and Tailored to you combined.
+     MAX_USED per prompt, from the one list (Tailored to you).
    - A My context piece you picked gets the same test. A skipped one is said out loud, with Use it anyway.
    The Read call that already runs does the picking, so there's no extra call. No key: style only.
 
@@ -17,7 +17,7 @@ export const MAX_USED = 2;
 const clean = (l) => String(l || '').replace(/^\s*[-*•]\s*/, '').replace(/\s+/g, ' ').trim();
 const key = (l) => clean(l).toLowerCase().replace(/[.!]+$/, '');
 
-/* Tap-to-add lines from Your core that are style, word for word. The rest of the chips
+/* Tap-to-add lines from the old core that are style, word for word. The rest of the chips
    (Student, Parent, Save money where I can...) are facts about the person. */
 const STYLE_CHIPS = new Set(['Short and direct', 'Visual: tables and lists', 'Step by step', 'Casual, like a friend', 'Explain the why',
   'Progress over perfection', 'Keep it simple', 'Learn by doing',
@@ -32,7 +32,8 @@ const LIKE_FRIEND = /\blike a (?:\w+ )?friend\b/gi;   /* "Talk to me like a frie
 /* Starts with the person: "I live...", "My job...", "We have...". */
 const ABOUT_ME = /^(?:i|i['’](?:m|ve|d|ll)|im|my|we|we['’]re|our|me)\b/i;
 
-/* field: 'user' (About you), 'soul' (How the AI should act), 'identity' (what the AI's role means). */
+/* field: the old core's 'user' (About you), 'soul' (How the AI should act) or 'identity' (what the AI's role means).
+   Add your own in Your style reads as 'soul'. */
 export function isStyle(line, field) {
   const l = clean(line);
   if (!l) return false;
@@ -47,26 +48,10 @@ export function thoughtsIn(text) {
   return String(text || '').split(/\r?\n/).flatMap((l) => clean(l).replace(/([.!?])\s+(?=[A-Z])/g, '$1\n').split('\n')).map(clean).filter(Boolean);
 }
 
-/* Your core, sorted: { style: plain text ('' when none), facts: [line] }. */
-export function sortCore(c) {
-  const like = [], act = [], role = [], facts = [];
-  const sort = (text, field, into) => thoughtsIn(text).forEach((l) => (isStyle(l, field) ? into : facts).push(l));
-  sort(c.user, 'user', like);
-  sort(c.soul, 'soul', act);
-  sort(c.identity, 'identity', role);
-  const parts = [];
-  if (like.length) parts.push('How I like answers:\n- ' + like.join('\n- '));
-  if (act.length) parts.push('How to work with me:\n- ' + act.join('\n- '));
-  if (c.role || role.length) parts.push('Your role with me:' + (c.role ? ' ' + c.role + '.' : '') + (role.length ? '\n- ' + role.join('\n- ') : ''));
-  return { style: parts.join('\n\n'), facts };
-}
-
-/* Every fact that could go in, each once: [{ t, src: 'memory' | 'core' }]. */
-export function factList(memoryFacts, coreFacts) {
+/* Every fact that could go in, each once: [{ t }]. */
+export function factList(facts) {
   const seen = new Set(), out = [];
-  const add = (src) => (t) => { const k = key(t); if (k && !seen.has(k)) { seen.add(k); out.push({ t: clean(t), src }); } };
-  (memoryFacts || []).forEach(add('memory'));
-  (coreFacts || []).forEach(add('core'));
+  for (const t of facts || []) { const k = key(t); if (k && !seen.has(k)) { seen.add(k); out.push({ t: clean(t) }); } }
   return out;
 }
 export const numbered = (facts) => (facts || []).map((f, i) => (i + 1) + '. ' + f.t).join('\n');

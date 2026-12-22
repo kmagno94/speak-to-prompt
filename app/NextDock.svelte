@@ -5,7 +5,7 @@
        - Writing your thoughts, and the questions: see Package B3 below (until B3 Build sat under the box and
          the dock only showed its copy once you scrolled past it; the questions had ↻ New · Write my prompt (N of 3) · ⋯).
        - Result: ↻ New · Copy prompt · ⋯ (A1, v2.1.139: New left the menu). ⋯ has Open in ChatGPT, Claude, Gemini.
-     Change your words (or Quick or Normal, Use my core, My context) after a build and the next
+     Change your words (or Quick or Normal, Your style, My context) after a build and the next
      step is to build again. On a finished prompt that's the 'redo' moment: Copy prompt stays
      (so an accidental word never takes it away) next to Rebuild, and ⋯ still has Open in and
      New prompt (Kevin, 10/28).
@@ -80,7 +80,7 @@
   onMount(() => {
     const el = (id) => document.getElementById(id);
     const box = el('thoughts'), form = el('form'), result = el('result'), qa = el('qa');
-    /* After a Build, any change to what goes in (your words, Quick or Normal, Use my core,
+    /* After a Build, any change to what goes in (your words, Quick or Normal, Your style,
        My context) means the next step is to build again, even with the same words. */
     let built = false, edited = false;
     const read = () => {

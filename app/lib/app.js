@@ -2855,7 +2855,7 @@ export function startApp() {
     if (step === "write" && session && session.round >= 2) list.push("Your edits");
     if (step === "write" && session && session.answers && session.answers.length) list.push("Your answers");
     if (step === "write" ? ctxBlock() : context.active) list.push("Your context");
-    if (core.background) list.push("Your core");
+    if (core.background) list.push("Your style");
     if (step === "write" && lessons.list.length) list.push("Lessons learned");
     return list;
   }
@@ -3067,9 +3067,9 @@ export function startApp() {
     var onIntakeModel = startEstimate(document.getElementById("buildProg"), "Reading your thoughts", session.estIntake, "read", false);
     snapTo(document.getElementById("buildTrack"));
     var base = core.dev ? withStackHint(ANALYZE, STACK) : ANALYZE;
-    /* Facts about you (#125): Tailored to you and your core's facts in one list. Read picks the 2 at most this prompt needs. */
-    session.facts = factList(memory.active ? memory.usable : [], core.active ? core.usableFacts : []);
-    if (memory.active || session.facts.length) base = withMemory(base, numbered(session.facts), memory.active);
+    /* Facts about you (#125): the one list, Tailored to you. Read picks the 2 at most this prompt needs. */
+    session.facts = factList(memory.active ? memory.usable : []);
+    if (memory.active) base = withMemory(base, numbered(session.facts));
     if (food.active) base = withFindRead(base, food.find, food.covered());   /* #103: don't re-ask the taps; one more field, the find's search */
     base = withCandidate(base);   /* #50: the same Read call also spots background worth saving, no extra call */
     memory.suggestions = [];
@@ -3211,7 +3211,7 @@ export function startApp() {
      rewritten. Never use this one also keeps it out of every later prompt, even if this take-out fails. */
   function factOut(fact, never) {
     if (!session || busy || gapBusy || !ui.used || ui.used.busy || (session.memFacts || []).indexOf(fact) === -1) return;
-    if (never) { memory.neverUse(fact); core.neverUse(fact); }
+    if (never) memory.neverUse(fact);
     var mine = session, cur = output.value, later = never ? " Pal won't use it again." : "";
     ui.used = Object.assign({}, ui.used, { busy: true, note: "" });
     askGemini(removeFactPrompt(cur, fact), false, liteCrew(0), "low", null, 15000).then(function (r) { return cleanPrompt(r.text); }, function () { return null; }).then(function (fixed) {
@@ -3273,7 +3273,7 @@ export function startApp() {
     if (bare) return text;
     var ctx = ctxBlock();   /* #125: without the pieces this request doesn't need */
     if (ctx) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + ctx;
-    if (core.background) text += "\n\nTHE PERSON'S CORE (their standing style. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.background;
+    if (core.background) text += "\n\nTHE PERSON'S CORE (their standing style. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. If a line here clashes with their raw thoughts, their answers, or a Detail, Tone, My level or Ideas line in them, those win. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.background;
     if (session.reworkText) text += "\n\nROUND " + session.round + ": THE PERSON REWORKED THE PROMPT FROM ROUND " + (session.reworkOf || 1) + ". Their edited version is below, with what was weak noted at the top. Start from it: keep what works and every change they made, fix what was weak, and follow every rule above. The raw thoughts and answers above stay the source of truth for facts. Never copy the \"What was weak\" line into the prompt.\nEDITED PROMPT:\n\"\"\"\n" + session.reworkText + "\n\"\"\"";
     text = food.withWrite(text);   /* ⚡ Quick Find: Amazon prompts stay under 500 characters */
     if (session.memFacts && session.memFacts.length) text += "\n\nBACKGROUND THE PERSON SAVED ABOUT THEMSELVES (it matters for this request; work it in where it helps, in their voice, and don't list it back as a block):\n- " + session.memFacts.join("\n- ");   /* memory */
