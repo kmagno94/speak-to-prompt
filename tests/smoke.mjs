@@ -12765,7 +12765,7 @@ await check('walk with pal (AGT-297): #walk with no key at 320: one question a s
   await p.waitForTimeout(900);
   const top = await p.evaluate(() => [document.getElementById('output').getBoundingClientRect().top, document.getElementById('walkBar').getBoundingClientRect().bottom]);
   expect(top[0] >= top[1] - 1, 'the prompt lands under the Back and Exit bar, not behind it: ' + top);
-  expect(await p.evaluate(() => JSON.stringify(Object.entries({ ...sessionStorage, ...localStorage }).filter(([k]) => /walk/i.test(k)))) === '[["stp-walk","1"]]', 'the walk saves an on flag for this tab, never words');
+  expect(await p.evaluate(() => JSON.stringify(Object.entries({ ...sessionStorage, ...localStorage }).filter(([k]) => /walk/i.test(k)).map(([k, v]) => [k.replace(/^stg:/, ''), v]))) === '[["stp-walk","1"]]', 'the walk saves an on flag for this tab, never words');
   await p.click('#walkExit');
   expect(await p.isVisible('#output') && await p.isVisible('.lede') && !(await p.$('#walkBar')) && await p.evaluate(() => !/\b(simple|walk)\b/.test(document.documentElement.className) && !sessionStorage.getItem('stp-walk') && !sessionStorage.getItem('stp-simple')), 'Exit: the normal page, the prompt kept, no flags left');
   await p.reload(); expect(!(await p.$('#walk')) && await p.isVisible('.lede'), 'a reload after Exit stays on the normal page');
