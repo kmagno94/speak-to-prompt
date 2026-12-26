@@ -880,6 +880,28 @@ html.simple[data-big='done'] #gradeNote, html.simple[data-big='done'] #result .t
 html.simple[data-big='done'] #result { border: 0; box-shadow: none; background: transparent; padding: 0; }
 html.simple[data-big='done'] #output { border: 2px solid var(--coral); border-radius: var(--radius-card); }
 
+/* ---- 🚶 Walk with Pal (AGT-297, Walk.svelte). Always on top of html.simple, so every rule here starts with html.walk and
+   Big and simple mode on its own never changes. data-walk: steps (its own screens) or build (the normal Build, big). ---- */
+html.walk { scroll-padding-top: 76px; }   /* jumps land under the Back and Exit bar, not behind it */
+html.walk .wrap { padding-top: 72px; }   /* room for the Back and Exit bar */
+html.walk[data-walk='steps'] .wrap > :not(#walk):not(#walkBar):not(#undoToast):not(dialog) { display: none !important; }
+html.walk[data-walk='steps'] body.dock-on { padding-bottom: 48px; }
+html.walk #simpleBar, html.walk #simpleExit, html.walk #bigOver, html.walk .wrap > header, html.walk .stg-badge,
+html.walk #homeCard, html.walk .ctxnudge, html.walk .grp:has(#dockSaveCtx), html.walk #cookExplore, html.walk #ideaTab, html.walk #labTab { display: none !important; }
+html.walk.walk-quiet #undoToast { display: none; }
+html.walk[data-walk='build'][data-big='cook'] #walkBack, html.walk[data-walk='build'][data-big='explore'] #walkBack, html.walk[data-walk='build'][data-big='start'] #walkBack { visibility: hidden; }
+html.walk.cooking-screen #cookScreen { padding-top: calc(max(4px, env(safe-area-inset-top, 0px)) + 72px); }
+.walkpal > .pal.perched { top: 0; right: auto; left: 0; width: 100%; height: 100%; }
+:root[data-theme='classic'] .walkpal { display: none; }
+html.walk #walkMicBtn, html.walk #qaMicBtn { min-height: 68px; }
+:root[data-theme='classic'].walk #walkMicBtn, :root[data-theme='classic'].walk #qaMicBtn { font-size: 20px; }
+/* Talk or type on Gemini's questions too (Big and simple mode leaves the box out). */
+html.walk #qa .composer { display: flex !important; }
+html.walk #qa .composer input { min-width: 0; min-height: 64px; }
+html.walk #qa .composer button { min-height: 64px; }
+html.walk #qa .qatalk { order: 2; }
+html.walk #qa .qatalk .mic { width: 100%; min-height: 64px; justify-content: center; font-size: 22px; }
+
 /* ---- Part F: Hear it karaoke, Glow-Up, X-ray (HearIt, GlowUp, PromptXray) ---- */
 /* While Hear it reads, the follow-along card stands in for the prompt box. */
 #result:has(#hearPlayer) #output { display: none; }

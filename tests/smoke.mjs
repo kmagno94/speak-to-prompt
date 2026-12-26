@@ -45,7 +45,8 @@ const CORE = [
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'your style (#125 Build 2)', 'relevance filter (#125): a picked', 'context referee (Build 4)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'one sheet of paper (#129)', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
+  'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'one sheet of paper (#129)', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box',
+  'walk with pal (AGT-297)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -12714,6 +12715,132 @@ await check('pal follows you to the box (#124): on the box his face climbs with 
 });
 
 /* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */
+/* 🚶 Walk with Pal (AGT-297, slice 1): one question per screen, then the normal words box and the normal Build. */
+const walkNo = (p) => p.evaluate(() => ({ word: /context/i.test(document.body.innerText), aria: [...document.querySelectorAll('[aria-label],[placeholder],[title]')].some((e) => e.getClientRects().length && /context/i.test((e.getAttribute('aria-label') || '') + (e.placeholder || '') + e.title)), wide: document.documentElement.scrollWidth > innerWidth }));
+async function walkOk(p, where) { const v = await walkNo(p); expect(!v.word && !v.aria, where + ': the word "context" shows'); expect(!v.wide, where + ': sideways scroll'); }
+const walkSmall = (p, root) => p.evaluate((root) => [...document.querySelectorAll(root + ' button, #walkBar button')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 63.5).map((b) => (b.id || b.textContent.trim()) + ' ' + Math.round(b.getBoundingClientRect().height)), root);
+const walkStep = (p, s) => p.waitForSelector(`#walk[data-step="${s}"]`, { timeout: 4000 });
+
+await check('walk with pal (AGT-297): #walk with no key at 320: one question a screen with talk and type, 64px buttons, Back keeps answers, a detailed request asks less, Build uses the normal box, no "context" anywhere, Exit brings the page back', async () => {
+  const p = await page({ calm: true, fresh: true, firstRun: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.addInitScript(FAKE_SPEECH);
+  await p.goto('about:blank'); await p.goto(BASE + '#walk');
+  await walkStep(p, 'home');
+  await p.waitForTimeout(600);
+  expect(!(await p.$('dialog[open]')) && !(await p.$('#tourCard')), 'a brand new visitor on #walk gets no tour');
+  expect(await p.evaluate(() => location.hash === '' && !document.getElementById('form').getClientRects().length && !document.querySelector('.lede').getClientRects().length), 'only the walk shows, and the link is cleared');
+  expect(!(await p.isVisible('#walkBack')), 'nothing to go back to yet');
+  const steps = async (where) => { await walkOk(p, where); const s = await walkSmall(p, '#walk'); expect(!s.length, where + ': under 64px: ' + s.join(', ')); };
+  await steps('home');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await steps('kind');
+  expect((await p.$$('#walkKinds button')).length === 6 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'six picks, plus talk and type');
+  await p.click('[data-kind=write]'); await walkStep(p, 'tell'); await steps('tell');
+  expect(await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType') && !(await p.isVisible('#walkNext')), 'talk and type, and no Next until there are words');
+  await p.click('#walkType');
+  expect(await p.evaluate(() => document.activeElement.id === 'walkBox'), 'Type it puts the cursor in the box');
+  await p.fill('#walkBox', 'a thing'); await p.click('#walkNext');
+  await walkStep(p, 'ask'); await steps('ask 1');
+  expect(/Who's it for/.test(await p.textContent('#walkTitle')) && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'follow-up 1 is a starter question with talk and type');
+  await p.click('#walkChoices button:has-text("My boss")');
+  await p.waitForFunction(() => /What are you writing/.test(document.getElementById('walkTitle').textContent));
+  await p.click('#walkBack');
+  await p.waitForFunction(() => /Who's it for/.test(document.getElementById('walkTitle').textContent));
+  expect(await p.getAttribute('#walkChoices button:has-text("My boss")', 'aria-pressed') === 'true', 'Back: the tapped answer is still marked');
+  await p.click('#walkBack'); await walkStep(p, 'tell');
+  expect(await p.inputValue('#walkBox') === 'a thing', 'Back: your words are still in the box');
+  await p.click('#walkNext'); await p.click('#walkChoices button:has-text("My boss")');
+  await p.waitForFunction(() => /What are you writing/.test(document.getElementById('walkTitle').textContent));
+  await p.click('#walkSkip'); await walkStep(p, 'heard'); await steps('heard');
+  expect(/Write something/.test(await p.textContent('#walkHeard')) && /a thing/.test(await p.textContent('#walkHeard')) && /My boss/.test(await p.textContent('#walkHeard')), 'heard: ' + await p.textContent('#walkHeard'));
+  /* Fix it, now with the details in: no follow-ups left to ask */
+  await p.click('#walkFix'); await walkStep(p, 'tell');
+  await p.fill('#walkBox', 'a thank you card to my neighbor Dana for watching the cat'); await p.click('#walkNext');
+  await walkStep(p, 'heard');
+  await p.click('#walkBuild'); await served(p);
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  expect(/I need help with writing something\.\na thank you card to my neighbor Dana for watching the cat/.test(await p.inputValue('#thoughts')), 'the normal words box has it: ' + await p.inputValue('#thoughts'));
+  expect(/watching the cat/.test(await p.inputValue('#output')) && await p.isVisible('#copy') && !(await p.isVisible('#walkCard')), 'the normal Build made the prompt, with Copy and no Walk me through it card');
+  await walkOk(p, 'the prompt');
+  await p.waitForTimeout(900);
+  const top = await p.evaluate(() => [document.getElementById('output').getBoundingClientRect().top, document.getElementById('walkBar').getBoundingClientRect().bottom]);
+  expect(top[0] >= top[1] - 1, 'the prompt lands under the Back and Exit bar, not behind it: ' + top);
+  expect(await p.evaluate(() => JSON.stringify(Object.entries({ ...sessionStorage, ...localStorage }).filter(([k]) => /walk/i.test(k)))) === '[["stp-walk","1"]]', 'the walk saves an on flag for this tab, never words');
+  await p.click('#walkExit');
+  expect(await p.isVisible('#output') && await p.isVisible('.lede') && !(await p.$('#walkBar')) && await p.evaluate(() => !/\b(simple|walk)\b/.test(document.documentElement.className) && !sessionStorage.getItem('stp-walk') && !sessionStorage.getItem('stp-simple')), 'Exit: the normal page, the prompt kept, no flags left');
+  await p.reload(); expect(!(await p.$('#walk')) && await p.isVisible('.lede'), 'a reload after Exit stays on the normal page');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297): from 🧭 Start with a key, talked out: no follow-ups of its own, Gemini\'s questions one at a time with talk and type, Back through them, and no extra AI calls', async () => {
+  const p = await page({ calm: true, auto: true, intake: { title: 'TV', need: 'N', category: 'Tech', complexity: 'standard', questions: [{ question: 'Which TV?', choices: ['Samsung', 'LG', 'Sony'] }, { question: 'Since when?', choices: ['Today', 'This week'] }] } });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await withKey(p);
+  await p.click('#startTool'); await p.click('#startWalk'); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('#walkMicBtn');
+  await p.waitForFunction(() => window.__recs.length === 1 && window.__recs[0].started);
+  await p.evaluate(() => window.__say(['my tv remote stopped working', true]));
+  expect(await p.inputValue('#walkBox') === 'my tv remote stopped working', 'the talked words land in the walk\'s box');
+  await p.click('#walkNext'); await walkStep(p, 'heard');
+  expect(await p.evaluate(() => window.__recs[0].aborted === true), 'the mic stops when the screen changes');
+  expect(!/Fix or set up/.test(await p.textContent('#walkHeard')), 'a guess is not shown as something you picked');
+  await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { timeout: 15000 });
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'ask');
+  await p.waitForTimeout(700);
+  await walkOk(p, 'a Gemini question');
+  const seen = () => p.evaluate(() => { const q = [...document.querySelectorAll('#qaList .msg.ai p.q')].filter((e) => e.getClientRects().length); const c = document.getElementById('qa').getBoundingClientRect(); return q.length === 1 && q[0].getBoundingClientRect().top >= c.top - 1 ? q[0].textContent.trim() : 'hidden: ' + q.length; });
+  expect(await seen() === 'Which TV?', 'the question itself is on screen at 320x568: ' + await seen());
+  expect(await p.isVisible('#qaOwn') && await p.isVisible('#qaMicBtn'), 'type and talk are on Gemini\'s questions too');
+  await p.click('#qaList .chips button:has-text("LG")');
+  await p.waitForFunction(() => /Since when/.test([...document.querySelectorAll('#qaList .msg.ai')].filter((m) => m.getClientRects().length).map((m) => m.textContent).join('')), null, { timeout: 6000 });
+  await p.waitForTimeout(700);
+  expect(await seen() === 'Since when?', 'question 2 is on screen: ' + await seen());
+  await p.click('#walkBack');
+  await p.waitForFunction(() => /Which TV/.test([...document.querySelectorAll('#qaList .msg.ai')].filter((m) => m.getClientRects().length).map((m) => m.textContent).join('')), null, { timeout: 6000 });
+  expect(await p.inputValue('#qaOwn') === 'LG', 'Back keeps the answer in the box: ' + await p.inputValue('#qaOwn'));
+  await p.click('#walkBack'); await walkStep(p, 'heard');
+  expect(/my tv remote stopped working/.test(await p.textContent('#walkHeard')) && !(await p.isVisible('#undoToast')), 'Back from the first question is Here\'s what I heard, with no Prompt cleared note');
+  await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { timeout: 15000 });
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'ask');
+  await writeNow(p); await served(p);
+  expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'the prompt is Gemini\'s: ' + await p.inputValue('#output'));
+  expect(p.calls.filter((c) => c.intake).length <= 2 && p.calls.filter((c) => !c.intake).length === 1, 'only the normal calls, one Read per Build and one Write: ' + p.calls.map((c) => c.intake ? 'read' : 'write'));
+  await walkOk(p, 'the keyed prompt');
+  /* ↻ New goes back to the walk's first screen, and Undo brings the prompt back */
+  await p.click('#reset'); await walkStep(p, 'home');
+  await p.click('#undoToast button'); await p.waitForFunction(() => document.documentElement.dataset.walk === 'build');
+  expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'Undo brings the prompt back');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297): the phone\'s Back is the walk\'s Back, Exit partway keeps your words, a reload stays in the walk, Reduce Motion works, and #simple has none of it', async () => {
+  const p = await page({ calm: true, reduced: true });
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await p.click('#startTool'); await p.click('#startWalk'); await walkStep(p, 'home');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await p.click('[data-kind=plan]'); await walkStep(p, 'tell');
+  expect(await p.evaluate(() => document.querySelector('#walk .ask').getAnimations({ subtree: true }).every((a) => a.effect.getComputedTiming().duration <= 1)), 'Reduce Motion: screens swap without moving');
+  /* no waits between: quick swipes must not leave the site */
+  await p.goBack(); await walkStep(p, 'kind');
+  await p.goBack(); await walkStep(p, 'home');
+  await p.goBack(); await p.waitForSelector('#walk', { state: 'detached' });
+  expect(await p.isVisible('.lede'), 'Back on the first screen: the normal page');
+  if (!(await p.isVisible('#startWalk'))) await p.click('#startTool');
+  await p.click('#startWalk'); await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'a picnic');
+  await p.click('#walkExit');
+  expect(/a picnic/.test(await p.inputValue('#thoughts')), 'Exit partway: your words are in the normal box: ' + await p.inputValue('#thoughts'));
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await p.reload(); await walkStep(p, 'home');
+  await p.evaluate(() => { document.documentElement.dataset.theme = 'classic'; });
+  await p.click('#walkStart'); await walkStep(p, 'kind');
+  const small = await walkSmall(p, '#walk'); expect(!small.length, 'Classic theme buttons under 64px: ' + small.join(', '));
+  await p.click('#walkExit');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  const s = await page({ calm: true, hash: '#simple' }); await s.waitForSelector('#simpleExit');
+  expect(!(await s.$('#walk')) && !(await s.$('#walkBar')) && !(await s.evaluate(() => document.documentElement.classList.contains('walk'))) && await s.isVisible('#micBtn') && await s.isVisible('#bigType'), '#simple is just Big and simple mode');
+  expect(!s.errors.length, 'simple page errors: ' + s.errors.join('; '));
+});
+
 await within(browser.close(), 20000);
 try { browser.process?.()?.kill('SIGKILL'); } catch {}
 server.kill();

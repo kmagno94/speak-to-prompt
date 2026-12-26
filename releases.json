@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.194",
+      "date": "2026-12-26",
+      "title": "🚶 Walk with Pal: one question at a time (AGT-297 slice 1 of 3)",
+      "items": [
+        "A new way to make a prompt: Pal asks one question per screen, with big buttons. Open it from 🧭 Start, or with the #walk link.",
+        "Talk it out and Type it are on every question, and Back keeps what you already said.",
+        "Pal skips what your words already answered: 2 quick follow-ups at most without a key, and the usual questions with one.",
+        "Here's what I heard shows it all back, with Fix it and Build my prompt. The normal page and Big and simple mode stay the same."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, then 🚶 Walk with Pal, then Start something new",
+          "see": "One question on the screen: What do you need?"
+        },
+        {
+          "say": "With no key, tap Write something, Type it, type two words, then Next",
+          "see": "Pal asks who it's for",
+          "paste": "a note"
+        },
+        {
+          "say": "Tap an answer, then tap ← Back twice",
+          "see": "Your answer is marked, then your words are still in the box"
+        },
+        {
+          "say": "Tap Next until Here's what I heard, then Build my prompt",
+          "see": "Your prompt shows up with Copy prompt at the bottom"
+        },
+        {
+          "say": "Tap Exit",
+          "see": "The normal page is back"
+        }
+      ]
+    },
+    {
       "version": "2.1.193",
       "date": "2026-12-26",
       "title": "📄 One Sheet of Paper: your words become the prompt (#129 Build 3 of 3)",

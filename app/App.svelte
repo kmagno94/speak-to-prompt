@@ -70,6 +70,8 @@
   import SaveContext from './SaveContext.svelte';
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { fromHash, exitSimple, isKept } from './lib/simple.js';
+  import { walk } from './lib/walk.svelte.js';
+  import Walk from './Walk.svelte';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
   import HearSpeed from './HearSpeed.svelte';
@@ -134,6 +136,15 @@
   /* The page markup renders once; app.js wires up the behavior after it mounts. */
   /* Big and simple mode (AGT-36): #simple, this tab already chose it, or Keep it on (v2.1.76, this phone). */
   const syncSimple = () => { ui.simple = fromHash() || ui.simple && document.documentElement.classList.contains('simple'); ui.simpleKept = ui.simple && isKept(); };
+  /* 🚶 Walk with Pal (AGT-297): the #walk link, or this tab was in it before a reload. Exit brings back the page as it was
+     (Big and simple mode too, if that was kept on). Opening another link leaves the walk first. */
+  function leaveWalk() { walk.exit(); ui.bigTyping = false; syncSimple(); window.scrollTo({ top: 0 }); }
+  walk.onleave = leaveWalk;
+  function syncWalk() {
+    const other = location.hash && location.hash !== '#walk';
+    if (walk.wanted()) walk.enter();
+    else if (other && (walk.phase === 'steps' || location.hash === '#simple')) walk.exit();
+  }
   /* Big mode, one step per screen (v2.1.127): Type it opens the box; Start over is the dock's New prompt. */
   function bigType() { ui.bigTyping = true; setTimeout(() => document.getElementById('thoughts')?.focus(), 0); }
   function bigOver() { document.getElementById('reset')?.click(); ui.bigTyping = false; document.getElementById('thoughts')?.blur(); }
@@ -152,7 +163,9 @@
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   onMount(() => {
+    syncWalk();   /* before syncSimple and startApp, which read and clear other links */
     syncSimple();
+    window.addEventListener('hashchange', syncWalk);
     startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
     window.addEventListener('hashchange', syncSimple);
     startApp();
@@ -175,7 +188,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); };
+    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncWalk); };
   });
 </script>
 
@@ -190,6 +203,7 @@
 {#if __CHANNEL__ === 'staging'}<Lazy load={stageBarPart} />{/if}
 <div class="wrap">
   <SimpleBar />
+  <Walk />
   <InAppCard />
   <header>
     <div class="toprow">

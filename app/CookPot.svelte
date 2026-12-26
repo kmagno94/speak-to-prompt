@@ -48,6 +48,7 @@
   import PalIcon from './PalIcon.svelte';
   import { tour } from './lib/tour.svelte.js';
   import { core } from './lib/core.svelte.js';
+  import { walk } from './lib/walk.svelte.js';
   import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
 
   const PLATED_MS = 1600;   /* pal.js keeps the cheering chef there until the screen goes */
@@ -246,7 +247,8 @@
   /* E2: the write went to the shortcut, so Act 3 is the sous-chef act until its prompt is pasted. */
   const sous = $derived(!!cook.sous && !cook.done && act === 3);
   const sousLine = $derived(!cook.sous ? '' : cook.sous.note ? cook.sous.title : cook.sous.sent ? 'Back from the shortcut? Tap 📥 Paste result and Pal plates it' : 'Tap 🛠️ Run ' + cook.sous.name + ' and come back here');
-  const actLine = $derived(sous ? sousLine : act === 1 ? spottedLine(spot) : act === 2 ? tossedLine(ums) : act === 3 ? 'Role, Task, Context, Format take shape' : 'Pal sips... chef\'s kiss 🤌 Order up!');
+  const third = $derived(walk.on ? 'Details' : 'Context');   /* 🚶 Walk with Pal never says "context" */
+  const actLine = $derived(sous ? sousLine : act === 1 ? spottedLine(spot) : act === 2 ? tossedLine(ums) : act === 3 ? `Role, Task, ${third}, Format take shape` : 'Pal sips... chef\'s kiss 🤌 Order up!');
   /* E2: 🧯 Rescue with shortcut, dev tools only, once a write has boiled over (a model handed off). */
   const rescue = $derived(__DEV_OK__ && core.dev && cook.switches > 0 && cook.place === 'result' && !cook.done && !cook.sous);
   function rescueIt() { window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'screscue', where: 'result' } })); }
@@ -409,7 +411,7 @@
               <small class="tk-sub">{cook.sous.label}{cook.sous.sent ? ' · on its way' : ''}</small>
             </div>
           {:else if act === 3}
-            <div class="steamwords" id="cookSteam" aria-hidden="true">{#each ['Role', 'Task', 'Context', 'Format'] as w, i}<span style="--i:{i}">{w}</span>{/each}</div>
+            <div class="steamwords" id="cookSteam" aria-hidden="true">{#each ['Role', 'Task', third, 'Format'] as w, i}<span style="--i:{i}">{w}</span>{/each}</div>
           {:else if act === 4}
             <span class="kiss" id="cookKiss" aria-hidden="true">🤌</span>
           {/if}

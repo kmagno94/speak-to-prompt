@@ -19,7 +19,7 @@
   import FindChips from './FindChips.svelte';
   import PalIcon from './PalIcon.svelte';
 
-  let { onstarter = () => {}, onopenstarter = () => {}, onfind = () => {}, ontalk = () => {}, ontour = () => {}, onguide = () => {}, onpaltour = () => {}, starterOpen = false } = $props();
+  let { onstarter = () => {}, onopenstarter = () => {}, onfind = () => {}, ontalk = () => {}, ontour = () => {}, onguide = () => {}, onpaltour = () => {}, onwalk = () => {}, starterOpen = false } = $props();
 
   const POPULAR = ['writing', 'plans', 'work', 'scam'].map((id) => CATEGORIES.find((c) => c.id === id)).filter(Boolean);
   const newbie = $derived(!recents.list.length);
@@ -113,6 +113,9 @@
     <button type="button" class="door" id="lpTalk" onclick={ontalk}><span aria-hidden="true">🎤</span> Just talk</button>
     <button type="button" class="door" id="starterBtn" aria-expanded={starterOpen} onclick={onstarter}><span aria-hidden="true">📚</span> All starters</button>
   </div>
+
+  <!-- 🚶 Walk with Pal (AGT-297): one question per screen, for anyone who would rather be walked through it. -->
+  <button type="button" class="door" id="startWalk" onclick={onwalk}><span aria-hidden="true">🚶</span> Walk with Pal<small class="stamps">&nbsp;· one question at a time</small></button>
 
   <!-- v2.1.160 (Kevin 12/11): First time? is a dual button. Bigger for first-timers, smaller after the first recent. -->
   <div class="first" class:big={newbie} id="lpFirst">

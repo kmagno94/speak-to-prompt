@@ -13,6 +13,7 @@
   import { food } from './lib/food.svelte.js';
   import { starter } from './lib/starter.svelte.js';
   import { stuck, addLine } from './lib/stuck.svelte.js';
+  import { walk } from './lib/walk.svelte.js';
   import { assess } from './lib/coach.js';
   import { ms, SPEED } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
@@ -171,7 +172,7 @@
   <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(SPEED.reveal) }}>
     <!-- 🧭 Start Launchpad (#109, slice 2 of the 12/10 package): the pouch is the Launchpad. -->
     <Launchpad starterOpen={starter.open || starter.ideas} onstarter={openStarter} onopenstarter={openRecentStarter} onfind={startFind}
-               ontalk={justTalk} ontour={openTour} onguide={openGuide} onpaltour={palTour} />
+               ontalk={justTalk} ontour={openTour} onguide={openGuide} onpaltour={palTour} onwalk={() => { startOpen = false; walk.enter(true); }} />
   </div>
 {/if}
 

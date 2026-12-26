@@ -5,6 +5,8 @@
   import { ms, SPEED } from './lib/motion.js';
   import { untrack } from 'svelte';
   import { ui } from './lib/ui.svelte.js';
+  import { walk } from './lib/walk.svelte.js';
+  import MicButton from './MicButton.svelte';
 
   /* Clarity mirror (AGT-13): fix the goal line before the prompt gets written. */
   let editingGoal = $state(false);
@@ -22,6 +24,8 @@
   }
   /* A new set of questions closes an open edit. */
   $effect(() => { chat.readGoal; chat.title; editingGoal = false; });
+  /* 🚶 Walk with Pal: talk or type on every question. An answer sent stops the mic, so old words never land on the next one. */
+  $effect(() => { chat.messages.length; if (untrack(() => walk.on)) walk.hush(); });
   let thread;
   let own;
 
@@ -63,6 +67,7 @@
       const raf = requestAnimationFrame(() => {
         const card = last.closest('#qa');
         if (!card) return;
+        if (walk.on) { card.scrollTo({ top: 0, behavior }); return; }   /* 🚶 the walk starts each question at the question, even on a small phone */
         const c = card.getBoundingClientRect(), r = last.getBoundingClientRect();
         const own = card.querySelector('.composer')?.getBoundingClientRect();   /* the Your answer box comes along when it fits */
         const bottom = Math.max(r.bottom, own && own.height ? own.bottom : 0);
@@ -128,9 +133,9 @@
       {#if chat.pin}
         <!-- 📌 Answered from your context: first in the list, so it shows on a phone and in big and simple mode. -->
         <form class="pinned" onsubmit={send}>
-          <p class="pintag" id="qaPin">📌 From your context: <b>{chat.pin.title}</b><span>{chat.pin.full ? 'Tap ✓ to use it, or tap the words to change them.' : 'Pal knows part of this. Finish it, or send it as is.'}</span></p>
+          <p class="pintag" id="qaPin">📌 {walk.on ? 'From what you saved' : 'From your context'}: <b>{chat.pin.title}</b><span>{chat.pin.full ? 'Tap ✓ to use it, or tap the words to change them.' : 'Pal knows part of this. Finish it, or send it as is.'}</span></p>
           <textarea id="qaOwn" rows="2" bind:this={own} bind:value={chat.draft} placeholder="Your answer" autocomplete="off" enterkeyhint="send"
-                    aria-label="Your answer, filled in from your context" disabled={chat.busy}
+                    aria-label={walk.on ? 'Your answer, filled in from what you saved' : 'Your answer, filled in from your context'} disabled={chat.busy}
                     onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && chat.draft.trim()) send(e); }}></textarea>
           <button type="submit" class="use" disabled={!chat.draft.trim() || chat.busy}>{takes ? '✓ Use this' : 'Send'}</button>
         </form>
@@ -153,6 +158,7 @@
     <button type="submit" disabled={!chat.draft.trim() || chat.busy || chat.typing}>Send</button>
   </form>
   {/if}
+  {#if walk.on}<div class="qatalk"><MicButton target="qaOwn" name="qaMic" /></div>{/if}
 {/if}
 
 {#if chat.brief.length}

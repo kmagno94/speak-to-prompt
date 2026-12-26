@@ -9,6 +9,7 @@
      app.js fills ui.used (usedSync) and does the work (factOut, contextAnyway). */
   import { slide } from 'svelte/transition';
   import { ui } from './lib/ui.svelte.js';
+  import { walk } from './lib/walk.svelte.js';
   import { ms, SPEED } from './lib/motion.js';
   let { place = 'result' } = $props();
   let open = $state(false);
@@ -38,7 +39,7 @@
       {/if}
     {/if}
     {#if added.length}
-      <button type="button" class="usedchip" id="addedChip" aria-expanded={peek} onclick={() => (peek = !peek)}>Pal added {added.length} {added.length === 1 ? 'thing' : 'things'} from your context 👀 <span aria-hidden="true">{peek ? '▴' : '▾'}</span></button>
+      <button type="button" class="usedchip" id="addedChip" aria-expanded={peek} onclick={() => (peek = !peek)}>Pal added {added.length} {added.length === 1 ? 'thing' : 'things'} {walk.on ? 'you saved' : 'from your context'} 👀 <span aria-hidden="true">{peek ? '▴' : '▾'}</span></button>
       {#if peek}
         <div class="skip" id="addedFacts" transition:slide={{ duration: ms(SPEED.reveal) }}>
           {#each added as f (f)}<p>📌 {f}</p>{/each}
