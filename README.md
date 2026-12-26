@@ -188,6 +188,20 @@ On the 🛠️ Dev tab, under the Flow bench. `contextbench.json` holds one made
 
 **Row G (v2.1.184, fold-in 12/19).** Every prompt the Flash-Lite grader scores also goes to Gemini Decision 2 (`POST v1beta/decisions`, model `gemini-decision-2`, the person's own key): 6 `score` questions (role, task, context used, format, tone, success criteria; 5 levels, shown 1 to 5) plus one `noul` per fact in the ask's `facts` list (left out for row E, which has no background). Copy results adds a G column and a grader check: averages, seconds per grade, how many land on 3.0 (Flash-Lite exactly 3.00, Decision 2 within 0.25), and a suggestion that G wins only if it's less stuck at 3.0, faster, and graded at least 80% as many runs. A key without Decision 2 (400, 403, 404) turns G off for that run after one try; a Decision miss never fails a run, and Run again fills in only G. If G wins, Decision 2 becomes the grader in a later build.
 
+### 📌 Context referee (Build 4, v2.1.189, AGT-295)
+
+`app/lib/referee.js` (pure) and `app/lib/prints.js` (fingerprints). Who sees how much of the picked My context:
+
+| Step | Gets |
+|---|---|
+| Read (questions) | All of it. A question a piece already answers comes back with `known`, checked on the phone against that piece, and shows filled in with 📌 |
+| Writer | `WRITER_MAX` (3,800) characters, only pieces that pass the #125 filter, closest first. **Use it anyway** lifts the cap |
+| Grader | All of it. Pieces the filter skipped ride apart as left out on purpose: never invented, but off topic if they show up |
+
+- **First pass:** one `batchEmbedContents` call per Build (your words, plus any text with no fingerprint yet). It ranks pieces and shortlists saved facts (8) for the #125 filter in Read. No Embedding, over 4s, or an error: the filter works alone, and the old squeeze runs. Fingerprints (`stp-ctxprint`) are saved only while Save in this browser is on.
+- **Grader:** Gemini Decision 2, the bench's 6 parts plus yes/no on invented (caps at 3) and unrelated personal facts (caps at 3.5). `PASS_LINE` (4.0) is the one setting; the bench reads it too. No Decision 2, over 8s, or an error: Flash-Lite grades with its own 4.5 line. Decision 2 does not check lessons.json or the rearranged label.
+- **Auto-fix:** the 4 closest facts not in the prompt go to Decision 2 (already there? needed? clashes with your words?). At most 2 are added by one Flash-Lite call, kept only if every old line stayed and the score didn't drop. **Pal added N things from your context 👀** has the one Undo.
+
 ### Auto mode (v2.1.43, #56)
 
 With a key there is nothing to pick: Options says **Options · Auto**.
@@ -197,8 +211,8 @@ With a key there is nothing to pick: Options says **Options · Auto**.
 | Read and questions | Same as Normal used to be: Read picks a few questions. **Skip all questions** at the top of the card writes right away with whatever is answered. After the last answer, **✍️ Write my prompt** shows right inside the card (idea mwk245csqohp); the dock keeps its own |
 | Write | Flash-Lite (the quick writer), so it's fast |
 | Check | The Quality check runs on every Auto build, not only with run stats on. The full grader line (#gradeNote) still shows only with run stats. Flash grades a Flash-Lite prompt; on a key with one Flash-Lite, that Flash-Lite joins after 12s in a fresh call, so a busy Flash never leaves you with no grade (v2.1.44). A grade that still doesn't come back says so on the card |
-| 4.5 and up | Done |
-| 2 to 4.4 | The **What's thin** card (`QualityCheck.svelte`): up to 3 plain lines (`thinLines`), the stand-in's questions just above it, **Use it** (copies) and **Make it stronger** (a Rework round on Flash) |
+| 4.0 and up (4.5 when Flash-Lite grades) | Done |
+| 2 up to the line | The **What's thin** card (`QualityCheck.svelte`): up to 3 plain lines (`thinLines`), the stand-in's questions just above it, **Use it** (copies) and **Make it stronger** (a Rework round on Flash) |
 | Under 2 | The first prompt stays on screen in a card you can copy from (`ui.hold`) while a Flash rework writes, then swaps in with **Stronger version ready (old to new)** and Compare |
 | Busy Flash | A rework gives each Flash model 30 seconds (`watchSlowWrite`, 2 Flash = 1:00), then Flash-Lite writes it with no ask (#35 relaxed for Auto) |
 

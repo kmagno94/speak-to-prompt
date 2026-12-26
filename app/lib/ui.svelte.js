@@ -21,6 +21,7 @@ export function rowsOpen() { return typeof window !== 'undefined' && !!window.__
 
 const MORE_TAB_KEY = 'stp-more-tab';
 export const ui = $state({
+  matcher: false,     // Build 4: this key has Gemini Embedding, so the closest context goes to the writer
   sideRoad: false,    // ⚡ Speed lanes (v2.1.182): the warm-up ping found 3.5 Flash-Lite slow, so Pal's taking the side road (3.1 lane)
   mode: mode0 || 'quick',   // 'quick', 'normal' or 'auto' (#56: the only mode with a key). Quick until a key exists (ModePicker), unless picked
   modePicked: !!mode0,      // the person chose a mode themselves (now or on an earlier visit), so it no longer follows the key

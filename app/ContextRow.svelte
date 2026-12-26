@@ -31,7 +31,7 @@
     if (context.squeezed) return 'squeezed ' + n(context.squeezed.before) + ' → ' + n(context.squeezed.after) + ' tokens · ' + context.pct + '%';
     const base = 'about ' + n(context.tokens) + ' tokens · ' + context.pct + '%';
     if (!context.over) return base;
-    return base + (ui.hasKey ? ' · squeezes to fit when you build' : ' · over budget, used in full');
+    return base + (ui.hasKey && ui.matcher ? ' · Pal picks what fits when you build' : ui.hasKey ? ' · squeezes to fit when you build' : ' · over budget, used in full');
   });
 
   const len = (c) => c.text.trim().length;

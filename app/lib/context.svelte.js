@@ -18,6 +18,7 @@
 import { homeCard } from './homecard.svelte.js';
 import { freeTitle } from './overlap.js';
 import { stampAll } from './grab.js';
+import { prints } from './prints.js';   /* Build 4: each piece's fingerprint, kept and deleted along with it */
 
 const KEY = 'stp-context';
 const KEEP_KEY = 'stp-context-keep';
@@ -108,7 +109,8 @@ class Context {
     if (changed) this.save();
   }
 
-  save() { if (this.keep) write(this.list.filter((c) => c.title.trim() || c.text.trim())); }
+  savePrints() { prints.save(this.usable.map((c) => ({ title: c.title.trim() || 'Context', text: c.text })), this.keep); }
+  save() { this.savePrints(); if (this.keep) write(this.list.filter((c) => c.title.trim() || c.text.trim())); }
   /* On: saves what's here now. Off: deletes what it saved; the pieces stay for this visit. */
   setKeep(on) {
     this.keep = !!on;

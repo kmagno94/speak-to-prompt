@@ -16,6 +16,7 @@ export const COMPARE_ROWS = [
   { key: 'task', label: 'The exact job' },
   { key: 'context', label: 'Background' },
   { key: 'format', label: 'Shape and length' },
+  { key: 'tone', label: 'How it sounds' },
   { key: 'success', label: 'What great looks like' },
   { key: 'constraints', label: 'Your limits' },
   { key: 'steps', label: 'How-to steps' },
@@ -24,8 +25,10 @@ export const COMPARE_ROWS = [
   { key: 'clear', label: 'Reads like instructions' }
 ];
 
+const COMMON = ['honest', 'clear'];
 function has(g, key) {
-  if (!g) return null;
+  if (!g || (g.judged && COMMON.indexOf(key) === -1 && g.judged.indexOf(key) === -1)) return null;   /* this grader doesn't score that part */
+  if (key === 'tone' && !g.judged) return null;
   if (key === 'honest') return !g.invented && !(g.numCheck && g.numCheck.length);
   if (key === 'clear') return !g.rearranged;
   return (g.missing || []).indexOf(key) === -1;
@@ -40,18 +43,19 @@ export function compareRounds(rounds) {
   const top = graded.length ? Math.max(...graded.map((r) => r.g.craft)) : null;
   const overall = {
     key: 'overall', label: 'Quality check',
-    cells: list.map((r) => (r.g ? { ok: r.g.craft >= 4.5, text: (Math.round(r.g.craft * 10) / 10).toFixed(1) } : { ok: null, text: '…' })),
+    cells: list.map((r) => (r.g ? { ok: r.g.bar ? !!r.g.pass : r.g.craft >= 4.5, text: (Math.round(r.g.craft * 10) / 10).toFixed(1) } : { ok: null, text: '…' })),
     win: graded.length > 1 && graded.some((r) => r.g.craft !== top) ? list.map((r, i) => (r.g && r.g.craft === top ? i : -1)).filter((i) => i >= 0) : []
   };
   const rows = COMPARE_ROWS.map((row) => {
     const cells = list.map((r) => {
       const v = has(r.g, row.key);
-      return { ok: v, text: v == null ? '…' : v ? '✓' : '✗' };
+      return { ok: v, text: v == null ? (r.g ? '–' : '…') : v ? '✓' : '✗' };
     });
     const known = cells.filter((c) => c.ok != null);
     const differ = known.length > 1 && known.some((c) => c.ok) && known.some((c) => !c.ok);
     return { key: row.key, label: row.label, hint: LABEL_NAMES[row.key] || '', cells, win: differ ? cells.map((c, i) => (c.ok ? i : -1)).filter((i) => i >= 0) : [] };
   });
+  const shown = rows.filter((row) => !graded.length || row.cells.some((c) => c.ok != null));   /* a part no grader here scored has no row */
   const length = { key: 'length', label: 'Length', cells: list.map((r) => ({ ok: null, text: (r.words || 0) + ' words' })), win: [] };
 
   /* Best overall: highest score, then the most ✓, then the newest round. */
@@ -77,5 +81,5 @@ export function compareRounds(rounds) {
       if (bWins.length) contrasts.push(B + ' beats ' + A + ' at ' + andList(bWins) + '.');
     }
   }
-  return { rounds: list.map((r) => r.n), rows: [overall, ...rows, length], best, contrasts };
+  return { rounds: list.map((r) => r.n), rows: [overall, ...shown, length], best, contrasts };
 }

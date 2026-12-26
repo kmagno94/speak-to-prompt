@@ -21,6 +21,9 @@ class ChatSession {
   current = $state(-1);     // question being asked; questions.length when all are done
   typing = $state(false);   // the "..." bubble before the next question
   busy = $state(false);     // a prompt is being written
+  /* 📌 From your context (Build 4): a question may carry pin { text, full, title }. The answer starts in the box:
+     one tap takes it, or tap the words to change them. Nothing counts until it's sent. */
+  pin = $derived(this.questions[this.current]?.pin || null);
   draft = $state('');       // the typed answer in the card's box (ChatBuilder), so the dock's Next can send it (B3)
 
   done = $derived(this.questions.length > 0 && this.current >= this.questions.length);
@@ -107,7 +110,7 @@ class ChatSession {
 
   finish(quick) {
     if (this.busy || !this.onFinish) return;
-    const answers = this.questions.map((q, i) => ({ question: q.question, answer: this.answers[i] || '', tapped: !!(this.answers[i] && this.tapped[i]) }));
+    const answers = this.questions.map((q, i) => ({ question: q.question, answer: this.answers[i] || '', tapped: !!(this.answers[i] && this.tapped[i]), ...(q.pin && q.pin.full && this.answers[i] === q.pin.text ? { fromContext: true } : {}) }));
     this.onFinish(answers, !!quick);
   }
 
@@ -136,6 +139,7 @@ class ChatSession {
 
   #ask(i) {
     clearTimeout(this.#timer);
+    if (this.pin && this.draft.trim() === this.pin.text) this.draft = '';   /* an answer you didn't take never follows you to the next question */
     this.current = i;
     this.typing = true;
     this.#timer = setTimeout(() => {
@@ -146,7 +150,11 @@ class ChatSession {
           ? 'That\'s everything I need. Quick check: you tapped ' + (n === 1 ? 'a suggested answer' : n + ' suggested answers') + '. If one is only close, tap it below and say it your way. Otherwise, tap Write my prompt.'
           : 'That\'s everything I need. Tap Write my prompt when you\'re ready, or tap any answer to change it.', null, 'help');
       }
-      else this.#say('ai', this.questions[i].question, i, 'q');
+      else {
+        this.#say('ai', this.questions[i].question, i, 'q');
+        const pin = this.questions[i].pin;
+        if (pin && !this.draft) this.draft = pin.full ? pin.text : pin.text + ' ';
+      }
     }, ms(450));
   }
 

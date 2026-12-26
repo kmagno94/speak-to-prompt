@@ -43,7 +43,7 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'your style (#125 Build 2)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
+  'your style (#125 Build 2)', 'relevance filter (#125): a picked', 'context referee (Build 4)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
   'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
 ];
@@ -214,7 +214,10 @@ async function page(opts = {}) {
       (p.decisions = p.decisions || []).push({ model: q.model, keys: Object.keys(q.questions || {}), input: q.input, key: r.request().headers()['x-goog-api-key'] || '' });
       if (!models.includes('gemini-decision-2')) return r.fulfill({ status: 404, headers: h, body: JSON.stringify({ error: { code: 404, message: 'models/gemini-decision-2 is not found' } }) });
       const answers = {};
-      for (const [k, v] of Object.entries(q.questions)) answers[k] = v.type === 'score' ? { type: 'score', score: 2.5, confidence: 0.8, probabilities: { 2: 0.5, 3: 0.5 } } : { type: 'noul', noul: 0.9, confidence: 0.9 };
+      /* Build 4: opts.decide(id, question, body) answers one question of a real build's grade: a number is a 0 to 4 level or a 0 to 1 yes */
+      const own = (k, v) => (opts.decide ? opts.decide(k, v, q) : null);
+      if (opts.decideFail) return r.fulfill({ status: opts.decideFail, headers: h, body: JSON.stringify({ error: { code: opts.decideFail, message: 'mock' } }) });
+      for (const [k, v] of Object.entries(q.questions)) answers[k] = own(k, v) != null ? { type: v.type, [v.type]: own(k, v), confidence: 0.9 } : v.type === 'score' ? { type: 'score', score: 2.5, confidence: 0.8, probabilities: { 2: 0.5, 3: 0.5 } } : { type: 'noul', noul: 0.9, confidence: 0.9 };
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ answers, usage: { total_tokens: 900 } }) });
     }
     const model = (u.match(/models\/([^:]+):/) || [])[1];
@@ -311,6 +314,12 @@ async function page(opts = {}) {
       (p.takeouts = p.takeouts || []).push({ model, text: ask });
       if (opts.takeOutFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 120 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.takeOutFn ? opts.takeOutFn(cur) : cur }] } }] }) });
+    }
+    /* Auto-fix from context (Build 4): opts.addFn(prompt, ask) is the prompt with the facts in it; default leaves it as is */
+    if (/^ADD FACTS STEP\./.test(ask)) {
+      const cur = (ask.split('\nPROMPT:\n"""\n')[1] || '').replace(/\n"""\s*$/, '');
+      (p.adds = p.adds || []).push({ model, text: ask });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 120 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.addFn ? opts.addFn(cur, ask) : cur }] } }] }) });
     }
     if (/CONTEXT SQUEEZE STEP/.test(ask)) {
       (p.squeezes = p.squeezes || []).push({ model, text: ask });
@@ -1741,6 +1750,7 @@ await check('context bench (v2.1.183): 7 rows on the same 6 asks, Flash-Lite wri
   expect(ds.length === 42 && ds.every(d => d.model === 'gemini-decision-2' && /BENCH PROMPT/.test(d.input)), 'Decision 2 grades the same 42 prompts: ' + ds.length);
   expect(ds.every(d => d.key && d.key === ds[0].key) && ds.filter(d => !d.keys.includes('fact_1')).length === 6 && ds.filter(d => d.keys.includes('fact_4')).length === 36, 'one yes/no per fact except row E, on the same key');
   expect(/G grader check/.test(clip) && /Decision 2 gemini-decision-2 avg 3\.50 \(1-5\)/.test(clip) && /^G: Decision 2/m.test(clip), 'Copy results has the G comparison: ' + clip.slice(clip.indexOf('G grader'), clip.indexOf('G grader') + 400));
+  expect(/DECISION 2 SCORE SPREAD \(1-5, pass line 4\.0\)/.test(clip) && /^D \| 6 \| 3\.50 \| 3\.50 \| 3\.50 \| 0 \(0%\) \| 3\.5\+: 6$/m.test(clip), 'Copy results has the score spread per row (Build 4): ' + clip.slice(clip.indexOf('DECISION 2 SCORE')));
   expect(/3\.50/.test(table) && /Decision 2/.test(await p.textContent('#cbGrader')), 'the table shows G and the grader line');
   expect((q.decisions || []).length === 1 && /not on this key/.test(await q.textContent('#cbGrader')), 'no Decision 2 on the key: one try, then G is off and the rest runs: ' + (q.decisions || []).length);
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
@@ -4432,7 +4442,8 @@ await check('relevance filter (#125): a picked context piece that does not fit i
   await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
   const writes = () => p.calls.filter((c) => !c.intake);
   expect(/Moccamaster/.test(writes()[0].text) && !/hardworking/.test(writes()[0].text), 'only the piece that fits goes to the writer');
-  expect(/Moccamaster/.test(p.grades[0].text) && !/hardworking/.test(p.grades[0].text), 'the skipped piece is hidden from the grader');
+  /* Build 4 (12/26): the grader sees all of the picked context, with a skipped piece apart, as left out on purpose */
+  expect(/Moccamaster[\s\S]*LEFT OUT ON PURPOSE[\s\S]*offtopic[\s\S]*hardworking/.test(p.grades[0].text), 'the grader is told the skipped piece does not belong');
   expect(/Pal left out Dating notes/.test(await p.textContent('#usedFacts')), 'Pal says what was left out');
   const n = writes().length;
   await p.click('#usedFacts .anyway');
@@ -4449,6 +4460,90 @@ await check('relevance filter (#125): a picked context piece that does not fit i
   await writeNow(q); await done(q);
   expect(q.calls.filter((c) => !c.intake).length === 1 && /hardworking/.test(q.calls.filter((c) => !c.intake)[0].text), 'one write, with the piece in it');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+/* 📌 Context referee (Build 4, SPEC LOCKED 12/26, AGT-295) */
+const REF_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-embedding-2', 'gemini-decision-2'];
+const GEAR = { id: 'a', title: 'Coffee gear', text: 'My coffee maker is a Moccamaster on a smart plug. The coffee timer should run for 6 minutes.' };
+const DATING = { id: 'b', title: 'Dating notes', text: 'I am looking for someone hardworking. I like long walks by the lake.' };
+const REF_WRITE = 'Act as a Shortcuts expert.\nBuild a simple shortcut that starts my coffee timer and texts me when it is done.';
+const good = (extra) => (k, v, q) => (v.type === 'score' ? 3.4 : (extra && extra(k, v, q)) || 0.05);
+async function refPage(opts, ctx) {
+  const p = await page({ models: REF_MODELS, auto: true, write: REF_WRITE, hooks: { __pingDelayMs: 999999 }, ...opts });
+  await aboutMe(p, null, null, ctx); await p.evaluate(() => localStorage.setItem('stp-context-keep', '1')); await withKey(p);
+  for (const c of ctx || []) await p.click('#contextRow .ctxchip:has-text("' + c.title + '")').catch(() => {});
+  return p;
+}
+await check('context referee (Build 4): one Embedding call per build, fingerprints are reused, a long pick never goes past 3,800 characters to the writer, and Read gets all of it', async () => {
+  const long = { id: 'c', title: 'Garden log', text: ('Basil grows beside purple aubergines. ').repeat(100) };
+  const p = await refPage({ intake: PLAIN, decide: good() }, [long, GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  const read = p.calls.find((c) => c.intake).text, write = p.calls.filter((c) => !c.intake)[0].text;
+  expect(p.embeds.length === 1 && !(p.squeezes || []).length, 'one Embedding call, no squeeze: ' + JSON.stringify(p.embeds));
+  expect(/Moccamaster/.test(read) && /aubergines/.test(read) && /closest first: \d, \d/.test(read), 'Read sees every picked piece, with the closest order');
+  const sent = write.split(/MY CONTEXT \([^\n]*\n\n/)[1].split('\n\nBACKGROUND')[0];
+  expect(/Moccamaster/.test(sent) && !/aubergines/.test(sent) && sent.length <= 3800, 'the closest piece wins the room: ' + sent.length);
+  expect(/Pal left out Garden log[\s\S]*only room/.test(await p.textContent('#usedFacts')), 'and Pal says why');
+  const g = p.decisions[0];
+  expect(p.decisions.length === 1 && !p.grades.length && /aubergines/.test(g.input) && /Moccamaster/.test(g.input) && g.keys.includes('invented'), 'Decision 2 grades once with all of the context, and Flash-Lite is not asked');
+  const n1 = p.embeds[0].n;
+  await menuTap(p, '#reset'); await p.fill('#thoughts', COFFEE + ' please'); await p.click('#build');
+  await done(p);
+  expect(p.embeds.length === 2 && p.embeds[1].n === 1 && n1 > 3, 'the second build only sends your words: ' + JSON.stringify(p.embeds));
+  const saved = await p.evaluate(() => localStorage.getItem('stp-ctxprint') || '');
+  expect(saved.length > 50 && !/Moccamaster|aubergines/i.test(saved), 'saved with Save in this browser on, never the words');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('context referee (Build 4): a skipped fact is added by itself, the chip shows it, and one Undo puts the prompt back', async () => {
+  const has = (k, v, q) => { const plug = /smart plug/.test(v.instructions); if (/^need_/.test(k)) return plug || /6 minutes/.test(v.instructions) ? 0.9 : 0.1; if (/^clash_/.test(k)) return /6 minutes/.test(v.instructions) ? 0.9 : 0; return 0.05; };
+  const p = await refPage({ intake: PLAIN, decide: good(has), addFn: (t) => t + '\nMy coffee maker is a Moccamaster on a smart plug.' }, [GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  await p.waitForSelector('#addedChip');
+  expect(p.adds.length === 1 && /- My coffee maker is a Moccamaster on a smart plug\./.test(p.adds[0].text) && !/- The coffee timer/.test(p.adds[0].text), 'only the fact that matters and does not clash: ' + p.adds[0].text.slice(0, 900));
+  expect(/smart plug/.test(await p.inputValue('#output')) && /Pal added 1 thing from your context/.test(await p.textContent('#addedChip')), 'it is in, and Pal says so');
+  expect(/4\.4/.test(await p.textContent('#qualityCheck')) && /Ready to go/.test(await p.textContent('#qualityCheck')), 'over the 4.0 line reads as a pass: ' + await p.textContent('#qualityCheck'));
+  await p.click('#addedChip'); expect(/smart plug/.test(await p.textContent('#addedFacts')), 'peek at the fact');
+  await p.click('#addedUndo'); await p.waitForSelector('#addedChip', { state: 'detached' });
+  expect(await p.inputValue('#output') === REF_WRITE, 'Undo puts the prompt back');
+  // A fix that rewrites other lines is thrown away
+  const q = await refPage({ intake: PLAIN, decide: good(has), addFn: () => 'Something else with a Moccamaster on a smart plug.' }, [GEAR]);
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
+  expect(q.adds.length === 1 && await q.inputValue('#output') === REF_WRITE && !(await q.$('#addedChip')), 'a bad fix changes nothing');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+await check('context referee (Build 4): an invented fact holds the score under the line, and with no Decision 2 or no Embedding the old grader and the filter carry on', async () => {
+  const p = await refPage({ intake: PLAIN, decide: good((k) => (k === 'invented' ? 0.9 : 0)) }, [GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p); await p.waitForSelector('#qualityCheck');
+  expect(/3\.0/.test(await p.textContent('#qualityCheck')) && /added something you didn't say/.test(await p.textContent('#whatsThin')), 'invented: held at 3.0 and said so');
+  const q = await refPage({ intake: { ...PLAIN, skip_context: [2] }, embedFail: true, decideFail: 503, grade: { craft: 4.3, rearranged: false, invented: false, missing: [] } }, [GEAR, DATING]);
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q); await q.waitForSelector('#qualityCheck');
+  const write = q.calls.filter((c) => !c.intake)[0].text;
+  expect(/Moccamaster/.test(write) && !/hardworking/.test(write), 'no Embedding: the filter still leaves the unrelated piece out, and the rest goes in');
+  expect(q.grades.length >= 1 && /4\.3/.test(await q.textContent('#qualityCheck')) && !/Ready to go/.test(await q.textContent('#qualityCheck')), 'Flash-Lite grades on its own 4.5 line: ' + await q.textContent('#qualityCheck'));
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+await check('context referee (Build 4): a question your context answers comes filled in, one tap takes it, a part answer waits for the rest, and a made-up one is dropped', async () => {
+  const intake = { ...PLAIN, complexity: 'standard', questions: [
+    { question: 'Which coffee maker?', choices: ['Drip', 'Espresso'], known: { piece: 1, answer: 'A Moccamaster on a smart plug', full: true } },
+    { question: 'How long is the timer?', choices: ['5 minutes'], known: { piece: 1, answer: '6 minutes', full: false } },
+    { question: 'Who gets the text?', choices: ['Me'], known: { piece: 1, answer: 'My roommate Priya at 555-0100', full: true } }] };
+  const p = await refPage({ intake, decide: good() }, [GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build');
+  await p.waitForSelector('#qaPin');
+  expect(/From your context: Coffee gear/.test(await p.textContent('#qaPin')) && await p.inputValue('#qaOwn') === 'A Moccamaster on a smart plug' && /Use this/.test(await p.textContent('#qaList .pinned button')), 'filled in, tagged');
+  const top = (q) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.height ? r.top : -1; }, q);
+  expect(await top('#qaOwn') < await top('#qaList .chips > button'), 'the filled-in answer comes before the choices');
+  await p.evaluate(() => document.documentElement.classList.add('simple')); expect(await top('#qaOwn') > -1, 'and big and simple mode shows it too'); await p.evaluate(() => document.documentElement.classList.remove('simple'));
+  await p.click('#qaList .pinned button');
+  await p.waitForFunction(() => /knows part/.test((document.getElementById('qaPin') || {}).textContent || ''));
+  expect(await p.inputValue('#qaOwn') === '6 minutes ', 'the part Pal knows, ready to finish');
+  await p.fill('#qaOwn', '6 minutes on weekdays'); await p.click('#qaList .pinned button');
+  await p.waitForFunction(() => /Who gets the text/.test(document.getElementById('qaList').textContent) && !document.querySelector('.typing'));
+  expect(!(await p.$('#qaPin')) && await p.inputValue('#qaOwn') === '', 'an answer the piece never says is dropped');
+  await writeNow(p); await done(p);
+  const write = p.calls.filter((c) => !c.intake)[0].text;
+  expect(/A: A Moccamaster on a smart plug \(from their saved context, confirmed\)/.test(write) && /A: 6 minutes on weekdays/.test(write) && !/Priya/.test(write), 'your answers reach the writer');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('run log scorecard: parses Worker comments and does the math exactly', async () => {

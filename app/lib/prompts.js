@@ -43,23 +43,28 @@ const NEEDED = 'would the finished prompt get a clearly worse result without it?
    skips questions they answer, and picks the few this request can't do without (relevance.js caps it
    at 2). It may also suggest up to 2 lasting facts to remember.
    numbered: "1. ...\n2. ..." or ''. */
-export function withMemory(analyze, numbered) {
+/* short: the fact numbers Gemini Embedding found closest to the request (Build 4); only those can be used. */
+export function withMemory(analyze, numbered, short) {
   const known = numbered
     ? 'WHAT I ALREADY KNOW ABOUT THIS PERSON (they saved these on their own phone):\n' + numbered + '\n' +
       'Never ask a question these already answer. In your JSON, also add "use_memory": the numbers of the facts this request needs, most important first, 2 at most. Test each fact on its own: ' + NEEDED + ' Most requests need none, so an empty list is the usual answer.\n' +
+      (short ? 'A first look found these closest to the request, closest first: ' + short.join(', ') + '. Only these numbers can go in "use_memory"; most still will not belong.\n' : '') +
       'Never put any of these facts in title, need, note, or shape.\n'
     : '';
   const ask = 'Also add "remember": up to 2 short lasting facts about the person, stated in the raw thoughts, that would save them re-explaining next time (their devices, school, job, tools, or ongoing situation). First person, under 15 words each. Never health, money amounts, passwords, IDs, addresses, or facts about other people. Skip anything already known above. Use an empty list if nothing fits.\n\n';
   return analyze.replace('RAW THOUGHTS:', () => known + ask + 'RAW THOUGHTS:');
 }
 
-/* My context: the question step sees every picked piece, so it never asks about something they
-   already answer, and says which ones this request doesn't need (#125). titles: one per piece, in order. */
-export function withContext(analyze, block, titles) {
+/* My context: the question step sees every picked piece in full, and says which ones this request doesn't
+   need (#125). A question a piece already answers still shows, filled in, for one tap (Build 4, "known").
+   titles: one per piece, in order. near: the pieces' numbers, closest to the request first (Gemini Embedding). */
+export function withContext(analyze, block, titles, near) {
   if (!block) return analyze;
   const list = (titles || []).map((t, i) => (i + 1) + '. ' + (String(t || '').trim() || 'Context')).join('\n');
-  return analyze.replace('RAW THOUGHTS:', () => 'CONTEXT THE PERSON PICKED FOR THIS REQUEST (already known; never ask a question it answers, and never ask them to repeat it):\n' + block + '\n\n' +
-    (list ? 'The pieces, by number:\n' + list + '\nIn your JSON, also add "skip_context": the numbers of the pieces this request does not need (an empty list if it needs them all). Test each piece on its own: ' + NEEDED + '\n\n' : '') + 'RAW THOUGHTS:');
+  return analyze.replace('RAW THOUGHTS:', () => 'CONTEXT THE PERSON PICKED FOR THIS REQUEST (already known; never ask a question it answers without filling in the answer, and never ask them to repeat it):\n' + block + '\n\n' +
+    (list ? 'The pieces, by number:\n' + list + '\nIn your JSON, also add "skip_context": the numbers of the pieces this request does not need (an empty list if it needs them all). Test each piece on its own: ' + NEEDED + '\n' +
+      (near && near.length > 1 ? 'A first look found the pieces closest to the request in this order, closest first: ' + near.join(', ') + '. Look there first, but judge each piece yourself.\n' : '') +
+      'If the context answers one of your most important questions, fully or in part, keep that question and add to it "known": {"piece": the piece number, "answer": "what that piece says, first person, under 25 words, nothing it does not say", "full": true if that is the whole answer, false if they still need to finish it}. The person confirms it with one tap. Leave "known" off every other question, and never add a question only to show what you know.\n\n' : '') + 'RAW THOUGHTS:');
 }
 
 /* Take it out (#125): one saved fact comes out of a finished prompt, nothing else changes. */
@@ -294,10 +299,11 @@ export function withLessons(write, lessons) {
 /* Quality grade (run stats on): a second opinion on the finished prompt from the
    fast model, in the background after the prompt is shown. It answers only with
    a score and fixed labels (and lesson ids), so the run log never holds anyone's words.
-   Scores are 1.00 to 5.00 (two decimals); GRADE_PASS is the bar a prompt must reach. */
+   Scores are 1.00 to 5.00 (two decimals); GRADE_PASS is the bar a prompt must reach.
+   Since Build 4 this is the backup grader: Gemini Decision 2 grades first, on its own line (referee.js). */
 export const GRADE_MISSING = ['role', 'task', 'context', 'format', 'success', 'constraints', 'steps', 'ending'];
 export const GRADE_PASS = 4.5;
-export function gradePrompt(prompt, raw, answers, calibration, lessons, today, background) {
+export function gradePrompt(prompt, raw, answers, calibration, lessons, today, background, leftOut) {
   const ls = (lessons || []).filter((l) => l && l.id && l.text);
   const out = [
     "You are a strict senior prompt engineer reviewing one prompt written by a prompt-building tool. Compare the person's raw thoughts with the prompt to grade. Judge how well the prompt sets an AI up to give this person a great result, not how long it is or how polite it sounds. Be hard to impress: most decent prompts land in the 3s or low 4s.",
@@ -323,6 +329,7 @@ export function gradePrompt(prompt, raw, answers, calibration, lessons, today, b
      fact read as made up (invented), and capGrade pinned the score at exactly 3.00. */
   const bg = String(background || "").trim();
   if (bg) out.push("", "BACKGROUND THE PERSON GAVE FOR THIS REQUEST (their saved context, standing context, and saved memory; every fact here counts as something they said, so a prompt that uses it is not invented, and it can cover the context label. Leaving any of it out is fine: never mark a prompt down for a background fact it did not use):", '"""', bg, '"""');
+  if (leftOut) out.push("", "LEFT OUT ON PURPOSE (saved context this request has nothing to do with; it is true, so never invented, but any of it in the prompt is offtopic):", '"""', leftOut, '"""');
   out.push("", "PROMPT TO GRADE:", '"""', prompt, '"""');
   return out.join("\n");
 }
@@ -354,7 +361,7 @@ export function gradeLabel(g) {
    those lines. The page checks nothing else changed, grades it again, and keeps it
    only if the grade went up. Up to two tries. */
 export const LABEL_FIXES = ['format', 'success', 'constraints', 'steps', 'ending'];
-export const LABEL_NAMES = { role: 'who the AI is', task: 'the exact job', context: 'background', format: 'how long and what shape', success: 'what a great result looks like', constraints: 'your limits', steps: 'how-to steps', ending: 'a start-now ending' };
+export const LABEL_NAMES = { tone: 'how it should sound', role: 'who the AI is', task: 'the exact job', context: 'background', format: 'how long and what shape', success: 'what a great result looks like', constraints: 'your limits', steps: 'how-to steps', ending: 'a start-now ending' };
 export function labelFixPrompt(prompt, missing, raw, answers) {
   const out = ["You are finishing a prompt by adding a few short lines. Keep every existing line exactly as written, word for word, in the same order. Do not reword, merge, or remove anything."];
   if (missing.includes('success')) out.push("", "- Add one new line, after the task, saying what a great result looks like for this request, so the AI knows how it will be judged (for example: A great answer is one I can follow tonight without looking anything else up). Use only what the prompt and the person already said.");
@@ -429,6 +436,7 @@ export const TIP_FALLBACK = {
   task: { question: 'What is the one thing you want the AI to do?', choices: ['Give me a plan', 'Write it for me', 'Help me decide', 'Explain it simply'] },
   context: { question: 'What background should the AI know first?', choices: ["I'm new to this", "I've tried and got stuck", 'It is for someone else'] },
   format: { question: 'How long should the answer be, and in what shape?', choices: ['Short bullets, one screen', 'Numbered steps', 'A table', 'A few short paragraphs'] },
+  tone: { question: 'How should the answer sound?', choices: ['Casual, like a friend', 'Straight to the point', 'Warm and encouraging'] },
   success: { question: 'What would make the answer great for you?', choices: ['I can act on it today', 'Simple enough for a beginner', 'It covers every detail'] },
   constraints: { question: 'Any limits the AI should stick to?', choices: ['Keep it cheap or free', 'Keep it quick', 'No limits'] },
   steps: { question: 'Do you want how-to steps?', choices: ['Yes, numbered steps', 'Yes, with fixes if something goes wrong', 'No, just the answer'] },

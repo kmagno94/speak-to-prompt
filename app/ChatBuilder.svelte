@@ -27,11 +27,19 @@
 
   /* Change an answer. A tapped one is loaded into the box so you can say it your way. */
   function change(i) {
-    const was = chat.tapped[i] ? chat.answers[i] : '';
+    const pin = chat.questions[i]?.pin;
+    const was = chat.tapped[i] || pin ? chat.answers[i] || pin?.text : '';
     chat.edit(i);
     chat.draft = was || '';
     if (was) setTimeout(() => own?.focus(), 0);
   }
+
+  /* 📌 Partly answered from your context: the cursor waits at the end of what Pal knows. */
+  $effect(() => {
+    if (chat.typing || !chat.pin || chat.pin.full || untrack(() => ui.exploring)) return;
+    setTimeout(() => { if (own && !chat.typing) { own.focus({ preventScroll: true }); own.setSelectionRange(own.value.length, own.value.length); } }, 0);
+  });
+  const takes = $derived(!!chat.pin && chat.pin.full && chat.draft.trim() === chat.pin.text);
 
   function send(e) {
     e.preventDefault();
@@ -99,6 +107,16 @@
     <div class="msg ai typing" aria-label="Writing the next question"><span></span><span></span><span></span></div>
   {:else if chat.current >= 0 && !chat.done}
     <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(180) }}>
+      {#if chat.pin}
+        <!-- 📌 Answered from your context: first in the list, so it shows on a phone and in big and simple mode. -->
+        <form class="pinned" onsubmit={send}>
+          <p class="pintag" id="qaPin">📌 From your context: <b>{chat.pin.title}</b><span>{chat.pin.full ? 'Tap ✓ to use it, or tap the words to change them.' : 'Pal knows part of this. Finish it, or send it as is.'}</span></p>
+          <textarea id="qaOwn" rows="2" bind:this={own} bind:value={chat.draft} placeholder="Your answer" autocomplete="off" enterkeyhint="send"
+                    aria-label="Your answer, filled in from your context" disabled={chat.busy}
+                    onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && chat.draft.trim()) send(e); }}></textarea>
+          <button type="submit" class="use" disabled={!chat.draft.trim() || chat.busy}>{takes ? '✓ Use this' : 'Send'}</button>
+        </form>
+      {/if}
       {#each chat.questions[chat.current].choices as c}
         <button type="button" disabled={chat.busy} onclick={() => chat.reply(c, true)}>{c}</button>
       {/each}
@@ -110,11 +128,13 @@
 </div>
 
 {#if chat.current >= 0 && !chat.done}
+  {#if !chat.pin}
   <form class="composer" onsubmit={send}>
     <input id="qaOwn" bind:this={own} bind:value={chat.draft} placeholder="Your answer" autocomplete="off"
            enterkeyhint="send" aria-label="Type your own answer" disabled={chat.busy || chat.typing}>
     <button type="submit" disabled={!chat.draft.trim() || chat.busy || chat.typing}>Send</button>
   </form>
+  {/if}
 {/if}
 
 {#if chat.brief.length}
@@ -144,6 +164,11 @@
 
 
 <style>
+  .pinned { display: grid; gap: var(--sp-2); width: 100%; padding: var(--sp-3); border: 1.5px solid var(--accent); border-radius: var(--r-md); background: var(--surface); }
+  .pintag { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+  .pintag span { display: block; color: var(--muted); }
+  .pinned textarea { width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-3); font: inherit; resize: vertical; }
+  .pinned .use { width: 100%; }
   .skipall { display: flex; width: 100%; min-height: 52px; align-items: center; justify-content: space-between; gap: var(--sp-2);
     margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-md);
     border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: var(--fs-md); }

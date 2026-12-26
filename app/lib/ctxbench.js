@@ -198,8 +198,20 @@ export function cbVerdict(sum) {
   return { embed, brief: best ? { id: best.id, chars: best.chars, grade: best.s.grade } : null };
 }
 
+/* Decision 2's scores per row (Build 4), to set the pass line from: lowest, middle, highest, how many
+   reach the line, and how many land in each half point. Read from the saved runs, so no new calls. */
+export function cbSpread(results, line) {
+  return CB_ROWS.map((row) => {
+    const xs = Object.values(results || {}).filter((r) => r && r.row === row.id && typeof r.dg === 'number').map((r) => r.dg).sort((a, b) => a - b);
+    const n = xs.length, m = Math.floor(n / 2);
+    const bins = {};
+    xs.forEach((x) => { const b = (Math.floor(x * 2) / 2).toFixed(1); bins[b] = (bins[b] || 0) + 1; });
+    return { id: row.id, n, min: n ? xs[0] : null, mid: n ? (n % 2 ? xs[m] : (xs[m - 1] + xs[m]) / 2) : null, max: n ? xs[n - 1] : null, pass: xs.filter((x) => x >= line).length, bins };
+  });
+}
+
 /* Copy results: plain text for Claude and the Building Log. Bench words only, never a real person's. */
-export function cbReport(sum, verdict, meta, graders) {
+export function cbReport(sum, verdict, meta, graders, spread, line) {
   const f = (x, d) => x == null ? '-' : x.toFixed(d);
   const lines = ['CONTEXT BENCH (' + (meta && meta.when || '') + ')',
     'Writer: ' + (meta && meta.writer || '?') + ' · Flash control: ' + (meta && meta.flash || '?') + ' · Grader (all rows): ' + (meta && meta.grader || '?') + ' · Embedding: ' + (meta && meta.embed || 'none'),
@@ -212,6 +224,9 @@ export function cbReport(sum, verdict, meta, graders) {
       ' | Decision 2 ' + (meta && meta.decision || 'none') + ' avg ' + f(g.dec.grade, 2) + ' (1-5), ' + f(g.dec.secs, 1) + 's a grade, ' + g.dec.at3 + ' of ' + g.dec.n + ' within 0.25 of 3.0, context facts used ' + (g.dec.facts == null ? '-' : Math.round(g.dec.facts * 100) + '%') + (g.dec.errors ? ', ' + g.dec.errors + ' Decision errors' : ''),
       'G: ' + g.why);
   }
+  const sp = (spread || []).filter((s) => s.n);
+  if (sp.length) lines.push('', 'DECISION 2 SCORE SPREAD (1-5, pass line ' + line.toFixed(1) + ')', 'Row | Scores | Low | Middle | High | At or over ' + line.toFixed(1) + ' | How they land',
+    ...sp.map((s) => [s.id, s.n, f(s.min, 2), f(s.mid, 2), f(s.max, 2), s.pass + ' (' + Math.round(s.pass / s.n * 100) + '%)', Object.keys(s.bins).sort().map((b) => b + '+: ' + s.bins[b]).join(', ')].join(' | ')));
   lines.push('', 'Embedding: ' + verdict.embed.why);
   if (verdict.brief) lines.push('Best brief size on Flash-Lite: ' + verdict.brief.id + ' (' + (verdict.brief.chars ? verdict.brief.chars.toLocaleString('en-US') + ' chars' : 'no context') + '), avg ' + verdict.brief.grade.toFixed(2));
   return lines.join('\n');

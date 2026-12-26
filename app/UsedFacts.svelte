@@ -4,18 +4,22 @@
          prompt, or choose Never use this one (it stays saved, marked, with Use again where you saved it).
        - A My context piece you picked that this request didn't need: one line with Use it anyway. It shows
          with the questions too (place="qa"), where using it costs nothing extra.
+       - 📌 Pal added N things from your context (Build 4): facts the Quality check found missing. Tap to peek,
+         with one Undo that puts the prompt back.
      app.js fills ui.used (usedSync) and does the work (factOut, contextAnyway). */
   import { slide } from 'svelte/transition';
   import { ui } from './lib/ui.svelte.js';
   import { ms } from './lib/motion.js';
   let { place = 'result' } = $props();
   let open = $state(false);
+  let peek = $state(false);
+  const added = $derived(place === 'result' && u && u.added ? u.added : []);
   const u = $derived(ui.used);
   const facts = $derived(place === 'result' && u ? u.facts : []);
   const act = (detail) => window.dispatchEvent(new CustomEvent('stp-act', { detail: { where: place, ...detail } }));
 </script>
 
-{#if u && (facts.length || u.skipped.length || (place === 'result' && u.note))}
+{#if u && (facts.length || added.length || u.skipped.length || (place === 'result' && u.note))}
   <div class="used" id={place === 'result' ? 'usedFacts' : 'usedFactsQa'}>
     {#if facts.length}
       <button type="button" class="usedchip" id="usedChip" aria-expanded={open} onclick={() => (open = !open)}>👀 Pal used {facts.length} {facts.length === 1 ? 'thing' : 'things'} about you <span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
@@ -33,9 +37,18 @@
         </ul>
       {/if}
     {/if}
+    {#if added.length}
+      <button type="button" class="usedchip" id="addedChip" aria-expanded={peek} onclick={() => (peek = !peek)}>Pal added {added.length} {added.length === 1 ? 'thing' : 'things'} from your context 👀 <span aria-hidden="true">{peek ? '▴' : '▾'}</span></button>
+      {#if peek}
+        <div class="skip" id="addedFacts" transition:slide={{ duration: ms(180) }}>
+          {#each added as f (f)}<p>📌 {f}</p>{/each}
+          <button type="button" class="anyway" id="addedUndo" disabled={u.busy} onclick={() => act({ act: 'ctxundo' })}>Undo</button>
+        </div>
+      {/if}
+    {/if}
     {#each u.skipped as s (s.id)}
       <div class="skip">
-        <p>📎 Pal left out <b>{s.title}</b>. It didn't seem to fit this one.</p>
+        <p>📎 Pal left out <b>{s.title}</b>. {s.why === 'room' ? 'There was only room for what fits this one best.' : "It didn't seem to fit this one."}</p>
         <button type="button" class="anyway" disabled={u.busy} onclick={() => act({ act: 'ctxanyway', id: s.id })}>Use it anyway</button>
       </div>
     {/each}

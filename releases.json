@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.189",
+      "date": "2026-12-26",
+      "title": "📌 Context referee: your context fills in questions and checks the grade (Build 4)",
+      "items": [
+        "Gemini Embedding matches your picked context to what you said, with one small call per build. The writer gets 3,800 characters at most, and only the pieces that fit. The relevance filter still makes the final call.",
+        "A question your context already answers comes filled in, tagged 📌 From your context. Tap ✓ Use this, or tap the words to change them.",
+        "Gemini Decision 2 is the grader now, with all of your picked context and a check for made-up facts. It passes at 4.0, one setting. If it's not available, the old grader steps in with its own 4.5.",
+        "When the prompt skipped a context fact it really needed, Pal adds it, 2 at most, and says so: Pal added 2 things from your context 👀. Tap to peek, with one Undo.",
+        "Context bench: Copy results now shows how the Decision 2 scores spread out on each row, from the runs already saved."
+      ],
+      "checks": [
+        {
+          "say": "Save a context piece about your coffee gear, pick it, then build a coffee timer shortcut",
+          "see": "A question about it comes filled in with 📌 From your context, or the prompt already uses the right facts"
+        },
+        {
+          "say": "Pick a piece that has nothing to do with it too, then build",
+          "see": "📎 Pal left it out, and none of it is in the prompt"
+        },
+        {
+          "say": "When you see Pal added things from your context 👀, tap it, then Undo",
+          "see": "The facts in plain words, then the prompt back how it was"
+        },
+        {
+          "say": "More options, 🛠️ Dev, Context bench, Copy results, and paste it to Claude",
+          "see": "DECISION 2 SCORE SPREAD, with one line per row"
+        }
+      ]
+    },
+    {
       "version": "2.1.188",
       "date": "2026-12-22",
       "title": "🎚️ Sliders back on top of Fine-tune (#125)",
