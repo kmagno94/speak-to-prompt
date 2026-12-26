@@ -4,7 +4,7 @@
      Shown only when "Show my Ideas tab" is on in More options. See lib/ideas.svelte.js. */
   import { onMount, tick } from 'svelte';
   import { fly, fade } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { ideas, startTrail, fixPrompt, KINDS, SOON, AREAS, areaOf } from './lib/ideas.svelte.js';
   import { packIdeas } from './lib/ideashare.js';
   import { IS_STAGING } from './lib/channel.js';
@@ -225,8 +225,8 @@
 {/if}
 
 {#if ideas.on && ideas.open}
-  <button type="button" class="veil" aria-label="Close ideas" onclick={close} transition:fade={{ duration: ms(180) }}></button>
-  <aside class="ideapanel" id="ideaPanel" role="dialog" aria-modal="true" aria-labelledby="ideaTitle" bind:this={panel} transition:fly={{ x: 380, duration: ms(240), opacity: 1 }}>
+  <button type="button" class="veil" aria-label="Close ideas" onclick={close} transition:fade={{ duration: ms(SPEED.reveal) }}></button>
+  <aside class="ideapanel" id="ideaPanel" role="dialog" aria-modal="true" aria-labelledby="ideaTitle" bind:this={panel} transition:fly={{ x: 380, duration: ms(SPEED.reveal), opacity: 1 }}>
     <div class="head">
       <div>
         <h2 id="ideaTitle">💡 Ideas jar</h2>
@@ -323,7 +323,7 @@
         <button type="button" class="primary" id="ideaPasteGo" disabled={!pasteText.trim()} onclick={() => takeShared(pasteText)}>Add to my jar</button>
       {/if}
       {#if shareOut}<textarea class="fixbox" id="ideaShareBox" readonly bind:this={shareBox} value={shareOut} aria-label="Your shared ideas message"></textarea>{/if}
-      {#if shareMsg}{#key shareTick}<p class="sub sharemsg" class:bad={shareBad} role="status" id="ideaShareMsg" in:fade={{ duration: ms(220) }}>{shareMsg}</p>{/key}{/if}
+      {#if shareMsg}{#key shareTick}<p class="sub sharemsg" class:bad={shareBad} role="status" id="ideaShareMsg" in:fade={{ duration: ms(SPEED.reveal) }}>{shareMsg}</p>{/key}{/if}
     </section>
 
     <section class="list" aria-label="Your ideas">
@@ -385,7 +385,7 @@
     display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 10px 16px; border-radius: 999px;
     background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-weight: 700;
     box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--ink) 55%, transparent);
-    transition: transform 0.15s ease-out;
+    transition: transform var(--dur-fast) var(--ease);
   }
   .ideatab:active { transform: scale(0.96); }
   .ideatab[aria-expanded='true'] { opacity: 0; pointer-events: none; }
@@ -405,7 +405,7 @@
   .lbl { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
   .lbl .n { font-variant-numeric: tabular-nums; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ichip { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 15px; transition: transform 0.15s ease-out; }
+  .ichip { min-height: 44px; padding: 8px 14px; border-radius: 999px; font-size: 15px; transition: transform var(--dur-fast) var(--ease); }
   .ichip:active, .pick:active { transform: scale(0.97); }
   .ichip.big { flex: 1 1 0; font-weight: 700; }
   .ichip small { display: block; font-size: 12px; color: var(--muted); }
@@ -413,7 +413,7 @@
   .grp { display: grid; gap: 6px; }
   .gname { font-size: 12px; color: var(--muted); }
   .picks { display: grid; gap: 8px; }
-  .pick { display: grid; gap: 2px; text-align: left; min-height: 48px; padding: 10px 14px; border-style: dashed; transition: transform 0.15s ease-out; }
+  .pick { display: grid; gap: 2px; text-align: left; min-height: 48px; padding: 10px 14px; border-style: dashed; transition: transform var(--dur-fast) var(--ease); }
   .pick small { font-size: 13px; color: var(--muted); }
   textarea { width: 100%; min-height: 88px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
   .send { width: 100%; }

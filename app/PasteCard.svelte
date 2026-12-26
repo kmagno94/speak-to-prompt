@@ -6,7 +6,7 @@
   import { groundedVersion, holds, labeled, longPaste, wordCount } from './lib/pasted.js';
   import { looksLikeChat } from './lib/thread.js';
   import { hasMarkers } from './lib/grab.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let text = $state('');
   let pasted = $state(null);      // the last long paste, memory only
@@ -34,7 +34,7 @@
         sync();
         await tick();
         card?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
-      }, ms(220));
+      }, ms(SPEED.reveal));
     };
     box.addEventListener('paste', onPaste);
     box.addEventListener('stp:pasted', onPaste);
@@ -59,7 +59,7 @@
 </script>
 
 {#if show}
-  <div class="paste" id="pasteCard" role="group" aria-label="Pasted text" bind:this={card} transition:slide={{ duration: ms(200) }}>
+  <div class="paste" id="pasteCard" role="group" aria-label="Pasted text" bind:this={card} transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p><span aria-hidden="true">📄</span> <b>You pasted a long text</b> ({wordCount(pasted)} words). Want answers from just this text?</p>
     <p class="sub">Your AI is told to quote it, and to say when the text doesn't say.</p>
     {#if pasted.length > 12000}<p class="sub" id="pasteLong">Very long texts may get cut by some AIs.</p>{/if}
@@ -69,7 +69,7 @@
     </div>
   </div>
 {:else if fenced}
-  <p class="kept" id="pasteDone" role="status" transition:slide={{ duration: ms(200) }}>
+  <p class="kept" id="pasteDone" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <span>✓ Your AI will stick to it.{done.asked ? '' : ' Add your question at the very top of the box.'}</span>
     <button type="button" class="linkish" id="pasteUndo" onclick={undo}>Undo</button>
   </p>

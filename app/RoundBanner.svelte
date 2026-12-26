@@ -5,7 +5,7 @@
      table of where each round is stronger. Up to 3 rounds, all kept in memory (never
      saved) until you start a new prompt. It stays put while you type, unlike a notice. */
   import { slide } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { ui } from './lib/ui.svelte.js';
   import CompareRounds from './CompareRounds.svelte';
   let { place } = $props();
@@ -26,7 +26,7 @@
 </script>
 
 {#if show}
-  <div class="round" id={place === 'form' ? 'roundForm' : place === 'qa' ? 'roundAsk' : 'roundResult'} transition:slide={{ duration: ms(200) }}>
+  <div class="round" id={place === 'form' ? 'roundForm' : place === 'qa' ? 'roundAsk' : 'roundResult'} transition:slide={{ duration: ms(SPEED.reveal) }}>
     {#if place === 'qa'}
       <!-- v2.1.39: Ask me, then rewrite. The questions about what was weak, before round N builds. -->
       <p class="head"><b>🔁 Round {r.n}</b></p>
@@ -54,7 +54,7 @@
         {open ? 'Hide comparison' : '⚖️ Compare rounds'}
       </button>
       {#if open}
-        <div transition:slide={{ duration: ms(200) }}><CompareRounds /></div>
+        <div transition:slide={{ duration: ms(SPEED.reveal) }}><CompareRounds /></div>
       {/if}
     {/if}
   </div>

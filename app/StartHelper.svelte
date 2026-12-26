@@ -3,7 +3,7 @@
   import { fly, slide } from 'svelte/transition';
   import { starter } from './lib/starter.svelte.js';
   import { CATEGORIES, SLIDERS } from './lib/starters.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { core } from './lib/core.svelte.js';
   import { startCategory, startLink } from './lib/startlink.js';
 
@@ -127,7 +127,7 @@
 <!-- Package B2: the Not sure where to start? door (#starterBtn) lives in the belt's 🧭 Start pouch (ToolBelt.svelte). -->
 
 {#if starter.open}
-  <div class="starter" id="starter" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
+  <div class="starter" id="starter" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(SPEED.reveal) }}>
     <div class="head">
       <b>Let's find a starting point</b>
       <div class="headbtns">
@@ -140,19 +140,19 @@
 
     <div class="thread" bind:this={thread} role="log" aria-live="polite">
       {#each starter.messages as m (m.id)}
-        <div class="msg {m.from}" in:fly={{ y: 10, duration: ms(220) }}><p class:q={m.kind === 'q'} class:help={m.kind === 'help'}>{m.text}</p></div>
+        <div class="msg {m.from}" in:fly={{ y: 10, duration: ms(SPEED.reveal) }}><p class:q={m.kind === 'q'} class:help={m.kind === 'help'}>{m.text}</p></div>
       {/each}
       {#if starter.typing}
         <div class="msg ai typing" aria-label="Writing the next question"><span></span><span></span><span></span></div>
       {:else if !starter.cat}
-        <div class="cats" role="group" aria-label="What do you want help with?" in:fly={{ y: 6, duration: ms(180) }}>
+        <div class="cats" role="group" aria-label="What do you want help with?" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
           <button type="button" class="general" id="starterIdeas" onclick={() => starter.openIdeas()}><span aria-hidden="true">💭</span>Give me some ideas</button>
           {#each CATEGORIES.filter((c) => (!c.dev || core.dev) && !c.door) as c (c.id)}
             <button type="button" class:general={c.id === 'general'} class:dev={c.dev} onclick={() => starter.pick(c)}><span aria-hidden="true">{c.emoji}</span>{c.label}</button>
           {/each}
         </div>
       {:else if !starter.done}
-        <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(180) }}>
+        <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
           {#each starter.choices as c (c)}
             <button type="button" onclick={() => starter.reply(c)}>{c}</button>
           {/each}
@@ -175,14 +175,14 @@
       </div>
     {:else}
       {#if starter.cat.paste}
-        <div class="paste" in:fly={{ y: 8, duration: ms(220) }}>
+        <div class="paste" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}>
           <label for="starterPaste">{starter.cat.paste.label}</label>
           <p id="starterPasteTip">{starter.cat.paste.tip}</p>
           <textarea id="starterPaste" rows="5" bind:value={starter.pasted} bind:this={pasteBox} aria-describedby={needPaste && !boxWords.trim() ? 'starterNeed starterPasteTip' : 'starterPasteTip'} aria-invalid={needPaste && !boxWords.trim() ? 'true' : undefined}></textarea>
-          {#if needPaste && !boxWords.trim()}<p id="starterNeed" role="alert" transition:slide={{ duration: ms(220) }}>Paste {starter.cat.paste.say.toLowerCase()} first.</p>{/if}
+          {#if needPaste && !boxWords.trim()}<p id="starterNeed" role="alert" transition:slide={{ duration: ms(SPEED.reveal) }}>Paste {starter.cat.paste.say.toLowerCase()} first.</p>{/if}
         </div>
       {/if}
-      <div class="tune" in:fly={{ y: 8, duration: ms(220) }}>
+      <div class="tune" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}>
         <div class="tunehead">
           <p>Fine-tune it</p>
           {#if starter.tuned}<button type="button" id="tuneReset" class="reset" onclick={() => starter.resetTune()}>Reset to middle</button>{/if}
@@ -197,7 +197,7 @@
           </div>
         {/each}
       </div>
-      <div class="out" in:fly={{ y: 8, duration: ms(220) }}>
+      <div class="out" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}>
         <p>Your starting point</p>
         <div class="text">{starter.withWords(boxWords)}</div>
       </div>

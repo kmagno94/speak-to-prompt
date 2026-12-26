@@ -45,7 +45,7 @@ const CORE = [
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'your style (#125 Build 2)', 'relevance filter (#125): a picked', 'context referee (Build 4)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'jump fixes (#129):', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
+  'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -11924,6 +11924,40 @@ await check('jump fixes (#129): a build scrolls the page once, under the cooking
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
   }
+});
+
+/* #129 build 2 (12/26) */
+await check('honest clock (#129, AGT-273): the cooking clock only counts up through a slow cleanup and a tab away, and Ready in matches it', async () => {
+  const watch = (p) => p.evaluate(() => { window.__clock = []; const s = (t) => { const [m, x] = t.split(':').map(Number); return m * 60 + x; }; setInterval(() => { const e = document.getElementById('cookClock'); if (e) window.__clock.push(s(e.textContent)); }, 200); });
+  const sound = async (p, least, what) => {
+    const c = await p.evaluate(() => window.__clock), ready = Number((/Ready in (\d+)s/.exec(await p.textContent('#madeBy')) || [])[1]);
+    expect(c.every((v, i) => !i || v >= c[i - 1]), what + ': the clock ran backwards: ' + c.join());
+    expect(ready >= least && Math.abs(ready - c[c.length - 1]) <= 1, what + ': Ready in ' + ready + 's, the clock ended on ' + c[c.length - 1] + 's, at least ' + least + 's went by');
+  };
+  const p = await page({ intake: ASK_INTAKE, cleanDelay: 6000, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p); await p.fill('#thoughts', 'um so like dinner party saturday for 6 friends and uh my cousin is vegetarian so yeah maybe 60 bucks'); await p.click('#build'); await watch(p);
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+  await sound(p, 2, 'slow cleanup');
+  const q = await page({ intake: { ...ASK_INTAKE, questions: [] }, hold: 'gemini-3.8-flash', write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(q); await q.fill('#thoughts', 'dinner party saturday'); await q.click('#build'); await watch(q);
+  for (let t = 0; !q.release && t < 8000; t += 100) await q.waitForTimeout(100);
+  await setVis(q, 'hidden'); await q.waitForTimeout(4000); await setVis(q, 'visible'); await q.waitForTimeout(300);
+  q.release(); await done(q); await q.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+  await sound(q, 4, 'tab away');
+  for (const x of [p, q]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+await check('pal lands every hop (#129, AGT-284): from the box to the questions, the pot and the prompt he hops or pops in, never cut short, never a blink', async () => {
+  if (process.env.APP_CHANNEL !== 'staging') return;   /* the hop recorder is staging only */
+  const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p); await p.evaluate(() => { location.hash = '#palog'; }); await p.waitForFunction(() => !!window.palLog);
+  await p.fill('#thoughts', 'dinner party saturday'); await p.waitForTimeout(100); await p.click('#build');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.waitForTimeout(700); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+  await p.waitForFunction(() => /landed {2}result/.test(window.palLog()), null, { timeout: 12000 }).catch(() => {});
+  const log = await p.evaluate(() => window.palLog());
+  expect(!/no animation|hop cut/.test(log), 'Pal blinked or was cut off:\n' + log);
+  for (const w of ['landed  ask', 'landed  kitchen', 'landed  result']) expect(log.includes(w), 'he never ' + w + ':\n' + log);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await check('questions inside the cooking screen (12/08): after Build my prompt the screen stays up, the question shows in its window under Chef Pal and the pot with Quick question!, and answering goes straight back to the pot until Plated!', async () => {

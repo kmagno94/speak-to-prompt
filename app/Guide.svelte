@@ -8,7 +8,7 @@
   import { fly } from 'svelte/transition';
   import { guide } from './lib/guide.svelte.js';
   import { firstTime } from './lib/firsttime.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   const STEPS = ['paste', 'build', 'answer', 'copy'];
   let stage = $state('paste');
@@ -83,7 +83,7 @@
 </script>
 
 {#if guide.active}
-  <div class="guide" id="guide" role="status" aria-live="polite" transition:fly={{ y: 40, duration: ms(220) }}>
+  <div class="guide" id="guide" role="status" aria-live="polite" transition:fly={{ y: 40, duration: ms(SPEED.reveal) }}>
     <div class="row">
       <span class="steps" aria-label="Step {at + 1} of 4">{#each STEPS as s, i}<i class:on={i <= at} class:now={i === at && stage !== 'done'}></i>{/each}</span>
       <button type="button" class="skip" id="guideSkip" onclick={end}>{stage === 'done' ? 'Done' : 'Skip'}</button>

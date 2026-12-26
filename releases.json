@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.192",
+      "date": "2026-12-26",
+      "title": "⏱️ Honest clock, calmer moves: Pal lands every hop (#129 Build 2 of 3)",
+      "items": [
+        "The cooking clock counts from your tap to Plated!, cleanup and model switches included. Ready in shows the same wait you watched, never a shorter one.",
+        "Pal finishes each hop before the next one, and never blinks between the questions, the pot and your prompt.",
+        "Cards, menus and chips all move at the same two speeds now. Only Pal and the paper bounce.",
+        "In the cooking show, the ums fly into the trash like they were meant to."
+      ],
+      "checks": [
+        {
+          "say": "Build something and watch the clock under the pot until Plated!",
+          "see": "It only counts up, and Ready in matches it"
+        },
+        {
+          "say": "Start a build, leave for another app for 20 seconds, then come back",
+          "see": "The clock includes the time you were away"
+        },
+        {
+          "say": "Watch Pal from the box, to the questions, to the pot, to your prompt",
+          "see": "He hops or pops in every time, never blinks to a new spot"
+        },
+        {
+          "say": "Open and close Options, Context, Find and the ⋯ menu",
+          "see": "They all glide the same way, with no bounce"
+        }
+      ]
+    },
+    {
       "version": "2.1.191",
       "date": "2026-12-26",
       "title": "📄 Jump fixes, follow-up: the Your answer box stays above the dock on small iPhones (#129 Build 1 of 3)",

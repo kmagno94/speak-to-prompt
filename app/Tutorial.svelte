@@ -248,7 +248,7 @@
   @media (max-width: 379px) { .actions { grid-template-columns: 1fr; } }
 
   @media (prefers-reduced-motion: no-preference) {
-    .tutorial[open] { animation: rise 0.22s cubic-bezier(.2, .8, .2, 1); }
+    .tutorial[open] { animation: rise var(--dur-reveal) var(--ease); }
     @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   }
 </style>

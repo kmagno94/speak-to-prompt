@@ -5,7 +5,7 @@
      See lib/context.svelte.js. */
   import { tick, onMount } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { context, BUDGET, CAP } from './lib/context.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { titleFrom } from './lib/firstline.js';
@@ -116,7 +116,7 @@
     /* After it slides open, so the page is tall enough to bring the pills into view
        (straight away when the editor was already open, like + Add another). */
     const snapUp = () => (id ? toPill(id) : toPills());
-    if (wasOpen) snapUp(); else setTimeout(snapUp, ms(230));
+    if (wasOpen) snapUp(); else setTimeout(snapUp, ms(SPEED.reveal + 10));
   }
   function addNew() { openAt(context.add()); }
   function del(id) {
@@ -204,7 +204,7 @@
   <GrabChat bind:this={grab} />
 
   {#if context.open}
-    <div class="ctxeditor" id="contextEditor" bind:this={editor} transition:slide={{ duration: ms(220) }}>
+    <div class="ctxeditor" id="contextEditor" bind:this={editor} transition:slide={{ duration: ms(SPEED.reveal) }}>
       {#if context.list.length}
         <div class="pillwrap">
           <p class="pillhead" id="contextPillHead">{cur ? 'Your pieces' : 'Tap a piece to edit or delete it'}</p>

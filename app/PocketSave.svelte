@@ -9,7 +9,7 @@
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import { pocket } from './lib/pocket.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let { onopen = () => {} } = $props();
   let text = $state('');
@@ -34,7 +34,7 @@
 </script>
 
 {#if pocket.on && (text.trim() || adding)}
-  <div class="psave" id="pocketSaveRow" transition:slide={{ duration: ms(160) }}>
+  <div class="psave" id="pocketSaveRow" transition:slide={{ duration: ms(SPEED.reveal) }}>
     {#if adding}
       <span class="editing" id="pocketEditing">✏️ Editing “{addName}”</span>
       <button type="button" class="save" id="pocketSave" disabled={!text.trim()} onclick={save}>📌 Save to Pocket</button>
@@ -44,7 +44,7 @@
     {/if}
   </div>
 {:else if !pocket.on && pocket.nudge}
-  <div class="pnudge" id="pocketNudge" role="status" transition:slide={{ duration: ms(160) }}>
+  <div class="pnudge" id="pocketNudge" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p>Turn on Pocket to save these for later?</p>
     <div class="row">
       <button type="button" class="save" id="pocketNudgeOn" onclick={onopen}>🗂️ Turn it on</button>

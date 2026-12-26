@@ -13,7 +13,7 @@
   import FindChips from './FindChips.svelte';
   import { matchFind } from './lib/finds.js';
   import { isFoodLink } from './lib/startlink.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let card = $state();
   let townBox = $state();
@@ -145,7 +145,7 @@
 </script>
 
 {#snippet finish()}
-  <div class="finish" id="findFinish" data-find={food.kind} in:fly={{ y: 6, duration: ms(200) }}>
+  <div class="finish" id="findFinish" data-find={food.kind} in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
     <p class="fq">
       {#if food.writing}<span class="writing" id="findWriting">Writing the best search…</span>{:else}Searches for:{/if}
       <mark id="findSearch">{food.search || food.find.fallback}</mark>
@@ -162,14 +162,14 @@
      Find mode keeps its pill with ✕ right under the belt. -->
 {#if food.active && !food.open}
   <div class="foodon">
-    <span class="mode" id="findMode" transition:slide={{ duration: ms(160), axis: 'x' }}>{food.find.emoji} {food.find.label} mode<button type="button" class="off" id="findOff" aria-label="Turn {food.find.label} mode off" onclick={off}>✕</button></span>
+    <span class="mode" id="findMode" transition:slide={{ duration: ms(SPEED.reveal), axis: 'x' }}>{food.find.emoji} {food.find.label} mode<button type="button" class="off" id="findOff" aria-label="Turn {food.find.label} mode off" onclick={off}>✕</button></span>
   </div>
 {/if}
 {#if heard && food.active && !food.open && !talkDone}<p class="heard" id="findHeard" role="status">{heard}</p>{/if}
 {#if talkDone}{@render finish()}{/if}
 
 {#if food.sheet && !food.open}
-  <div class="food" id="findSheet" transition:slide={{ duration: ms(220) }}>
+  <div class="food" id="findSheet" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <div class="head">
       <b>⚡ Quick Find</b>
       <button type="button" class="x" id="findSheetClose" aria-label="Close" onclick={() => food.closeSheet()}>✕</button>
@@ -180,7 +180,7 @@
       <button type="submit" class="send" id="findAnyGo" disabled={!anyText.trim()}>Go</button>
     </form>
     {#if anyNone}
-      <div class="none" id="findAnyNone" role="status" transition:slide={{ duration: ms(160) }}>
+      <div class="none" id="findAnyNone" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
         <p>Not sure which one that is. Pick one below, or</p>
         <button type="button" class="also" id="findAnyBuild" onclick={buildWith}>✍️ Build a prompt with this</button>
       </div>
@@ -191,7 +191,7 @@
 {/if}
 
 {#if food.open}
-  <div class="food" id="findCard" data-find={food.kind} bind:this={card} transition:slide={{ duration: quick ? 0 : ms(220) }}>
+  <div class="food" id="findCard" data-find={food.kind} bind:this={card} transition:slide={{ duration: quick ? 0 : ms(SPEED.reveal) }}>
     <div class="head">
       <b>{food.find.emoji} {food.find.title}</b>
       <button type="button" class="x" id="findClose" aria-label="Close" onclick={() => food.close()}>✕</button>
@@ -211,20 +211,20 @@
         {/each}
         {#if food.current}
           {#key food.step}
-            <div class="msg ai" in:fly={{ y: 8, duration: ms(200) }}><p class="q">{food.current.q}</p></div>
+            <div class="msg ai" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}><p class="q">{food.current.q}</p></div>
           {/key}
         {/if}
       </div>
       {#if food.current && !food.current.where}
         {#key food.step}
-          <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(180) }}>
+          <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
             {#each food.current.choices as c (c)}
               <button type="button" data-tap={c} onclick={() => food.tap(c)}>{c}</button>
             {/each}
             {#if food.current.optional}<button type="button" class="skip" id="findSkip" onclick={() => food.skip()}>Skip</button>{/if}
           </div>
           {#if food.current.type}
-            <form class="reply" id="findReply" onsubmit={(e) => { e.preventDefault(); sendSaid(); }} in:fly={{ y: 6, duration: ms(180) }}>
+            <form class="reply" id="findReply" onsubmit={(e) => { e.preventDefault(); sendSaid(); }} in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
               <input id="findSaid" bind:this={saidBox} bind:value={said} onkeydown={onSaidKey} autocomplete="off" maxlength="60" enterkeyhint="send"
                      placeholder={'✏️ ' + food.current.type} aria-label="Type your own answer" />
               <button type="submit" class="send" id="findSend" disabled={!said.trim()} aria-label="Send">Send</button>
@@ -232,12 +232,12 @@
           {/if}
         {/key}
       {:else if food.current}
-        <div class="where" in:fly={{ y: 6, duration: ms(180) }}>
+        <div class="where" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
           <button type="button" class="near" id="findNear" onclick={() => food.tap('near')}>📍 Near me</button>
           {#if !food.townOpen}
             <button type="button" class="else" id="findElse" onclick={somewhere}>Somewhere else</button>
           {:else}
-            <div class="town" transition:slide={{ duration: ms(160) }}>
+            <div class="town" transition:slide={{ duration: ms(SPEED.reveal) }}>
               <label for="findTown">Town or neighborhood</label>
               <div class="townrow">
                 <input id="findTown" bind:this={townBox} bind:value={town} onkeydown={onKey} autocomplete="off" maxlength="60" placeholder="Like Austin, or Midtown" />

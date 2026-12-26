@@ -483,7 +483,7 @@
     .boil .pot { animation: shake 0.11s linear 0s 8; transform-origin: 50% 80%; }
     .served :global(.sp-plate) { animation: pop 0.45s cubic-bezier(.3, 1.6, .5, 1) both; }
     .served :global(.sp-cloche) { animation: lift 0.9s cubic-bezier(.3, 1.4, .5, 1) both; }
-    .cookpill { animation: pillin 0.25s ease-out both; }
+    .cookpill { animation: pillin var(--dur-reveal) var(--ease) both; }
     .cookpill.asks .mini { animation: palhop 0.6s cubic-bezier(.34,1.56,.64,1) 2; }
     @keyframes palhop { 0%, 100% { transform: none; } 40% { transform: translateY(-12px) rotate(-6deg); } 70% { transform: translateY(2px); } }
     .ball { animation: squish 0.55s cubic-bezier(.34,1.56,.64,1) both; }
@@ -514,7 +514,7 @@
     .splash { animation: splash 0.45s ease-out both; }
     .lid { animation: wobble 0.45s ease-in-out both; }
     .tile { animation: floatin 0.6s calc(var(--i) * 0.18s) cubic-bezier(.34,1.56,.64,1) both, glow 1.6s 0.7s ease-in-out infinite alternate; }
-    .bit { animation: flick 0.9s calc(var(--i) * 0.3s) ease-in infinite; }
+    .bit { animation: tossbit 0.9s calc(var(--i) * 0.3s) ease-in infinite; }
     .steamwords span { animation: steamup 1.4s calc(var(--i) * 0.3s) ease-out both; }
     .kiss { animation: popin 0.4s cubic-bezier(.34,1.56,.64,1) both; }
     .stir .stirbtn { animation: swirl 0.9s ease-in-out; }
@@ -524,7 +524,7 @@
     @keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg) translateY(-6px); } 60% { transform: rotate(6deg); } }
     @keyframes floatin { from { transform: translateY(26px) scale(0.7); opacity: 0; } }
     @keyframes glow { to { box-shadow: 0 0 0 6px color-mix(in srgb, var(--tip-note) 20%, transparent); } }
-    @keyframes flick { 0% { transform: none; opacity: 1; } 100% { transform: translate(120%, 80%) rotate(200deg) scale(0.5); opacity: 0; } }
+    @keyframes tossbit { 0% { transform: none; opacity: 1; } 100% { transform: translate(120%, 80%) rotate(200deg) scale(0.5); opacity: 0; } }
     @keyframes steamup { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 0.9; } }
     @keyframes swirl { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } 75% { transform: rotate(-3deg); } }
     @keyframes squish { 0% { transform: scale(2.4, 1.2); border-radius: 10px; opacity: 0.4; } 60% { transform: scale(0.9) rotate(-12deg); opacity: 1; } 100% { transform: none; } }

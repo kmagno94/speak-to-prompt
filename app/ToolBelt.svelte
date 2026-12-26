@@ -14,7 +14,7 @@
   import { starter } from './lib/starter.svelte.js';
   import { stuck, addLine } from './lib/stuck.svelte.js';
   import { assess } from './lib/coach.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
   import FindCard from './FindCard.svelte';
   import Launchpad from './Launchpad.svelte';
@@ -168,7 +168,7 @@
 {/if}
 
 {#if startOpen}
-  <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(180) }}>
+  <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(SPEED.reveal) }}>
     <!-- 🧭 Start Launchpad (#109, slice 2 of the 12/10 package): the pouch is the Launchpad. -->
     <Launchpad starterOpen={starter.open || starter.ideas} onstarter={openStarter} onopenstarter={openRecentStarter} onfind={startFind}
                ontalk={justTalk} ontour={openTour} onguide={openGuide} onpaltour={palTour} />
@@ -176,7 +176,7 @@
 {/if}
 
 {#if boostOpen}
-  <div class="pouch" id="boostPouch" in:fly={{ y: -6, duration: ms(180) }}>
+  <div class="pouch" id="boostPouch" in:fly={{ y: -6, duration: ms(SPEED.reveal) }}>
     {#if stuck.line}
       <p class="plbl">✍️ Stuck? Finish this:</p>
       <div class="boostrow">
@@ -224,7 +224,7 @@
   .door:active, .mini:active { transform: scale(0.97); }
   .stamps { font-weight: 500; color: var(--muted); }
   .wheels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; min-height: 24px; margin-top: 2px; }
-  .wheels small { font-size: 10.5px; line-height: 1.1; text-align: center; color: var(--muted); transition: opacity 0.3s ease; overflow-wrap: anywhere; }
+  .wheels small { font-size: 10.5px; line-height: 1.1; text-align: center; color: var(--muted); transition: opacity var(--dur-reveal) var(--ease); overflow-wrap: anywhere; }
   .wheels small.off { opacity: 0; }
   @media (max-width: 359px) { .wheels { gap: 3px; } .wheels small { font-size: 10px; } }
   .notes { display: flex; flex-wrap: wrap; gap: 8px 6px; }

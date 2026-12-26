@@ -227,10 +227,10 @@
   .btns .go, .btns .keep { background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); }
   .btns .toss { color: var(--muted); }
   @media (prefers-reduced-motion: no-preference) {
-    .pocket[open] { animation: rise 0.22s ease-out; }
+    .pocket[open] { animation: rise var(--dur-reveal) var(--ease); }
     @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
-    .card { transition: transform 0.3s ease, border-radius 0.3s ease; }
-    .ptoast { animation: drop 0.25s ease-out; }
+    .card { transition: transform var(--dur-reveal) var(--ease), border-radius var(--dur-reveal) var(--ease); }
+    .ptoast { animation: drop var(--dur-reveal) var(--ease); }
     @keyframes drop { from { transform: translate(-50%, -8px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
   }
 </style>

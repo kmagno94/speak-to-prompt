@@ -76,7 +76,7 @@
 
 <style>
   .ctxnext { margin: 0; font-size: 13px; color: var(--muted); }
-  .optpanel { grid-column: 1 / -1; margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; animation: optin 0.18s ease; }
+  .optpanel { grid-column: 1 / -1; margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; animation: optin var(--dur-reveal) var(--ease); }
   .optpanel[hidden] { display: none; }
   @keyframes optin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   .tune { display: grid; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }

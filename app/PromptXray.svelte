@@ -5,7 +5,7 @@
   import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { analyze, pieces, whyText } from './lib/xray.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { canSpeak, speak, hush, wordsOf } from './lib/speak.js';
   import { calm } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
@@ -70,7 +70,7 @@
 </script>
 
 {#if r}
-  <div class="xray" id="xray" transition:slide={{ duration: ms(200) }}>
+  <div class="xray" id="xray" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <!-- Follows you down a long X-ray, so Done is always one tap away. -->
     <div class="xhead">
       <span class="xt"><span class="xpal" aria-hidden="true"><PalIcon name="pal-tech" size={48} /></span><b>{r.pct}%</b> your words</span>
@@ -118,7 +118,7 @@
     <!-- The color key stays docked at the bottom of the screen while you scroll the X-ray. -->
     <div class="dock" id="xrayDock">
       {#if seg}
-        <div class="why" id="xrayWhy" transition:slide={{ duration: ms(150) }}>
+        <div class="why" id="xrayWhy" transition:slide={{ duration: ms(SPEED.reveal) }}>
           {#if seg.kind === 'from'}
             {@const s = src(seg.src)}
             <p class="wl">{s.kind === 'answer' ? 'From your answer to "' + s.label + '"' : 'From what you said'} <i class="num c{s.color}">{num(s.i)}</i></p>
@@ -135,7 +135,7 @@
         </div>
       {:else if source >= 0}
         {@const s = src(source)}
-        <div class="why" id="xraySourceWhy" transition:slide={{ duration: ms(150) }}>
+        <div class="why" id="xraySourceWhy" transition:slide={{ duration: ms(SPEED.reveal) }}>
           <p class="wl">Your sentence {num(s.i)}{s.used ? '' : ': not in the prompt'}</p>
           <p class="quote c{s.color}">{#if s.kind === 'answer'}<small>Answer: </small>{/if}{s.text}</p>
         </div>

@@ -170,7 +170,7 @@
   .big .actions button, .big .fngo { font-size: 20px; min-height: 64px; }
 
   @media (prefers-reduced-motion: no-preference) {
-    .fieldnotes[open] { animation: fn-rise 0.22s cubic-bezier(.2, .8, .2, 1); }
+    .fieldnotes[open] { animation: fn-rise var(--dur-reveal) var(--ease); }
     @keyframes fn-rise { from { opacity: 0; transform: translateY(14px); } }
     /* Just earned: the page unfolds from a ball. */
     .page.fresh { animation: fn-unfold 0.6s cubic-bezier(.34, 1.56, .64, 1) 0.15s both; transform-origin: top center; }

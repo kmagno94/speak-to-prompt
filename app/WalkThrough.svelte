@@ -9,7 +9,7 @@
   import { xray } from './lib/xray.svelte.js';
   import { handsOn } from './lib/coach.js';
   import { WALK_LINES, walkVersion } from './lib/fixChips.js';
-  import { ms, reduceMotion } from './lib/motion.js';
+  import { ms, reduceMotion, SPEED } from './lib/motion.js';
 
   let open = $state(false);
   let note = $state('');      // the line under Copy step by step version
@@ -52,12 +52,12 @@
 </script>
 
 {#if show}
-  <section class="walk" id="walkCard" aria-labelledby="walkHead" bind:this={box} transition:slide={{ duration: ms(250) }}>
+  <section class="walk" id="walkCard" aria-labelledby="walkHead" bind:this={box} transition:slide={{ duration: ms(SPEED.reveal) }}>
     <h3 id="walkHead">🪜 Walk me through it</h3>
     <p>Want the AI to give one step at a time and wait for you? Free, no extra AI use.</p>
     <button type="button" class="show" id="walkShow" aria-pressed={open} onclick={toggle}>Show step by step version</button>
     {#if open}
-      <div class="ver" transition:slide={{ duration: ms(250) }}>
+      <div class="ver" transition:slide={{ duration: ms(SPEED.reveal) }}>
         <p><b>Step by step version</b> <span>New lines are highlighted.</span></p>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <pre id="walkText" tabindex="0" aria-label="Step by step version of your prompt" bind:this={preview}>{base + '\n\n'}<mark>{WALK_LINES}</mark></pre>

@@ -8,7 +8,7 @@
   import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { PLACES, goesTo, placeVersion } from './lib/goesTo.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   const found = $derived(xray.prompt ? (xray.run, goesTo(xray.raw)) : null);
   let picked = $state('');    // your tap, when it differs from the guess
@@ -44,7 +44,7 @@
 </script>
 
 {#if found && place}
-  <section class="goes" id="goesCard" aria-labelledby="goesHead" bind:this={box} transition:slide={{ duration: ms(250) }}>
+  <section class="goes" id="goesCard" aria-labelledby="goesHead" bind:this={box} transition:slide={{ duration: ms(SPEED.reveal) }}>
     <h3 id="goesHead">📋 Where's the answer going?</h3>
     <p>Get an answer that pastes clean into {place.into}. Free, no extra AI use.</p>
     <div class="places" role="group" aria-label="Where the answer is going">

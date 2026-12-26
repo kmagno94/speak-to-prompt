@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
   import { startHere } from './lib/starthere.svelte.js';
-  import { ms, reduceMotion } from './lib/motion.js';
+  import { ms, reduceMotion, SPEED } from './lib/motion.js';
 
   let talk = $state(false);
   let talkEl = $state(null);   // the Talk it out button that wears the halo
@@ -73,7 +73,7 @@
 </script>
 
 {#if startHere.phase === 'box'}
-  <div class="starthere" id="startHere" role="note" transition:fade={{ duration: ms(260) }}>
+  <div class="starthere" id="startHere" role="note" transition:fade={{ duration: ms(SPEED.reveal) }}>
     <div class="pill">
       <b>✍️ Start here</b>
       <span>Type what's on your mind. Messy is fine.</span>

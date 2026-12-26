@@ -5,7 +5,7 @@
      runs first. All on the phone. */
   import { onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { context } from './lib/context.svelte.js';
   import { findBlock, grabSecrets, swapSecrets, secretWords } from './lib/grab.js';
 
@@ -49,7 +49,7 @@
 </script>
 
 {#if show}
-  <div class="sniff" id="grabSniff" role="region" aria-label="Save this context" transition:slide={{ duration: ms(200) }}>
+  <div class="sniff" id="grabSniff" role="region" aria-label="Save this context" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p><b>📥 That's a JumblePal context block.</b> Save it as a piece? Then you can pick it for any prompt.</p>
     {#if ask}
       <div class="secret" id="sniffSecret">

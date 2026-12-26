@@ -7,7 +7,7 @@
   import { fade, slide } from 'svelte/transition';
   import { QUESTIONS, pickIdeas } from './lib/askdoor.js';
   import { starter } from './lib/starter.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   const open = $derived(starter.ideas);
   let step = $state(0);
@@ -85,13 +85,13 @@
   <p class="filled" id="askFilled" role="status">{filled ? 'It\'s in the box. Change anything, then tap Write my prompt.' : ''}</p>
 
   {#if open}
-    <div class="askdoor" id="askDoor" bind:this={card} transition:slide={{ duration: ms(220) }}>
+    <div class="askdoor" id="askDoor" bind:this={card} transition:slide={{ duration: ms(SPEED.reveal) }}>
       <div class="head">
         <small id="askStep">{step < QUESTIONS.length ? `Question ${step + 1} of ${QUESTIONS.length}` : 'Tap one to put it in the box'}</small>
         <button type="button" class="x" id="askClose" aria-label="Close" onclick={close}>✕</button>
       </div>
       {#key step}
-        <div class="body" in:fade={{ duration: ms(180) }}>
+        <div class="body" in:fade={{ duration: ms(SPEED.reveal) }}>
           {#if step < QUESTIONS.length}
             <p class="q" data-head tabindex="-1" id="askQ">{QUESTIONS[step].q}</p>
             <div class="chips" role="group" aria-labelledby="askQ">
@@ -106,7 +106,7 @@
                 <div class="idea" class:asking={asking === i.id}>
                   <button type="button" class="pick" data-idea={i.id} onclick={(e) => e.detail < 2 && tapIdea(i)}><b>{i.title}</b><span>You'd get: {i.get}</span></button>
                   {#if asking === i.id}
-                    <div class="confirm" role="group" aria-label="Replace your words?" transition:slide={{ duration: ms(180) }}>
+                    <div class="confirm" role="group" aria-label="Replace your words?" transition:slide={{ duration: ms(SPEED.reveal) }}>
                       <p>Replace your words?</p>
                       <button type="button" class="primary" data-replace onclick={() => use(i)}>Replace</button>
                       <button type="button" data-keepmine onclick={() => { asking = ''; }}>Keep mine</button>

@@ -2,7 +2,7 @@
   import { fly } from 'svelte/transition';
   import { flip } from 'svelte/animate';
   import { chat, GOAL_MAX, HANDOFF } from './lib/chat.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { untrack } from 'svelte';
   import { ui } from './lib/ui.svelte.js';
 
@@ -119,12 +119,12 @@
 
 <div id="qaList" class="thread" bind:this={thread} role="log" aria-live="polite" aria-label="Questions and your answers">
   {#each chat.messages as m (m.id)}
-    <div class="msg {m.from}" in:fly={{ y: 10, duration: ms(220) }}>{@render bubble(m)}</div>
+    <div class="msg {m.from}" in:fly={{ y: 10, duration: ms(SPEED.reveal) }}>{@render bubble(m)}</div>
   {/each}
   {#if chat.typing}
     <div class="msg ai typing" aria-label="Writing the next question"><span></span><span></span><span></span></div>
   {:else if chat.current >= 0 && !chat.done}
-    <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(180) }}>
+    <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
       {#if chat.pin}
         <!-- 📌 Answered from your context: first in the list, so it shows on a phone and in big and simple mode. -->
         <form class="pinned" onsubmit={send}>
@@ -160,7 +160,7 @@
     <p>Going into your prompt</p>
     <ul>
       {#each chat.brief as a (a.i)}
-        <li animate:flip={{ duration: ms(250) }}>
+        <li animate:flip={{ duration: ms(SPEED.reveal) }}>
           <!-- B3: guarded like the bubbles, so the second tap of a double tap (landing here once the card's Skip all bar steps aside for the dock's) never reopens a question -->
           <button type="button" disabled={chat.busy} onclick={() => { if (!chat.typing) change(a.i); }}>
             <span>{a.question}{#if a.tapped}<em class="tapped"> (suggested, tap to say it your way)</em>{/if}</span><b>{a.answer === HANDOFF ? 'You pick (your AI chooses)' : a.answer}</b>
@@ -174,7 +174,7 @@
 <!-- Idea mwk245csqohp (v2.1.43): after the last answer, Write my prompt shows right here in the card, under
      the questions, where your eyes already are. The dock's Write my prompt stays too (NextDock.svelte, #17). -->
 {#if chat.done}
-  <div class="cardgo" in:fly={{ y: 8, duration: ms(220) }}>
+  <div class="cardgo" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}>
     <button type="button" class="primary" id="qaGoCard" disabled={chat.busy} onclick={() => chat.finish(false)}>✍️ Write my prompt</button>
     <small>All set. Tap to write it, or tap any answer above to change it.</small>
   </div>

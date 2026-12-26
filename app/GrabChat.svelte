@@ -10,7 +10,7 @@
      title, and shows Replaced · Undo. Everything here is memory only until you save. */
   import { tick } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { context } from './lib/context.svelte.js';
   import { grabPrompt, parseGrab, handoff, counter, tooLong, grabSecrets, swapSecrets, secretWords, TRIM_PROMPT, LIMIT, n } from './lib/grab.js';
 
@@ -108,7 +108,7 @@
   {#if undo}<p class="toast" id="grabUndo" role="status">Replaced · <button type="button" class="link" id="grabUndoBtn" onclick={undoRegrab}>Undo</button></p>{/if}
 
   {#if open}
-    <div class="panel" id="grabPanel" bind:this={panel} transition:slide={{ duration: ms(200) }}>
+    <div class="panel" id="grabPanel" bind:this={panel} transition:slide={{ duration: ms(SPEED.reveal) }}>
       <div class="phead">
         <b>📥 {targetPiece ? `Grab a fresh “${targetPiece.title || 'Untitled'}”` : 'Grab from a chat'}</b>
         <button type="button" class="link" id="grabClose" onclick={close}>Close</button>

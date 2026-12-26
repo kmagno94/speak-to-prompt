@@ -5,7 +5,7 @@
      the bottom turns it off again. */
   import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { keepSimple, exitSimple } from './lib/simple.js';
   let hidden = $state(false), saved = $state(false);
@@ -27,7 +27,7 @@
 </script>
 
 {#if ui.simple && saved}
-  <div class="simtoast" id="simpleBar" role="status" out:fade={{ duration: ms(400) }}>Saved. Big mode opens every time in this browser.</div>
+  <div class="simtoast" id="simpleBar" role="status" out:fade={{ duration: ms(SPEED.reveal) }}>Saved. Big mode opens every time in this browser.</div>
 {:else if ui.simple && !ui.simpleKept && !hidden}
   <div class="simbar" id="simpleBar" role="region" aria-label="Big and simple mode">
     <p>{ui.simplePreview ? '👀 This is big and simple mode. Like it?' : 'Big and simple mode is on for this tab.'}</p>

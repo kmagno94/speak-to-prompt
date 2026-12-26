@@ -407,7 +407,7 @@
   .bar button.pocketbtn.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); }
   .bar button.pocketbtn .pi { font-size: 22px; line-height: 1; }
   .bar button.pocketbtn .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 20px; color: #fff; background: var(--coral, var(--accent)); }
-  @media (prefers-reduced-motion: no-preference) { .bar button.pocketbtn .badge { animation: pbump 0.3s ease-out; } }
+  @media (prefers-reduced-motion: no-preference) { .bar button.pocketbtn .badge { animation: pbump var(--dur-reveal) var(--ease); } }
   @keyframes pbump { 50% { transform: scale(1.25); } }
   .bar button.savebtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 12px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
   .bar button.savebtn:hover { background: var(--accent-soft); }

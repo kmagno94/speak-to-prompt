@@ -131,7 +131,7 @@
   .head { display: flex; align-items: center; gap: 8px; }
   .head b { font-family: var(--display); font-size: 18px; }
   .ball { display: inline-grid; }
-  .toss { animation: toss 0.5s cubic-bezier(.2, .8, .2, 1); }
+  .toss { animation: toss var(--dur-reveal) var(--ease); }
   @keyframes toss { 0% { transform: scale(0.6) rotate(-30deg); } 60% { transform: scale(1.15) rotate(10deg); } 100% { transform: none; } }
   /* 2 wide on phones (2x4), 4 wide on bigger screens. */
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -149,7 +149,7 @@
   .tile:active { transform: scale(0.97); }
   .ghost { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); opacity: 0.6; font-weight: 600; }
   /* Dealt like cards: from Pal's ball to the spot, one after another. */
-  .tile.deal { animation: deal 0.42s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+  .tile.deal { animation: deal var(--dur-reveal) var(--ease) both; animation-delay: calc(var(--i, 0) * 55ms); }
   @keyframes deal { from { opacity: 0; transform: translate(var(--fx, 0), var(--fy, 0)) rotate(-18deg) scale(0.3); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) {
     .tile.deal, .toss { animation: fade 0.2s ease both; animation-delay: 0s; }

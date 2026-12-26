@@ -105,8 +105,8 @@
   h3 { margin: 0; font-family: var(--display); font-size: 18px; }
   .hint { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
   .sw { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
-  .sw input { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background 0.15s ease; }
-  .sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.15s ease; }
+  .sw input { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background var(--dur-fast) var(--ease); }
+  .sw input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform var(--dur-fast) var(--ease); }
   .sw input:checked { background: var(--accent); }
   .sw input:checked::after { transform: translateX(16px); }
   .sw input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

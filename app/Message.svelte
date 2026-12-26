@@ -3,7 +3,7 @@
      same: an icon and a plain title (never color alone), one line on what to do next,
      and up to two buttons. */
   import { fly } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   let { kind = 'info', title = '', text = '', actions = [], id = undefined, countdown = null, onact = () => {} } = $props();
   /* Optional live countdown { until, total, label, done }: m:ss ticks every second and the bar drains. */
   let now = $state(Date.now());
@@ -20,7 +20,7 @@
   const ICON = { empty: '✎', error: '!', warn: '⏳', success: '✓', info: 'i' };
 </script>
 
-<div class="msgbox k-{kind}" {id} role={kind === 'error' ? 'alert' : 'status'} in:fly={{ y: 6, duration: ms(200) }}>
+<div class="msgbox k-{kind}" {id} role={kind === 'error' ? 'alert' : 'status'} in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
   <span class="mic" aria-hidden="true">{ICON[kind] || 'i'}</span>
   <div class="mbody">
     {#if title}<p class="mtitle">{title}</p>{/if}

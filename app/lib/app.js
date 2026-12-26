@@ -2802,13 +2802,13 @@ export function startApp() {
 
   /* offset: seconds already spent (Rework round 1), so elapsed shows the running total. */
   /* carry (v2.1.34): seconds already on the clock from Prep, so elapsed picks up where it was. */
-  function startEstimate(bar, label, usual, step, skipAsk, offset, carry) {
+  function startEstimate(bar, label, usual, step, skipAsk, offset, carry, from) {
     var track = bar.closest(".tracker");
     offset = offset || 0;
     carry = carry || 0;
     track.querySelector(".nums small").textContent = offset ? (session && session.round > 2 ? "total, all rounds" : "total, both rounds") : "elapsed";
     var elEl = track.querySelector(".el"), leftEl = track.querySelector(".left"), leftLbl = track.querySelector(".leftlbl"), right = track.querySelector(".right"), detail = track.querySelector(".detail");
-    var t0 = Date.now(), tModel = Date.now(), model = "";
+    var t0 = from || Date.now(), tModel = Date.now(), model = "";   /* from (#129): when this round's wait really began */
     setSteps(track, step, skipAsk);
     if (stayTip && track.parentNode && track.nextElementSibling !== stayTip) track.parentNode.insertBefore(stayTip, track.nextSibling);   /* the stay line follows whichever tracker is running */
     setProgress(bar, "pct", 2);
@@ -2834,8 +2834,23 @@ export function startApp() {
     var api = function (m) { model = m; tModel = Date.now(); draw(); };
     /* A new cooking step on the same clock (Polish, Check): elapsed keeps running, the
        estimate starts over for that step. */
+    api.elapsed = function () { return (Date.now() - t0) / 1000; };
     api.phase = function (lbl, secs, m) { label = lbl; usual = secs; model = m || ""; tModel = Date.now(); draw(); };
     return api;
+  }
+  /* One clock per round (#129, AGT-273): it starts at the first Write tap and keeps going through the cleanup wait, a switch
+     to the quick model and time in another app, so the screen never freezes, runs backwards or claims a shorter wait than
+     you had. Screen only: the run log, the time strip and the learned estimates still use each step's own time. */
+  function clockFrom() {
+    var key = session.round || 1;
+    if (!session.clockStart || session.clockStart.round !== key) session.clockStart = { round: key, at: (scBack && scBack.t0) || Date.now() };   /* back from the shortcut in a new tab: from when it was sent */
+    return session.clockStart.at;
+  }
+  function waitClock(carry) {
+    var track = document.getElementById("resultTrack"), from = clockFrom();
+    var draw = function () { track.querySelector(".el").textContent = clock((Date.now() - from) / 1000 + carry); cookClock(track); };
+    stopTicker(); draw();
+    ticker = setInterval(draw, 1000);
   }
   /* Prompt cooking: plain labels for what went into the pot, never the words themselves. */
   function cookIngredients(step) {
@@ -3558,6 +3573,7 @@ export function startApp() {
     ui.build = "";
     qaStatus.textContent = "";
     session.flashAsked = (session.flashAsked || 0) + 1;
+    session.clockStart = null;   /* it's waiting on you now, so the next write starts its own clock */
     logRun({ outcome: "flash used up, asked: " + why, round: session.round || null });
     document.getElementById("resultHead").textContent = "Flash is used up for today";
     return notify("result", "warn", "Today's Flash limit is used up", "Flash comes back around 3 AM Eastern. The quick model can write it now: faster, but not as strong.", [{ label: "Use quick model now", act: "flashquick" }]);
@@ -3834,6 +3850,7 @@ export function startApp() {
       cook.place = "result"; cook.asking = false;   /* #129: the cooking screen follows this tracker through the wait, or it drops back to the bare page */
       setSteps(document.getElementById("resultTrack"), "clean", session.mode === "Quick mode" || !(session.questions && session.questions.length));
       document.getElementById("resultTrack").hidden = false;
+      waitClock(session.readSecs || 0);
       var waitRun = ++writeRun, waitT0 = Date.now();
       ui.build = "write"; ui.quickOn = !!quick; session.waitingClean = true;   /* #51: the chip works here too */
       return session.cleanP.then(function () {
@@ -3879,13 +3896,14 @@ export function startApp() {
        (Kevin: "when it switches the timer shouldn't restart from 0"). Display only: run stats,
        learned estimates and the Ready in line still use the write time itself. */
     var carry = offset ? 0 : session.readSecs || 0;
+    var clockPrior = offset ? Math.max(offset, session.clockSecs || 0) : 0;   /* #129: a new round picks up from what the last one showed */
     var busyP = quick ? null : busyNow();
     var baseModels = quick ? writeModels(true) : fullWriters();
     var models = busyP ? busyOrder(baseModels, busyP.start) : baseModels;
     var movedStart = busyP && models[0] !== baseModels[0];
     session.busyPlan = busyP ? (movedStart ? models[0].replace(/^gemini-/, "") + " first, " : "") + "backup at " + busyP.race + "s" : "";
     var writeLabel = (session.round >= 2 ? "Round " + session.round + " \u00b7 " : "") + depth.label + (techOn() ? " \u00b7 " + depth.words + (est.learned ? " \u00b7 estimate learned from your runs" : est.tuned ? " \u00b7 estimate from recent runs" : "") + (busyP ? " \u00b7 busy hours: " + session.busyPlan : "") : "");
-    var eta = startEstimate(resultProg, writeLabel, est.secs, "write", skipAsk, offset, carry);
+    var eta = startEstimate(resultProg, writeLabel, est.secs, "write", skipAsk, clockPrior, carry, clockFrom());
     snapTo(document.getElementById("resultTrack"));
     /* Each writer gets 30 seconds on its own (SPEC 11/04), then the next one starts too
        and the first good prompt wins. Busy hours can start the backup sooner. */
@@ -4020,9 +4038,11 @@ export function startApp() {
           qaStatus.textContent = "";
           var finalPrompt = session.basePrompt || prompt, more = (rep.secs || 0) + (checkSecs || 0);
           /* v2.1.34: Ready in counts Prep too (carry), so it matches the timer, which no longer restarts at Write. */
-          var secs = Math.max(1, Math.round(r.ms / 1000 + more + carry)) + "s";
+          var wall = Math.max(eta.elapsed(), r.ms / 1000 + more);   /* #129: the wait you watched, so Ready in never undercuts the clock */
+          session.clockSecs = clockPrior + carry + wall;
+          var secs = Math.max(1, Math.round(wall + carry)) + "s";
           /* Elapsed matches the total: Polish and Check count, and the line under Done says how much they added. */
-          finishTrack(resultProg, r.ms / 1000 + more, skipAsk, offset + carry);
+          finishTrack(resultProg, wall, skipAsk, clockPrior + carry);
           resultProg.closest(".tracker").querySelector(".detail").textContent = writeLabel + (techOn() ? " \u00b7 " + r.model : "");
           var stripTrack = resultProg.closest(".tracker"), stripParts = [
             ["prep", ((session.intakeMs || 0) + (session.prepWaitMs || 0)) / 1000, "Prep", !(session.round >= 2) && session.intakeMs != null],
@@ -4037,16 +4057,16 @@ export function startApp() {
             var now = stripTrack.querySelector(".tsdetail"); if (now && open) now.open = true;
           };
           if (more >= 0.5) { resultProg.closest(".tracker").querySelector(".leftlbl").textContent = "includes " + Math.max(1, Math.round(more)) + "s " + (rep.secs && checkSecs ? "polish and check" : rep.secs ? "polish" : "check"); cookClock(resultProg.closest(".tracker")); }
-          var total = offset ? " (" + Math.max(1, Math.round(session.workSecs + (checkSecs || 0))) + "s total, " + (session.round > 2 ? "all rounds" : "both rounds") + ")" : "";
+          var total = offset ? " (" + Math.max(1, Math.round(clockPrior + wall)) + "s total, " + (session.round > 2 ? "all rounds" : "both rounds") + ")" : "";
           var bySc = /^shortcut-/.test(r.model) ? SC_NAME + " (" + scLabel(scOf(r.model)) + ")" : "";   /* #53 */
           showResult(extras(finalPrompt), techOn()   /* core */
             ? (offset ? "Round " + session.round + " built" : "Built") + " with " + (bySc || "Gemini (" + r.model + ", " + depthWords(depth, r.model) + ")") + " in " + secs + total + detour + ". Your AI can start working right away."
             : (offset ? "Round " + session.round + " ready in " : "Ready in ") + secs + total + (bySc ? ", written by " + bySc : "") + ". Your AI can start working right away.", session.title);
-          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(r.ms / 1000 + more + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
+          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(wall + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
           if (session.round >= 2 && ui.round) roundBuilt(session.round);
           /* Left mid-build and came back before it finished: say it picked back up. */
           if (!doneAway("prompt") && (session.intakeAway || 0) + (r.away || 0) >= 3000) notify("result", "info", "Picked back up", "You left mid-build, so it paused and finished when you came back. Nothing was lost.");
-          session.writeStart = null;
+          session.writeStart = null; session.clockStart = null;
           if (session.autoQuick) { session.autoQuick = false; session.autoQuickNote = !!session.auto; if (session.auto) notify("result", "info", "Flash-Lite wrote the stronger version", "Flash was busy, so Flash-Lite reworked it to keep you moving. Check the Quality check before you paste it."); else notify("result", "info", "The quick model wrote this one", "Flash couldn't finish within 3 minutes, so the quick model wrote it to keep you moving. Check the Quality check before you paste it."); }
           showRepairNote(rep);
           showGapNote(session.standin);
@@ -4083,7 +4103,7 @@ export function startApp() {
          Offline and key problems keep their own messages below. */
       if (!quick && flashOnly() && flashBusy(e)) return flashUsedUp() && !session.auto ? askFlashWait(e && e.message ? e.message : "unknown") : quickAfterBusy();   /* #56: Auto never asks */
       if (!quick && session.auto && flashBusy(e)) return quickAfterBusy();
-      session.writeStart = null;
+      session.writeStart = null; session.clockStart = null;
       if (session.round >= 2 && rounds.length) {   /* A Rework round failed: the round it came from comes back, nothing lost */
         var why = e && e.message ? e.message : "unknown", failedN = session.round, backN = reworkFrom + 1;
         logRun({ depth: depthKey, est_s: est.secs, est_from: est.from, outcome: "write failed: " + why, round: failedN });

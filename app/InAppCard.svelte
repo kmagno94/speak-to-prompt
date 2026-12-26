@@ -6,11 +6,11 @@
   import { slide } from 'svelte/transition';
   import { inApp } from './lib/inapp.svelte.js';
   import { startHere } from './lib/starthere.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 </script>
 
 {#if inApp.show}
-  <aside class="inapp" id="inApp" aria-labelledby="inAppHead" transition:slide={{ duration: ms(250) }}>
+  <aside class="inapp" id="inApp" aria-labelledby="inAppHead" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <h2 id="inAppHead">Open this in {inApp.browser}</h2>
     <p>You're in {inApp.app ? inApp.app + "'s" : "an app's"} built-in browser. The mic, copying, and saving your key often don't work here.</p>
     <div class="pic" aria-hidden="true">

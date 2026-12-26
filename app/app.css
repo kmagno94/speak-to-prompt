@@ -9,8 +9,10 @@
   /* Corners */
   --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-pill: 999px;
   /* Motion: transform and opacity only, ease-out, never bouncy (Reduce Motion turns them off) */
-  --dur-fast: 150ms; --dur: 220ms; --dur-slow: 300ms; --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 150ms; --dur: var(--dur-reveal); --dur-slow: var(--dur-reveal); --ease: cubic-bezier(.2, .8, .2, 1);
   /* Motion kit (#28): taps 150ms (--dur-fast), reveals 250ms, scrolls about 400ms, one curve (--ease).
+     #129: --dur and --dur-slow are old names for the reveal, so there are only three speeds. Loops, progress bars, Pal
+     and the paper keep their own (tests/motion.test.mjs lists them).
      New animations use these; lib/motion.js has the same numbers for script (SPEED, EASE). */
   --dur-reveal: 250ms; --dur-scroll: 400ms;
   /* Next step dock (#17): how much room the floating dock takes at the bottom (16px gap +
@@ -20,7 +22,7 @@
   /* Colors and fonts (v2.1.125, Crumple Pal rebrand): all in tokens.css (Paper, Night desk). The old
      names (--surface, --accent, --spark...) are mapped there, so every part follows the theme. */
 }
-@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --dur-reveal: 0ms; --dur-scroll: 0ms; } }
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-reveal: 0ms; --dur-scroll: 0ms; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 /* Nothing (like the ideas strip's soft blobs) may push the page sideways on a phone. */
@@ -37,7 +39,7 @@ header { display: flex; flex-direction: column; gap: 8px; }
 .intro { display: flex; flex-direction: column; gap: 8px; }
 .wrap > header .toprow { position: relative; z-index: 2; }   /* the chips stay on top of the Start here panel */
 /* Start here spotlight: a dim layer over the page, with the haloed parts lifted above it. */
-.sh-scrim { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: var(--halo-scrim); opacity: 0; transition: opacity 0.4s ease; }
+.sh-scrim { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: var(--halo-scrim); opacity: 0; transition: opacity var(--dur-reveal) var(--ease); }
 .sh-scrim.on { opacity: 1; }
 .sh-lift { position: relative; z-index: 41; }
 /* Wordmark (v2.1.125): "Jumble" in ink, "Pal" in coral, Fredoka 700, with Crumple Pal's seat beside it. */
@@ -103,8 +105,8 @@ textarea#thoughts { resize: none; }
    and clear the moment you tap in to type. */
 .ideabox { position: relative; }
 .ideabox #thoughts { min-height: 240px; }
-.ideas { position: absolute; inset: 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s; }
-.ideas.gone { opacity: 0; transform: translateY(-4px); visibility: hidden; transition: opacity 0.15s ease-out, transform 0.15s ease-out, visibility 0s 0.15s; }
+.ideas { position: absolute; inset: 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease), visibility 0s; }
+.ideas.gone { opacity: 0; transform: translateY(-4px); visibility: hidden; transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), visibility 0s var(--dur-fast); }
 .ideas .blob { position: absolute; border-radius: 50%; }
 .ideas .b1 { width: 150px; height: 150px; right: -30px; top: -40px; background: color-mix(in srgb, var(--record) 30%, transparent); }
 .ideas .b2 { width: 170px; height: 170px; left: -50px; bottom: -70px; background: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -125,7 +127,7 @@ textarea#thoughts { resize: none; }
 .ideas-track { pointer-events: auto; display: flex; align-items: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; cursor: text; }
 .ideas-track::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .ideas-track { transition: opacity 0.16s ease, transform 0.16s ease; }
+  .ideas-track { transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
   .ideas-track.swap { opacity: 0; transform: translateY(6px); }
 }
 .idea { flex: 0 0 100%; scroll-snap-align: start; display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.42; color: var(--ink); padding-right: 4px; }
@@ -139,7 +141,7 @@ textarea#thoughts { resize: none; }
 .intro.sh-halo { border-radius: 20px; background: var(--halo-fill); padding: 12px 12px 16px; margin: -12px -12px -16px;
   box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--halo-edge), 0 0 30px 8px var(--halo-glow), 0 14px 34px var(--halo-drop); }
 @media (prefers-reduced-motion: no-preference) {
-  .sh-halo { transition: box-shadow 0.3s ease, background 0.3s ease; animation: sh-pulse 1.4s ease-in-out infinite; }
+  .sh-halo { transition: box-shadow var(--dur-reveal) var(--ease), background var(--dur-reveal) var(--ease); animation: sh-pulse 1.4s ease-in-out infinite; }
   @keyframes sh-pulse { 50% { scale: 1.02; filter: drop-shadow(0 0 10px rgba(255,255,255,0.8)); } }
   .intro.sh-halo { animation-name: sh-panel; }
   @keyframes sh-panel { 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 4px var(--halo-edge), 0 0 44px 14px var(--halo-glow), 0 16px 38px var(--halo-drop); } }
@@ -261,7 +263,7 @@ button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-
 .pastewrap.banner button.pastebtn { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 19px; padding: 16px 18px; }
 .pastewrap.banner button.pastebtn.devpaste { background: var(--surface); color: var(--ink); border: 1.5px dashed var(--line); font-size: 17px; padding: 12px 18px; }
 .progress { height: 8px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
-.progress .bar { height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width 0.3s ease; }
+.progress .bar { height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width var(--dur-reveal) var(--ease); }
 .progress.indeterminate .bar { width: 35%; }
 @media (prefers-reduced-motion: no-preference) {
   .progress.indeterminate .bar { animation: slide 1.2s ease-in-out infinite; }
@@ -599,7 +601,7 @@ details.key[open] summary { margin-bottom: 10px; }
 /* The floating 💡 Ideas and 🧪 Test lab buttons tuck away while a bottom bar needs the space:
    the My context Done bar (ContextRow.svelte) and the keyboard coach bar (KeyboardCoach.svelte). */
 body:is(.fabs-away, .fabs-away-kb, .fabs-away-mic, .fabs-away-ctx, .fabs-away-foot) :is(#ideaTab, #labTab) { opacity: 0; pointer-events: none; translate: 0 16px; }
-@media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab { transition: opacity 0.2s ease, translate 0.2s ease, transform 0.15s ease-out; } }
+@media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab { transition: opacity var(--dur-reveal) var(--ease), translate var(--dur-reveal) var(--ease), transform var(--dur-fast) var(--ease); } }
 
 /* Next step dock (#17): while it shows, the page ends above it, and the floating buttons and
    the first-run Guide stack on the right 12px above it (🧪 above 💡 when both show). */
@@ -624,7 +626,7 @@ body.dock-on.undo-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12p
 body.dock-on.aftercopy-on #ideaTab { bottom: calc(var(--dock-lift) + 12px + 112px); }
 body.dock-on.aftercopy-on #labTab { bottom: calc(var(--dock-lift) + 12px + 112px); }
 body.dock-on.aftercopy-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12px + 112px + 56px); }
-@media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab, #guide { transition: opacity 0.2s ease, translate 0.2s ease, transform 0.15s ease-out, bottom var(--dur-reveal) var(--ease); } }
+@media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab, #guide { transition: opacity var(--dur-reveal) var(--ease), translate var(--dur-reveal) var(--ease), transform var(--dur-fast) var(--ease), bottom var(--dur-reveal) var(--ease); } }
 /* Step by step under the time strip (v2.1.20) */
 .tsdetail { margin-top: 2px; font-size: var(--fs-xs); }
 .tsdetail summary { cursor: pointer; color: var(--accent); font-weight: 700; text-align: center; list-style-position: inside; padding: 6px 0; min-height: var(--tap); display: flex; align-items: center; justify-content: center; gap: 6px; }
@@ -756,12 +758,12 @@ label, .card h2, .herolabel { font-family: var(--font-head); }
 .ideas .palpick .palicon { background: var(--note); border-radius: 50%; }
 /* Swipe or auto-advance: the note crumples and tosses off, the next one unfolds in. */
 @media (prefers-reduced-motion: no-preference) {
-  .ideas-track { transition: opacity 0.16s ease, transform 0.16s ease; }
+  .ideas-track { transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
   .ideas-track.swap { opacity: 0; transform: translateX(-24%) scale(0.55) rotate(-16deg); }
   .idea.unfold { animation: jp-unfold 0.36s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left center; }
   @keyframes jp-unfold { from { transform: perspective(500px) rotateY(-70deg) scaleX(0.6); opacity: 0; } }
   /* Try this one: the note flattens down into the words box. */
-  .ideas.gone.flat .panel { transform: translateY(30%) scaleY(0.15); opacity: 0; transition: transform 0.22s ease-in, opacity 0.22s ease-in; }
+  .ideas.gone.flat .panel { transform: translateY(30%) scaleY(0.15); opacity: 0; transition: transform var(--dur-reveal) var(--ease), opacity var(--dur-reveal) var(--ease); }
 }
 
 /* ---- Part C: Bottom section ---- */

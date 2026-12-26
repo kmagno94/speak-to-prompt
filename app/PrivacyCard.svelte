@@ -57,7 +57,7 @@
   #privacyDone { min-height: var(--tap); }
   :global(html.simple) p { font-size: 20px; }
   @media (prefers-reduced-motion: no-preference) {
-    .privacy[open] { animation: rise 0.22s ease-out; }
+    .privacy[open] { animation: rise var(--dur-reveal) var(--ease); }
     @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
   }
 </style>

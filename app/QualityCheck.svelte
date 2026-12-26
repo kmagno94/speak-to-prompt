@@ -3,7 +3,7 @@
      The label and icon carry the meaning, so it never relies on color alone. The full
      grader line (#gradeNote, with model and timing) stays under it for testing. */
   import { fly } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { ui } from './lib/ui.svelte.js';
   const g = $derived(ui.grade);
   const tone = $derived(!g ? '' : g.pass ? 'good' : g.score >= 3.5 ? 'mid' : 'low');
@@ -13,11 +13,11 @@
 
 {#if g && g.failed}
   <!-- v2.1.44: a grade that never came back says so, so a missing card never looks like a bug -->
-  <div class="qc" id="qualityCheck" in:fly={{ y: 6, duration: ms(220) }}>
+  <div class="qc" id="qualityCheck" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
     <p class="tip" id="gradeFailed"><b>Quality check didn't come back this time.</b> Google was slow to answer. Your prompt is fine to use.</p>
   </div>
 {:else if g}
-  <div class="qc {tone}" id="qualityCheck" in:fly={{ y: 6, duration: ms(220) }}>
+  <div class="qc {tone}" id="qualityCheck" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
     <div class="top">
       <span class="ic" aria-hidden="true">{icon}</span>
       <p class="lab"><b>{g.label}</b><span class="sub">Quality check</span></p>

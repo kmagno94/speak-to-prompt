@@ -18,7 +18,7 @@
   import { xray } from './lib/xray.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { assess } from './lib/coach.js';
-  import { ms, reduceMotion } from './lib/motion.js';
+  import { ms, reduceMotion, SPEED } from './lib/motion.js';
 
   const KEY = 'stp-pro';
   function seen() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return true; } }
@@ -84,7 +84,7 @@
       <span class="sub">{open ? 'Tap to tuck this away' : 'Tap to see what made it great'}</span>
     </button>
     {#if open}
-      <div class="why" id="proWhy" transition:slide={{ duration: ms(250) }}>
+      <div class="why" id="proWhy" transition:slide={{ duration: ms(SPEED.reveal) }}>
         <p class="head">What made it good</p>
         <ul>
           {#if reason === 'grade'}<li><span aria-hidden="true">✅</span> The Quality check gave it a perfect 5 out of 5.</li>{/if}
