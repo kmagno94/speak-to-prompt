@@ -11571,6 +11571,8 @@ await check('tool belt (B1): 5 fixed holsters under the box, symbol + one word, 
     await p.click(tool); await p.waitForTimeout(250);
     expect(await p.isVisible(pouch) && await p.getAttribute(tool, 'aria-expanded') === 'true', tool + ' opens ' + pouch);
     const open = opens.filter(([, x]) => x !== pouch);
+    /* #129: sheets close in the kit's 250ms, so give the last one half a second, no more. */
+    await p.waitForFunction((xs) => xs.every((x) => { const e = document.querySelector(x); return !e || !e.getClientRects().length; }), open.map(([, x]) => x), { timeout: 500 }).catch(() => {});
     for (const [t2, x] of open) expect(!(await p.isVisible(x)) && await p.getAttribute(t2, 'aria-expanded') === 'false', 'one pouch at a time: ' + x + ' should close when ' + tool + ' opens');
     const now = await p.$$eval('#toolBelt > button', (l) => l.map((b) => Math.round(b.getBoundingClientRect().left)));
     expect(now.join() === tools.map((b) => b.x).join(), 'tools stay in their holsters');
