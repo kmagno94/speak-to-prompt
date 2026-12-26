@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.193",
+      "date": "2026-12-26",
+      "title": "📄 One Sheet of Paper: your words become the prompt (#129 Build 3 of 3)",
+      "items": [
+        "The paper starts right on your words box, crumples, and arcs into the pot. After Plated! the same sheet unfolds onto your prompt.",
+        "Write my prompt turns into the pot's lid, and the pot stays in one spot the whole time.",
+        "You get the full 2 second show on your first 3 builds. After that it's about 1 second, and a finished prompt skips the acts left.",
+        "Reduce Motion still gets simple fades, no flying paper."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy note, then tap Write my prompt and watch the paper",
+          "see": "Your box itself crumples into a ball and drops in the pot",
+          "paste": "um ok so its my turn to host book club thursday, like 7 people, two dont drink, and i never finished the book lol. need snacks that arent just chips, a loose plan for the night, and maybe 5 questions that make it sound like i read it"
+        },
+        {
+          "say": "Watch the orange button as you tap it",
+          "see": "It squishes, flies up, and claps down as the lid"
+        },
+        {
+          "say": "Wait for Plated! and watch the note on the plate",
+          "see": "It unfolds and lands flat on your prompt, no jump"
+        },
+        {
+          "say": "Build a 4th prompt",
+          "see": "The paper part takes about 1 second"
+        }
+      ]
+    },
+    {
       "version": "2.1.192",
       "date": "2026-12-26",
       "title": "⏱️ Honest clock, calmer moves: Pal lands every hop (#129 Build 2 of 3)",

@@ -11,7 +11,7 @@
                   the next reload.
    Never touches words, context, ideas, Test lab marks, or settings. main.js imports this right after
    channel.js, so a #fresh link opened from the address bar is handled before anything reads storage. */
-export const FRESH_KEYS = ['stp-firstrun', 'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip'];
+export const FRESH_KEYS = ['stp-firstrun', 'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-shows', 'stp-first', 'stp-tip'];
 const CARRY = 'stp-key-carry';
 const NOKEY = 'stp-nokey-once';
 

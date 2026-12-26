@@ -17,6 +17,11 @@
      Pal with a "Quick question!" bubble, the question big, full-width answers (regular mode keeps its goal line,
      Skip all and answer box under them). Big mode shows its three dots on this screen too.
      Classic (cameo) and Reduce Motion skip the Scrunch and toss.
+     #129, One Sheet of Paper (SPEC LOCKED 12/26): one sheet makes the whole trip. It starts exactly over your words box
+     (squiggles, never your words), crumples, arcs into the pot, and after Plated! the same sheet unfolds from the plate
+     onto the prompt. The pot stands in one spot from the first frame, Pal hops to it while the paper crumples, and Write my
+     prompt squishes into its lid. The full 2s show plays on the first 3 builds in this browser (stp-shows, a count only), then
+     a 1s one, where a done prompt also skips the acts left. Nothing covers the page after Plated!: the unfolding sheet lets taps through and a scroll ends it.
      The cooking logic (lib/cook.svelte.js, app.js) is unchanged; this only decides what shows.
      Reduce Motion: no notes, no steam, the pill swaps instantly.
      Package E1, the cooking show (SPEC LOCKED 12/08, crumple retimed by Kevin's Test lab 12/09): the crumple
@@ -45,8 +50,10 @@
   import { core } from './lib/core.svelte.js';
   import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
 
-  const PLATED_MS = 1600;   /* pal.js holds the cheering chef for 1.5s */
-  const SCRUNCH_MS = 700, TOSS_MS = 800, PLOP_MS = 500;   /* the 2s crumple (Test lab 12/09: a quick, real scrunch, then into the pot) */
+  const PLATED_MS = 1600;   /* pal.js keeps the cheering chef there until the screen goes */
+  const FULL_SHOW = { scrunch: 700, toss: 800, plop: 500 };    /* the 2s crumple (Test lab 12/09: a quick, real scrunch, then into the pot) */
+  const QUICK_SHOW = { scrunch: 400, toss: 400, plop: 200 };   /* #129: about 1s, from the 4th build on */
+  const SHOWS_KEY = 'stp-shows', FULL_SHOWS = 3, QUICK_PLATED_MS = 700;
   let full = $state(mascotFull());
   let live = $state(false);      // a tracker is cooking on screen, or the questions are up mid-build
   let asking = $state(false);    // the questions between Read and Write, shown in the cooking window
@@ -74,6 +81,7 @@
      (time sync, a frozen test clock) used to stall the acts and leave the screen over a finished prompt. Exploring skips the show: the pill says Plated! as soon as it's done. */
   function advance() {
     if (!cook.place || intro) return;
+    if (cook.done && quick) { act = 5; return; }   /* #129: past the first 3 builds, a done prompt skips the acts left */
     const target = actFor(cook.step, cook.done);
     if (cook.done && ui.exploring) { act = 5; return; }
     if (act < target && performance.now() - actAt >= (cook.done ? ACT_FAST_MS : ACT_MIN_MS)) { act++; actAt = performance.now(); }
@@ -102,7 +110,7 @@
       const keep = ui.exploring && cook.place === 'result';
       seenSwitch = cook.switches; moment = ''; clearTimeout(plateT);
       if (!keep) { ui.exploring = false; if (tour.door === 'explore') tour.end(); }
-      newActs(); startIntro();
+      endLeaving(); newActs(); startIntro();
     });
   });
   /* A fresh build starts on Act 1; writing (after the questions, or a Rework round) picks up at Act 2 or later. */
@@ -114,24 +122,116 @@
   }
   /* A fresh build (Read starts) plays Scrunch! then Into the pot!. Writing after the questions, a Rework round
      or Reduce Motion goes straight to the simmer. */
+  let quick = $state(false);          // the short show (from the 4th build on)
+  let pace = $state(FULL_SHOW);       // how long each scene lasts
+  let scrunchAt = 0, tossAt = 0;
+  function showsSeen() { try { return Number(localStorage.getItem(SHOWS_KEY)) || 0; } catch (e) { return FULL_SHOWS; } }
+  function countShow() { try { localStorage.setItem(SHOWS_KEY, String(Math.min(FULL_SHOWS, showsSeen() + 1))); } catch (e) {} }
+  function setPace(p) { pace = { ...pace, ...p }; }
+  function run(steps) { introT.forEach(clearTimeout); introT = steps.map(([t, f]) => setTimeout(f, t)); }
+  const toToss = () => { intro = 'toss'; tossAt = performance.now(); };
+  const toPlop = () => { intro = 'plop'; };
   function startIntro() {
     if (cook.place === 'result' && intro) return;   /* a quick Read hands straight to Write: let the toss finish */
     introT.forEach(clearTimeout); introT = [];
+    quick = showsSeen() >= FULL_SHOWS;
     if (cook.place !== 'build' || !full || !ms(1)) { intro = ''; return; }
-    intro = 'scrunch';
-    introT.push(setTimeout(() => (intro = 'toss'), SCRUNCH_MS));
-    introT.push(setTimeout(() => (intro = 'plop'), SCRUNCH_MS + TOSS_MS));
-    introT.push(setTimeout(() => { intro = ''; actAt = performance.now(); }, SCRUNCH_MS + TOSS_MS + PLOP_MS));
+    if (!quick) countShow();
+    pace = quick ? QUICK_SHOW : FULL_SHOW;
+    paper = sheetFrom();
+    intro = 'scrunch'; scrunchAt = performance.now();
+    run([[pace.scrunch, toToss], [pace.scrunch + pace.toss, toPlop], [pace.scrunch + pace.toss + pace.plop, () => { intro = ''; actAt = performance.now(); }]]);
   }
-  /* Done during the crumple: it speeds through what's left (toss 0.5s, plop 0.3s) so it never holds the prompt. */
+  /* Done during the crumple: it speeds through what's left, so it never holds the prompt. A ball in the air still lands. */
   $effect(() => {
     if (!cook.done || !intro) return;
     untrack(() => {
-      introT.forEach(clearTimeout); introT = [];
-      if (intro === 'scrunch') { intro = 'toss'; introT.push(setTimeout(() => (intro = 'plop'), 500)); introT.push(setTimeout(() => { intro = ''; actAt = 0; }, 800)); }
-      else if (intro === 'toss') { introT.push(setTimeout(() => (intro = 'plop'), 300)); introT.push(setTimeout(() => { intro = ''; actAt = 0; }, 600)); }
-      else introT.push(setTimeout(() => { intro = ''; actAt = 0; }, 300));
+      const toss = quick ? 250 : 500, plop = quick ? 150 : 300, end = () => { intro = ''; actAt = 0; };
+      if (intro === 'scrunch') { const left = Math.max(0, pace.scrunch * 0.7 - (performance.now() - scrunchAt)); setPace({ toss, plop }); run([[left, toToss], [left + toss, toPlop], [left + toss + plop, end]]); }   /* the sheet is a ball first */
+      else if (intro === 'toss') { setPace({ plop }); const left = Math.max(0, Math.min(toss, pace.toss - (performance.now() - tossAt))); if (flight) flight.finishIn(left); run([[left, toPlop], [left + plop, end]]); }
+      else run([[plop, end]]);
     });
+  });
+
+  /* ---- #129 One Sheet of Paper ---- */
+  let paper = $state(null);      // the sheet: where the words box was, how it looked, and a squiggle per line
+  let before = null;   // Write my prompt and the words box as you tapped (the dock changes a moment later)
+  let sceneEl = $state(), kitEl = $state(), capBox = $state(), ballEl = $state(), arc = $state('');
+  let flight = null;
+  const rectOf = (el) => { if (!visible(el)) return null; const r = el.getBoundingClientRect(); return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
+  /* What you can really see of it. */
+  function onScreen(r, floor = innerHeight) {
+    if (!r) return null;
+    const x = Math.max(0, r.x), y = Math.max(0, r.y), w = Math.min(innerWidth, r.x + r.w) - x, h = Math.min(floor, r.y + r.h) - y;
+    return w >= 80 && h >= 60 ? { x, y, w, h } : null;
+  }
+  const look2 = (el) => { const c = getComputedStyle(el); return { bg: c.backgroundColor, radius: c.borderTopLeftRadius }; };
+  onMount(() => {
+    const tapped = () => { before = { at: performance.now(), box: rectOf(byId('thoughts')), button: rectOf(byId('build')) }; };
+    addEventListener('stp-build-start', tapped);
+    return () => removeEventListener('stp-build-start', tapped);
+  });
+  function sheetFrom() {
+    const el = byId('thoughts'), fresh = before && performance.now() - before.at < 4000 ? before : null;
+    const button = fresh ? fresh.button : rectOf(byId('build'));
+    before = null;
+    const r = onScreen(fresh ? fresh.box : rectOf(el)) || { x: innerWidth * 0.1, y: innerHeight * 0.16, w: innerWidth * 0.8, h: innerHeight * 0.24 };
+    /* One squiggle per line you wrote, never the words themselves. */
+    const per = Math.max(12, (r.w - 32) / 9), rows = [];
+    for (const l of (el?.value || '').split('\n')) for (let n = l.length; n > 0; n -= per) rows.push(Math.min(1, n / per));
+    const lines = rows.slice(0, Math.max(1, Math.floor((r.h - 20) / 28))).map((f, i) => `M16 ${30 + i * 28}` + ' q5 -7 10 0 t10 0'.repeat(Math.max(1, Math.round((r.w - 32) * f / 20)))).join(' ');
+    return { ...r, lines, button, ...(el ? look2(el) : {}) };
+  }
+  /* The scene measures the real pot, so the ball lands in it and the button turns into its lid. */
+  $effect(() => {
+    if (!sceneEl || !kitEl || !paper) return;
+    untrack(() => {
+      const k = kitEl.getBoundingClientRect(), x0 = paper.x + paper.w / 2, y0 = paper.y + paper.h / 2, x1 = k.left + k.width / 2, y1 = k.top + k.height * 0.38;
+      const top = Math.max(118, Math.min(y0, y1) - innerHeight * 0.16), cx = (x0 + x1) / 2, cy = 2 * top - (y0 + y1) / 2;
+      paper.path = { x0, y0, x1, y1, cx, cy };
+      arc = `M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}`;
+      const set = (n, v) => { sceneEl.style.setProperty(n, v); kitEl.style.setProperty(n, v); };
+      if (capBox) set('--word', capBox.getBoundingClientRect().top + 'px');
+      const button = paper.button;
+      if (button) {
+        const l = { x: k.left + k.width * 0.14, y: k.top + k.height * 0.21, w: k.width * 0.72, h: k.width * 0.18 };
+        set('--bx', button.x + button.w / 2 - l.x - l.w / 2 + 'px'); set('--by', button.y + button.h / 2 - l.y - l.h / 2 + 'px');
+        set('--bsx', button.w / l.w); set('--bsy', button.h / l.h);
+      }
+    });
+  });
+  /* The toss follows the dotted arc exactly. */
+  $effect(() => {
+    if (intro !== 'toss' || !ballEl?.animate || !paper?.path) return;
+    untrack(() => {
+      const { x0, y0, x1, y1, cx, cy } = paper.path, steps = [];
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16, u = 1 - t, x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+        steps.push({ transform: `translate(${x - x0}px, ${y - y0}px) rotate(${t * 380}deg) scale(${1 - 0.4 * t})` });
+      }
+      const a = ballEl.animate(steps, { duration: pace.toss, easing: 'cubic-bezier(.45, .05, .7, .95)', fill: 'forwards' });
+      flight = { finishIn(left) { const rest = pace.toss - (a.currentTime || 0); if (left > 0) a.playbackRate = Math.max(1, rest / left); } };
+    });
+    return () => { flight = null; };
+  });
+
+  /* The way out. The screen itself still goes in one step (a fade on it kept the page covered); the page shows through a thin
+     veil while the plated note unfolds onto the prompt. Both only draw: taps go through, and scrolling ends it right away. */
+  let leaving = $state(null), leaveT = 0;
+  function endLeaving() { clearTimeout(leaveT); leaving = null; document.documentElement.classList.remove('sheet-landing'); }
+  function plate() { const e = document.querySelector('#cookScreen .sp-plate'); const r = e && e.getBoundingClientRect(); return full && ms(1) && r && r.width ? { x: r.left + r.width * 0.25, y: r.top + r.height * 0.2, w: r.width * 0.5, h: r.height * 0.5 } : null; }
+  function unfoldFrom(from) {
+    const out = byId('output'), lift = parseFloat(getComputedStyle(byId('nextDock') || document.body).height) || 0;
+    const to = onScreen(rectOf(out), innerHeight - lift - 16);
+    if (!from || !to) return endLeaving();
+    leaving = { ...to, ...look2(out), dx: from.x + from.w / 2 - to.x - to.w / 2, dy: from.y + from.h / 2 - to.y - to.h / 2, sx: from.w / to.w, sy: from.h / to.h, ms: quick ? 420 : 620 };
+    document.documentElement.style.setProperty('--sheet', leaving.ms + 'ms');
+    leaveT = setTimeout(endLeaving, leaving.ms + 40);
+  }
+  onMount(() => {
+    const off = () => { if (leaving) endLeaving(); };
+    addEventListener('touchmove', off, { passive: true }); addEventListener('wheel', off, { passive: true });
+    return () => { removeEventListener('touchmove', off); removeEventListener('wheel', off); endLeaving(); };
   });
   $effect(() => {
     if (cook.switches > seenSwitch) { seenSwitch = cook.switches; moment = 'boil'; clearTimeout(tm); tm = setTimeout(() => (moment = ''), 3600); }
@@ -168,7 +268,13 @@
   $effect(() => {
     if (!(screen && ready) || intro) return;   /* the toss lands first */
     const run = cook.run;
-    plateT = setTimeout(() => { land('auto'); ended = run; toResult(); }, PLATED_MS);
+    plateT = setTimeout(async () => {
+      const from = plate();
+      if (from) document.documentElement.classList.add('sheet-landing');
+      land('auto'); ended = run;
+      await toResult();
+      unfoldFrom(from);
+    }, quick ? QUICK_PLATED_MS : PLATED_MS);
     return () => clearTimeout(plateT);
   });
   /* v2.1.152: right before Plated! steps aside, put the page on the prompt while the screen still covers it, so
@@ -247,13 +353,13 @@
     {#if ui.simple}
       <div class="bigdots" aria-hidden="true">{#each [0, 1, 2] as i}<i class:on={i === (ready ? 2 : 1)} class:past={i < (ready ? 2 : 1)}></i>{/each}</div>
     {/if}
-    {#if intro === 'scrunch'}
-      <div class="scene scrunch" id="cookScrunch" aria-hidden="true">
-        <div class="sheet" id="cookSheet">
-          <svg class="lines" viewBox="0 0 240 120" preserveAspectRatio="none">
-            <path d="M8 30 Q70 40 108 56" /><path d="M8 62 Q60 62 104 62" /><path d="M8 96 Q70 86 108 70" />
-            <path d="M232 30 Q170 40 132 56" /><path d="M232 62 Q180 62 136 62" /><path d="M232 96 Q170 86 132 70" />
-          </svg>
+    {#if intro && paper}
+      <!-- One scene for all three moments, so the paper is the same element from your words box to the pot. -->
+      <div class="scene {intro}" id={{ scrunch: 'cookScrunch', toss: 'cookToss', plop: 'cookPlop' }[intro]} aria-hidden="true" bind:this={sceneEl}
+        style="--s:{pace.scrunch}ms; --t:{pace.toss}ms; --p:{pace.plop}ms; --x:{paper.x}px; --y:{paper.y}px; --w:{paper.w}px; --h:{paper.h}px">
+        <svg class="arc"><path d={arc} /></svg>
+        <div class="sheet" id="cookSheet" style="background:{paper.bg}; border-radius:{paper.radius}">
+          <svg class="lines"><path d={paper.lines} /></svg>
           <!-- creases snap in as the sheet crushes, like real paper -->
           <svg class="creases" viewBox="0 0 240 120" preserveAspectRatio="none">
             <path d="M20 8 L70 50 L44 112" /><path d="M120 4 L104 60 L136 116" /><path d="M222 12 L172 58 L210 110" /><path d="M6 64 L118 54 L234 70" />
@@ -261,31 +367,12 @@
         </div>
         <span class="crunch">
           <svg class="burst" viewBox="0 0 120 120"><path d="M60 14 v14 M60 92 v14 M18 32 l10 10 M92 78 l10 10 M102 32 l-10 10 M28 78 l-10 10" /></svg>
-          <span class="ball"><PalIcon name="pal-ball" /></span>
+          <span class="flying" id="cookBall" bind:this={ballEl}><span class="ball"><PalIcon name="pal-ball" /></span></span>
         </span>
-        <p class="pop" id="cookScrunchWord">Scrunch!</p>
-        <span class="spal"><PalIcon name="pal-listen" /></span>
+        {#key intro}<p class="pop" class:ink={intro === 'toss'} id={intro === 'scrunch' ? 'cookScrunchWord' : undefined}>{intro === 'scrunch' ? 'Scrunch!' : intro === 'toss' ? 'Into the pot!' : 'Plop!'}</p>{/key}
       </div>
-    {:else if intro === 'toss'}
-      <div class="scene toss" id="cookToss" aria-hidden="true">
-        <p class="pop ink">Into the pot!</p>
-        <svg class="arc" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M30 66 Q53 4 76 70" /></svg>
-        <span class="tball"><span class="ty"><PalIcon name="pal-ball" /></span></span>
-        <span class="tpal"><PalIcon name="pal-chef" /></span>
-        {@render potArt('tpot')}
-      </div>
-    {:else if intro === 'plop'}
-      <div class="scene plop" id="cookPlop" aria-hidden="true">
-        <p class="pop">Plop!</p>
-        <span class="tpal"><PalIcon name="pal-chef-cheer" /></span>
-        <!-- the same pot the ball just landed in (where the toss left it), with the splash and the lid on its rim -->
-        <div class="kit">
-          {@render potArt('kpot')}
-          <svg class="splash" viewBox="0 0 120 60"><path d="M20 50 q-6 -20 4 -34 M46 46 q-2 -24 8 -40 M74 46 q2 -24 -8 -40 M100 50 q6 -20 -4 -34" /></svg>
-          <svg class="lid" viewBox="0 0 120 30"><path d="M8 26 q52 -30 104 0 z" /><rect x="52" y="0" width="16" height="8" rx="4" /></svg>
-        </div>
-      </div>
-    {:else if askShow}
+    {/if}
+    {#if askShow}
       <div class="askhead" bind:this={capEl}>
         <span class="askpal" id="cookAskPal">{#if !full}<PalIcon name="pal-ask" />{/if}</span>
         <p class="bubble" id="cookCap" role="status">Quick question!</p>
@@ -301,7 +388,13 @@
           </div>
         {:else}
           <button type="button" class="stirbtn" id="cookStir" aria-label="Stir the pot" onclick={stirPot}>{@render potArt('')}</button>
-          {#if act === 1 && spot.length}
+          {#if intro}
+            <!-- Write my prompt becomes the lid: it waits over the pot while the ball flies in, then claps down. -->
+            <div class="kit {intro}" aria-hidden="true" bind:this={kitEl} style="--s:{pace.scrunch}ms; --t:{pace.toss}ms; --p:{pace.plop}ms">
+              {#if intro === 'plop'}<svg class="splash" viewBox="0 0 120 60"><path d="M20 50 q-6 -20 4 -34 M46 46 q-2 -24 8 -40 M74 46 q2 -24 -8 -40 M100 50 q6 -20 -4 -34" /></svg>{/if}
+              <div class="lid" id="cookLid" class:frombutton={!!paper?.button}><i class="lidbtn"></i><svg viewBox="0 0 120 30"><path d="M8 26 q52 -30 104 0 z" /><rect x="52" y="0" width="16" height="8" rx="4" /></svg></div>
+            </div>
+          {:else if act === 1 && spot.length}
             <div class="tiles" id="cookTiles" aria-hidden="true">{#each spot as w, i (w)}<span class="tile" style="--i:{i}">{w}</span>{/each}</div>
           {:else if act === 2}
             <div class="junk" id="cookJunk" aria-hidden="true">
@@ -322,13 +415,13 @@
           {/if}
         {/if}
       </div>
-      <h2 class="cap" id="cookCap" role="status">{title}</h2>
-      <p class="clock" id="cookClock">{cook.el}</p>
+      <h2 class="cap" id={intro ? undefined : 'cookCap'} role="status" bind:this={capBox}>{intro ? '\u00a0' : title}</h2>
+      <p class="clock" id={intro ? undefined : 'cookClock'}>{cook.el}</p>
       {#if ready}
         {#if cook.recipe}<p class="recipe" id="cookRecipe">📋 {recipeLine(cook.recipe)}</p>{/if}
       {:else}
         <div class="show">
-          <p class="act" id="cookAct" data-act={act} data-sous={sous ? '1' : undefined}><b>{sous ? 'Sous-chef' : ACT_NAMES[act]}</b> · {actLine}</p>
+          <p class="act" id={intro ? undefined : 'cookAct'} data-act={act} data-sous={sous ? '1' : undefined}><b>{sous ? 'Sous-chef' : ACT_NAMES[act]}</b> · {actLine}</p>
           {#if rescue}<button type="button" class="rescue" id="cookRescue" onclick={rescueIt}>🧯 Rescue with shortcut</button>{/if}
           {#if stir}<p class="stirline" aria-hidden="true">Stir, stir!</p>{/if}
           {#if tipOn}<p class="tip" id="cookTip">{tipAt(secs)}</p>{/if}
@@ -336,6 +429,13 @@
       {/if}
       <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
     {/if}
+  </div>
+{/if}
+
+{#if leaving}
+  <div class="veil" aria-hidden="true"></div>
+  <div class="unfolding" id="cookUnfold" aria-hidden="true" style="left:{leaving.x}px; top:{leaving.y}px; width:{leaving.w}px; height:{leaving.h}px; background:{leaving.bg}; border-radius:{leaving.radius}; --dx:{leaving.dx}px; --dy:{leaving.dy}px; --sx:{leaving.sx}; --sy:{leaving.sy}; --u:{leaving.ms}ms">
+    <svg viewBox="0 0 240 120" preserveAspectRatio="none"><path d="M120 0 V120" /><path d="M0 60 H240" /><path d="M20 8 L70 50 L44 112" /><path d="M222 12 L172 58 L210 110" /></svg>
   </div>
 {/if}
 
@@ -400,30 +500,30 @@
   .rays path { fill: none; stroke: var(--tip-note); stroke-width: 5; stroke-linecap: round; }
 
   /* The Big Crumple scenes (mockup 08 steps 2 and 3). */
-  /* The crumple scenes keep a phone-shaped box on wide screens, so Pal and the pot stay on screen at 1280x800. */
-  .scene { position: absolute; inset: 0; margin-inline: auto; max-width: 56vh; }
-  .sheet { position: absolute; left: 10%; right: 10%; top: 16%; height: 24%; border: 2px dashed var(--card-edge); border-radius: 18px; }
-  .scrunch .sheet { border-style: solid; border-radius: 6px; background: var(--card, var(--surface)); box-shadow: 0 6px 16px -10px rgba(20, 40, 70, 0.45); transform-origin: 50% 50%; }
+  /* #129: laid out in screen pixels, straight from the words box, the pot and the button (script above). */
+  .scene { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+  .sheet { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); border: 1px solid var(--card-edge); box-shadow: 0 6px 16px -10px rgba(20, 40, 70, 0.45); transform-origin: 50% 50%; overflow: hidden; }
   .creases { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-  .creases path { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1.5; stroke-linejoin: bevel; vector-effect: non-scaling-stroke; }
+  .creases path, .unfolding path { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1.5; stroke-linejoin: bevel; vector-effect: non-scaling-stroke; }
   /* the ball lands where the sheet's middle was */
-  .crunch { position: absolute; left: 10%; right: 10%; top: 16%; height: 24%; pointer-events: none; }
-  .lines { position: absolute; inset: 8% 4%; width: 92%; height: 84%; }
-  .lines path { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .burst { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; translate: -50% -50%; }
+  .crunch { position: absolute; left: calc(var(--x) + var(--w) / 2); top: calc(var(--y) + var(--h) / 2); }
+  .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lines path { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 2.5; stroke-linecap: round; }
+  .burst { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; }
   .burst path { fill: none; stroke: var(--coral); stroke-width: 4; stroke-linecap: round; }
-  .ball { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; translate: -50% -50%; }
-  .ball :global(svg), .ty :global(svg), .spal :global(svg), .tpal :global(svg) { width: 100%; height: 100%; display: block; overflow: visible; }
-  .pop { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 40px; color: var(--coral); rotate: -6deg; }
-  .scrunch .pop { top: 46%; }
-  .toss .pop { top: 12%; font-size: 34px; color: var(--ink); rotate: -4deg; }
-  .spal { position: absolute; right: 10%; bottom: 14%; width: 74px; height: 74px; }
+  .toss .burst, .plop .burst, .plop .crunch, .plop .arc, .scrunch .arc { visibility: hidden; }
+  .flying { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; }
+  .ball { display: block; width: 100%; height: 100%; }
+  .ball :global(svg) { width: 100%; height: 100%; display: block; overflow: visible; }
+  /* The word sits where the title will be, so the simmer just takes over its spot. */
+  .pop { position: absolute; left: 0; right: 0; top: var(--word, 55%); margin: 0; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 38px; line-height: 1.1; color: var(--coral); rotate: -4deg; }
+  .pop.ink { color: var(--ink); }
   .arc { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .arc path { fill: none; stroke: var(--coral); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .tpal { position: absolute; left: 6%; top: 60%; width: 34%; aspect-ratio: 1; }
-  .tpot { position: absolute; left: auto; right: 4%; top: 62%; bottom: auto; width: 38%; }
-  .tball { position: absolute; left: 76%; top: 70%; width: 44px; height: 44px; translate: -50% -50%; }
-  .ty { display: block; width: 100%; height: 100%; }
+  .arc path { fill: none; stroke: var(--coral); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; }
+  .intro .cap, .intro .clock, .intro .show, .intro .explore { visibility: hidden; }
+  .veil { position: fixed; inset: 0; z-index: 33; background: var(--bg); pointer-events: none; }
+  .unfolding { position: fixed; z-index: 34; pointer-events: none; overflow: hidden; box-shadow: 0 10px 24px -14px rgba(20, 40, 70, 0.5); }
+  .unfolding svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* The cooking show (E1): the pot is a button (tap and Pal stirs), act props sit around it, the act line under the clock. */
   .stirbtn { position: absolute; left: 12%; width: 88%; bottom: 0; aspect-ratio: 160 / 150; padding: 0; border: 0; background: none; border-radius: 24px; cursor: pointer; }
   .stirbtn .pot { left: 0; width: 100%; }
@@ -456,13 +556,13 @@
   .low .steam path { opacity: 0.2; }
   .rescue { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px dashed var(--ink); background: var(--card); color: var(--ink); font: 600 15px var(--font-body); }
   .kiss { position: absolute; left: 38%; top: 2%; font-size: 30px; pointer-events: none; }
-  .kit { position: absolute; right: 4%; top: 62%; width: 38%; aspect-ratio: 160 / 150; }
-  .kpot { left: 0; width: 100%; }
+  .kit { position: absolute; left: 12%; width: 88%; bottom: 0; aspect-ratio: 160 / 150; z-index: 3; pointer-events: none; }
   .splash { position: absolute; left: 5%; width: 90%; top: -16%; overflow: visible; }
   .splash path { fill: none; stroke: var(--coral); stroke-width: 4; stroke-linecap: round; }
-  .lid { position: absolute; left: 14%; width: 72%; top: 21%; overflow: visible; transform-origin: 50% 100%; }
+  .lid { position: absolute; left: 14%; width: 72%; top: 21%; aspect-ratio: 4; }
+  .lid svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .lidbtn { position: absolute; inset: 0; border-radius: 999px; background: var(--cta); opacity: 0; }
   .lid path, .lid rect { fill: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
-  .plop .pop { top: 12%; }
   .explore { grid-row: 5; min-height: 44px; padding: 8px 12px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
 
   .cookpill { position: fixed; z-index: 64; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto;
@@ -486,21 +586,42 @@
     .cookpill { animation: pillin var(--dur-reveal) var(--ease) both; }
     .cookpill.asks .mini { animation: palhop 0.6s cubic-bezier(.34,1.56,.64,1) 2; }
     @keyframes palhop { 0%, 100% { transform: none; } 40% { transform: translateY(-12px) rotate(-6deg); } 70% { transform: translateY(2px); } }
-    .ball { animation: squish 0.55s cubic-bezier(.34,1.56,.64,1) both; }
-    .burst, .lines { animation: fadein 0.3s 0.12s ease-out both; }
-    .pop { animation: popin 0.35s 0.1s cubic-bezier(.34,1.56,.64,1) both; }
-    .tball { animation: tx 0.85s 0.1s linear both; }
-    .ty { animation: ty 0.85s 0.1s both; }
-    .arc path { animation: fadein 0.25s ease-out both; }
+    .pop { animation: popin 0.3s cubic-bezier(.34,1.56,.64,1) both; }
+    .toss .arc { animation: fadein 0.25s ease-out both; }
     .rays { animation: fadein 0.4s 0.3s ease-out both; }
     /* Test lab 12/09: a real scrunch in 0.45s, quick jerky crushes with creases snapping in, then the ball pops out. */
-    .scrunch .sheet { animation: crush 0.45s linear both; }
-    .scrunch .creases { animation: creaseon 0.2s 0.06s steps(2, end) both; }
-    .scrunch .lines { animation: none; }
-    .scrunch .ball { animation: ballpop 0.3s 0.38s cubic-bezier(.34,1.56,.64,1) both; }
-    .scrunch .burst { animation-delay: 0.42s; }
-    .scrunch .pop { animation-delay: 0.05s; }
-    .tball, .ty { animation-duration: 0.7s; animation-delay: 0.05s; }
+    .sheet { animation: crush calc(var(--s) * 0.64) linear both; }
+    .creases { animation: creaseon 0.2s 0.06s steps(2, end) both; }
+    .ball { animation: ballpop calc(var(--s) * 0.43) calc(var(--s) * 0.54) cubic-bezier(.34,1.56,.64,1) both; }
+    .burst { animation: fadein calc(var(--s) * 0.4) calc(var(--s) * 0.6) ease-out both; }
+    /* Button to lid: a squish, a hop up over the pot, a wait for the ball, then clap. */
+    .lid { animation: lidwait calc(var(--s) + var(--t)) ease-out both; }
+    .lid.frombutton { animation: lidfly calc(var(--s) + var(--t)) cubic-bezier(.3, .7, .4, 1) both; }
+    .lid.frombutton .lidbtn { animation: lidbtn calc(var(--s) + var(--t)) linear both; }
+    .lid.frombutton svg { animation: lidart calc(var(--s) + var(--t)) linear both; }
+    .plop .lid, .plop .lid.frombutton { animation: lidclap var(--p) cubic-bezier(.34,1.3,.64,1) both; }
+    .plop .lid.frombutton .lidbtn { animation: none; opacity: 0; } .plop .lid.frombutton svg { animation: none; }
+    @keyframes lidfly {
+      0% { transform: translate(var(--bx), var(--by)) scale(var(--bsx), var(--bsy)); }
+      14% { transform: translate(var(--bx), var(--by)) scale(calc(var(--bsx) * 1.04), calc(var(--bsy) * 0.6)); }
+      60%, 100% { transform: translate(34%, -210%) rotate(16deg); }
+    }
+    @keyframes lidbtn { 0%, 20% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    @keyframes lidart { 0%, 20% { opacity: 0; } 50%, 100% { opacity: 1; } }
+    @keyframes lidwait { from { transform: translate(34%, -260%) rotate(16deg); opacity: 0; } to { transform: translate(34%, -210%) rotate(16deg); opacity: 1; } }
+    @keyframes lidclap { 0% { transform: translate(34%, -210%) rotate(16deg); } 45% { transform: none; } 65% { transform: translateY(-14%) rotate(-5deg); } 100% { transform: none; } }
+    .veil { animation: veilout var(--dur-reveal) var(--ease) both; }
+    .unfolding { animation: sheetopen var(--u) both; }
+    .unfolding svg { animation: creaseout var(--u) ease-in both; }
+    @keyframes veilout { to { opacity: 0; } }
+    @keyframes creaseout { 0%, 40% { opacity: 1; } 75%, 100% { opacity: 0; } }
+    /* Small and folded on the plate, one little bounce past flat, then it lets the words through. */
+    @keyframes sheetopen {
+      0% { transform: translate(var(--dx), var(--dy)) scale(var(--sx), var(--sy)) rotate(-6deg); animation-timing-function: cubic-bezier(.3, .8, .4, 1); }
+      55% { transform: scale(1.02) rotate(0.5deg); opacity: 1; }
+      70% { transform: none; opacity: 1; }
+      100% { transform: none; opacity: 0; }
+    }
     @keyframes crush {
       0% { transform: none; opacity: 1; border-radius: 6px; }
       18% { transform: scale(0.86, 0.74) rotate(-4deg) skewX(6deg); border-radius: 18px; }
@@ -511,27 +632,21 @@
     }
     @keyframes ballpop { 0% { transform: scale(0.35) rotate(40deg); opacity: 0; } 50% { opacity: 1; } 100% { transform: none; opacity: 1; } }
     @keyframes creaseon { from { opacity: 0; } to { opacity: 1; } }
-    .splash { animation: splash 0.45s ease-out both; }
-    .lid { animation: wobble 0.45s ease-in-out both; }
+    .splash { animation: splash var(--p) ease-out both; }
     .tile { animation: floatin 0.6s calc(var(--i) * 0.18s) cubic-bezier(.34,1.56,.64,1) both, glow 1.6s 0.7s ease-in-out infinite alternate; }
     .bit { animation: tossbit 0.9s calc(var(--i) * 0.3s) ease-in infinite; }
     .steamwords span { animation: steamup 1.4s calc(var(--i) * 0.3s) ease-out both; }
     .kiss { animation: popin 0.4s cubic-bezier(.34,1.56,.64,1) both; }
     .stir .stirbtn { animation: swirl 0.9s ease-in-out; }
     .show .act { animation: fadein 0.3s ease-out both; }
-    @keyframes liftoff { 0% { transform: none; opacity: 1; } 70% { transform: translateY(-14px) scale(0.9); opacity: 0.8; } 100% { transform: translateY(-6px) scale(0.2); opacity: 0; } }
     @keyframes splash { from { transform: scaleY(0.2); opacity: 0; } 60% { opacity: 1; } to { transform: scaleY(1); opacity: 0.2; } }
-    @keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg) translateY(-6px); } 60% { transform: rotate(6deg); } }
     @keyframes floatin { from { transform: translateY(26px) scale(0.7); opacity: 0; } }
     @keyframes glow { to { box-shadow: 0 0 0 6px color-mix(in srgb, var(--tip-note) 20%, transparent); } }
     @keyframes tossbit { 0% { transform: none; opacity: 1; } 100% { transform: translate(120%, 80%) rotate(200deg) scale(0.5); opacity: 0; } }
     @keyframes steamup { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 0.9; } }
     @keyframes swirl { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } 75% { transform: rotate(-3deg); } }
-    @keyframes squish { 0% { transform: scale(2.4, 1.2); border-radius: 10px; opacity: 0.4; } 60% { transform: scale(0.9) rotate(-12deg); opacity: 1; } 100% { transform: none; } }
     @keyframes fadein { from { opacity: 0; } }
     @keyframes popin { from { transform: scale(0.6); opacity: 0; } }
-    @keyframes tx { from { left: 30%; } to { left: 76%; } }
-    @keyframes ty { 0% { transform: translateY(-4vh); animation-timing-function: cubic-bezier(.2,.7,.4,1); } 48% { transform: translateY(-36vh) rotate(200deg); animation-timing-function: cubic-bezier(.6,0,.8,.4); } 100% { transform: translateY(0) rotate(380deg) scale(0.6); } }
     @keyframes rise { 0% { transform: translateY(6px); opacity: 0; } 40% { opacity: 0.9; } 100% { transform: translateY(-10px); opacity: 0; } }
     @keyframes flick { to { transform: scaleY(1.22) scaleX(0.86); } }
     @keyframes shake { 0% { transform: translate(-3px, 0) rotate(-2deg); } 50% { transform: translate(3px, -2px) rotate(2deg); } 100% { transform: translate(-3px, 0) rotate(-2deg); } }

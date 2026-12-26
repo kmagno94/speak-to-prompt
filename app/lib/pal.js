@@ -32,10 +32,7 @@ import { assess } from './coach.js';
 const HOP_MS = 420;
 const SNAP_KEY = 'jp-snap';
 let pal, bubble, seat, stop = 'title', mood = 'pal-idle', moving = null, reacting = 0, intro = false, micGrace = 0;
-/* The Big Crumple (Build 2 Part D): when the cooking ring finishes, Pal stays in the kitchen for the
-   Plated! beat before he hops onto the prompt. */
-const PLATED_MS = 1500;
-let platedUntil = 0, sawKitchen = false;
+let sawKitchen = false;   /* he only cheers over a plate he cooked */
 
 /* #124: the scroll hop waits for the page to settle; follow is true once the box is in view and the title isn't. */
 const SETTLE_MS = 300;
@@ -69,14 +66,10 @@ function where() {
   /* 12/08 (mockup 09 step 3, both modes): the questions show inside the cooking screen, with Pal asking next to the
      "Quick question!" bubble. */
   const askHost = cookEl && cookEl.querySelector('.askpal');
-  /* #129: the crumple scenes cover the page and have their own Pal, so this one waits for the pot instead of hopping about underneath. */
-  if (cookEl && !stage && !askHost) return ['wait'];
-  if (askHost) { sawKitchen = true; platedUntil = 0; return ['ask', askHost, 'pal-ask']; }
-  if (cookEl && stage && !cookEl.classList.contains('done') && !shown(qa)) { sawKitchen = true; platedUntil = 0; return ['kitchen', stage, 'pal-chef']; }
-  if (cookEl && stage && cookEl.classList.contains('done') && sawKitchen) {
-    if (!platedUntil) { platedUntil = Date.now() + PLATED_MS; setTimeout(check, PLATED_MS + 30); }
-    if (Date.now() < platedUntil) return ['plated', stage, 'pal-chef-cheer'];
-  }
+  if (askHost) { sawKitchen = true; return ['ask', askHost, 'pal-ask']; }
+  if (cookEl && stage && !cookEl.classList.contains('done') && (!shown(qa) || cookEl.classList.contains('intro'))) { sawKitchen = true; return ['kitchen', stage, 'pal-chef']; }
+  /* #129: he cheers until the screen itself steps aside, so he and the paper leave the plate together. */
+  if (cookEl && stage && cookEl.classList.contains('done') && sawKitchen) return ['plated', stage, 'pal-chef-cheer'];
   if (!cookEl) sawKitchen = false;
   const writing = shown($('buildTrack')) || shown($('resultTrack'));
   const big = document.documentElement.classList.contains('simple');
@@ -172,7 +165,6 @@ function check() {
     pal.hidden = !full;
     if (!full) return;
     const [next, host, face] = where();
-    if (next === 'wait') return;
     if (!host) return palRec('no host', 'wanted ' + next + ' ' + face + ', stayed at ' + stop);
     /* One hop at a time: a new stop waits until he lands (under half a second), unless the spot he's on is gone. */
     if (moving && moving.playState === 'running' && pal.parentElement !== host && seen()) return;
@@ -191,7 +183,7 @@ function check() {
 /* Unfold (Part D.6): the folded note opens flat into the prompt card. The card itself ends straight. */
 function unfold() {
   const out = $('output');
-  if (!out || calm() || !mascotFull()) return;
+  if (!out || calm() || !mascotFull() || document.documentElement.classList.contains('sheet-landing')) return;   /* #129: CookPot's own sheet is unfolding there already */
   out.classList.remove('unfold'); void out.offsetWidth; out.classList.add('unfold');
   setTimeout(() => out.classList.remove('unfold'), 900);
 }

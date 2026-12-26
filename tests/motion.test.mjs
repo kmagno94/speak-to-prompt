@@ -10,7 +10,7 @@ import path from 'node:path';
 const app = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app');
 const files = ['app.css', ...readdirSync(app).filter((f) => f.endsWith('.svelte'))];
 const OWN = {
-  'pal and paper': ['jp-snap', 'jp-unfold', 'fn-unfold', 'jp-chefhop', 'hop', 'jp-cheer', 'ft-wave', 'xscan'],
+  'pal and paper': ['jp-snap', 'jp-unfold', 'sheetwords', 'fn-unfold', 'jp-chefhop', 'hop', 'jp-cheer', 'ft-wave', 'xscan'],
   'attention pulses': ['spinonce', 'dockpulse', 'keepglow', 'ft-glow', 'readyzoom', 'catchpulse'],
   'classic logo, party bits, a filling bar': ['speak', 'settle', 'fall', 'pop', 'jp-fill'],
 };

@@ -45,7 +45,7 @@ const CORE = [
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'your style (#125 Build 2)', 'relevance filter (#125): a picked', 'context referee (Build 4)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
+  'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'one sheet of paper (#129)', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -11434,7 +11434,7 @@ await check('cooking show scrunch (Test lab 12/09): the paper crushes into a bal
   const sheet = await p.evaluate(() => { const e = document.getElementById('cookSheet'); const a = getComputedStyle(e); return { name: a.animationName, dur: parseFloat(a.animationDuration), creases: !!e.querySelector('.creases path') }; });
   expect(/(^|-)crush$/.test(sheet.name) && sheet.dur <= 0.5 && sheet.creases, 'the sheet itself crushes in half a second or less, with creases: ' + JSON.stringify(sheet));
   await p.waitForTimeout(550);
-  const mid = await p.evaluate(() => { const r = document.getElementById('cookSheet')?.getBoundingClientRect(), b = document.querySelector('#cookScrunch .ball')?.getBoundingClientRect(); return { sheetW: r ? r.width : 0, sheetOp: r ? +getComputedStyle(document.getElementById('cookSheet')).opacity : 0, ball: b ? b.width : 0 }; });
+  const mid = await p.evaluate(() => { const r = document.getElementById('cookSheet')?.getBoundingClientRect(), b = document.querySelector('#cookBall .ball')?.getBoundingClientRect(); return { sheetW: r ? r.width : 0, sheetOp: r ? +getComputedStyle(document.getElementById('cookSheet')).opacity : 0, ball: b ? b.width : 0 }; });
   expect(mid.sheetOp < 0.2 && mid.ball > 20, 'by about half a second the sheet is gone and the ball is out: ' + JSON.stringify(mid));
   await p.waitForSelector('#cookToss', { timeout: 1500 }); const tToss = Date.now() - t0;
   expect(tToss - tIn <= 1100, 'Scrunch! lasts well under a second before Into the pot!: ' + (tToss - tIn));
@@ -11960,6 +11960,57 @@ await check('pal lands every hop (#129, AGT-284): from the box to the questions,
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('one sheet of paper (#129): the paper starts right on your words box, the button becomes the lid, the ball lands in a pot that never moves, and the same sheet unfolds from the plate onto the prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week with the tiny oven');
+  await p.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom }; };
+    window.__r = r; window.__film = [];
+    window.addEventListener('stp-build-start', () => { window.__box = r('#thoughts'); window.__btn = r('#build'); });
+    const tick = () => { window.__film.push({ sheet: r('#cookSheet'), ball: document.querySelector('#cookToss') ? r('#cookBall') : null, lid: r('#cookLid'), pot: r('.cookscreen .pot'), cook: !!document.getElementById('cookScreen'), open: r('#cookUnfold'), out: r('#output') }); requestAnimationFrame(tick); };
+    tick();
+  });
+  await p.click('#build'); await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 6000 });
+  const a = await p.evaluate(() => ({ film: window.__film, box: window.__box, btn: window.__btn, vh: innerHeight, words: document.getElementById('cookScreen').textContent }));
+  const near = (m, n, by) => Math.abs(m.x - n.x) <= by && Math.abs(m.y - n.y) <= by && Math.abs(m.w - n.w) <= by * 2;
+  const first = a.film.find((f) => f.sheet), lid = a.film.find((f) => f.lid), balls = a.film.filter((f) => f.ball), pots = a.film.filter((f) => f.pot).map((f) => f.pot);
+  const seen = { ...a.box, y: Math.max(0, a.box.y) };
+  expect(first && near(first.sheet, seen, 40), 'the sheet starts on the words box: ' + JSON.stringify([first && first.sheet, a.box]));
+  expect(lid && near(lid.lid, a.btn, 30), 'the lid starts as Write my prompt: ' + JSON.stringify([lid && lid.lid, a.btn]));
+  const end = balls[balls.length - 1], cx = end.ball.x + end.ball.w / 2, cy = end.ball.y + end.ball.h / 2;
+  expect(cx > end.pot.x && cx < end.pot.r && cy > end.pot.y && cy < end.pot.b, 'the ball ends in the pot: ' + JSON.stringify([end.ball, end.pot]));
+  expect(Math.max(...pots.map((q) => Math.abs(q.x - pots[0].x) + Math.abs(q.y - pots[0].y))) < 2, 'the pot stays in one spot');
+  expect(!/roast|oven/.test(a.words), 'squiggles, never your words');
+  await p.evaluate(() => { window.__film.length = 0; }); p.releaseSlow();
+  await p.waitForSelector('#cookUnfold', { timeout: 12000 }); expect(!(await p.$('#cookScreen')), 'the cooking screen is already gone, nothing holds the prompt');
+  expect(await p.$eval('#cookUnfold', (e) => getComputedStyle(e).pointerEvents) === 'none', 'taps go right through the sheet');
+  await p.waitForSelector('#cookUnfold', { state: 'detached', timeout: 2000 });
+  const opens = await p.evaluate(() => window.__film.filter((f) => f.open)), big = opens.reduce((x, f) => (f.open.w > x.open.w ? f : x));
+  expect(opens[0].open.w < big.open.w * 0.6 && Math.abs(big.open.w - big.out.w) < 16 && Math.abs(opens[opens.length - 1].open.y - big.out.y) < 4, 'it grows from the plate to lie flat on the prompt: ' + JSON.stringify([opens[0].open, big.open, big.out]));
+  expect(await p.evaluate(() => getComputedStyle(document.getElementById('output')).opacity === '1' && !document.documentElement.classList.contains('sheet-landing')), 'the prompt is all there after');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('one sheet of paper (#129): the full show on the first 3 builds, about 1 second from the 4th, and a done prompt then skips the acts left; Reduce Motion never counts one', async () => {
+  const p = await page({ intake: { ...COOK_INTAKE, questions: [] }, write: 'You are a planner. Plan the week.' });
+  await withKey(p);
+  const key = 'stp-shows';
+  const shows = (q) => q.evaluate((k) => localStorage.getItem(k), key);
+  const go = async () => {
+    await p.evaluate(() => { window.__t = {}; const f = () => { const c = document.getElementById('cookScreen'), t = window.__t, n = performance.now(); if (c && !t.in) t.in = n; if (c && t.in && !t.simmer && !c.classList.contains('intro')) t.simmer = n; if (t.in && !c && !t.out) t.out = n; else requestAnimationFrame(f); }; f(); });
+    await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+    await p.waitForFunction(() => window.__t.out, null, { timeout: 15000 });
+    return p.evaluate(() => ({ intro: Math.round(window.__t.simmer - window.__t.in), all: Math.round(window.__t.out - window.__t.in) }));
+  };
+  const one = await go(); expect(await shows(p) === '1', 'the first show is counted: ' + await shows(p));
+  await p.evaluate((k) => localStorage.setItem(k, '3'), key); await p.reload(); await withKey(p);
+  const four = await go();
+  expect(four.intro <= 1300 && four.all < one.all && four.all <= 3200, 'the 4th is the quick one: ' + JSON.stringify([one, four]));
+  expect(await shows(p) === '3', 'the count stops at 3');
+  const r = await page({ intake: COOK_INTAKE, reduced: true });
+  await withKey(r); await r.fill('#thoughts', 'plan my roast week'); await r.click('#build'); await r.waitForSelector('#cookScreen');
+  expect(!(await r.$('#cookSheet')) && !(await shows(r)), 'Reduce Motion: no paper, no count');
+  for (const x of [p, r]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
 await check('questions inside the cooking screen (12/08): after Build my prompt the screen stays up, the question shows in its window under Chef Pal and the pot with Quick question!, and answering goes straight back to the pot until Plated!', async () => {
   const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
   await withKey(p); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
@@ -12004,15 +12055,16 @@ await check('Big Crumple on the cooking screen (12/08, mockup 08): Scrunch! with
     const p = await page({ intake: COOK_INTAKE, slow: SLOW });
     await withKey(p);
     if (big) { await p.click('#simpleDoor'); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
+    await p.waitForFunction(() => window.__palState().mood !== 'pal-ball');   /* his opening title act first */
     await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
     await p.waitForSelector('#cookScrunch', { timeout: 2000 });
     const s1 = await p.evaluate(() => ({ word: document.getElementById('cookScrunchWord')?.textContent, ball: !!document.querySelector('#cookScrunch .ball use[href="#pal-ball"]'), words: document.getElementById('cookScreen').textContent }));
     if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-1' + (big ? 'b' : '') + '.png' }); }
     expect(s1.word === 'Scrunch!' && s1.ball && !/roast/.test(s1.words), 'Scrunch! with the paper ball, never your words: ' + JSON.stringify(s1));
     await p.waitForSelector('#cookToss', { timeout: 2000 });
-    const s2 = /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path'));
+    const s2 = /Into the pot!/.test(await p.textContent('#cookToss')) && (await p.evaluate(() => window.__palState().stop)) === 'kitchen' && !!(await p.$('#cookToss .arc path'));
     if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-2' + (big ? 'b' : '') + '.png' }); }
-    expect(s2 || /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path')), 'Into the pot! with Chef Pal and the dotted arc');
+    expect(s2 || /Into the pot!/.test(await p.textContent('#cookToss')) && (await p.evaluate(() => window.__palState().stop)) === 'kitchen' && !!(await p.$('#cookToss .arc path')), 'Into the pot! with Chef Pal and the dotted arc');
     await p.waitForFunction(() => /Simmering your prompt/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
     expect(!(await p.$('#cookScreen.intro')), 'then the simmer');
     if (p.releaseSlow) p.releaseSlow();
