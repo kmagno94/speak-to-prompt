@@ -64,7 +64,9 @@
         const card = last.closest('#qa');
         if (!card) return;
         const c = card.getBoundingClientRect(), r = last.getBoundingClientRect();
-        const by = r.bottom > c.bottom ? Math.min(r.bottom - c.bottom, r.top - c.top) : r.top < c.top ? r.top - c.top : 0;
+        const own = card.querySelector('.composer')?.getBoundingClientRect();   /* the Your answer box comes along when it fits */
+        const bottom = Math.max(r.bottom, own && own.height ? own.bottom : 0);
+        const by = bottom > c.bottom ? Math.min(bottom - c.bottom, r.top - c.top) : r.top < c.top ? r.top - c.top : 0;
         if (by) card.scrollBy({ top: by, behavior });
       });
       return () => cancelAnimationFrame(raf);

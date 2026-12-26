@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.191",
+      "date": "2026-12-26",
+      "title": "📄 Jump fixes, follow-up: the Your answer box stays above the dock on small iPhones (#129 Build 1 of 3)",
+      "items": [
+        "On a small iPhone, a new question brings its answer buttons and the Your answer box into view together. Version 2.1.190 left the box under the dock."
+      ],
+      "checks": [
+        {
+          "say": "On the smallest phone you have, build something that gets a question",
+          "see": "The answer buttons and the Your answer box both sit above the bottom bar"
+        }
+      ]
+    },
+    {
       "version": "2.1.190",
       "date": "2026-12-26",
       "title": "📄 Jump fixes: the cooking screen stays up, the words box holds still, one smooth landing (#129 Build 1 of 3)",

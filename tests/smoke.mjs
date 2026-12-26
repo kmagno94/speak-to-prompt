@@ -8764,8 +8764,9 @@ await check('shortcut writer: with dev tools on and Write with set to Shortcut, 
   await p.fill('#thoughts', SC_NOTE); await p.click('#build');
   await p.waitForSelector('#notice-result');
   expect(/STP Flash Backup \(ChatGPT\)/.test(await scCardText(p)), 'card should name ChatGPT: ' + await scCardText(p));
-  await p.waitForTimeout(900);
-  expect(await p.evaluate(() => { const r = document.getElementById('notice-result').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 80; }), 'the page should snap to the hand-off card');
+  /* #129: the page under the cooking screen stays put, so what has to be in view is the show's own hand-off (E2), Pal's order ticket. */
+  await p.waitForSelector('#cookTicket', { state: 'visible', timeout: 9000 }).catch(() => {});
+  expect(await p.evaluate(() => { const t = document.getElementById('cookTicket'); if (!t) return false; const r = t.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && /STP Flash Backup/.test(t.textContent); }), 'the hand-off should be on screen: Pal holds the order ticket');
   await scTap(p, 'Copy and run shortcut');
   await p.waitForFunction(() => window.__scOpens.length === 1);
   expect(/stpback%3Dchatgpt\./.test(await p.evaluate(() => window.__scOpens[0])), 'the link should tell the shortcut to use ChatGPT');
