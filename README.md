@@ -247,6 +247,8 @@ JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The sp
 
 ### One cooking screen from Build to Plated (v2.1.131)
 
+**Nothing jumps (#129 build 1, v2.1.190).** While the cooking screen or its Explore pill is up, `app.js` never scrolls the page (`cookHasPage`); `CookPot.svelte` `land()` puts it on the prompt once, under the Plated! screen. Questions scroll inside their own card (`ChatBuilder.svelte`). If the cleanup is still running when writing starts, the cooking screen follows the result tracker through the wait. The words box never gets shorter than its empty height (`app/lib/grow.js`).
+
 - **The Big Crumple is back:** (v2.1.132 moved it into the cooking screen itself.)
 - **Questions in the cooking window:** `renderQuestions` sets `cook.asking`; CookPot.svelte keeps the screen up while the questions show (`.asking`: smaller pot, Chef Pal beside it, "Quick question!", no clock or Explore) and sets `--ask-top` under the title. app.css (`html.cooking-asking`) lifts `#qa` into that window as a fixed, scrolling card and raises the dock so Write my prompt stays tappable. pal.js keeps Chef Pal by the pot, and BigGuide puts the ask step ahead of the cook step so big mode shows its big answers there. Questions bring you back from Explore. Any other time the question card is unchanged.
 

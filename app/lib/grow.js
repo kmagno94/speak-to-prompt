@@ -1,7 +1,7 @@
-/* Auto-grow words box (#32, spec locked 10/28).
+/* Auto-grow words box (#32, spec locked 10/28; #129, spec locked 12/26).
    - Empty: the box keeps today's height (the CSS min-height), so the 💡 idea strip fits.
-   - Once you type or paste: it fits your words, at least 3 lines, and grows up to about 40% of
-     the screen. Past that it scrolls inside, so Build my prompt stays right under your words
+   - Once you type or paste: it never gets shorter than that empty height (#129; it used to drop to
+     3 lines on the first letter and pull the page up), and grows up to about 40% of the screen. Past that it scrolls inside, so Build my prompt stays right under your words
      and on screen.
    Plain JS, no saved state. app.js changes the box by code too (paste, ideas, New prompt, Undo)
    and announces it with an "stp:changed" event, so those fit as well.
@@ -12,7 +12,7 @@
    and only a width change (rotate) refits on resize. Height-only resizes, like Safari's address
    bar sliding while you scroll your results or the keyboard opening, leave the box alone. */
 export const LINE = 32;                   // the box's line-height in app.css
-export const MIN_LINES = 3;
+export const MIN_LINES = 3;               // only a fallback, for a box that can't be measured yet
 export const CAP = 0.4;                   // share of the screen height
 
 export function growBox(box) {
@@ -40,15 +40,21 @@ export function growBox(box) {
     return twin.scrollHeight;
   }
 
+  /* The empty box's height, read off the real box with our own sizes cleared. */
+  let rest = 0, restBig = false;
+  const isBig = () => document.documentElement.classList.contains('simple');   /* big mode has its own empty height */
+  function atRest() {
+    box.style.height = ''; box.style.minHeight = ''; box.style.overflowY = '';
+    rest = box.offsetHeight; restBig = isBig();
+  }
+
   function fit() {
-    if (!box.value) {
-      box.style.height = ''; box.style.minHeight = ''; box.style.overflowY = '';
-      return;
-    }
+    if (!box.value) return atRest();
+    if (!rest || restBig !== isBig()) atRest();   /* words were already there (a restored draft), the screen turned, or big mode changed */
     const cs = getComputedStyle(box);
     const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     const border = box.offsetHeight - box.clientHeight;
-    const floor = MIN_LINES * LINE + pad + border;
+    const floor = Math.max(rest, MIN_LINES * LINE + pad + border);
     const want = Math.max(floor, measure(cs) + border);
     const cap = Math.max(floor, Math.round(ref * CAP));
     const h = Math.min(want, cap) + 'px', ov = want > cap ? 'auto' : 'hidden';
@@ -60,7 +66,7 @@ export function growBox(box) {
 
   /* Only a width change refits: Safari's address bar and the keyboard change the height alone. */
   let lastW = window.innerWidth;
-  const onResize = () => { sync(); if (window.innerWidth !== lastW) { lastW = window.innerWidth; fit(); } };
+  const onResize = () => { sync(); if (window.innerWidth !== lastW) { lastW = window.innerWidth; rest = 0; fit(); } };
   box.addEventListener('input', fit);
   box.addEventListener('change', fit);
   box.addEventListener('stp:changed', fit);

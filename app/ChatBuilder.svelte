@@ -50,10 +50,26 @@
 
   /* Keep the newest message in view. Reading length and typing here is what
      makes this re-run whenever a message lands or the "..." bubble shows. */
+  const inWindow = $derived(!!ui.trail && ui.trail.asking && !ui.trail.intro && !ui.trail.ready);   /* the card shows in the cooking window */
   $effect(() => {
-    chat.messages.length; chat.typing;
+    chat.messages.length; chat.typing; inWindow;
     if (untrack(() => ui.exploring)) return;   /* D3: exploring, the questions are answered from Pal's tour card or the pill; never yank the page */
-    thread?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
+    const last = thread?.lastElementChild, behavior = ms(1) ? 'smooth' : 'auto';
+    if (!last) return;
+    /* #129: on the cooking screen the card is its own window, so only the card scrolls (scrollIntoView moved the hidden
+       page too). While the crumple still plays the card isn't up yet: this runs again when it is, a frame later so it's placed. */
+    if (untrack(() => ui.cookScreen)) {
+      if (!inWindow) return;
+      const raf = requestAnimationFrame(() => {
+        const card = last.closest('#qa');
+        if (!card) return;
+        const c = card.getBoundingClientRect(), r = last.getBoundingClientRect();
+        const by = r.bottom > c.bottom ? Math.min(r.bottom - c.bottom, r.top - c.top) : r.top < c.top ? r.top - c.top : 0;
+        if (by) card.scrollBy({ top: by, behavior });
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+    last.scrollIntoView({ block: 'nearest', behavior });
   });
 </script>
 

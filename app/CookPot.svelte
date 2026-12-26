@@ -174,6 +174,7 @@
   /* v2.1.152: right before Plated! steps aside, put the page on the prompt while the screen still covers it, so
      the prompt is already in view when the screen goes (no jump, nothing left for a later glide). Since the C2
      trail's scroll padding, the result's top alone left only a sliver of the prompt above the dock on a phone. */
+  /* #129: this is the only scroll a cooked build makes. app.js leaves the page alone while it cooks. */
   function land(behavior) {
     const r = byId('result'), out = byId('output'), mb = byId('madeBy');
     if (!visible(r)) return false;
@@ -182,12 +183,16 @@
     let y = resTop;
     const outAt = out ? out.getBoundingClientRect().top + scrollY - resTop : 0;   /* where the prompt would sit with the result's top in place */
     if (mb && outAt > innerHeight - 200) y = Math.max(resTop, mb.getBoundingClientRect().top + scrollY - 12 - pad);
-    scrollTo({ top: Math.max(0, y), behavior });
+    y = Math.max(0, y);
+    if (Math.abs(y - scrollY) > 1) scrollTo({ top: y, behavior });
     return true;
   }
-  async function toResult() {
+  /* After Plated! this only squares up with whatever changed as the screen left, before it's drawn, so nothing slides
+     (#129: a smooth second landing here moved the page another 86px). See my prompt starts from wherever you were
+     exploring, so that one trip still glides. */
+  async function toResult(behavior = 'auto') {
     await tick();
-    land(ms(1) ? 'smooth' : 'auto');
+    land(behavior);
   }
   /* D1 (Pal's tours, Door 1): Explore also opens Pal's tour (PalTour.svelte) over the page while it keeps cooking.
      D3: only until all the stops are stamped (8 since #117); after that Explore just hands the page back (🛂 Tour in the footer
@@ -205,7 +210,7 @@
     await tick();
     byId('cookExplore')?.focus({ preventScroll: true });
   }
-  function seePrompt() { ended = cook.run; ui.exploring = false; toResult(); }
+  function seePrompt() { ended = cook.run; ui.exploring = false; toResult(ms(1) ? 'smooth' : 'auto'); }
 
   $effect(() => { document.documentElement.classList.toggle('cooking-screen', screen); ui.cookScreen = screen; return () => { document.documentElement.classList.remove('cooking-screen'); ui.cookScreen = false; }; });
   /* The question card sits right under the title: its top follows the title's bottom. */

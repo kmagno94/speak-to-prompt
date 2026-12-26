@@ -500,7 +500,6 @@ export function startApp() {
     }
     form.requestSubmit ? form.requestSubmit() : document.getElementById("build").click();
   }
-  var GLIDE_MS = 1800;
   /* Usage counts (AGT-252): one "built" per prompt (a held first prompt and its stronger
      swap count once), and one "copied" for its first Copy or Open in. */
   var countedFor = null, copyCounted = false;
@@ -535,44 +534,12 @@ export function startApp() {
     setChatName(title);
     qa.hidden = true;
     result.hidden = false;
-    /* One tick later (AGT-239): the big Build button above steps away first, so the scroll lands on the heading. */
-    setTimeout(function () { if (!result.hidden) result.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
+    /* One tick later (AGT-239): the big Build button above steps away first, so the scroll lands on the heading.
+       #129: one scroll per build. After a cook, CookPot.svelte puts the page on the prompt (Plated!, or See my prompt),
+       so this only moves the page when nothing cooked, like a quick prompt with no key. */
+    setTimeout(function () { if (!result.hidden && !cookHasPage()) result.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
     if (!kept) countRun();   /* first-timer count for the time strip (v2.1.33) */
     window.dispatchEvent(new Event("stp-ready"));   /* a prompt just finished: the dock's Copy prompt pulses once (#31) */
-    glideToPrompt();
-  }
-  /* A keyed build ends on the cooking plate, which leaves the prompt a whole screen down. Let
-     the plate have its moment, then glide to the grade and the prompt. Your own touch, scroll,
-     tap, or key wins, and so does anything else that moved the page or started a new write. */
-  var stopGlide = null;
-  function glideToPrompt() {
-    if (stopGlide) stopGlide();
-    var track = document.getElementById("resultTrack"), madeBy = document.getElementById("madeBy");
-    if (track.hidden) return;   /* no cooking ring: the prompt is already near the top */
-    var run = writeRun, moves = ["pointerdown", "touchstart", "wheel", "keydown"];
-    var stop = function () {
-      clearTimeout(timer); stopGlide = null;
-      moves.forEach(function (n) { window.removeEventListener(n, stop, true); });
-    };
-    /* v2.1.152: while the cooking screen still shows Plated!, wait for it to step aside (its own scroll back
-       to the result comes first), then glide. Gliding under the screen got undone by that scroll, which since
-       the C2 trail's scroll padding left only a sliver of the prompt above the dock. */
-    var root = document.documentElement, waited = false;
-    var fire = function () {
-      if (root.classList.contains("cooking-screen")) { waited = true; timer = setTimeout(fire, 50); return; }
-      if (waited) { waited = false; timer = setTimeout(fire, 120); return; }   /* the screen's own scroll to the result goes first */
-      stop();
-      if (run !== writeRun || result.hidden || result.classList.contains("cooking")) return;
-      var top = result.getBoundingClientRect().top;
-      if (top < -60 || top > 120) return;   /* the page is somewhere else now */
-      if (output.getBoundingClientRect().top < window.innerHeight - 200) return;   /* already in view */
-      var calm = document.hidden || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      var pad = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;   /* land under the C2 trail on a phone */
-      window.scrollTo({ top: window.scrollY + madeBy.getBoundingClientRect().top - 12 - pad, behavior: calm ? "auto" : "smooth" });
-    };
-    var timer = setTimeout(fire, GLIDE_MS);
-    stopGlide = stop;
-    moves.forEach(function (n) { window.addEventListener(n, stop, { capture: true, passive: true }); });
   }
   function showQuick(raw, reason) {
     showResult(food.compact(raw) || buildPrompt(raw, quickBackground()),   /* core and My context go inside; Amazon's is the short request */
@@ -1450,6 +1417,9 @@ export function startApp() {
     el.classList.toggle("indeterminate", mode === "busy");
     el.firstElementChild.style.width = mode === "pct" ? pct + "%" : "";
   }
+  /* #129: the cooking screen covers the page, or its pill is up while you explore. Either way the page stays put
+     until CookPot.svelte lands it on the prompt once. */
+  function cookHasPage() { return ui.cookScreen || ui.cookPill; }
   /* Snap to the cooking (Build 4): Build closes the keyboard and brings the tracker with the
      cooking ring to the middle of the screen. The keyboard needs a moment to get out of
      the way first, or the scroll lands short. */
@@ -1458,7 +1428,7 @@ export function startApp() {
     var a = document.activeElement, typed = a && /^(TEXTAREA|INPUT)$/.test(a.tagName);
     if (typed) a.blur();
     var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var go = function () { if (!el.hidden) el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" }); };
+    var go = function () { if (!el.hidden && !cookHasPage()) el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" }); };
     if (typed) setTimeout(go, 320); else requestAnimationFrame(go);
   }
   function setBuild(text, bad) { stopTicker(); setProgress(document.getElementById("buildProg"), "off"); buildStatus.textContent = text; buildStatus.className = "buildstatus" + (bad ? " bad" : ""); }
@@ -3339,7 +3309,7 @@ export function startApp() {
     qaStatus.textContent = "";
     cook.asking = true;   /* 12/08: the questions show inside the cooking screen (CookPot.svelte), so the cooking never stops */
     qa.hidden = false;
-    if (!ui.exploring) qa.scrollIntoView({ behavior: "smooth", block: "start" });   /* D3: exploring keeps your place (the tour card or the pill asks) */
+    if (!ui.exploring && !cookHasPage()) qa.scrollIntoView({ behavior: "smooth", block: "start" });   /* D3: exploring keeps your place (the tour card or the pill asks); #129: so does the cooking screen, which shows them in its window */
     doneAway("questions");
   }
   chat.onFinish = function (answers, quick) {
@@ -3861,6 +3831,7 @@ export function startApp() {
     if (session.cleanP && prepRunning()) {
       setBusy(true, "Finishing the cleanup...");
       showWriting(session.title);
+      cook.place = "result"; cook.asking = false;   /* #129: the cooking screen follows this tracker through the wait, or it drops back to the bare page */
       setSteps(document.getElementById("resultTrack"), "clean", session.mode === "Quick mode" || !(session.questions && session.questions.length));
       document.getElementById("resultTrack").hidden = false;
       var waitRun = ++writeRun, waitT0 = Date.now();

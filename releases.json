@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.190",
+      "date": "2026-12-26",
+      "title": "📄 Jump fixes: the cooking screen stays up, the words box holds still, one smooth landing (#129 Build 1 of 3)",
+      "items": [
+        "The cooking screen no longer drops back to the main page when the cleanup is still finishing as the writing starts.",
+        "The words box never shrinks when you start typing, so nothing under it jumps. Long notes still grow it, up to about 40% of the screen.",
+        "After Plated! the page lands on your prompt once and holds still. It used to land, then slide some more.",
+        "Nothing scrolls the page behind the cooking screen any more. Questions scroll inside their own card."
+      ],
+      "checks": [
+        {
+          "say": "Type one letter in the empty words box, then keep going",
+          "see": "The box keeps its height and the buttons under it don't move"
+        },
+        {
+          "say": "Paste a long, messy note, tap Write my prompt, and answer the questions fast",
+          "paste": "ok so um my coworker Marisol is leaving and like I said I'd do the goodbye potluck, uh maybe 15 people, in the break room, and two of them can't have nuts, and um I need a sign up list and I guess a short toast or something, idk, I always freeze up when I have to talk",
+          "see": "The cooking screen stays up the whole time until Plated!, never the bare page"
+        },
+        {
+          "say": "Watch the moment Plated! goes away, hands off the screen",
+          "see": "Your prompt is right there and the page doesn't slide"
+        },
+        {
+          "say": "Build again, tap Explore while it cooks, then See my prompt",
+          "see": "The page stays where you put it, then one glide to your prompt"
+        }
+      ]
+    },
+    {
       "version": "2.1.189",
       "date": "2026-12-26",
       "title": "📌 Context referee: your context fills in questions and checks the grade (Build 4)",

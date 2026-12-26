@@ -45,7 +45,7 @@ const CORE = [
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
   'your style (#125 Build 2)', 'relevance filter (#125): a picked', 'context referee (Build 4)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
+  'jump fixes (#129):', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -2232,7 +2232,7 @@ await check('R2 feel (#31): the result card slides up, then Copy prompt pulses o
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
-await check('R2 feel (#32): the words box fits what you type, 3 lines at least, up to about 40% of the screen, then scrolls inside', async () => {
+await check('R2 feel (#32): the words box never gets shorter than it was empty (#129), grows with what you type up to about 40% of the screen, then scrolls inside', async () => {
   const p = await page();
   await p.waitForTimeout(300);
   const h = () => p.$eval('#thoughts', el => Math.round(el.getBoundingClientRect().height));
@@ -2240,16 +2240,23 @@ await check('R2 feel (#32): the words box fits what you type, 3 lines at least, 
   expect(empty >= 190, 'the empty box keeps its height so the ideas fit, got ' + empty);
   await p.fill('#thoughts', 'one short line');
   const one = await h();
-  expect(one >= 96 && one < empty && one <= 140, 'a short line should fit in about 3 lines, got ' + one + ' (empty was ' + empty + ')');
-  await p.fill('#thoughts', Array.from({ length: 7 }, (_, i) => 'line number ' + i + ' of my ramble').join('\n'));
+  expect(one === empty, 'the first words must not shrink the box (#129), got ' + one + ' (empty was ' + empty + ')');
+  await p.fill('#thoughts', Array.from({ length: 9 }, (_, i) => 'line number ' + i + ' of my ramble').join('\n'));
   const some = await h();
-  expect(some > one && some < 400, 'seven lines should grow the box, got ' + some);
+  expect(some > one && some < 400, 'nine lines should grow the box, got ' + some);
   await p.fill('#thoughts', Array.from({ length: 60 }, (_, i) => 'paragraph ' + i + ' of a very long ramble about the weekend plan').join('\n'));
   const cap = await h();
   expect(cap > some && cap <= Math.round(844 * 0.4) + 2, 'a long ramble stops growing near 40% of the screen (about 338px), got ' + cap);
   expect(await p.$eval('#thoughts', el => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto'), 'past the cap the box should scroll inside');
   await p.fill('#thoughts', '');
   expect(await h() === empty, 'an empty box goes back to its tall height, got ' + await h());
+  /* #129: nothing under the box moves when you start, and turning the phone with words in it reads the height again */
+  const under = () => p.$eval('#thoughts', el => Math.round(el.getBoundingClientRect().bottom + scrollY));
+  const u0 = await under(); await p.focus('#thoughts'); await p.keyboard.type('hi'); const u1 = await under();
+  expect(u0 === u1, 'the first letters must not move what is under the box: ' + u0 + ' -> ' + u1);
+  await p.setViewportSize({ width: 700, height: 844 }); await p.waitForTimeout(80);
+  const turned = await h(); await p.fill('#thoughts', '');
+  expect(turned === await h(), 'after a turn a short note still matches the empty box: ' + turned + ' vs ' + await h());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -7944,7 +7951,7 @@ await check('snap to cooking: Build closes the keyboard and brings the cooking i
   const soon = async (sel, ms) => { for (let t = 0; t < ms; t += 150) { if (await seen(sel)) return true; await p.waitForTimeout(150); } return seen(sel); };
   await p.waitForTimeout(300);
   expect(await p.evaluate(() => document.activeElement.id !== 'thoughts'), 'Build should close the keyboard');
-  expect(await soon('#buildTrack', 1200), 'while it reads, the cooking ring under Build should be on screen');
+  expect(await soon('#cookScreen', 1200), 'while it reads, the cooking screen should be on screen (#129: the page under it stays put)');
   expect(await soon('#cookScreen .stage', 4000), 'while it writes, the cooking screen should be on screen (FIX 12/08)');
   for (let t = 0; !p.release && t < 8000; t += 100) await p.waitForTimeout(100);   /* the cooking screen shows while it reads too (FIX 12/08), so wait for the write to be held */
   p.release(); await done(p);
@@ -11874,6 +11881,48 @@ const askedInPot = (p) => p.evaluate(() => {
   const box = document.getElementById('thoughts').getBoundingClientRect();
   const boxHit = box.height ? document.elementFromPoint(box.left + 10, Math.min(innerHeight - 2, Math.max(1, box.top + 10))) : null;
   return { cap: cap.textContent.trim(), onTop: !!hit && qa.contains(hit), under: r.top >= c.bottom, inView: r.bottom <= innerHeight + 1, explore: !!document.getElementById('cookExplore'), pal: !!document.querySelector('#cookScreen .askpal .pal'), page: !boxHit || !document.getElementById('form').contains(boxHit) };
+});
+
+/* #129 build 1 (12/26): the jump fixes. scrollLog counts every script scroll that could move the page. */
+const scrollLog = (p) => p.evaluate(() => {
+  window.__scrolls = [];
+  const note = (how) => window.__scrolls.push({ how, y: Math.round(scrollY), cover: !!document.getElementById('cookScreen') });
+  for (const k of ['scrollTo', 'scrollBy', 'scroll']) { const f = window[k].bind(window); window[k] = (...a) => { note(k); return f(...a); }; }
+  const into = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (...a) { note('into #' + (this.id || this.className)); return into.apply(this, a); };
+});
+await check('jump fixes (#129): a slow cleanup never drops the cooking screen back to the bare page, with and without questions', async () => {
+  for (const intake of [ASK_INTAKE, { ...ASK_INTAKE, questions: [] }]) {
+    const p = await page({ intake, cleanDelay: 6000, write: 'You are a party planner. Plan a dinner for friends.' });
+    await withKey(p); await p.fill('#thoughts', 'um so like dinner party saturday for 6 friends and uh my cousin is vegetarian so yeah maybe 60 bucks'); await watchCook(p); await p.click('#build');
+    if (intake.questions.length) { await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.click('#qaList .chips button'); await writeNow(p); }
+    await p.waitForFunction(() => /Finishing the cleanup/.test(document.body.textContent) && !document.getElementById('resultTrack').closest('[hidden]') && document.getElementById('qa').hidden, null, { timeout: 5000 });   /* really in the wait */
+    expect(await p.isVisible('#cookScreen'), 'the cooking screen is up while the cleanup finishes');
+    await done(p);
+    expect(p.cleans && p.cleans.length, 'the cleanup ran');
+    expect(await p.evaluate(() => window.__cookSeen && window.__cookGaps === 0), 'the cooking screen left ' + await p.evaluate(() => window.__cookGaps) + ' times (50ms looks), questions: ' + intake.questions.length);
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+await check('jump fixes (#129): a build scrolls the page once, under the cooking screen, and the landing holds still', async () => {
+  for (const opts of [{}, { reduced: true }]) {
+    const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.', ...opts });
+    await withKey(p); await p.fill('#thoughts', 'dinner party saturday'); await scrollLog(p); await p.click('#build');
+    await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+    const ys = []; for (let i = 0; i < 25; i++) { ys.push(await p.evaluate(() => Math.round(scrollY))); await p.waitForTimeout(100); }
+    const log = await p.evaluate(() => window.__scrolls);
+    expect(Math.max(...ys) - Math.min(...ys) <= 2, 'the page slid after landing: ' + ys.join());
+    expect(log.length >= 1 && log.length <= 2 && log[0].cover, 'one landing (plus at most one square-up as the screen leaves): ' + JSON.stringify(log));
+    const at = await p.evaluate(() => ({ out: document.getElementById('output').getBoundingClientRect().top, dock: document.getElementById('copy').getBoundingClientRect().top }));
+    expect(at.out >= 0 && at.out < at.dock - 80, 'the prompt is in view above the dock: ' + JSON.stringify(at));
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + '/landing' + (opts.reduced ? '-rm' : '') + '.png' });
+    if (process.env.SIZES) console.log(JSON.stringify([log, ys[0], at]));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
 });
 
 await check('questions inside the cooking screen (12/08): after Build my prompt the screen stays up, the question shows in its window under Chef Pal and the pot with Quick question!, and answering goes straight back to the pot until Plated!', async () => {
