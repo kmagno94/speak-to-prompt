@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.197",
+      "date": "2026-12-27",
+      "title": "🌱 Starting fresh: bring a project over with no chat to go back to (AGT-69)",
+      "items": [
+        "📥 Grab from a chat now asks first: I have the chat, or Starting fresh. I have the chat works the same as before.",
+        "Starting fresh is for when there's no chat to go back to. Name the project, copy the prompt, and paste it into a new Claude chat. Claude looks through its memory and your past chats.",
+        "If Claude has nothing on it, Pal says so and points you back to I have the chat.",
+        "The rest is the same: only the block is kept, then the counter, the secret check and Save. A piece past 30 days offers the same door it came from."
+      ],
+      "checks": [
+        {
+          "say": "Tap 📎 Context, then 📥 Grab from a chat",
+          "see": "Two choices: I have the chat, and Starting fresh"
+        },
+        {
+          "say": "Tap Starting fresh, type a project, tap Copy prompt, and paste it into a new Claude chat",
+          "see": "The prompt says your project's name, and Claude answers with one block",
+          "paste": "the kitchen remodel"
+        },
+        {
+          "say": "Copy Claude's block, come back, tap Paste context, then Save to My context",
+          "see": "Only the block came in, with its title filled in, and it's picked for your next prompt"
+        },
+        {
+          "say": "Do it again with a project you made up",
+          "see": "Claude says it found nothing. Paste that and Pal says: Claude didn't find it? Try I have the chat"
+        },
+        {
+          "say": "Tap 📥 Grab from a chat, then I have the chat",
+          "see": "The same steps as always"
+        }
+      ]
+    },
+    {
       "version": "2.1.196",
       "date": "2026-12-27",
       "title": "🚶 Pick up where you left off, and Find something (AGT-297 slice 3 of 3)",

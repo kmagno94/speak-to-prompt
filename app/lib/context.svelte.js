@@ -156,24 +156,24 @@ class Context {
     this.save();
   }
   /* Save as context (#50): a finished piece goes in as a normal piece, newest first. */
-  addPiece(title, text, src = 'typed') {
-    const c = { id: newId(), title: String(title || '').trim().slice(0, MAX_TITLE), text: String(text || '').slice(0, MAX_TEXT), src: src === 'grab' ? 'grab' : 'typed', at: Date.now() };
+  addPiece(title, text, src = 'typed', via = '') {
+    const c = { id: newId(), title: String(title || '').trim().slice(0, MAX_TITLE), text: String(text || '').slice(0, MAX_TEXT), src: src === 'grab' ? 'grab' : 'typed', ...(src === 'grab' && via === 'fresh' ? { via } : {}), at: Date.now() };
     this.list = [c, ...this.list.filter((x) => x.title.trim() || x.text.trim())];
     this.save();
     return c.id;
   }
   /* A re-grab (AGT-69): new words in place, the title kept, stamped as grabbed today. Returns what
      it replaced so the toast can offer Undo. */
-  regrab(id, text) {
+  regrab(id, text, via = '') {
     const old = this.list.find((c) => c.id === id);
     if (!old) return null;
-    this.list = this.list.map((c) => (c.id === id ? { ...c, text: String(text || '').slice(0, MAX_TEXT), src: 'grab', at: Date.now() } : c));
+    this.list = this.list.map((c) => (c.id === id ? { ...c, text: String(text || '').slice(0, MAX_TEXT), src: 'grab', via: via === 'fresh' ? via : undefined, at: Date.now() } : c));
     this.save();
-    return { id, text: old.text, src: old.src, at: old.at };
+    return { id, text: old.text, src: old.src, via: old.via, at: old.at };
   }
   unregrab(was) {
     if (!was) return;
-    this.list = this.list.map((c) => (c.id === was.id ? { ...c, text: was.text, src: was.src, at: was.at } : c));
+    this.list = this.list.map((c) => (c.id === was.id ? { ...c, text: was.text, src: was.src, via: was.via, at: was.at } : c));
     this.save();
   }
   /* The overlap screen's three answers. Update replaces the old words; Keep both adds the new

@@ -37,6 +37,36 @@ export function grabPrompt(goal) {
   return TEMPLATE.replace('{{GOAL}}', g);
 }
 
+/* Starting fresh (SPEC LOCKED 12/26): the second door, for when there's no chat to go back to. You paste this into a new
+   Claude chat and it looks through its own memory and your past chats. Same layout and markers, so everything after the
+   paste is shared. "Add nothing that wasn't in our chat" stays on the first prompt only. */
+export const FRESH_FALLBACK = "the project I've worked on most recently";
+export const FRESH_TEMPLATE = `This is a brand new chat, so there's nothing above to read. Look through your saved memory about me, and search my past chats if you can, for this project: {goal}.
+
+If more than one project could match, list them and ask me which one before you write anything. If your memory is off, empty, or has nothing on this project, tell me that in one line and stop. Don't guess.
+
+If you find it, put everything in one code block with exactly this layout:
+
+${START}
+Title:
+Goal:
+Who and what:
+Decided (with the reason):
+Facts to keep (exact):
+Still open:
+How I like answers:
+${END}
+
+You can add up to 3 extra labeled lines that matter most for this project.
+
+Rules: be as detailed as you can while keeping the whole block under 3,800 characters. Spend the space on facts, decisions, and reasons, not filler or repeats. Add nothing that isn't in your memory or my past chats. If you have nothing for a label, write "not found". If two things disagree, use the newest and say so. Replace any passwords, keys, or account numbers with [removed].
+
+After the block, tell me in one line what you couldn't find.`;
+export function freshPrompt(goal) {
+  const g = String(goal || '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').slice(0, 200) || FRESH_FALLBACK;
+  return FRESH_TEMPLATE.replace('{goal}', () => g);
+}
+
 export const TRIM_PROMPT = 'Shorten that block to under 3,800 characters, keep every name, number, and decision, and keep the same layout and markers.';
 export const HANDOFF_HEAD = "Here's where we left off. Pick up from here.";
 
@@ -101,7 +131,8 @@ export function grabSecrets(text) {
 export const swapSecrets = (text) => blankOut(String(text || ''), grabSecrets(text));
 export const secretWords = (found) => secretNames(found);
 
-/* Stamps: every piece carries src ('grab' or 'typed') and at (when it was last saved). */
+/* Stamps: every piece carries src ('grab' or 'typed') and at (when it was last saved). One made through Starting fresh
+   also has via: 'fresh', so its 30+ day refresh offers that door again. */
 const pad = (x) => String(x).padStart(2, '0');
 export const mmdd = (at) => { const d = new Date(at); return pad(d.getMonth() + 1) + '/' + pad(d.getDate()); };
 export const stampIcon = (piece) => (piece && piece.src === 'grab' ? '📥' : '✏️');

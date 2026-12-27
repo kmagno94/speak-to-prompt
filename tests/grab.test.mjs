@@ -3,7 +3,7 @@
    The screens run in tests/smoke.mjs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { grabPrompt, parseGrab, findBlock, hasMarkers, handoff, counter, tooLong, grabSecrets, swapSecrets,
+import { grabPrompt, freshPrompt, parseGrab, findBlock, hasMarkers, handoff, counter, tooLong, grabSecrets, swapSecrets,
   stampAll, stampText, stale, mmdd, TRIM_PROMPT, HANDOFF_HEAD, START, END, LIMIT } from '../app/lib/grab.js';
 import { accept, merge } from '../app/lib/carry.js';
 
@@ -85,4 +85,45 @@ test('move: source and date ride along, and junk stamps are dropped', () => {
   assert.ok(!('src' in list[1]) && !('at' in list[1]));
   const merged = JSON.parse(merge({ 'stp-context': '[]' }, got)['stp-context']);
   assert.equal(merged[0].at, at, 'merging keeps the stamp');
+});
+
+/* Starting fresh (SPEC LOCKED 12/26) */
+const FRESH = `This is a brand new chat, so there's nothing above to read. Look through your saved memory about me, and search my past chats if you can, for this project: the kitchen remodel.
+
+If more than one project could match, list them and ask me which one before you write anything. If your memory is off, empty, or has nothing on this project, tell me that in one line and stop. Don't guess.
+
+If you find it, put everything in one code block with exactly this layout:
+
+=== JUMBLEPAL CONTEXT ===
+Title:
+Goal:
+Who and what:
+Decided (with the reason):
+Facts to keep (exact):
+Still open:
+How I like answers:
+=== END ===
+
+You can add up to 3 extra labeled lines that matter most for this project.
+
+Rules: be as detailed as you can while keeping the whole block under 3,800 characters. Spend the space on facts, decisions, and reasons, not filler or repeats. Add nothing that isn't in your memory or my past chats. If you have nothing for a label, write "not found". If two things disagree, use the newest and say so. Replace any passwords, keys, or account numbers with [removed].
+
+After the block, tell me in one line what you couldn't find.`;
+test('starting fresh: the locked prompt word for word, the project goes in as typed, blank means the most recent one', () => {
+  assert.equal(freshPrompt(' the kitchen  remodel. '), FRESH);
+  assert.ok(freshPrompt('').includes("for this project: the project I've worked on most recently.\n"));
+  assert.ok(freshPrompt('Budget $& and $1').includes('for this project: Budget $& and $1.'), 'dollar signs stay as typed');
+  assert.ok(!/wasn't in our chat/.test(freshPrompt('x')) && /wasn't in our chat/.test(grabPrompt('x')), 'that rule stays on I have the chat');
+});
+test('starting fresh: Claude\'s reply comes back as just the block, "not found" lines and all', () => {
+  const body = 'Title: Kitchen remodel\nGoal: finish by March\nDecided (with the reason): keep the oak cabinets, they are solid wood\nStill open: not found';
+  const got = parseGrab('Found it in our chats.\n\n```\n' + START + '\n' + body + '\n' + END + '\n```\n\nI couldn\'t find the paint color.');
+  assert.deepEqual([got.text, got.marked, got.title], [body, true, 'Kitchen remodel']);
+  assert.equal(parseGrab('I have nothing saved about that project.').marked, false);
+});
+test('starting fresh: the door rides along with Move, only on a grabbed piece', () => {
+  const at = Date.UTC(2026, 9, 1);
+  const got = accept({ 'stp-context': JSON.stringify([{ id: 'a', title: 'A', text: 'x', src: 'grab', via: 'fresh', at }, { id: 'b', title: 'B', text: 'y', src: 'typed', via: 'fresh', at }, { id: 'c', title: 'C', text: 'z', src: 'grab', via: 'junk', at }]) });
+  const list = JSON.parse(got['stp-context']);
+  assert.deepEqual(list.map((c) => c.via), ['fresh', undefined, undefined]);
 });

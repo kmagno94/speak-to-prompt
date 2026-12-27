@@ -48,7 +48,8 @@ const CORE = [
   'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'one sheet of paper (#129)', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box',
   'walk with pal (AGT-297)',
   'walk with pal (AGT-297 slice 2)',
-  'walk with pal (AGT-297 slice 3)'
+  'walk with pal (AGT-297 slice 3)',
+  'grab starting fresh (AGT-69)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -10579,6 +10580,7 @@ await check('grab from a chat (AGT-69, v2.1.129): copy the extraction prompt wit
   expect(await p.isVisible('#grabOpen') && /📥 Grab from a chat/.test(await p.textContent('#grabOpen')), 'the door sits in My context');
   expect((await p.$eval('#grabOpen', (b) => b.getBoundingClientRect().height)) >= 44, 'a full tap');
   await p.click('#grabOpen');
+  await p.click('#grabHave');
   await p.fill('#grabGoal', 'planning the kitchen remodel');
   await p.click('#grabCopy');
   await p.waitForSelector('#grabCopied');
@@ -10610,6 +10612,7 @@ await check('grab from a chat (AGT-69, v2.1.129): copy the extraction prompt wit
 await check('grab from a chat (v2.1.129): no markers takes the whole paste, over 3,800 shows the trim card with a one-tap copy, and the secret check swaps a key to [removed] before save', async () => {
   const p = await page();
   await p.click('#grabOpen');
+  await p.click('#grabHave');
   await p.evaluate(() => navigator.clipboard.writeText('```\nMy notes on the garden\nplant tomatoes in May\n```'));
   await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
   expect(await p.inputValue('#grabText') === 'My notes on the garden\nplant tomatoes in May' && await p.inputValue('#grabTitle') === 'My notes on the garden', 'whole paste, fences gone');
@@ -10667,6 +10670,47 @@ await check('grab stamps (v2.1.129): old pieces get stamped on first load, any s
   await p.click('#grabUndoBtn');
   now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'b');
   expect(now.text === 'budget 12k' && now.at === old && !(await p.$('#grabUndo')), 'Undo puts the old words and date back: ' + JSON.stringify(now));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('grab starting fresh (AGT-69): the door asks first; Starting fresh copies its own prompt with the project in it, a reply comes back clean, a miss points at I have the chat, and the 30+ day refresh offers the same door', async () => {
+  const p = await page();
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.click('#grabOpen');
+  expect(await p.isVisible('#grabHave') && await p.isVisible('#grabFresh') && !(await p.$('#grabCopy')), 'two choices first');
+  await p.click('#grabFresh');
+  expect(/Which project\?/.test(await p.textContent('#grabPanel')) && /Paste this into a new Claude chat\./.test(await p.textContent('#grabHelp')), 'the project line and the helper line');
+  await p.click('#grabCopy'); await p.waitForSelector('#grabCopied');
+  expect((await p.evaluate(() => navigator.clipboard.readText())).includes("for this project: the project I've worked on most recently."), 'blank: the most recent project');
+  await p.fill('#grabGoal', 'the kitchen remodel'); await p.click('#grabCopy');
+  await p.waitForFunction(async () => (await navigator.clipboard.readText()).includes('for this project: the kitchen remodel.'));
+  const prompt = await p.evaluate(() => navigator.clipboard.readText());
+  expect(prompt.startsWith('This is a brand new chat') && !/wasn't in our chat/.test(prompt), 'its own prompt: ' + prompt.slice(0, 80));
+  /* a miss */
+  await p.evaluate(() => navigator.clipboard.writeText('My memory has nothing on this project.'));
+  await p.click('#grabPaste'); await p.waitForSelector('#grabMissed');
+  expect(/No JumblePal markers/.test(await p.textContent('#grabMsg')) && /Claude didn't find it\? Try I have the chat\./.test(await p.textContent('#grabMissed')), 'the miss lines: ' + await p.textContent('#grabMissed'));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at 320');
+  /* a real reply, with a key in it */
+  const key = 'AIza' + 'SyB7c'.repeat(7);
+  await p.evaluate((t) => navigator.clipboard.writeText(t), 'Found it.\n\n```\n' + grabBlock('Title: Kitchen remodel\nGoal: finish by March, key ' + key + '\nStill open: not found') + '\n```\n\nI couldn\'t find the paint color.');
+  await p.click('#grabPaste'); await p.waitForFunction(() => /finish by March/.test(document.getElementById('grabText')?.value || ''));
+  const got = await p.inputValue('#grabText');
+  expect(got.startsWith('Title: Kitchen remodel') && got.endsWith('Still open: not found') && !(await p.$('#grabMissed')), 'only the block: ' + got);
+  expect(await p.textContent('#grabCount') === got.length + ' / 3,800' && await p.inputValue('#grabTitle') === 'Kitchen remodel', 'counter and title');
+  await p.click('#grabSave'); await p.waitForSelector('#grabSecret'); await p.click('#grabSwap'); await p.waitForSelector('#grabSaved');
+  expect(!p.calls.length, 'no Gemini calls');
+  /* 30+ days later: the same door, for that piece */
+  await p.evaluate(() => { localStorage.setItem('stp-context-keep', '1'); localStorage.setItem('stp-context', JSON.stringify([{ id: 'f', title: 'Kitchen remodel', text: 'budget 12k', src: 'grab', via: 'fresh', at: Date.now() - 40 * 86400000 }, { id: 'h', title: 'Bakery', text: 'opens at 5', src: 'grab', at: Date.now() - 40 * 86400000 }])); });
+  await p.reload(); await p.click('#contextEdit'); await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect(/🕰️ 📥/.test(await p.textContent('#ctxStamp')), 'stamped and stale'); await p.click('#ctxRefresh'); await p.waitForSelector('#grabPanel');
+  expect(!(await p.$('#grabDoors')) && await p.getAttribute('#grabPanel .steps', 'data-door') === 'fresh' && await p.inputValue('#grabGoal') === 'Kitchen remodel', 'back through Starting fresh, with its project');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), grabBlock('Title: Kitchen\nbudget $18,400 now'));
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value); await p.click('#grabSave'); await p.waitForSelector('#grabUndo');
+  const now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'f');
+  expect(now.title === 'Kitchen remodel' && /18,400/.test(now.text) && now.via === 'fresh' && now.at > Date.now() - 60000, 'replaced in place, door kept: ' + JSON.stringify(now));
+  await p.click('.ctxpill:has-text("Bakery")'); await p.click('#ctxRefresh'); await p.waitForSelector('#grabPanel');
+  expect(await p.getAttribute('#grabPanel .steps', 'data-door') === 'chat' && !(await p.$('#grabGoal')), 'a piece from the first door goes back to the first door');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
