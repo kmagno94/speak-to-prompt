@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.196",
+      "date": "2026-12-27",
+      "title": "🚶 Pick up where you left off, and Find something (AGT-297 slice 3 of 3)",
+      "items": [
+        "Walk with Pal can pick up where you left off: with something in your 🗂️ Pocket, the first screen offers it, and your saved cards show big, newest first.",
+        "A saved thought comes back as Here's what I heard. A kept prompt comes back finished, ready to copy.",
+        "Find something now opens ⚡ Quick Find with your words carried over. Pal asks 2 things at most, then gives you one big button to open the search.",
+        "Pocket off or empty? Pal never brings it up here. No AI calls in any of it."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, Start something new, Find something, Type it, paste, then Next",
+          "see": "Where? with Near me, and Pal already knows it's ramen",
+          "paste": "spicy ramen"
+        },
+        {
+          "say": "Tap Near me, then Skip this one",
+          "see": "Here's your search, with a big Open in Maps button"
+        },
+        {
+          "say": "Tap Look somewhere else",
+          "see": "The five finds, plus Something else"
+        },
+        {
+          "say": "Save a thought in 🗂️ Pocket on the normal page, then open Walk with Pal",
+          "see": "Pick up where I left off, under Start something new"
+        },
+        {
+          "say": "Tap it, then tap your card",
+          "see": "Your words under Here's what I heard, with Build my prompt"
+        }
+      ]
+    },
+    {
       "version": "2.1.195",
       "date": "2026-12-27",
       "title": "🚶 Four ways out, with Pal's pick (AGT-297 slice 2 of 3)",

@@ -47,7 +47,8 @@ const CORE = [
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
   'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'one sheet of paper (#129)', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box',
   'walk with pal (AGT-297)',
-  'walk with pal (AGT-297 slice 2)'
+  'walk with pal (AGT-297 slice 2)',
+  'walk with pal (AGT-297 slice 3)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -12873,6 +12874,85 @@ await check('walk with pal (AGT-297 slice 2): after Copy, four AIs 2 by 2 with P
   await p.click('#copy'); await p.waitForSelector('#afterCopy');
   expect(await list('#afterCopy a') === 'Claude,ChatGPT,Gemini,Perplexity' && !(await p.$('#palWhy')), 'the normal page: last used first, no pick: ' + await list('#afterCopy a'));
   expect(!p.calls.length, 'no AI calls'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows only with something in the Pocket, cards newest first; a thought builds and leaves, a kept prompt comes back; with the Pocket off nothing brings it up', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  const home = async () => { await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home'); };
+  await home();
+  expect(!(await p.isVisible('#walkPickUp')) && !(await p.evaluate(() => /pocket/i.test(document.body.innerText))), 'Pocket off: no Pick up, no word of the Pocket');
+  await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'a picnic for six people on Saturday'); await p.click('#walkNext'); await walkStep(p, 'heard');
+  await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  expect(!(await p.evaluate(() => /pocket/i.test(document.body.innerText))), 'Pocket off: the finished prompt doesn\'t push it either');
+  await p.click('#walkExit');
+  await pocketSeed(p, { on: true, thoughts: [], prompts: [] }); await p.reload(); await home();
+  expect(!(await p.isVisible('#walkPickUp')), 'an empty Pocket: no Pick up');
+  await p.click('#walkExit');
+  const now = Date.now(), day = 86400000;
+  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', at: now - 9 * day, parts: [{ text: 'herb garden on the balcony, lots of sun', at: now - 9 * day }] }, { id: 't2', at: now - day, parts: [{ text: 'ask the vet about Biscuit', at: now - day }] }],
+    prompts: [{ id: 'p1', title: 'Book club night', prompt: 'Help me plan a book club night.', made: now - 3 * day, at: now - 3 * day, note: { words: 'book club thursday' } }] });
+  await p.reload(); await home();
+  await p.click('#walkPickUp'); await walkStep(p, 'pocket');
+  const cards = await p.$$eval('#walkCards button', (l) => l.map((b) => b.querySelector('.name').textContent));
+  expect(cards.join('|') === 'ask the vet about Biscuit|Book club night|herb garden on the balcony, lots of sun', 'newest first: ' + cards.join('|'));
+  const s = await walkSmall(p, '#walk'); expect(!s.length, 'cards under 64px: ' + s.join(', ')); await walkOk(p, 'the cards');
+  /* a kept prompt comes back finished, and Back is the cards */
+  await p.click('[data-card=prompt]'); await p.waitForFunction(() => document.documentElement.dataset.big === 'done' && document.documentElement.dataset.walk === 'build');
+  expect(await p.inputValue('#output') === 'Help me plan a book club night.' && await p.isVisible('#copy'), 'the kept prompt is back, ready to copy');
+  await p.click('#walkBack'); await walkStep(p, 'pocket');
+  /* a thought: what Pal heard, then Back is the cards, then Start something new starts clean */
+  await p.click('#walkCards button:has-text("Biscuit")'); await walkStep(p, 'heard');
+  expect(/ask the vet about Biscuit/.test(await p.textContent('#walkHeard')), 'your saved words: ' + await p.textContent('#walkHeard'));
+  await p.click('#walkBack'); await walkStep(p, 'pocket'); await p.click('#walkBack'); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('[data-kind=write]'); await walkStep(p, 'tell');
+  expect(!(await p.isVisible('#walkBox')) || !(await p.inputValue('#walkBox')), 'something new starts empty');
+  expect((await pocketRead(p)).thoughts.length === 2, 'looking at a thought leaves it in the Pocket');
+  await p.click('#walkBack'); await walkStep(p, 'kind'); await p.click('#walkBack'); await walkStep(p, 'home');
+  await p.click('#walkPickUp'); await p.click('#walkCards button:has-text("Biscuit")'); await p.click('#walkBuild'); await served(p);
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); await p.waitForTimeout(300);
+  const pk = await pocketRead(p);
+  expect(pk.thoughts.map((t) => t.id).join() === 't1' && pk.prompts.length === 2, 'built: the thought left and its prompt is kept: ' + JSON.stringify([pk.thoughts.length, pk.prompts.length]));
+  expect(!p.calls.length, 'no AI calls'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find with your words carried over, asks only what they left out, never calls the AI, and can still become a prompt', async () => {
+  const p = await page({ calm: true, auto: true, intake: { title: 'T', need: 'N', category: 'Food', complexity: 'simple', questions: [] } });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await withKey(p); p.calls.length = 0;
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('[data-kind=find]'); await walkStep(p, 'tell');
+  await p.click('#walkType'); await p.fill('#walkBox', 'spicy ramen'); await p.click('#walkNext'); await walkStep(p, 'ask');
+  expect(/Where\?/.test(await p.textContent('#walkTitle')) && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the craving is known, so it asks where, with talk and type');
+  await p.click('#walkType'); await p.fill('#walkBox', 'in Austin'); await p.click('#walkNext');
+  await p.waitForFunction(() => /budget/.test(document.getElementById('walkTitle').textContent));
+  await p.click('#walkChoices button >> nth=0'); await walkStep(p, 'found');
+  expect(/^cheap .*ramen.* in Austin$/.test(await p.textContent('#walkSearch')), 'the search: ' + await p.textContent('#walkSearch'));
+  expect(/google\.com\/maps/.test(await p.getAttribute('#walkLink', 'href')) && /Austin/.test(await p.getAttribute('#walkLink', 'href')), 'opens Maps: ' + await p.getAttribute('#walkLink', 'href'));
+  const s = await p.$$eval('#walk button, #walk a', (l) => l.filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 63.5).map((b) => b.id)); expect(!s.length, 'under 64px: ' + s.join(', '));
+  await walkOk(p, 'the search'); await p.waitForTimeout(1500);
+  expect(!p.calls.length, 'no AI call for the search, even with a key: ' + p.calls.length);
+  await p.click('#walkBack'); await walkStep(p, 'ask'); await p.click('#walkBack');
+  await p.waitForFunction(() => /Where/.test(document.getElementById('walkTitle').textContent));
+  expect(await p.inputValue('#walkBox') === 'in Austin', 'Back keeps the town');
+  /* no match: pick one by hand, or make it a prompt */
+  await p.click('#walkBack'); await walkStep(p, 'tell'); expect(await p.inputValue('#walkBox') === 'spicy ramen', 'and your words');
+  await p.fill('#walkBox', 'a good book for my mom'); await p.click('#walkNext'); await walkStep(p, 'which'); await walkOk(p, 'which one');
+  expect((await p.$$('#walkFinds [data-find]')).length === 5 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the five finds, with talk and type');
+  await p.click('#walkFinds [data-find=amazon]'); await walkStep(p, 'ask'); await p.click('#walkSkip'); await p.waitForFunction(() => /must-haves/.test(document.getElementById('walkTitle').textContent)); await p.click('#walkSkip'); await walkStep(p, 'found');
+  expect(await p.textContent('#walkSearch') === 'good book for my mom' && /amazon\.com/.test(await p.getAttribute('#walkLink', 'href')) && await p.isVisible('#walkLink2'), 'Amazon with your words, and Compare: ' + await p.textContent('#walkSearch'));
+  await p.click('#walkElsewhere'); await walkStep(p, 'which'); await p.click('#walkNotFind'); await walkStep(p, 'heard');
+  /* Make it a prompt: the normal Build in that find's mode; a plain prompt after it is plain again */
+  await p.click('#walkFix'); await walkStep(p, 'tell'); await p.fill('#walkBox', 'pizza near me'); await p.click('#walkNext'); await walkStep(p, 'ask'); await p.click('#walkSkip'); await walkStep(p, 'found');
+  await p.click('#walkDeeper'); await served(p);
+  expect(/finding somewhere to eat/.test(await p.inputValue('#thoughts')) && /pizza/.test(await p.inputValue('#thoughts')), 'the box has the find and your words: ' + await p.inputValue('#thoughts'));
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  await p.click('#walkBack'); await walkStep(p, 'found');
+  await p.click('#walkElsewhere'); await p.click('#walkNotFind'); await walkStep(p, 'heard'); await p.click('#walkBuild'); await served(p);
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  expect(!/What I want back|somewhere to eat/.test(await p.inputValue('#thoughts')) && !(await p.$('#findMode')), 'a plain prompt after a find is plain: ' + await p.inputValue('#thoughts'));
+  await p.click('#walkExit'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await within(browser.close(), 20000);

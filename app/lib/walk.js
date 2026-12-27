@@ -2,6 +2,8 @@
    What you need, which follow-ups to ask, and how the answers become words for the normal box.
    No AI call anywhere here. The follow-ups are the ones already in starters.js, found by their own words. */
 import { CATEGORIES } from './starters.js';
+import { SIGNALS, clean, findOf, keywords, matchFind, noPlace, phoneSearch, spotPlace } from './finds.js';
+import { thoughtText } from './pocket.js';
 
 export const MAX_ASKS = 2;
 
@@ -93,4 +95,60 @@ export function compose({ kind, picked = true, words, asks = [], answers = {} })
     if (said) lines.push(a.say + ': ' + said + '.');
   }
   return lines.join('\n');
+}
+
+/* ---- Slice 3: Find something opens ⚡ Quick Find with your words carried over (lib/finds.js does the finding). ----
+   Same finds, same searches, on the walk's one-question screens: at most 2 questions, only for what your words left out. */
+const FIRST = { food: ['craving', 'where', 'budget'], amazon: ['what', 'budget', 'musts'], activity: ['where', 'who'], nearby: ['what', 'where', 'today'], youtube: ['what', 'level', 'length'] };
+const NEAR = /\b(?:near me|near here|nearby|around here|close by)\b/i;
+const HOW = [[/\btake ?-?out\b/i, 'Takeout'], [/\bdeliver(?:y|ed)\b/i, 'Delivery'], [/\b(?:dine|eat) in\b/i, 'Dine in']];
+const OPENER = /^(?:(?:i|i['’]?m|we|want|need|would like|like|looking for|look for|find|get|to|me|a|an|the|some)\s+)+/i;   /* "I'm looking for a ..." */
+const place = (t) => clean(String(t || '').replace(/^(?:in|near|around|at)\s+/i, '').replace(/[.!?]+$/, ''), 60);
+/* You named the thing itself (bowling, a museum), so there's nothing to narrow down but where. */
+const named = (id, words) => id === 'activity' && SIGNALS.activity[1][0].test(words.toLowerCase());
+
+/* Which find your words fit, and what they already say. id picks one by hand (no match, or Look somewhere else). null: no match. */
+export function findFor(words, id = '') {
+  const w = String(words || ''), m = matchFind(w), use = id || m?.id;
+  const find = findOf(use);
+  if (!find) return null;
+  const taps = {}, key = find.steps.find((s) => s.key === 'what' || s.key === 'craving')?.key;
+  let term = (m && m.id === use ? m.term : use === 'food' ? '' : clean(noPlace(w).toLowerCase().replace(OPENER, '').replace(/[.!?]+$/, ''), 60)).replace(/^(?:on|about|of) /, '');
+  if (use === 'food' && /\b(?:something|somewhere|anything|anywhere|places?|eat)\b/.test(term)) term = '';   /* hungry, but for what? */
+  if (use === 'nearby' && /\btoday\b/i.test(w)) { taps.today = 'Yes, today'; term = clean(term.replace(/\btoday\b/, ' ')); }
+  if (use === 'food') for (const [re, how] of HOW) if (re.test(w)) { taps.how = how; term = clean(term.replace(re, ' ')); }
+  if (key && term) taps[key] = term;
+  if (find.steps.some((s) => s.where)) { if (NEAR.test(w)) taps.where = 'near'; else if (spotPlace(w)) taps.where = spotPlace(w); }
+  return { id: use, taps };
+}
+/* Up to 2 of the find's own questions, in the shape the walk asks them. */
+export function findAsks(id, taps, words = '') {
+  const steps = findOf(id)?.steps || [], money = /\$\s?\d|\bunder \d/i.test(words);
+  return (named(id, words) ? ['where'] : FIRST[id] || []).filter((k) => !taps[k] && !(k === 'budget' && money)).slice(0, MAX_ASKS).map((k) => {
+    const s = steps.find((x) => x.key === k);
+    return { key: k, q: s.q.replace(' This one\'s optional.', ''), say: s.say, choices: s.where ? ['Near me'] : s.choices, where: !!s.where };
+  });
+}
+/* What the words and the answers come to, as Quick Find's own taps. */
+export function findTaps(taps, asks, answers) {
+  const out = { ...taps };
+  for (const a of asks) {
+    const said = String(answers[a.key] || '').trim();
+    if (said) out[a.key] = a.where ? (NEAR.test(said) ? 'near' : place(said)) : said;
+  }
+  return out;
+}
+export function findSearch(id, taps, words) {
+  const find = findOf(id);
+  if (!find) return '';
+  if (named(id, String(words || ''))) return clean(keywords(noPlace(words), 5) + (!taps.where || taps.where === 'near' ? ' near me' : ' in ' + taps.where));
+  return phoneSearch(find, Object.keys(taps).length ? taps : { where: 'near' }, words) || find.fallback;
+}
+
+/* ---- Slice 3: Pick up where I left off. Everything in Pal's Pocket, newest first, thoughts and prompts together. ---- */
+const short = (t, n = 90) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
+export function savedCards(data) {
+  if (!data) return [];
+  return [...data.thoughts.map((t) => ({ kind: 'thought', id: t.id, at: t.at, title: short(t.parts.map((p) => p.text).join(' ')), words: thoughtText(t) })),
+    ...data.prompts.map((p) => ({ kind: 'prompt', id: p.id, at: p.at, title: short(p.title || p.prompt) }))].sort((a, b) => b.at - a.at);
 }

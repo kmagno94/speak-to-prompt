@@ -13,7 +13,7 @@ export const FOOD_STEPS = [
   { key: 'where', q: 'Where?', where: true }
 ];
 
-const BUDGET = { '$': '$ (cheap)', '$$': '$$ (mid-range)', '$$$': '$$$ (a splurge)' };
+export const BUDGET = { '$': '$ (cheap)', '$$': '$$ (mid-range)', '$$$': '$$$ (a splurge)' };
 
 /* What each tap says in the box. Surprise me reads as plain words, and Near me tells the AI
    it has no location to go on. */

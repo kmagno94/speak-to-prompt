@@ -263,7 +263,7 @@ export function compactPrompt(find, raw) {
    Each find's words are weighed; the clearest signal wins ("ramen near me" is food, "charger in stock near me"
    is nearby, "earbuds video review" is YouTube). */
 import { FOODS } from './food.js';
-const SIGNALS = {
+export const SIGNALS = {
   youtube: [[/\b(?:youtube|yt|videos?|tutorials?|how to|learn(?:ing)? (?:to|how)|lessons?|watch)\b/, 3], [/\b(?:workout|guitar|piano|yoga|makeup|recipe)\b/, 1]],
   amazon: [[/\b(?:amazon|buy|buying|order(?:ing)? online|shop(?:ping)? for|gift|present|deal on)\b/, 3],
     [/\b(?:headphones|earbuds|speaker|case|suitcase|backpack|laptop|keyboard|mouse|monitor|gadget|toy|shoes|blender|vacuum|desk|chair|lamp)\b/, 2]],
