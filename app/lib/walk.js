@@ -5,8 +5,9 @@ import { CATEGORIES } from './starters.js';
 import { SIGNALS, clean, findOf, keywords, matchFind, noPlace, phoneSearch, spotPlace } from './finds.js';
 import { FOODS } from './food.js';
 import { thoughtText } from './pocket.js';
+import { MAX_ASKS, nextAsk, momentLines, starterOf } from './walkroute.js';
 
-export const MAX_ASKS = 2;
+export { MAX_ASKS };
 
 /* phrase is how a tapped pick is written into the words box ("I need help with ..."). */
 export const KINDS = [
@@ -77,24 +78,27 @@ function ready(a) {
   return q ? { key: a.from + ':' + q.say, q: q.q, say: q.say, choices: q.choices.filter((c) => !a.not?.test(c)).slice(0, 6) } : null;
 }
 
-/* Up to 2 follow-ups. With a key there are none: the normal questions ask instead. */
-export function asksFor(kind, words, hasKey = false) {
-  if (hasKey) return [];
+/* This pick's own follow-ups, minus the ones your words already answered. */
+function poolFor(kind, words) {
   const t = String(words || '');
-  return (ASKS[kind] || ASKS.else).filter((a) => (!a.when || a.when(t)) && !a.hit(t)).map(ready).filter(Boolean).slice(0, MAX_ASKS);
+  return (ASKS[kind] || ASKS.else).filter((a) => (!a.when || a.when(t)) && !a.hit(t)).map(ready).filter(Boolean);
 }
+/* The leading question after the ones already asked (lib/walkroute.js), or null. Key or no key, Pal asks first. */
+export const askAfter = ({ kind, topic = '', words, answers = {}, asked = [] }) => nextAsk({ kind, topic, words, answers, asked, pool: topic ? [] : poolFor(kind, words) });
 /* Every question the walk can ask (tests check each one still exists in starters.js). */
 export const allAsks = () => Object.entries(ASKS).flatMap(([kind, list]) => list.map((a) => ({ kind, want: a.q, got: ready(a) })));
 
 /* What goes into the normal words box. picked is false when the kind was only a guess, so it isn't put in your mouth. */
-export function compose({ kind, picked = true, words, asks = [], answers = {} }) {
+export function compose({ kind, topic = '', picked = true, words, asks = [], answers = {} }) {
   const lines = [], k = kindOf(kind), own = String(words || '').trim();
-  if (picked && k.phrase) lines.push('I need help with ' + k.phrase + '.');
+  if (topic) lines.push('I need help with ' + starterOf(topic).phrase + '.');
+  else if (picked && k.phrase) lines.push('I need help with ' + k.phrase + '.');
   if (own) lines.push(own);
   for (const a of asks) {
     const said = String(answers[a.key] || '').trim().replace(/[.\s]+$/, '');
     if (said) lines.push(a.say + ': ' + said + '.');
   }
+  lines.push(...momentLines(topic, asks, answers));
   return lines.join('\n');
 }
 

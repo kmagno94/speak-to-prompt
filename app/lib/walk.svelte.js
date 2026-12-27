@@ -3,7 +3,7 @@
      home   Start something new
      kind   What do you need?
      tell   Tell Pal about it
-     ask    up to 2 follow-ups (lib/walk.js), none with a key
+     ask    up to 2 leading questions, each picked from what you said so far (lib/walkroute.js)
      heard  Here's what I heard: Fix it, Build my prompt
    Slice 3: 'pocket' (Pick up where I left off, only with something in Pal's Pocket), and Find something goes to ⚡ Quick
    Find: 'which' when your words fit none of the five, its questions on 'ask', then 'found' with the search to open.
@@ -18,7 +18,8 @@ import { pocket } from './pocket.svelte.js';
 import { finds } from './finds.svelte.js';
 import { findOf } from './finds.js';
 import { isWalkKept, keepWalk, stepOut, opensInWalk } from './walkkeep.js';
-import { kindOf, guessKind, asksFor, compose, findFor, findAsks, findTaps, findSearch, savedCards } from './walk.js';
+import { MOMENTS, starterOf } from './walkroute.js';
+import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards } from './walk.js';
 
 const KEY = 'stp-walk';   // this tab (sessionStorage)
 const byId = (id) => document.getElementById(id);
@@ -31,6 +32,7 @@ class Walk {
   step = $state('home');
   at = $state(0);            // which follow-up
   kind = $state('');
+  topic = $state('');        // a real-life starter you tapped (letter, scam...)
   picked = $state(false);    // tapped, not guessed from your words
   words = $state('');
   asks = $state([]);
@@ -48,7 +50,9 @@ class Walk {
 
   ask = $derived(this.asks[this.at] || null);
   info = $derived(kindOf(this.kind));
-  text = $derived(compose({ kind: this.kind, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers }));
+  moment = $derived(starterOf(this.topic));
+  tellSub = $derived(MOMENTS.find((m) => m.id === this.topic)?.tell || this.info.tell + ' Messy is fine.');
+  text = $derived(compose({ kind: this.kind, topic: this.topic, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers }));
 
   cards = $derived(savedCards(pocket.data));
   taps = $derived(this.find ? findTaps(this.known, this.asks, this.answers) : {});
@@ -56,7 +60,7 @@ class Walk {
   findInfo = $derived(findOf(this.find));
   end = $derived(this.from === 'pocket' ? 'pocket' : this.find ? 'found' : 'heard');   // the screen a build started from
 
-  #clear() { this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
+  #clear() { this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
 
   enter(door = false) {
     if (this.on) return;
@@ -113,7 +117,7 @@ class Walk {
   resume(card) {
     if (card.kind === 'thought') {
       this.#dropFind();
-      this.saved = card.id; this.words = card.words; this.kind = 'else'; this.picked = false; this.asks = []; this.answers = {}; this.at = 0;
+      this.saved = card.id; this.words = card.words; this.kind = 'else'; this.topic = ''; this.picked = false; this.asks = []; this.answers = {}; this.at = 0;
       this.step = 'heard';
       return;
     }
@@ -122,9 +126,11 @@ class Walk {
     pocket.useAgain(card.id);
     if (!kept || byId('output')?.value !== kept) { this.phase = 'steps'; this.from = ''; }   /* still busy with the last one: stay on the cards */
   }
-  pick(id) { this.kind = id; this.picked = true; this.step = 'tell'; }
+  pick(id) { this.kind = id; this.topic = ''; this.picked = true; this.step = 'tell'; }
+  /* A real-life starter: its own questions, and its own ask at the end of the prompt. */
+  pickMoment(id) { this.kind = 'else'; this.topic = id; this.picked = true; this.step = 'tell'; }
   /* Said or typed on "What do you need?": that is already telling Pal about it. */
-  say(text) { this.kind = guessKind(text); this.picked = false; this.words = text; this.#afterTell(); }
+  say(text) { this.kind = guessKind(text); this.topic = ''; this.picked = false; this.words = text; this.#afterTell(); }
   tell(text) { this.words = text; this.#afterTell(); }
   #dropFind() { if (this.find) this.answers = {}; this.find = ''; this.known = {}; this.chose = false; }
   /* ⚡ Quick Find, on the phone, no AI call. */
@@ -146,9 +152,14 @@ class Walk {
     }
     this.#dropFind(); this.#ask();
   }
-  #ask() { this.asks = asksFor(this.kind, this.words, ui.hasKey); this.at = 0; this.step = this.asks.length ? 'ask' : 'heard'; }
+  #next(asked) { return askAfter({ kind: this.kind, topic: this.topic, words: this.words, answers: this.answers, asked }); }
+  #ask() { const first = this.#next([]); this.asks = first ? [first] : []; this.at = 0; this.step = first ? 'ask' : 'heard'; }
   answer(text) {
     if (this.ask) this.answers[this.ask.key] = text;
+    if (!this.find) {   /* what you just said picks the next question, so going Back and changing it can change the next one too */
+      const asked = this.asks.slice(0, this.at + 1), more = this.#next(asked);
+      this.asks = more ? [...asked, more] : asked;
+    }
     if (this.at + 1 < this.asks.length) this.at++; else this.step = this.end;
   }
   /* What's in the box when you go Back stays with its question. */
@@ -212,7 +223,7 @@ class Walk {
   /* ↻ New prompt clears the walk too; its Undo brings both back. */
   cleared() {
     if (!this.on || this.#quiet || this.phase !== 'build') return;
-    this.#before = { kind: this.kind, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from };
+    this.#before = { kind: this.kind, topic: this.topic, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from };
     this.#clear();
   }
   undone() {

@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.__DEV_OK__ = false;   // vite fills this in for the real build
-const { KINDS, MAX_ASKS, allAsks, asksFor, compose, guessKind, findFor, findAsks, findTaps, findSearch, savedCards } = await import('../app/lib/walk.js');
+const { KINDS, MAX_ASKS, allAsks, askAfter, compose, guessKind, findFor, findAsks, findTaps, findSearch, savedCards } = await import('../app/lib/walk.js');
+const { MOMENTS, allBranches, starterOf } = await import('../app/lib/walkroute.js');
 
 test('the six picks, in order', () => {
   assert.deepEqual(KINDS.map((k) => k.label), ['Write something', 'Understand something', 'Fix or set up something', 'Plan something', 'Find something', 'Something else']);
@@ -17,21 +18,40 @@ test('every follow-up is a real starter question, with choices to tap', () => {
   assert.ok(!JSON.stringify(allAsks()).includes('routine visit'), 'a broken TV is not a routine visit');
 });
 
-test('a detailed request gets fewer follow-ups than a vague one, never more than 2, and none with a key', () => {
+/* The questions a walk would ask, giving each answer in turn. */
+const walkOf = (o, said = []) => { const asked = [], answers = {}; for (let a; (a = askAfter({ ...o, answers, asked }));) { answers[a.key] = said[asked.length] || ''; asked.push(a); } return { asks: asked, qs: asked.map((a) => a.q), answers }; };
+test('a detailed request gets fewer questions than a vague one, never more than 2', () => {
   const pairs = {
     write: ['a thing', 'a thank you card to my neighbor for watching the cat'],
     understand: ['a letter', 'a letter from my insurance, what does it mean'],
     fix: ['its broken', 'my samsung tv has no sound since monday, already tried unplugging it'],
-    plan: ['something', 'a birthday party for my kid on saturday'],
-    find: ['shoes', 'cheap running shoes near me under 60'],
+    plan: ['something', 'a birthday party for 12 kids on saturday'],
     else: ['stuff', 'help me compare two job offers and figure out which one is better']
   };
   for (const [kind, [vague, detailed]] of Object.entries(pairs)) {
-    const v = asksFor(kind, vague).length, d = asksFor(kind, detailed).length;
+    const v = walkOf({ kind, words: vague }).qs.length, d = walkOf({ kind, words: detailed }).qs.length;
     assert.ok(v >= 1 && v <= MAX_ASKS, `${kind} vague asks ${v}`);
-    assert.equal(d, 0, `${kind} detailed asks ${d}`);
-    assert.equal(asksFor(kind, vague, true).length, 0, `${kind} with a key asks nothing here`);
+    assert.ok(d < v && d <= 1, `${kind} detailed asks ${d}, vague ${v}`);
   }
+});
+test('your words pick the topic, and each answer, tapped or typed, picks the next question', () => {
+  assert.deepEqual(walkOf({ kind: 'plan', words: 'my money' }).qs, walkOf({ kind: 'plan', words: 'my stuff' }).qs, 'no topic word: the usual questions');
+  assert.deepEqual(walkOf({ kind: 'plan', words: 'my spending' }, ['Pay off debt']).qs, ['What\'s the goal?', 'What kind of debt is it?']);
+  assert.equal(walkOf({ kind: 'plan', words: 'my spending' }, ['Cut spending']).qs[1], 'What makes it hard?');
+  assert.equal(walkOf({ kind: 'plan', words: 'something' }, ['A trip']).qs[1], 'Who\'s going?');
+  assert.equal(walkOf({ kind: 'plan', words: 'something' }, ['a little graduation party']).qs[1], 'How many people?', 'typed answers steer it too');
+  assert.equal(walkOf({ kind: 'plan', words: 'something' }, ['My week']).qs[1], 'When is it?');
+});
+test('every branch can be reached and stays clean', () => {
+  for (const b of allBranches()) { assert.ok(b.q && b.say && b.why && b.choices.length >= 3 && b.on.length, b.id); assert.ok(!/\u2014|context/i.test(JSON.stringify([b.q, b.say, b.why, b.choices])), b.id); }
+  for (const m of MOMENTS) assert.ok(starterOf(m.id) && m.tell && !/\u2014|context/i.test(m.tell), m.id);
+});
+test('a tapped starter asks its own questions and brings its own ask and safety lines', () => {
+  const w = walkOf({ kind: 'else', topic: 'scam', words: 'you won a prize' }, ['Not sure', 'I gave info or money']);
+  assert.deepEqual(w.qs, ['Who does it say it\'s from?', 'Did you click or reply?']);
+  const text = compose({ kind: 'else', topic: 'scam', words: 'you won a prize', asks: w.asks, answers: w.answers });
+  assert.match(text, /^I need help with checking if a message is a scam\.\nyou won a prize\n/);
+  assert.match(text, /urgent steps first/); assert.match(text, /red flags/);
 });
 
 test('no wording in the walk says "context"', () => {
@@ -47,7 +67,7 @@ test('words said on the first question pick the kind', () => {
 });
 
 test('the words box gets the pick, your words, and only the answers you gave', () => {
-  const asks = asksFor('write', 'a thing');
+  const asks = walkOf({ kind: 'write', words: 'a thing' }).asks;
   const text = compose({ kind: 'write', words: ' a thing ', asks, answers: { [asks[0].key]: 'My boss' } });
   assert.equal(text, `I need help with writing something.\na thing\n${asks[0].say}: My boss.`);
   assert.equal(compose({ kind: 'fix', picked: false, words: 'tv broke' }), 'tv broke', 'a guess is never put in your mouth');

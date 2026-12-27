@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.200",
+      "date": "2026-12-27",
+      "title": "🚶 Walk with Pal asks better questions (AGT-297 slice 4)",
+      "items": [
+        "Pal's questions follow what you say. Mention a trip and he asks who's going. Mention debt and he asks what kind.",
+        "Type, talk or tap: the answer box is open on every question, and a typed answer steers the next one too.",
+        "What you told Pal stays pinned up while you answer.",
+        "Six real-life starting points sit under the first six picks, like a confusing letter or a possible scam."
+      ],
+      "checks": [
+        {
+          "say": "Open #walk, tap Start something new, Plan something, Type it, type something, then Next. Type a little graduation party and tap Next",
+          "see": "How many people? with a line saying why Pal asks"
+        },
+        {
+          "say": "Tap Back, then A trip",
+          "see": "Who's going? instead"
+        },
+        {
+          "say": "Go Back to What do you need? and tap Is this a scam?",
+          "see": "Pal asks you to paste the message and says not to tap its links"
+        },
+        {
+          "say": "With your key on, do Plan something the same way",
+          "see": "Pal's questions come first, then Gemini's after Build my prompt"
+        }
+      ]
+    },
+    {
       "version": "2.1.199",
       "date": "2026-12-27",
       "title": "🚶 Walk with Pal, every time if you like (AGT-297)",
