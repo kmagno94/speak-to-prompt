@@ -30,7 +30,7 @@
   /* The run log pass (AGT-251): kept on this browser only, sent with each run, checked by the relay. */
   let runPass = $state(DEV ? (() => { try { return localStorage.getItem('stp-run-pass') || ''; } catch (e) { return ''; } })() : '');
   function saveRunPass(v) { runPass = String(v || '').trim(); try { if (runPass) localStorage.setItem('stp-run-pass', runPass); else localStorage.removeItem('stp-run-pass'); } catch (e) {} }
-  import { watchKeyboard } from './lib/keyboard.svelte.js';
+  import { watchKeyboard, kb } from './lib/keyboard.svelte.js';
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
@@ -115,6 +115,9 @@
   /* Staging bar (12/16): 🧪 Test lab, Pulse and 👀 View as (AGT-292). Staging only, so live never fetches it. */
   const stageBarPart = () => import('./StageBar.svelte');
   $effect.pre(() => { if (lab.visible) labWanted = true; });
+  /* #129 follow-up: the keyboard (or its coach bar) moved the dock, so the words box checks it's still clear of it (lib/grow.js). */
+  let dockSeen = false;
+  $effect(() => { kb.open; kb.coach; if (dockSeen) window.dispatchEvent(new Event('stp-dock-moved')); dockSeen = true; });
   /* v2.1.27: where the browser has speech-to-text, Talk it out is the mic and the shortcut hides
      unless Show my dev tools is on (kept for anyone who still likes the Voice Memos way). */
   const shortcutAway = $derived(hasSpeech && !core.dev);
@@ -264,7 +267,7 @@
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
       <MicButton />
       {#if ui.simple}<button type="button" class="bigtype" id="bigType" onclick={bigType}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7.5 14h9"/></svg>Type it</button>{/if}
-      <!-- v2.1.125: Paste and File voice note sit as smaller chips on the line under Talk it out. -->
+      <!-- #129 follow-up: Paste sits beside Talk it out; this break only shows with File voice note (app.css). -->
       <span class="vbreak" aria-hidden="true"></span>
       <!-- The Voice Memos shortcut: the main way to talk where there's no speech-to-text, otherwise behind dev tools. -->
       <a class="btnlink sxh" class:away={shortcutAway} id="talkLink" href="shortcuts://run-shortcut?name=Speak%20to%20Prompt">{hasSpeech ? 'Voice Memos shortcut' : 'Talk it out'}</a>

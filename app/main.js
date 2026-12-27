@@ -16,6 +16,8 @@ import { visit } from './lib/count.js';
 
 /* The saved theme (Paper, Night desk, Classic) goes on before the first paint (lib/theme.js). */
 applyTheme();
+/* #129 follow-up: someone who has used the app skips the tagline, decided before the first paint (app.css html.used). */
+try { if (localStorage.getItem('stp-started') === '1') document.documentElement.classList.add('used'); } catch (e) {}
 showStagingBadge();
 /* Staging's own address (v2.1.116): Move my staging data. Staging builds only; the live build drops it. */
 if (__CHANNEL__ === 'staging') import('./lib/move.js').then((m) => m.showMove()).catch(() => {});

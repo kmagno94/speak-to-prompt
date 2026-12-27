@@ -1080,12 +1080,16 @@ export function startApp() {
     ideasShowBtn.hidden = !(ideasEl.classList.contains("gone") && !thoughts.value.trim() && !shortcutMode() && !startHere.active);
   }
   function ideasHide() { clearTimeout(ideasBack); ideasEl.classList.add("gone"); ideasStop(); ideasBtnSync(); }
+  /* Short screens (#129 follow-up): the box rests at the lines that fit over the dock, so the notes wait for 💡 Show ideas
+     (lib/grow.js sets data-short at load or on a turn). Asking for them gives the box its full height back. */
+  var ideasAsked = false;
+  thoughts.addEventListener("stp:short", function () { ideasAsked = false; ideasSync(); });
   function ideasSync() {
     if (!ideasEl) return;
     /* Start here (StartHere.svelte) shows first; the ideas come in when it ends. */
     /* Talk it out (MicButton.svelte) sets data-listening, so the ideas stay away while the mic is on. */
     /* Big and simple mode (AGT-36) has no idea strip, so the box keeps its own hint there. */
-    if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active || document.documentElement.classList.contains("simple")) { ideasHide(); return; }
+    if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active || document.documentElement.classList.contains("simple") || ("short" in thoughts.dataset && !ideasAsked)) { ideasHide(); return; }
     var wasGone = ideasEl.classList.contains("gone");
     ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
@@ -1100,7 +1104,9 @@ export function startApp() {
     ideasPanel.style.minHeight = "0";
     var need = ideasPanel.offsetHeight + 18 + 2;
     ideasPanel.style.minHeight = "";
-    thoughts.style.minHeight = Math.max(240, need) + "px";
+    /* A CSS variable, not the height itself: lib/grow.js reads it as the empty box's height, so the first letter can't shrink it. */
+    thoughts.style.setProperty("--ideas-h", need + "px");
+    thoughts.dispatchEvent(new Event("stp:room"));
     ideasGo(ideasIdx, false);
   }
   window.addEventListener("stp-starthere-end", function () { ideasSync(); });
@@ -1133,6 +1139,7 @@ export function startApp() {
   ideasShowBtn.addEventListener("click", function () {
     clearTimeout(ideasBack);
     thoughts.blur();
+    if ("short" in thoughts.dataset) { ideasAsked = true; delete thoughts.dataset.short; thoughts.dispatchEvent(new Event("stp:room")); }
     ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
     ideasStart();

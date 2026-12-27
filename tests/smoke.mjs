@@ -52,7 +52,8 @@ const CORE = [
   'walk with pal (AGT-297 slice 4)',
   'walk with pal (AGT-297 slice 5)',
   'walk with pal every time (AGT-297)',
-  'grab starting fresh (AGT-69)'
+  'grab starting fresh (AGT-69)',
+  'clear the dock (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -6845,7 +6846,7 @@ await check('ideas tab: fixes close their own ideas from ideas-done.json, Reopen
 
 /* Build 1 (v2.1.4): Batch A, the number and date check, and prompt-only copy. */
 await check('intro text: each sentence on its own line with room to breathe, spacing only, no emojis', async () => {
-  const p = await page();
+  const p = await page({ fresh: true });
   const st = await p.$eval('header .lede', (e) => { const cs = getComputedStyle(e), spans = e.querySelectorAll('span'); return { lh: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize), gap: parseFloat(cs.rowGap), n: spans.length, stacked: spans.length === 2 && spans[1].getBoundingClientRect().top > spans[0].getBoundingClientRect().bottom, text: e.textContent }; });
   expect(st.n === 2 && st.stacked && st.lh >= 1.6 && st.gap >= 8, 'the intro should have each sentence on its own line with open spacing: ' + JSON.stringify(st));
   expect(!/\p{Extended_Pictographic}/u.test(st.text), 'no emojis in the intro text');
@@ -7800,7 +7801,9 @@ await check('start here: title and description pulse first, then it scrolls to T
   expect(!/\bhi\b/.test(saved), 'nothing typed may be saved');
   await p.fill('#thoughts', ''); await p.waitForTimeout(400);   /* an empty box, so the draft net (v2.1.28) has nothing to bring back */
   await p.reload(); await p.waitForTimeout(300);
-  expect(!(await p.$('.sh-halo')) && await p.isVisible('#ideas .ideas-track'), 'after the first action it never shows again, and the ideas show right away');
+  /* #129 follow-up: until Got it, the big First time? button leaves no room for the full box over the dock, so the notes wait behind Show ideas. */
+  if (!(await p.isVisible('#ideas .ideas-track'))) await p.click('#ideasShow');
+  expect(!(await p.$('.sh-halo')) && await p.isVisible('#ideas .ideas-track'), 'after the first action it never shows again, and the ideas are there (or one tap away)');
   const q = await page({ fresh: true });
   await q.waitForTimeout(4100);
   expect(await q.isVisible('#startHere') && await q.isVisible('#startHereTalk') && await q.$('#micBtn.sh-halo') && !(await q.$('#talkLink.sh-halo')), 'computers with speech-to-text get Talk it out (the mic) too, never the shortcut');
@@ -9792,11 +9795,11 @@ await check('thumb targets: Options sliders and the More options checkbox rows t
 
 await check('big and simple mode (AGT-36): #simple hides everything but the title, mic, box, Build, questions, prompt and dock, in big sizes; Exit big mode brings it all back; a normal link is unchanged', async () => {
   const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, sel);
-  const HIDE = ['.lede', '#palSeat', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
+  const HIDE = ['.herolabel', '#palSeat', '#ideas', '.helpers', '#firstTime', '.starterwrap', '#keyPanel', '#moreOpts', '.journey'];
   const SHOW = ['h1', '#thoughts', '#build'];   /* v2.1.127: Talk it out is on the start screen; the box screen shows the mic only while it listens */
   /* normal link: nothing changes, and no Exit link */
   const n = await page({ calm: true });
-  for (const sel of ['.lede', '.helpers', '#keyPanel', '#moreOpts']) expect(await vis(n, sel), 'normal page shows ' + sel);
+  for (const sel of ['.herolabel', '.helpers', '#keyPanel', '#moreOpts']) expect(await vis(n, sel), 'normal page shows ' + sel);
   expect(!(await n.$('#simpleExit')) && !(await n.evaluate(() => document.documentElement.classList.contains('simple'))), 'normal page has no big mode');
   await n.context().close();
   /* 390 and 360 wide, no key */
@@ -9834,7 +9837,7 @@ await check('big and simple mode (AGT-36): #simple hides everything but the titl
     await p.reload(); await p.waitForSelector('#simpleExit');
     expect(await p.evaluate(() => sessionStorage.getItem('stp-simple') === '1' && !JSON.stringify({ ...localStorage }).includes('simple')), 'tab only flag');
     await p.click('#simpleExit');
-    expect(!(await p.$('#simpleExit')) && await vis(p, '.lede') && await vis(p, '#moreOpts'), 'Exit big mode brings the normal page back');
+    expect(!(await p.$('#simpleExit')) && await vis(p, '.herolabel') && await vis(p, '#moreOpts'), 'Exit big mode brings the normal page back');
     expect(await p.evaluate(() => sessionStorage.getItem('stp-simple') === null), 'the flag is cleared');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     await p.context().close();
@@ -9862,7 +9865,7 @@ await check('big and simple mode, one step per screen (v2.1.127): three dots and
   expect(await step(p) === 'start' && await say(p) === "What's on your mind?", 'start: ' + await say(p));
   expect(await p.evaluate(() => document.querySelectorAll('.bigdots i').length === 3 && document.querySelectorAll('.bigdots i.on').length === 1), 'three dots, the first one on');
   expect(await vis(p, '.bigpal') && await vis(p, '#bigType') && await vis(p, '#simpleExit') && !(await vis(p, '#bigOver')), 'start: big Pal, Type it, Exit big mode, no Start over');
-  for (const sel of ['#saveChip', '#versionPill', '.lede', '#fileLink', '.journey']) expect(!(await vis(p, sel)), 'hidden in big mode: ' + sel);
+  for (const sel of ['#saveChip', '#versionPill', '.herolabel', '#fileLink', '.journey']) expect(!(await vis(p, sel)), 'hidden in big mode: ' + sel);
   const h = await p.evaluate(() => [document.getElementById('micBtn').getBoundingClientRect().height, document.getElementById('bigType').getBoundingClientRect().height]);
   expect(h[0] >= 64 && h[1] >= 64, 'giant Talk it out and Type it: ' + h);
   await p.click('#bigType');
@@ -9893,7 +9896,7 @@ await check('big and simple mode, one step per screen (v2.1.127): three dots and
   expect(await say(p) === 'Ta-da! Copy it.' && await vis(p, '#output') && await vis(p, '#bigOver') && !(await vis(p, '#resultHead')), 'Ta-da! Copy it., the prompt, Start over');
   await p.waitForFunction(() => window.__palState().stop === 'result', null, { timeout: 6000 });
   await p.click('#simpleExit');
-  expect(await p.evaluate(() => !document.documentElement.dataset.big) && !(await p.$('#bigGuide')) && await vis(p, '.lede'), 'Exit big mode: the normal page');
+  expect(await p.evaluate(() => !document.documentElement.dataset.big) && !(await p.$('#bigGuide')) && await vis(p, '.herolabel'), 'Exit big mode: the normal page');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -9911,7 +9914,7 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   await p.click('#simplePreviewBtn');
   expect(await big(p) && await vis(p, '#simpleBar') && await vis(p, '#simpleKeep') && await vis(p, '#simpleBack') && await vis(p, '#simpleExit'), 'preview turns big mode on with Keep it on and Go back');
   expect(/Like it\?/.test(await p.textContent('#simpleBar')), 'the bar says it is a preview');
-  for (const sel of ['.lede', '#moreOpts', '.helpers']) expect(!(await vis(p, sel)), 'preview hides ' + sel);
+  for (const sel of ['.herolabel', '#moreOpts', '.helpers']) expect(!(await vis(p, sel)), 'preview hides ' + sel);
   expect(await p.evaluate(() => document.getElementById('simpleKeep').getBoundingClientRect().height >= 56 && document.documentElement.scrollWidth <= innerWidth), 'big bar buttons, no sideways scroll');
   await p.click('#simpleBack');
   expect(!(await big(p)) && !(await p.$('#simpleBar')), 'Go back leaves big mode');
@@ -9929,9 +9932,9 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   const q = await p.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message));
   await q.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await q.goto(BASE); await q.waitForSelector('#simpleExit');
-  expect(await big(q) && !(await q.$('#simpleBar')) && !(await vis(q, '.lede')), 'kept: a new visit opens big and simple');
+  expect(await big(q) && !(await q.$('#simpleBar')) && !(await vis(q, '.herolabel')), 'kept: a new visit opens big and simple');
   await q.click('#simpleExit');
-  expect(!(await big(q)) && await vis(q, '.lede') && await q.evaluate(() => localStorage.getItem('stp-simple-keep') === null), 'Exit big mode turns it off on this phone');
+  expect(!(await big(q)) && await vis(q, '.herolabel') && await q.evaluate(() => localStorage.getItem('stp-simple-keep') === null), 'Exit big mode turns it off on this phone');
   await q.reload(); await q.waitForSelector('#build');
   expect(!(await big(q)) && !(await q.$('#simpleExit')), 'after Exit, a reload is the normal page');
   expect(!q.errors.length, 'page errors (new tab): ' + q.errors.join('; '));
@@ -11978,6 +11981,74 @@ await check('jump fixes (#129): a build scrolls the page once, under the cooking
   }
 });
 
+/* #129 follow-up, build 1 (12/27): the words box clears the dock. */
+const boxDock = (p) => p.evaluate(() => { const b = document.getElementById('thoughts').getBoundingClientRect(), d = document.getElementById('nextDock').getBoundingClientRect(); return { gap: Math.round((d.top - b.bottom) * 10) / 10, y: Math.round(scrollY), h: Math.round(b.height), scrolls: (window.__scrolls || []).length }; });
+const LONG_NOTE = Array.from({ length: 30 }, (_, i) => 'thing ' + i + ' about the move on saturday').join('\n');
+await check('clear the dock (#129): at every phone size the box ends at least 12px above the dock after a tap, a short note, a long note, a paste and dictation, one scroll per change, and a hand scroll is left alone', async () => {
+  await Promise.all([[320, 568], [375, 667], [390, 664], [390, 844], [430, 932]].map(async ([width, height]) => {
+    const p = await page({ calm: true }), at = width + 'x' + height + ' ';
+    await p.setViewportSize({ width, height }); await p.addInitScript(FAKE_SPEECH); await p.reload(); await p.waitForTimeout(500);
+    const step = async (what, act, wait = 900) => {
+      await p.evaluate(() => { window.__scrolls = []; }); await act(); await p.waitForTimeout(wait);
+      const s = await boxDock(p);
+      expect(s.gap >= 11.5, at + what + ': only ' + s.gap + 'px over the dock');
+      expect(s.scrolls <= 1, at + what + ': ' + JSON.stringify(await p.evaluate(() => window.__scrolls)));
+      return s;
+    };
+    expect((await boxDock(p)).y === 0, at + 'nothing moves on load');
+    await scrollLog(p);
+    await step('tap', () => p.focus('#thoughts'));
+    await step('short note', () => p.keyboard.type('help me plan the move'));
+    await step('long note', () => p.fill('#thoughts', LONG_NOTE));
+    const full = await step('typing on', () => p.keyboard.type(' and more'), 300);
+    expect(full.scrolls === 0, at + 'typing in a full box moves nothing');
+    /* by hand: the box may pass behind the dock, and nothing pulls it back */
+    await p.evaluate(() => { window.scrollTo(0, 0); window.__scrolls = []; }); await p.waitForTimeout(700);
+    const hand = await boxDock(p); expect(hand.y === 0 && hand.scrolls === 0, at + 'a hand scroll was fought: ' + JSON.stringify(hand));
+    await p.fill('#thoughts', ''); await p.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); }); await p.evaluate((t) => navigator.clipboard.writeText(t), LONG_NOTE);
+    await step('paste', () => p.click('#bannerPaste'), 1200);
+    await p.fill('#thoughts', ''); await p.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
+    await p.evaluate(() => document.getElementById('micBtn').click()); await p.waitForTimeout(700);
+    await step('dictation', () => p.evaluate((t) => window.__say([t, false]), LONG_NOTE));
+    expect(await p.evaluate(() => document.getElementById('micStop').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom) >= 11, at + 'your words stay above Tap to stop too');
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + 'no sideways scroll');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+});
+await check('clear the dock (#129): on the phone keyboard the box ends above the dock riding on it, and closing the keyboard never drops it behind the dock', async () => {
+  for (const [width, height, kbd] of [[390, 844, 336], [375, 667, 260]]) {
+    const p = await page({ calm: true }); await p.setViewportSize({ width, height }); await p.reload(); await p.waitForTimeout(400);
+    await p.fill('#thoughts', LONG_NOTE); await p.waitForTimeout(500);
+    await fakeKeyboard(p, kbd); await p.waitForTimeout(900);
+    expect(await p.$eval('#nextDock', (d) => d.classList.contains('kb')), 'the dock rides the keyboard');
+    const up = await boxDock(p); expect(up.gap >= 11.5, width + ': keyboard up, ' + JSON.stringify(up));
+    await p.keyboard.type(' plus one more'); expect((await boxDock(p)).gap >= 11.5, 'still clear while typing on the keyboard');
+    await fakeKeyboard(p, 0); await p.waitForTimeout(700);
+    expect((await boxDock(p)).gap >= 11.5, width + ': keyboard down');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+await check('clear the dock (#129): Paste sits beside Talk it out, the tagline is for first visits only, and a short screen rests the box at whole lines with the notes behind Show ideas', async () => {
+  const p = await page({ calm: true }); await p.addInitScript(FAKE_SPEECH); await p.reload(); await p.waitForTimeout(400);
+  const row = await p.evaluate(() => { const m = document.getElementById('micBtn').getBoundingClientRect(), b = document.getElementById('bannerPaste').getBoundingClientRect(); return b.left > m.right && b.top < m.bottom && b.bottom > m.top; });
+  expect(row, 'Paste shares the Talk it out row at 390'); expect(!(await p.isVisible('.lede')), 'no tagline once you have used the app');
+  await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(300);
+  expect(await p.evaluate(() => document.getElementById('bannerPaste').getBoundingClientRect().top >= document.getElementById('micBtn').getBoundingClientRect().bottom), 'at 320 Paste wraps under it');
+  const f = await page({ fresh: true }); expect(await f.isVisible('.lede'), 'a first visit still reads the tagline');
+  await f.focus('#thoughts'); await f.waitForTimeout(200); expect(await f.isVisible('.lede'), 'it stays for the visit, so nothing jumps');
+  await f.reload(); expect(!(await f.isVisible('.lede')), 'the next visit skips it');
+  const s = await page({ calm: true }); await s.setViewportSize({ width: 390, height: 600 }); await s.reload(); await s.waitForTimeout(500);
+  const h = await s.$eval('#thoughts', (b) => b.offsetHeight);
+  expect(h < 240 && h >= 4 * 32 + 26 && (h - 26) % 32 === 0, 'whole lines, 4 at least: ' + h);
+  expect(!(await s.isVisible('#ideas:not(.gone)')) && await s.isVisible('#ideasShow'), 'the notes wait behind Show ideas');
+  await s.focus('#thoughts'); await s.keyboard.type('hi'); expect(await s.$eval('#thoughts', (b) => b.offsetHeight) === h, 'typing keeps that height');
+  await s.fill('#thoughts', ''); await s.evaluate(() => document.activeElement.blur()); await s.waitForTimeout(1700);
+  expect(!(await s.isVisible('#ideas:not(.gone)')), 'they do not come back by themselves here');
+  await s.click('#ideasShow'); await s.waitForTimeout(300);
+  expect(await s.isVisible('#ideas .ideas-track') && await s.$eval('#thoughts', (b) => b.offsetHeight) >= 240, 'Show ideas gives them their full room');
+  for (const x of [p, f, s]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+
 /* #129 build 2 (12/26) */
 await check('honest clock (#129, AGT-273): the cooking clock only counts up through a slow cleanup and a tab away, and Ready in matches it', async () => {
   const watch = (p) => p.evaluate(() => { window.__clock = []; const s = (t) => { const [m, x] = t.split(':').map(Number); return m * 60 + x; }; setInterval(() => { const e = document.getElementById('cookClock'); if (e) window.__clock.push(s(e.textContent)); }, 200); });
@@ -12778,7 +12849,7 @@ await check('walk with pal (AGT-297): #walk with no key at 320: one question a s
   await walkStep(p, 'home');
   await p.waitForTimeout(600);
   expect(!(await p.$('dialog[open]')) && !(await p.$('#tourCard')), 'a brand new visitor on #walk gets no tour');
-  expect(await p.evaluate(() => location.hash === '' && !document.getElementById('form').getClientRects().length && !document.querySelector('.lede').getClientRects().length), 'only the walk shows, and the link is cleared');
+  expect(await p.evaluate(() => location.hash === '' && !document.getElementById('form').getClientRects().length && !document.querySelector('.herolabel').getClientRects().length), 'only the walk shows, and the link is cleared');
   expect(!(await p.isVisible('#walkBack')), 'nothing to go back to yet');
   const steps = async (where) => { await walkOk(p, where); const s = await walkSmall(p, '#walk'); expect(!s.length, where + ': under 64px: ' + s.join(', ')); };
   await steps('home');
@@ -12816,8 +12887,8 @@ await check('walk with pal (AGT-297): #walk with no key at 320: one question a s
   expect(top[0] >= top[1] - 1, 'the prompt lands under the Back and Exit bar, not behind it: ' + top);
   expect(await p.evaluate(() => JSON.stringify(Object.entries({ ...sessionStorage, ...localStorage }).filter(([k]) => /walk/i.test(k)).map(([k, v]) => [k.replace(/^stg:/, ''), v]))) === '[["stp-walk","1"]]', 'the walk saves an on flag for this tab, never words');
   await p.click('#walkExit');
-  expect(await p.isVisible('#output') && await p.isVisible('.lede') && !(await p.$('#walkBar')) && await p.evaluate(() => !/\b(simple|walk)\b/.test(document.documentElement.className) && !sessionStorage.getItem('stp-walk') && !sessionStorage.getItem('stp-simple')), 'Exit: the normal page, the prompt kept, no flags left');
-  await p.reload(); expect(!(await p.$('#walk')) && await p.isVisible('.lede'), 'a reload after Exit stays on the normal page');
+  expect(await p.isVisible('#output') && await p.isVisible('.herolabel') && !(await p.$('#walkBar')) && await p.evaluate(() => !/\b(simple|walk)\b/.test(document.documentElement.className) && !sessionStorage.getItem('stp-walk') && !sessionStorage.getItem('stp-simple')), 'Exit: the normal page, the prompt kept, no flags left');
+  await p.reload(); expect(!(await p.$('#walk')) && await p.isVisible('.herolabel'), 'a reload after Exit stays on the normal page');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -12905,7 +12976,7 @@ await check('walk with pal (AGT-297): the phone\'s Back is the walk\'s Back, Exi
   await p.goBack(); await walkStep(p, 'kind');
   await p.goBack(); await walkStep(p, 'home');
   await p.goBack(); await p.waitForSelector('#walk', { state: 'detached' });
-  expect(await p.isVisible('.lede'), 'Back on the first screen: the normal page');
+  expect(await p.isVisible('.herolabel'), 'Back on the first screen: the normal page');
   if (!(await p.isVisible('#startWalk'))) await p.click('#startTool');
   await p.click('#startWalk'); await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'a picnic');
   await p.click('#walkExit');
@@ -12941,9 +13012,9 @@ await check('walk with pal every time (AGT-297): a switch on the first screen an
   await walkStep(q, 'home');
   expect(await q.getAttribute('#walkEvery', 'aria-checked') === 'true', 'a new visit opens in the walk, with the switch on');
   await q.click('#walkExit');
-  expect(await q.isVisible('.lede') && await kept(q), 'Exit: the normal page, and the choice is kept');
+  expect(await q.isVisible('.herolabel') && await kept(q), 'Exit: the normal page, and the choice is kept');
   await q.reload(); await q.waitForSelector('#build');
-  expect(!(await q.$('#walk')) && await q.isVisible('.lede'), 'a reload right after Exit stays on the normal page');
+  expect(!(await q.$('#walk')) && await q.isVisible('.herolabel'), 'a reload right after Exit stays on the normal page');
   await q.evaluate(() => sessionStorage.setItem('stp-walk', 'out:' + (Date.now() - 31 * 60000)));
   await q.reload(); await walkStep(q, 'home');
   /* links win, and a page anchor closing never drops you into the walk */
@@ -12969,7 +13040,7 @@ await check('walk with pal every time (AGT-297): a switch on the first screen an
   /* off from the card */
   await moreTab(c, 'look'); await c.check('#walkKeepToggle'); expect(await kept(c), 'the card turns it on');
   await c.uncheck('#walkKeepToggle'); expect(!(await kept(c)), 'and off');
-  const d = await visit(p); expect(!(await d.$('#walk')) && await d.isVisible('.lede'), 'off: the normal page again');
+  const d = await visit(p); expect(!(await d.$('#walk')) && await d.isVisible('.herolabel'), 'off: the normal page again');
   for (const x of [p, q, l, n, b, c, d]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
   await p.context().close();
 });

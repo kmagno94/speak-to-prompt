@@ -2,6 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.202",
+      "date": "2026-12-27",
+      "title": "📝 The words box clears the dock (#129 follow-up, 1 of 3)",
+      "items": [
+        "Your last line always sits above Write my prompt. Tap in, type, paste, talk or open the keyboard, and the page slides up just enough, once.",
+        "Scroll by hand and nothing pulls you back.",
+        "Paste sits right beside Talk it out now, and the tagline only shows on your first visits, so the box starts higher up the screen.",
+        "On a short screen the empty box rests at the lines that fit, with the idea notes one tap away under 💡 Show ideas."
+      ],
+      "checks": [
+        {
+          "say": "Open the app on your phone",
+          "see": "Paste beside Talk it out, no tagline, and the words box higher up. On a small phone the last lines can wait behind the button until you tap in"
+        },
+        {
+          "say": "Copy the note, then tap 📋 Paste",
+          "see": "The page slides up once if it needs to, and the last line sits above Write my prompt",
+          "paste": "ok so my cousin is moving saturday and i said id help but now theres like 5 of us and one truck, she has a cat thats scared of everything, the couch might not fit the new door, and i need to be done by 4. can you make me a plan for the day and like a text i can send everybody friday night"
+        },
+        {
+          "say": "Tap at the end of the note and keep typing",
+          "see": "Your line stays in view above the button, and nothing jumps"
+        },
+        {
+          "say": "Scroll up and down with your finger",
+          "see": "The page goes where you put it, even with the box behind the button"
+        },
+        {
+          "say": "Tap ↻ or clear the box, then tap 🎤 Talk it out and ramble for a bit",
+          "see": "Your words stay above the red Tap to stop button"
+        }
+      ]
+    },
+    {
       "version": "2.1.201",
       "date": "2026-12-27",
       "title": "🔑 Set it up for them, inside Walk with Pal (AGT-297)",
