@@ -1768,14 +1768,16 @@ await check('context bench (v2.1.183): 7 rows on the same 6 asks, Flash-Lite wri
 await check('model routing: full prompts left counts only Flash writes, and every Flash-Lite shows on the usage list (Test lab #2, v2.1.25)', async () => {
   const p = await page({ models: TWO_LITES });
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
-  const before = await p.textContent('#testLogHead');
+  /* v2.1.207: with no Flash run today, the count sits on the folded Flash line, not in the title. */
+  const before = await p.textContent('#usageIdle > summary');
+  expect(!/Flash/.test(await p.textContent('#testLogHead')), 'no Flash in the title before it runs');
   /* v2.1.182: 3.7 Flash left the lineup, so before a key check it's 3.8 + 3.6 Flash, 20 a day each. */
-  expect(/~40 full prompts left today on Flash/.test(before) && !/4560|4,560|3060/.test(before), 'before Check key: ' + before);
+  expect(/~40 full prompts left/.test(before) && !/4560|4,560|3060/.test(before), 'before Check key: ' + before);
   await withKey(p); await p.click('#checkKey');
   await p.waitForFunction(() => /Key works/.test(document.getElementById('keyStatus').textContent), null, { timeout: 8000 });
   await p.waitForTimeout(300);
-  const after = await p.textContent('#testLogHead');
-  expect(/~\d+ full prompts left today on Flash/.test(after), 'after Check key: ' + after);
+  const after = await p.textContent('#usageIdle > summary');
+  expect(/~\d+ full prompts left/.test(after), 'after Check key: ' + after);
   const usage = await p.textContent('#usage');
   expect(/gemini-3\.5-flash-lite/.test(usage) && /gemini-3\.1-flash-lite[\s\S]*?grades prompts/.test(usage) && !/gemma/.test(usage), 'both Flash-Lites show, the second one grades, no Gemma: ' + usage.slice(0, 600));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -4513,6 +4515,36 @@ await check('context referee (Build 4): one Embedding call per build, fingerprin
   expect(saved.length > 50 && !/Moccamaster|aubergines/i.test(saved), 'saved with Save in this browser on, never the words');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
+await check('run stats (v2.1.207): Flash that did not run folds away and comes back when it does, and Embedding shows its calls, answered or not', async () => {
+  const MODELS = [...TWO_LITES, 'gemini-embedding-2'];
+  const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
+  const top = (p) => p.$$eval('#usage > .m', (l) => l.map((r) => [r.querySelector('b').firstChild.textContent.trim(), r.textContent]));
+  const open = async (o) => {
+    const p = await page({ models: MODELS, intake, width: 320, ...o });
+    await aboutMe(p, null, null, [GEAR]); await p.click('#contextRow .ctxchip:has-text("Coffee gear")').catch(() => {});
+    if (!(await p.isVisible('#statsToggle'))) await p.click('#moreOpts summary'); await p.check('#statsToggle');
+    await withKey(p); await p.click('#checkKey'); await p.waitForFunction(() => /Key works/.test(document.getElementById('keyStatus').textContent)); return p;
+  };
+  const p = await open({});
+  let rows = await top(p);
+  expect(rows.length === 3 && !rows.some(([m]) => /flash$/.test(m)), 'only what the page leans on: ' + rows.map((r) => r[0]));
+  expect(/^gemini-embedding-2$/.test(rows[2][0]) && /~1000 of 1000 left/.test(rows[2][1]) && /0 requests counted, 0 texts matched/.test(rows[2][1]), 'Embedding starts at zero: ' + rows[2][1]);
+  await p.evaluate(() => { document.getElementById('testLog').open = true; });
+  await p.click('#usageIdle > summary');
+  expect(await p.isVisible('#usageIdle .m'), 'the fold opens'); await p.waitForTimeout(100);
+  expect((await p.locator('#usageIdle > summary').boundingBox()).height >= 44, 'easy to tap');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits at 320');
+  await p.fill('#thoughts', 'set up my coffee maker timer for the morning'); await p.click('#build'); await done(p);
+  rows = await top(p); const emb = rows.find(([m]) => /embedding/.test(m))[1], sent = p.embeds || [];
+  expect(sent.length > 0 && new RegExp('left' + sent.length + ' requests? counted, ' + sent.reduce((a, x) => a + x.n, 0) + ' texts? matched').test(emb), 'the row matches the calls Google got: ' + JSON.stringify(sent) + ' ' + emb);
+  expect(rows.some(([m]) => m === 'gemini-3.8-flash') && /full prompts left today on Flash/.test(await p.textContent('#testLogHead')), 'Flash wrote this one, so it is back on top: ' + rows.map((r) => r[0]));
+  const q = await open({ embedFail: true });
+  await q.fill('#thoughts', 'set up my coffee maker timer for the morning'); await q.click('#build'); await done(q);
+  const miss = (await top(q)).find(([m]) => /embedding/.test(m))[1];
+  expect(/0 requests counted/.test(miss) && /1 more tried, no answer \(1 busy\)/.test(miss), 'a call with no answer shows: ' + miss);
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
 await check('context referee (Build 4): a skipped fact is added by itself, the chip shows it, and one Undo puts the prompt back', async () => {
   const has = (k, v, q) => { const plug = /smart plug/.test(v.instructions); if (/^need_/.test(k)) return plug || /6 minutes/.test(v.instructions) ? 0.9 : 0.1; if (/^clash_/.test(k)) return /6 minutes/.test(v.instructions) ? 0.9 : 0; return 0.05; };
   const p = await refPage({ intake: PLAIN, decide: good(has), addFn: (t) => t + '\nMy coffee maker is a Moccamaster on a smart plug.' }, [GEAR]);

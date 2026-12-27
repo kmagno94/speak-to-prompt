@@ -236,6 +236,10 @@ details.benchfold .benchbody { display: flex; flex-direction: column; gap: 10px;
 .usage .m { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; }
 .usage .m b { font-family: var(--mono); font-weight: 400; font-size: 13px; overflow-wrap: anywhere; }
 .usage .m span { color: var(--muted); text-align: right; }
+.usageidle > summary { min-height: var(--tap); display: flex; align-items: center; gap: 8px; margin: 0 !important; font-family: var(--body) !important; font-weight: 400 !important; font-size: 14px !important; color: var(--muted) !important; }
+.usageidle > summary::-webkit-details-marker { display: none; }
+.usageidle > summary::before { content: '▸'; }
+.usageidle[open] > summary::before { content: '▾'; }
 .usage .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .usage .bar i { display: block; height: 100%; background: var(--accent); }
 .usage .m.out .bar i { background: var(--danger); }

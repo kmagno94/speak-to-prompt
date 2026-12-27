@@ -2,6 +2,29 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.207",
+      "date": "2026-12-27",
+      "title": "📊 Run stats: Embedding shows up, unused Flash folds away",
+      "items": [
+        "Today's usage has a row for Gemini Embedding: how many times it ran today, how many texts it matched, and any calls that got no answer.",
+        "Flash models that haven't run today fold into one line at the bottom, with how many full prompts are left. Once Flash runs, it comes back up top by itself."
+      ],
+      "checks": [
+        {
+          "say": "More options, Run stats (with stats on), before using Flash today",
+          "see": "The two Flash-Lite rows and gemini-embedding-2 up top, and one Flash not used today line under them"
+        },
+        {
+          "say": "Pick something in My context, build a prompt, then open Run stats again",
+          "see": "The Embedding row went up by 1 request"
+        },
+        {
+          "say": "Tap Flash not used today",
+          "see": "The Flash rows open, with what's left on each"
+        }
+      ]
+    },
+    {
       "version": "2.1.206",
       "date": "2026-12-27",
       "title": "📱 QR codes for Walk with Pal and Big and simple mode (AGT-297)",
