@@ -7,7 +7,7 @@
   import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { food } from './lib/food.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   const q = $derived(food.active && xray.prompt ? (xray.run, food.query(xray.raw)) : '');
   const links = $derived(q ? food.find.links(q) : []);
@@ -15,7 +15,7 @@
 </script>
 
 {#if q}
-  <section class="maps" id="findLinks" data-find={food.kind} aria-labelledby="findLinksHead" transition:slide={{ duration: ms(250) }}>
+  <section class="maps" id="findLinks" data-find={food.kind} aria-labelledby="findLinksHead" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <h3 id="findLinksHead">{head[food.kind]}</h3>
     <p>Paste your prompt into your AI for picks, then search here. Free, no extra AI use.</p>
     <p class="adds">Searches for: <mark id="findLinksQuery">{q}</mark></p>

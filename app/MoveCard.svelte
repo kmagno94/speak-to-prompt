@@ -5,13 +5,13 @@
   import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { pickMove } from './lib/moves.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   const move = $derived(xray.prompt ? pickMove(xray.prompt, xray.raw, xray.answers, xray.core, xray.known) : null);
 </script>
 
 {#if move && !xray.open}
-  <aside class="move" id="moveCard" data-move={move.key} aria-label="Move I made" transition:slide={{ duration: ms(200) }}>
+  <aside class="move" id="moveCard" data-move={move.key} aria-label="Move I made" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p class="mhead"><span aria-hidden="true">🎓</span> Move I made</p>
     <p class="mtitle">{move.title}</p>
     <p class="mwhy">Why: {move.why}</p>

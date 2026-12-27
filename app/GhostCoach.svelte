@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
   import { assess, LEVELS } from './lib/coach.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { kb } from './lib/keyboard.svelte.js';
 
   let text = $state('');
@@ -29,7 +29,7 @@
 <div class="edge">
 {#if show}
   <!-- The meter is a thin bar under the box; its "make it stronger" notes live in ✨ Boost on the belt (B2). -->
-  <div class="coach" id="coach" class:kbaway={kb.open && kb.typing} transition:fade={{ duration: ms(200) }}>
+  <div class="coach" id="coach" class:kbaway={kb.open && kb.typing} transition:fade={{ duration: ms(SPEED.reveal) }}>
     <div class="meter" role="meter" aria-label="Prompt strength" aria-valuemin="0" aria-valuemax="5"
          aria-valuenow={a.score} aria-valuetext="{a.score} of 5: {LEVELS[a.score]}{covered.length ? '. Has ' + covered.join(', ') : ''}">
       {#each [0, 1, 2, 3, 4] as i}<span class:on={i < a.score}></span>{/each}
@@ -44,10 +44,10 @@
   /* A slim bar under the words box with the level word at the end. */
   .coach { display: flex; align-items: center; gap: 8px; height: 18px; margin: 0 4px; min-width: 0; }
   .coach.kbaway { visibility: hidden; }   /* the keyboard coach bar has it while you type */
-  .level { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; transition: color 0.2s ease; }
+  .level { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; transition: color var(--dur-reveal) var(--ease); }
   .level.max { color: var(--ok); }
   .meter { flex: 1 1 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; min-width: 0; }
-  .meter span { height: 4px; border-radius: 999px; background: var(--line); transition: background 0.25s ease; }
+  .meter span { height: 4px; border-radius: 999px; background: var(--line); transition: background var(--dur-reveal) var(--ease); }
   .meter span.on { background: var(--accent); }
   @media (prefers-reduced-motion: reduce) { .meter span, .level { transition: none; } }
 </style>

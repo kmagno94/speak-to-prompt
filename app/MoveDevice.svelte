@@ -318,7 +318,7 @@
   .note { font-size: 14px; color: var(--muted); padding: 10px 12px; border-radius: 10px; background: var(--bg); }
   .hint { font-size: 13px; color: var(--muted); }
   @media (prefers-reduced-motion: no-preference) {
-    .movedev[open] { animation: rise 0.22s ease-out; }
+    .movedev[open] { animation: rise var(--dur-reveal) var(--ease); }
     @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
   }
 </style>

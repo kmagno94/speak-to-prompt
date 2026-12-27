@@ -7,20 +7,25 @@
         A counter shows N / 3,800; past it, a card offers a one-tap trim prompt for the chat.
      3. Save to My context, or 🔄 Copy as hand-off for a fresh chat. Both run the secret check first.
      A re-grab (from a piece's 🕰️ Grab a fresh one) replaces that piece's words in place, keeps its
-     title, and shows Replaced · Undo. Everything here is memory only until you save. */
+     title, and shows Replaced · Undo. Everything here is memory only until you save.
+     Two doors (SPEC LOCKED 12/26): "I have the chat" is all of the above, unchanged. "Starting fresh" is for when there's no
+     chat to go back to: a second fixed prompt for a new Claude chat, then the same paste, checks and Save. A piece remembers
+     its door, and its re-grab goes straight back through it. */
   import { tick } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { context } from './lib/context.svelte.js';
-  import { grabPrompt, parseGrab, handoff, counter, tooLong, grabSecrets, swapSecrets, secretWords, TRIM_PROMPT, LIMIT, n } from './lib/grab.js';
+  import { grabPrompt, freshPrompt, parseGrab, handoff, counter, tooLong, grabSecrets, swapSecrets, secretWords, TRIM_PROMPT, LIMIT, n } from './lib/grab.js';
 
   let open = $state(false);
+  let door = $state('');        // '' asks first | 'chat' (I have the chat) | 'fresh' (Starting fresh)
   let target = $state('');      // a piece being re-grabbed, or '' for a new one
   let goal = $state('');
   let copied = $state('');      // 'prompt' | 'trim' | 'handoff' | 'nocopy'
   let text = $state('');
   let title = $state('');
   let pasteMsg = $state('');
+  let missed = $state(false);   // the last paste had no markers
   let ask = $state(null);       // { found, then } while the secret check waits on you
   let undo = $state(null), undoTimer;
   let saved = $state('');
@@ -31,11 +36,18 @@
 
   export async function start(id = '') {
     target = id || '';
-    open = true; copied = ''; text = ''; pasteMsg = ''; ask = null; saved = '';
+    open = true; copied = ''; text = ''; pasteMsg = ''; ask = null; saved = ''; missed = false;
     title = targetPiece ? targetPiece.title : '';
+    door = !targetPiece ? '' : targetPiece.via === 'fresh' ? 'fresh' : 'chat';
+    if (door) goal = door === 'fresh' ? title : '';   /* a re-grab: the project it was about, yours to change (the first door has no goal line then) */
     await tick();
     panel?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
-    (target ? panel?.querySelector('#grabCopy') : panel?.querySelector('#grabGoal'))?.focus({ preventScroll: true });
+    (target ? panel?.querySelector('#grabCopy') : panel?.querySelector('#grabHave'))?.focus({ preventScroll: true });
+  }
+  async function pickDoor(d) {
+    door = d; copied = ''; pasteMsg = '';
+    await tick();
+    panel?.querySelector(target ? '#grabCopy' : '#grabGoal')?.focus({ preventScroll: true });
   }
   function close() { open = false; target = ''; ask = null; }
 
@@ -44,11 +56,12 @@
     catch (e) { copied = 'nocopy'; return false; }
   }
   async function copyPrompt() {
-    if (await copy('prompt', grabPrompt(goal))) window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '👋' } }));
+    if (await copy('prompt', door === 'fresh' ? freshPrompt(goal) : grabPrompt(goal))) window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '👋' } }));
   }
 
   function take(raw) {
     const got = parseGrab(raw);
+    missed = !got.marked;
     if (!got.text.trim()) { pasteMsg = 'Nothing to paste yet. Copy the block your AI wrote, then tap Paste context.'; return; }
     text = got.text;
     if (!target && got.title) title = got.title;
@@ -87,10 +100,10 @@
     guarded(() => {
       if (targetPiece) {
         clearTimeout(undoTimer);
-        undo = context.regrab(targetPiece.id, text);
+        undo = context.regrab(targetPiece.id, text, door);
         undoTimer = setTimeout(() => (undo = null), 8000);
       } else {
-        const id = context.addPiece(title || 'From a chat', text, 'grab');
+        const id = context.addPiece(title || 'From a chat', text, 'grab', door);
         context.pickNext(id, !document.getElementById('output')?.value);
         saved = title || 'From a chat';
         setTimeout(() => (saved = ''), 5000);
@@ -108,25 +121,37 @@
   {#if undo}<p class="toast" id="grabUndo" role="status">Replaced · <button type="button" class="link" id="grabUndoBtn" onclick={undoRegrab}>Undo</button></p>{/if}
 
   {#if open}
-    <div class="panel" id="grabPanel" bind:this={panel} transition:slide={{ duration: ms(200) }}>
+    <div class="panel" id="grabPanel" bind:this={panel} transition:slide={{ duration: ms(SPEED.reveal) }}>
       <div class="phead">
         <b>📥 {targetPiece ? `Grab a fresh “${targetPiece.title || 'Untitled'}”` : 'Grab from a chat'}</b>
         <button type="button" class="link" id="grabClose" onclick={close}>Close</button>
       </div>
 
-      <ol class="steps">
+      {#if !door}
+        <div class="doors" id="grabDoors" role="group" aria-label="Where is it now?">
+          <button type="button" id="grabHave" onclick={() => pickDoor('chat')}><b>💬 I have the chat</b><small>Paste a prompt into that chat, bring back what matters.</small></button>
+          <button type="button" id="grabFresh" onclick={() => pickDoor('fresh')}><b>🌱 Starting fresh</b><small>No chat handy? Claude looks through its memory and your past chats.</small></button>
+        </div>
+      {:else}
+      <ol class="steps" data-door={door}>
         <li>
-          {#if !targetPiece}
+          {#if door === 'fresh'}
+            <label for="grabGoal">Which project? <small>(blank means your most recent one)</small></label>
+            <input id="grabGoal" maxlength="200" placeholder="Like: the kitchen remodel" bind:value={goal}>
+          {:else if !targetPiece}
             <label for="grabGoal">What's this context for? <small>(optional)</small></label>
             <input id="grabGoal" maxlength="200" placeholder="Like: planning the kitchen remodel" bind:value={goal}>
           {/if}
-          <button type="button" class="primary" id="grabCopy" onclick={copyPrompt}>📋 Copy prompt to extract</button>
-          {#if copied === 'prompt'}<p class="note" id="grabCopied">Copied! Paste it into your AI chat. When it answers, copy its block and come back.</p>
+          <button type="button" class="primary" id="grabCopy" onclick={copyPrompt}>{door === 'fresh' ? '📋 Copy prompt' : '📋 Copy prompt to extract'}</button>
+          {#if door === 'fresh'}<p class="note" id="grabHelp">Paste this into a new Claude chat.</p>{/if}
+          {#if copied === 'prompt' && door === 'fresh'}<p class="note" id="grabCopied">Copied! When Claude answers, copy its block and come back.</p>
+          {:else if copied === 'prompt'}<p class="note" id="grabCopied">Copied! Paste it into your AI chat. When it answers, copy its block and come back.</p>
           {:else if copied === 'nocopy'}<p class="note warn">Couldn't copy here. Try again, or copy from a different browser.</p>{/if}
         </li>
         <li>
           <button type="button" id="grabPaste" onclick={pasteNow}>📥 Paste context</button>
           {#if pasteMsg}<p class="note" id="grabMsg">{pasteMsg}</p>{/if}
+          {#if door === 'fresh' && missed}<p class="note" id="grabMissed">Claude didn't find it? Try <button type="button" class="link" id="grabTryChat" onclick={() => pickDoor('chat')}>I have the chat</button>.</p>{/if}
           {#if !targetPiece}
             <label class="sr" for="grabTitle">Title</label>
             <input id="grabTitle" maxlength="60" placeholder="Title (fills in from the first line)" value={title} oninput={(e) => (title = e.currentTarget.value)}>
@@ -159,6 +184,7 @@
         <button type="button" id="grabHandoff" disabled={!text.trim() || !!ask} onclick={copyHandoff}>🔄 Copy as hand-off for a fresh chat</button>
       </div>
       {#if copied === 'handoff'}<p class="note" id="grabHandoffDone">Copied. Paste it as the first message in a brand new chat.</p>{/if}
+      {/if}
     </div>
   {/if}
 </div>
@@ -170,6 +196,9 @@
   .panel { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); padding: var(--sp-3); border: 1.5px solid var(--accent); border-radius: var(--r-md); background: var(--surface); scroll-margin: var(--sp-4); }
   .phead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
   .phead .link { min-height: var(--tap); }
+  .doors { display: grid; gap: var(--sp-2); }
+  .doors button { display: grid; gap: 2px; min-height: 64px; padding: var(--sp-2) var(--sp-3); text-align: left; border-radius: var(--r-md); white-space: normal; }
+  .doors small { font-weight: 500; font-size: var(--fs-sm); color: var(--muted); }
   .steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--sp-3); }
   .steps li { display: grid; gap: var(--sp-2); min-width: 0; }
   label { font-weight: 700; font-size: var(--fs-sm); }

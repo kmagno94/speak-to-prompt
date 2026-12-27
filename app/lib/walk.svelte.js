@@ -1,0 +1,225 @@
+/* 🚶 Walk with Pal (AGT-297, SPEC LOCKED 12/26), slice 1: where you are in the walk.
+   One question per screen, then the normal words box and the normal Build. A way to make a prompt, not onboarding.
+     home   Start something new
+     kind   What do you need?
+     tell   Tell Pal about it
+     ask    up to 2 follow-ups (lib/walk.js), none with a key
+     heard  Here's what I heard: Fix it, Build my prompt
+   Slice 3: 'pocket' (Pick up where I left off, only with something in Pal's Pocket), and Find something goes to ⚡ Quick
+   Find: 'which' when your words fit none of the five, its questions on 'ask', then 'found' with the search to open.
+   After Build (phase 'build') the questions, the pot and the prompt wear Big and simple mode's look: this adds the
+   same "simple" class, but never its saved flags, so Big and simple mode itself is untouched.
+   Ways in: the #walk link, and the door in 🧭 Start. Saved: one on flag for this tab,
+   and one for every visit if you turn on Open this way every time (lib/walkkeep.js). Never any words. */
+import { ui } from './ui.svelte.js';
+import { chat } from './chat.svelte.js';
+import { firstRun } from './firstrun.svelte.js';
+import { pocket } from './pocket.svelte.js';
+import { finds } from './finds.svelte.js';
+import { findOf } from './finds.js';
+import { isWalkKept, keepWalk, stepOut, opensInWalk } from './walkkeep.js';
+import { kindOf, guessKind, asksFor, compose, findFor, findAsks, findTaps, findSearch, savedCards } from './walk.js';
+
+const KEY = 'stp-walk';   // this tab (sessionStorage)
+const byId = (id) => document.getElementById(id);
+const big = () => document.documentElement.dataset.big || '';
+
+class Walk {
+  on = $state(false);
+  kept = $state(isWalkKept());   // opens in the walk on every visit
+  phase = $state('steps');   // 'steps' (the walk's own screens) | 'build' (the normal Build, big)
+  step = $state('home');
+  at = $state(0);            // which follow-up
+  kind = $state('');
+  picked = $state(false);    // tapped, not guessed from your words
+  words = $state('');
+  asks = $state([]);
+  answers = $state({});
+  find = $state('');         // which Quick Find ('' = a normal prompt)
+  known = $state({});        // what your words already told it
+  chose = $state(false);     // came through 'which'
+  saved = $state('');        // the Pocket thought you picked up
+  from = $state('');         // 'pocket': the prompt on screen came from the Pocket
+  door = $state(false);      // opened from 🧭 Start, so the phone's Back on the first screen returns to the page
+  keepBox = null;            // set by Walk.svelte: saves what's in the open box before going back or out
+  onleave = null;            // set by App.svelte: leaves the mode and brings the normal page back
+  #carried = '';             // words already in the normal box when the walk opened
+  #before = null;            // the walk behind a cleared prompt, for Undo
+
+  ask = $derived(this.asks[this.at] || null);
+  info = $derived(kindOf(this.kind));
+  text = $derived(compose({ kind: this.kind, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers }));
+
+  cards = $derived(savedCards(pocket.data));
+  taps = $derived(this.find ? findTaps(this.known, this.asks, this.answers) : {});
+  search = $derived(this.find ? findSearch(this.find, this.taps, this.words) : '');
+  findInfo = $derived(findOf(this.find));
+  end = $derived(this.from === 'pocket' ? 'pocket' : this.find ? 'found' : 'heard');   // the screen a build started from
+
+  #clear() { this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
+
+  enter(door = false) {
+    if (this.on) return;
+    this.#clear();
+    this.door = door;
+    /* Words you already typed come along, unless they were already built. */
+    const box = byId('thoughts');
+    this.#carried = box && byId('result')?.hidden && byId('qa')?.hidden ? box.value.trim() : '';
+    this.words = this.#carried;
+    firstRun.pending = false; firstRun.open = false;   /* never starts Pal's tour */
+    try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+    document.documentElement.classList.add('simple', 'walk');
+    ui.simple = true;
+    this.on = true;
+    window.scrollTo({ top: 0 });
+  }
+  keepOn(yes) { this.kept = yes; keepWalk(yes); }
+  /* The link (#walk), a reload while it was on, or every visit if you chose that (only as the page loads). Any other link
+     wins, and a reload after it stays on the page it opened. */
+  wanted(load = false) {
+    if (location.hash === '#walk') {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      return true;
+    }
+    if (location.hash) { if (load && this.kept) stepOut(); return false; }
+    if (load && opensInWalk()) return true;
+    try { return sessionStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+  }
+  exit() {
+    if (!this.on) return;
+    stepOut();
+    this.hush();
+    this.keepBox?.();
+    /* Leaving partway: what you said so far goes in the normal box, never over words of your own. */
+    const box = byId('thoughts'), now = box ? box.value.trim() : '';
+    if (this.phase === 'steps' && this.words.trim() && box && (!now || now === this.#carried)) {
+      this.#fill(this.words === this.#carried ? this.words : this.text);
+      if (this.saved) pocket.addTo = this.saved;   /* still that same Pocket thought, not a second one */
+    }
+    this.on = false;
+    document.documentElement.classList.remove('simple', 'walk');
+    ui.simple = false;
+    this.#before = null;
+  }
+  /* The mic stops when a screen changes (MicButton listens for this). */
+  hush() { document.dispatchEvent(new Event('stp:held')); }
+
+  start() {
+    if (this.saved) { this.words = this.#carried; this.saved = ''; }   /* a saved thought isn't something new */
+    this.step = 'kind';
+  }
+  /* Pick up where I left off: a thought comes back as what Pal heard; a kept prompt comes back finished. */
+  pickUp() { this.step = 'pocket'; }
+  resume(card) {
+    if (card.kind === 'thought') {
+      this.#dropFind();
+      this.saved = card.id; this.words = card.words; this.kind = 'else'; this.picked = false; this.asks = []; this.answers = {}; this.at = 0;
+      this.step = 'heard';
+      return;
+    }
+    const kept = pocket.data?.prompts.find((p) => p.id === card.id)?.prompt;
+    this.phase = 'build'; this.from = 'pocket';
+    pocket.useAgain(card.id);
+    if (!kept || byId('output')?.value !== kept) { this.phase = 'steps'; this.from = ''; }   /* still busy with the last one: stay on the cards */
+  }
+  pick(id) { this.kind = id; this.picked = true; this.step = 'tell'; }
+  /* Said or typed on "What do you need?": that is already telling Pal about it. */
+  say(text) { this.kind = guessKind(text); this.picked = false; this.words = text; this.#afterTell(); }
+  tell(text) { this.words = text; this.#afterTell(); }
+  #dropFind() { if (this.find) this.answers = {}; this.find = ''; this.known = {}; this.chose = false; }
+  /* ⚡ Quick Find, on the phone, no AI call. */
+  #startFind(got) {
+    if (got.id !== this.find) this.answers = {};
+    this.find = got.id; this.known = got.taps; this.asks = findAsks(got.id, got.taps, this.words); this.at = 0;
+    this.step = this.asks.length ? 'ask' : 'found';
+  }
+  which(id) { this.chose = true; this.#startFind(findFor(this.words, id)); }
+  elsewhere() { this.step = 'which'; }
+  notFind() { this.#dropFind(); this.#ask(); }   /* none of the five: a normal prompt */
+  opened() { finds.remember(this.find); }
+  #afterTell() {
+    if (this.kind === 'find' && this.picked) {
+      const got = findFor(this.words);
+      this.chose = false;
+      if (got) this.#startFind(got); else { this.#dropFind(); this.step = 'which'; }
+      return;
+    }
+    this.#dropFind(); this.#ask();
+  }
+  #ask() { this.asks = asksFor(this.kind, this.words, ui.hasKey); this.at = 0; this.step = this.asks.length ? 'ask' : 'heard'; }
+  answer(text) {
+    if (this.ask) this.answers[this.ask.key] = text;
+    if (this.at + 1 < this.asks.length) this.at++; else this.step = this.end;
+  }
+  /* What's in the box when you go Back stays with its question. */
+  keep(text) {
+    if (this.step === 'tell' || (/^(kind|which)$/.test(this.step) && text)) this.words = text;
+    else if (this.step === 'ask' && this.ask && text) this.answers[this.ask.key] = text;
+  }
+  fix() { this.step = 'tell'; }
+
+  get canBack() { return this.phase === 'steps' ? this.step !== 'home' : /^(ask|say|done)$/.test(big()); }
+  back() {
+    this.hush();
+    this.keepBox?.();
+    if (this.phase === 'build') return this.#backFromBuild();
+    const start = this.chose ? 'which' : 'tell';
+    if (this.step === 'heard' || this.step === 'found') { if (this.asks.length) { this.at = this.asks.length - 1; this.step = 'ask'; } else this.step = this.saved ? 'pocket' : start; }
+    else if (this.step === 'ask') { if (this.at > 0) this.at--; else this.step = start; }
+    else if (this.step === 'which') this.step = 'tell';
+    else if (this.step === 'tell') this.step = this.saved ? 'pocket' : 'kind';
+    else this.step = 'home';
+  }
+  #backFromBuild() {
+    if (big() === 'ask') {
+      if (chat.busy) return;
+      const prev = (chat.done ? chat.questions.length : chat.current) - 1;
+      if (prev >= 0) { const was = chat.answers[prev] || ''; chat.edit(prev); chat.draft = was; return; }
+      /* Before the first question: call the build off (the same reset as New prompt) and show what Pal heard. */
+      this.#quiet = true;
+      byId('reset')?.click();
+      this.#quiet = false;
+      document.documentElement.classList.add('walk-quiet');   /* nothing was lost, so no "Prompt cleared" */
+      setTimeout(() => document.documentElement.classList.remove('walk-quiet'), 6500);
+    }
+    this.phase = 'steps'; this.step = this.end; this.from = '';
+  }
+  #quiet = false;
+
+  #fill(text) {
+    const box = byId('thoughts');
+    if (!box) return;
+    box.value = text;
+    box.dispatchEvent(new Event('stp:changed'));
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  /* The normal words box, then the normal Build. */
+  build() {
+    this.hush();
+    this.from = '';
+    finds.clear();
+    let text = this.text;
+    if (this.find) {   /* Go deeper: the normal Build, in that find's own mode, with what you said and picked */
+      finds.begin(this.find);
+      finds.taps = { ...this.taps }; finds.search = this.search;
+      text = finds.use(this.words);
+    }
+    this.#fill(text);
+    if (this.saved) pocket.addTo = this.saved;   /* the same as ✨ Build it: the thought leaves, the prompt is kept */
+    this.phase = 'build';
+    byId('form')?.requestSubmit();
+  }
+  /* ↻ New prompt clears the walk too; its Undo brings both back. */
+  cleared() {
+    if (!this.on || this.#quiet || this.phase !== 'build') return;
+    this.#before = { kind: this.kind, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from };
+    this.#clear();
+  }
+  undone() {
+    if (!this.on || !this.#before) return;
+    Object.assign(this, this.#before);
+    this.#before = null;
+    this.phase = 'build'; this.step = this.end;
+  }
+}
+export const walk = new Walk();

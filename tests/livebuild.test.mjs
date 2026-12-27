@@ -28,7 +28,7 @@ function build(env) {
 /* Words only dev tools use: their switches, the benches, the Test lab, the Mic log, the grader tools. */
 const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run grader bench', 'Flow bench', 'Bench builder', 'STP Bench Runner',
   'bench.json', 'flowbench.json', 'benchbuild.json', 'Copy for grader check', 'Copy full result', 'Grader on this device', 'Paste draft link',
-  'Mic log', 'Paste for Improve this app', 'Improve this app', 'Set up your core', 'Write with', 'Run log pass', 'stp-run-pass', '#benchback', 'lowgrade', 'writefail',
+  'Mic log', 'Paste for Improve this app', 'Improve this app', 'Write with', 'Run log pass', 'stp-run-pass', '#benchback', 'lowgrade', 'writefail',
   /* Move my staging data (v2.1.116): staging only, never on live */
   'Move my staging data', 'JPMOVE1', 'staging.jumblepal.com',
   /* Pal's Pulse (AGT-252, 12/15): the stats page is staging only */
@@ -40,8 +40,9 @@ test('the live build carries no dev tools code', () => {
   const live = build({});
   const found = DEV_MARKERS.filter((m) => live.text.includes(m));
   assert.deepEqual(found, [], 'dev tools code in the live build: ' + found.join(', '));
-  assert.ok(!live.names.some((n) => /^(TestLab|CoreEditor|MicLog|Pulse|StageBar)-/.test(n)), 'no Test lab, Your core, Mic log, Pulse, or staging bar files in live: ' + live.names.join(', '));
-  assert.ok(live.text.includes('If you turn on Tailored to you') && live.text.includes('Tailor prompts to me'), 'Tailored to you is for everyone: its switch and privacy line are in the live build (v2.1.96)');
+  assert.ok(!live.names.some((n) => /^(TestLab|MicLog|Pulse|StageBar)-/.test(n)), 'no Test lab, Mic log, Pulse, or staging bar files in live: ' + live.names.join(', '));
+  assert.ok(live.text.includes('What you keep in Your style, Tailored to you or Pocket') && live.text.includes('Tailor prompts to me'), 'Tailored to you is for everyone: its switch and privacy line are in the live build (v2.1.96)');
+  assert.ok(live.text.includes('How it talks to me') && live.text.includes('Straight to the point'), 'Your style is for everyone (#125 Build 2)');
   assert.ok(live.text.includes('https://ko-fi.com/jumblepal') && !live.text.includes('tip.test'), 'the live build carries the Ko-fi tip link from .env (v2.1.100)');
   assert.ok(!live.text.includes('workers.dev'), 'the live build never names the old workers.dev report address (v2.1.95)');
 });
@@ -52,5 +53,5 @@ test('the staging build keeps every dev tool', () => {
   assert.deepEqual(missing, [], 'missing from staging: ' + missing.join(', '));
   assert.ok(stg.names.some((n) => /^TestLab-/.test(n)), 'staging has the Test lab');
   assert.ok(stg.names.some((n) => /^Pulse-/.test(n)), "staging has Pal's Pulse");
-  assert.ok(stg.text.includes('If you turn on Tailored to you'), 'the staging privacy card still explains Tailored to you');
+  assert.ok(stg.text.includes('What you keep in Your style, Tailored to you or Pocket'), 'the staging privacy card still explains Tailored to you');
 });

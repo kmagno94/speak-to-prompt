@@ -18,6 +18,7 @@
 import { homeCard } from './homecard.svelte.js';
 import { freeTitle } from './overlap.js';
 import { stampAll } from './grab.js';
+import { prints } from './prints.js';   /* Build 4: each piece's fingerprint, kept and deleted along with it */
 
 const KEY = 'stp-context';
 const KEEP_KEY = 'stp-context-keep';
@@ -62,6 +63,25 @@ class Context {
   squeezed = $derived(this.squeeze && this.squeeze.sig === this.sig ? this.squeeze : null);
   block = $derived(HEAD + '\n\n' + (this.squeezed ? this.squeezed.text : this.body));
 
+  /* The block without the pieces the Read step skipped (#125). A squeezed version keeps its short text
+     when every kept piece is still under its [Title] line; otherwise the pieces go in as written. */
+  blockWithout(ids) {
+    const kept = this.chosen.filter((c) => !(ids || []).includes(c.id));
+    if (kept.length === this.chosen.length) return this.active ? this.block : '';
+    if (!kept.length) return '';
+    const head = (c) => '[' + (c.title.trim() || 'Context') + ']';
+    let parts = kept.map((c) => head(c) + '\n' + c.text.trim());
+    if (this.squeezed) {
+      const found = {};
+      let at = '';
+      const heads = this.chosen.map(head);
+      this.squeezed.text.split('\n').forEach((l) => { if (heads.includes(l.trim())) { at = l.trim(); found[at] = []; } else if (at) found[at].push(l); });
+      const unique = new Set(heads).size === heads.length;
+      if (unique && kept.every((c) => found[head(c)] && found[head(c)].join('').trim())) parts = kept.map((c) => head(c) + '\n' + found[head(c)].join('\n').trim());
+    }
+    return HEAD + '\n\n' + parts.join('\n\n');
+  }
+
   /* Rough size of what picking adds (about 4 characters per token), shown under Build and
      logged in run stats, so you can see what context costs. rawTokens is before any squeeze. */
   rawTokens = $derived(this.active ? blockTokens(this.body) : 0);
@@ -89,7 +109,8 @@ class Context {
     if (changed) this.save();
   }
 
-  save() { if (this.keep) write(this.list.filter((c) => c.title.trim() || c.text.trim())); }
+  savePrints() { prints.save(this.usable.map((c) => ({ title: c.title.trim() || 'Context', text: c.text })), this.keep); }
+  save() { this.savePrints(); if (this.keep) write(this.list.filter((c) => c.title.trim() || c.text.trim())); }
   /* On: saves what's here now. Off: deletes what it saved; the pieces stay for this visit. */
   setKeep(on) {
     this.keep = !!on;
@@ -135,24 +156,24 @@ class Context {
     this.save();
   }
   /* Save as context (#50): a finished piece goes in as a normal piece, newest first. */
-  addPiece(title, text, src = 'typed') {
-    const c = { id: newId(), title: String(title || '').trim().slice(0, MAX_TITLE), text: String(text || '').slice(0, MAX_TEXT), src: src === 'grab' ? 'grab' : 'typed', at: Date.now() };
+  addPiece(title, text, src = 'typed', via = '') {
+    const c = { id: newId(), title: String(title || '').trim().slice(0, MAX_TITLE), text: String(text || '').slice(0, MAX_TEXT), src: src === 'grab' ? 'grab' : 'typed', ...(src === 'grab' && via === 'fresh' ? { via } : {}), at: Date.now() };
     this.list = [c, ...this.list.filter((x) => x.title.trim() || x.text.trim())];
     this.save();
     return c.id;
   }
   /* A re-grab (AGT-69): new words in place, the title kept, stamped as grabbed today. Returns what
      it replaced so the toast can offer Undo. */
-  regrab(id, text) {
+  regrab(id, text, via = '') {
     const old = this.list.find((c) => c.id === id);
     if (!old) return null;
-    this.list = this.list.map((c) => (c.id === id ? { ...c, text: String(text || '').slice(0, MAX_TEXT), src: 'grab', at: Date.now() } : c));
+    this.list = this.list.map((c) => (c.id === id ? { ...c, text: String(text || '').slice(0, MAX_TEXT), src: 'grab', via: via === 'fresh' ? via : undefined, at: Date.now() } : c));
     this.save();
-    return { id, text: old.text, src: old.src, at: old.at };
+    return { id, text: old.text, src: old.src, via: old.via, at: old.at };
   }
   unregrab(was) {
     if (!was) return;
-    this.list = this.list.map((c) => (c.id === was.id ? { ...c, text: was.text, src: was.src, at: was.at } : c));
+    this.list = this.list.map((c) => (c.id === was.id ? { ...c, text: was.text, src: was.src, via: was.via, at: was.at } : c));
     this.save();
   }
   /* The overlap screen's three answers. Update replaces the old words; Keep both adds the new

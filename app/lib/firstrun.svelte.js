@@ -7,9 +7,10 @@
    The only thing saved is a yes/no flag ("stp-firstrun"), never anything picked or typed. FirstRun.svelte draws
    it; its last level hands off to the tour engine (lib/tour.svelte.js, door 'firstrun'). */
 import { inApp } from './inapp.svelte.js';
+import { isWalkKept } from './walkkeep.js';
 
 const KEY = 'stp-firstrun';
-const SKIP_HASH = ['#paste', '#t=', '#start=', '#sendto=', '#cookdemo', '#movein', '#inapp'];
+const SKIP_HASH = ['#paste', '#t=', '#start=', '#sendto=', '#cookdemo', '#movein', '#inapp', '#walk'];
 
 function flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return true; } }
 
@@ -17,6 +18,8 @@ function flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { r
 function wanted() {
   if (typeof location === 'undefined') return false;
   if (flag(KEY) || flag('stp-started')) return false;
+  try { if (sessionStorage.getItem('stp-walk') === '1') return false; } catch (e) {}   /* 🚶 Walk with Pal, reloaded: never starts the tour */
+  if (isWalkKept()) return false;   /* or opens in it every visit */
   const h = location.hash || '';
   if (SKIP_HASH.some((s) => h.indexOf(s) === 0)) return false;
   return !inApp.show;

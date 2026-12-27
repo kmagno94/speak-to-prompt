@@ -4,8 +4,8 @@
      lives:
        - Writing your thoughts, and the questions: see Package B3 below (until B3 Build sat under the box and
          the dock only showed its copy once you scrolled past it; the questions had ↻ New · Write my prompt (N of 3) · ⋯).
-       - Result: ↻ New · Copy prompt · ⋯ (A1, v2.1.139: New left the menu). ⋯ has Open in ChatGPT, Claude, Gemini.
-     Change your words (or Quick or Normal, Use my core, My context) after a build and the next
+       - Result: ↻ New · Copy prompt · ⋯ (A1, v2.1.139: New left the menu). ⋯ has Open in ChatGPT, Claude, Gemini, Perplexity.
+     Change your words (or Quick or Normal, Your style, My context) after a build and the next
      step is to build again. On a finished prompt that's the 'redo' moment: Copy prompt stays
      (so an accidental word never takes it away) next to Rebuild, and ⋯ still has Open in and
      New prompt (Kevin, 10/28).
@@ -34,7 +34,10 @@
      📝 Save (#dockSave, wired in app.js) copies the prompt AND saves the note in one tap. Rule from #33: Save stays out
      in the open, never inside ⋯. 320px phones show 📝 only. Then the AGT-255 strip (#afterCopy) floats just above the
      pill: "Saved and copied" after Save, "Copied" after Copy prompt, with ChatGPT · Claude · Gemini buttons. It stays
-     until a new prompt, ✕, one of its buttons, the questions, Share JumblePal, or the Undo toast. */
+     until a new prompt, ✕, one of its buttons, the questions, Share JumblePal, or the Undo toast.
+     AGT-297 slice 2 (SPEC LOCKED 12/26): Perplexity joins both lists, for everyone, as a plain link like the rest (the prompt
+     never goes in the address); the strip's four buttons sit 2 by 2 on phones. In Walk with Pal only, the AI Pal would use
+     goes first with "Pal's pick" and why (lib/palpick.js, word rules on the phone, no AI call). */
   import { onMount } from 'svelte';
   import { kb } from './lib/keyboard.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -47,6 +50,8 @@
   import { pocket } from './lib/pocket.svelte.js';
   import { questionName } from './lib/qname.js';
   import { cook } from './lib/cook.svelte.js';
+  import { walk } from './lib/walk.svelte.js';
+  import { palPick, orderAIs } from './lib/palpick.js';
 
   let read0 = $state('input');    // what the page shows: 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
   /* B3: the cooking screen covers the page, so its stage wins: the questions on it, else the cooking. Once the
@@ -80,7 +85,7 @@
   onMount(() => {
     const el = (id) => document.getElementById(id);
     const box = el('thoughts'), form = el('form'), result = el('result'), qa = el('qa');
-    /* After a Build, any change to what goes in (your words, Quick or Normal, Use my core,
+    /* After a Build, any change to what goes in (your words, Quick or Normal, Your style,
        My context) means the next step is to build again, even with the same words. */
     let built = false, edited = false;
     const read = () => {
@@ -193,10 +198,13 @@
   const AIS = [
     { name: 'ChatGPT', id: undefined, href: 'https://chatgpt.com/' },
     { name: 'Claude', id: undefined, href: 'https://claude.ai/new' },
-    { name: 'Gemini', id: 'geminiLink', href: 'https://gemini.google.com/app' }
+    { name: 'Gemini', id: 'geminiLink', href: 'https://gemini.google.com/app' },
+    { name: 'Perplexity', id: undefined, href: 'https://www.perplexity.ai/' }
   ];
   let lastAI = $state('');
-  const openList = $derived([...AIS.filter((a) => a.name === lastAI), ...AIS.filter((a) => a.name !== lastAI)]);
+  /* Walk with Pal only: what you said picks the AI (a prompt from the Pocket has only itself to go by). */
+  const pick = $derived(walk.on && showCopy && xray.prompt ? (xray.run, palPick([xray.raw || xray.prompt, ...xray.answers.map((a) => a.answer || '')].join('\n'))) : null);
+  const openList = $derived(orderAIs(AIS, lastAI, pick?.ai));
   const openedIn = (name) => setTimeout(() => { lastAI = name; menu = false; }, 0);
   function shareApp() { menu = false; window.dispatchEvent(new CustomEvent('stp-share')); }
   function saveCtx() { menu = false; window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'savectx', where: 'result' } })); }
@@ -272,9 +280,10 @@
 {#if stripOn}
   <div class="aftercopy" id="afterCopy" data-how={strip.how} role="status" aria-live="polite" style="bottom: {undoBottom}">
     <p class="atext" id="afterCopyText">{stripText}</p>
+    {#if pick}<p class="why" id="palWhy"><b>Pal's pick: {pick.ai}.</b> {pick.why}.</p>{/if}
     <div class="ais">
       {#each openList as ai (ai.name)}
-        <a class="openai stripai" href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}</a>
+        <a class="openai stripai" class:pick={pick?.ai === ai.name} data-ai={ai.name} href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
       {/each}
       <button type="button" class="ax" id="afterCopyClose" aria-label="Close" onclick={hideStrip}>✕</button>
     </div>
@@ -287,7 +296,7 @@
       <span class="ghead" id="dockOpenHead">Open in</span>
       <!-- Keyed so a reorder moves the same links (app.js wired them once, and sets Gemini's href). -->
       {#each openList as ai (ai.name)}
-        <a class="openai" id={ai.id} href={ai.href} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}</a>
+        <a class="openai" id={ai.id} data-ai={ai.name} href={ai.href} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
       {/each}
     </div>
     <!-- Save as context (#50): turn this prompt's background into a My context piece. -->
@@ -302,6 +311,11 @@
     </div>
   </div>
 
+  <!-- ⚡ Speed lanes (v2.1.182): the warm-up ping found the first Flash-Lite slow, so the build takes the 3.1 lane.
+       No tap needed; it sits just over the main button and fades once the prompt lands. -->
+  {#if ui.sideRoad && !showCopy}
+    <div class="sideroad" id="sideRoad" role="status" aria-live="polite">Pal's taking the side road 🛣️</div>
+  {/if}
   <!-- #56 (v2.1.43): the ⚡ Quick version chip moved to the top of the questions card as Skip all questions. -->
   <div class="bar">
     <!-- A1 (v2.1.139): New prompt left the ⋯ menu. ↻ New sits left of Copy prompt (never above it) and shows with the questions and the finished prompt; the 6s Undo covers a mis-tap. It's the one #reset (app.js and the Undo snapshot hang on it); on the questions and Rebuild screens it's just the symbol so the main button keeps its room. -->
@@ -402,7 +416,7 @@
   .bar button.pocketbtn.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); }
   .bar button.pocketbtn .pi { font-size: 22px; line-height: 1; }
   .bar button.pocketbtn .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 20px; color: #fff; background: var(--coral, var(--accent)); }
-  @media (prefers-reduced-motion: no-preference) { .bar button.pocketbtn .badge { animation: pbump 0.3s ease-out; } }
+  @media (prefers-reduced-motion: no-preference) { .bar button.pocketbtn .badge { animation: pbump var(--dur-reveal) var(--ease); } }
   @keyframes pbump { 50% { transform: scale(1.25); } }
   .bar button.savebtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 12px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
   .bar button.savebtn:hover { background: var(--accent-soft); }
@@ -462,12 +476,35 @@
     border: 1.5px solid var(--accent); color: var(--accent); background: transparent; font-weight: 700; font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
   .aftercopy .stripai:hover { background: var(--accent-soft); }
   .aftercopy .ax { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 18px; }
+  /* Phones, and Walk with Pal everywhere: four buttons 2 by 2, with ✕ up in the corner by the words. */
+  @media (max-width: 479px) {
+    .aftercopy .ais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .aftercopy .ax { position: absolute; top: 2px; right: 4px; }
+    .aftercopy .atext { padding-right: 40px; min-height: 32px; display: flex; align-items: center; }
+  }
+  :global(html.walk) .aftercopy { margin-bottom: 10px; }   /* the walk's taller dock */
+  :global(html.walk) .aftercopy .ais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :global(html.walk) .aftercopy .ax { position: absolute; top: 0; right: 0; width: 64px; min-height: 64px; font-size: 24px; color: var(--ink); }
+  :global(html.walk) .aftercopy .atext { padding-right: 56px; min-height: 48px; display: flex; align-items: center; font-size: 20px; }
+  :global(html.walk) .aftercopy .why { margin: 0; font-size: 18px; line-height: 1.35; }
+  :global(html.walk) .aftercopy .stripai { flex-direction: column; min-height: 64px; font-size: 20px; line-height: 1.15; }
+  .stripai small { font-size: 15px; font-weight: 700; }
+  .aftercopy .stripai.pick, .aftercopy .stripai.pick:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
   @media (prefers-reduced-motion: no-preference) {
     .aftercopy { animation: stripin var(--dur-reveal) var(--ease); }
     @keyframes stripin { from { opacity: 0; translate: 0 12px; } }
   }
 
   /* The 6 second Undo after New prompt (#19): a small dark pill above the dock, centered. */
+  .sideroad {
+    position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; white-space: nowrap; pointer-events: none;
+    padding: 3px 12px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 700;
+    background: var(--surface); color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sideroad { animation: sideroadin var(--dur-reveal) var(--ease); }
+    @keyframes sideroadin { from { opacity: 0; translate: -50% 6px; } }
+  }
   .undo {
     position: fixed; z-index: 36; left: 50%; translate: -50% 0;
     display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 18px; border-radius: 999px; overflow: hidden;

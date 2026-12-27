@@ -32,7 +32,7 @@ import { tidyPocket, mergePocket, count as pocketCount } from './pocket.js';
 export const CARRY_KEYS = [
   'stp-context', 'stp-context-keep', 'stp-core', 'stp-writer', 'stp-memory',
   'stp-ideas', 'stp-ideas-on', 'stp-ideas-name',
-  'stp-mode', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-myshortcuts', 'stp-mine',
+  'stp-mode', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-myshortcuts', 'stp-mine',
   'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip',
   'stp-pocket'
 ];
@@ -86,7 +86,7 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const SHORT = /^[\w.:-]{1,40}$/;
 const IDEA_STRINGS = ['kind', 'area', 'where', 'topic', 'topicLabel', 'soon', 'status', 'date', 'version', 'at', 'sentAt', 'from'];
 export function tidy(k, v) {
-  if (['stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-dev', 'stp-mine', 'stp-myshortcuts'].includes(k)) return v === '1' ? '1' : null;
+  if (['stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-walk-keep', 'stp-dev', 'stp-mine', 'stp-myshortcuts'].includes(k)) return v === '1' ? '1' : null;
   if (k === 'stp-runs') return /^\d{1,6}$/.test(v) ? v : null;
   if (k === 'stp-hear-rate') return /^\d(\.\d{1,2})?$/.test(v) ? v : null;
   if (['stp-mode', 'stp-writer', 'stp-first'].includes(k)) return SHORT.test(v) ? v : null;
@@ -94,7 +94,7 @@ export function tidy(k, v) {
   const x = parse(v);
   if (k === 'stp-context') {
     if (!Array.isArray(x)) return null;
-    const list = x.filter(isObj).slice(0, 200).map((c) => ({ id: str(c.id, 40) || 'm' + Math.random().toString(36).slice(2, 8), title: str(c.title, 60), text: str(c.text, 6000), ...(c.src === 'grab' || c.src === 'typed' ? { src: c.src } : {}), ...(Number(c.at) > 0 && Number(c.at) < 4e12 ? { at: Math.floor(Number(c.at)) } : {}) }));
+    const list = x.filter(isObj).slice(0, 200).map((c) => ({ id: str(c.id, 40) || 'm' + Math.random().toString(36).slice(2, 8), title: str(c.title, 60), text: str(c.text, 6000), ...(c.src === 'grab' || c.src === 'typed' ? { src: c.src } : {}), ...(c.src === 'grab' && c.via === 'fresh' ? { via: 'fresh' } : {}), ...(Number(c.at) > 0 && Number(c.at) < 4e12 ? { at: Math.floor(Number(c.at)) } : {}) }));
     return JSON.stringify(list);
   }
   if (k === 'stp-ideas') {
@@ -113,12 +113,19 @@ export function tidy(k, v) {
   if (k === 'stp-memory') {
     if (!isObj(x)) return null;
     const facts = (Array.isArray(x.facts) ? x.facts : []).filter((f) => isObj(f) && typeof f.t === 'string' && f.t.trim()).slice(0, 100)
-      .map((f) => ({ t: f.t.slice(0, 500), at: typeof f.at === 'number' && isFinite(f.at) ? f.at : 0 }));
+      .map((f) => ({ t: f.t.slice(0, 500), at: typeof f.at === 'number' && isFinite(f.at) ? f.at : 0, ...(f.never === true ? { never: true } : {}) }));
     return JSON.stringify({ on: x.on === true, facts });
   }
   if (k === 'stp-core') {
     if (!isObj(x)) return null;
-    return JSON.stringify({ user: str(x.user, 20000), soul: str(x.soul, 20000), role: str(x.role, 200), identity: str(x.identity, 20000), on: x.on !== false });
+    const list = (l) => (Array.isArray(l) ? l : []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 100).map((n) => n.slice(0, 500));
+    /* A core from before Build 2 (an older copy of the app sent it): kept in its old shape, and core.svelte.js moves it over. */
+    if (['user', 'soul', 'role', 'identity'].some((f) => typeof x[f] === 'string' && x[f].trim())) {
+      const never = list(x.never);
+      return JSON.stringify({ user: str(x.user, 20000), soul: str(x.soul, 20000), role: str(x.role, 200), identity: str(x.identity, 20000), on: x.on !== false, ...(never.length ? { never } : {}) });
+    }
+    const old = (Array.isArray(x.old) ? x.old : []).filter((o) => isObj(o) && typeof o.t === 'string' && o.t.trim()).slice(0, 200).map((o) => ({ t: o.t.slice(0, 2000), ...(o.never === true ? { never: true } : {}) }));
+    return JSON.stringify({ picks: list(x.picks), own: list(x.own), on: x.on !== false, ...(old.length ? { old } : {}) });
   }
   if (k === 'stp-tune') {
     if (!isObj(x)) return null;
@@ -248,7 +255,7 @@ export function putIn(items, setItem, removeItem, staging = false) {
 }
 
 /* ---- merge: keep both ---- */
-const FLAG_KEYS = ['stp-started', 'stp-firsttime-got', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-dev'];
+const FLAG_KEYS = ['stp-started', 'stp-firsttime-got', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-walk-keep', 'stp-dev'];
 const json = (v, fallback) => { try { const x = JSON.parse(v); return x == null ? fallback : x; } catch (e) { return fallback; } };
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
@@ -282,7 +289,11 @@ export function merge(local, incoming) {
   if (local['stp-memory'] || incoming['stp-memory']) {
     const a = json(local['stp-memory'], {}), b = json(incoming['stp-memory'], {});
     const facts = (Array.isArray(a.facts) ? a.facts : []).filter((f) => f && f.t);
-    for (const f of Array.isArray(b.facts) ? b.facts : []) if (f && f.t && !facts.some((m) => same(m.t, f.t))) facts.push(f);
+    for (const f of Array.isArray(b.facts) ? b.facts : []) {
+      if (!f || !f.t) continue;
+      const mine = facts.find((m) => same(m.t, f.t));
+      if (!mine) facts.push(f); else if (f.never) mine.never = true;   /* Never use this one on either side counts */
+    }
     facts.sort((x, y) => (x.at || 0) - (y.at || 0));
     out['stp-memory'] = JSON.stringify({ on: !!(a.on || b.on), facts });
   }

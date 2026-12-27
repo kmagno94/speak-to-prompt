@@ -1,5 +1,5 @@
 <script>
-  /* Tailored to you, in More options for everyone (v2.1.96; it was inside Your core): the "Tailor prompts to me" switch, your saved
+  /* Tailored to you, at the bottom of ⚙️ Options, Fine-tune, for everyone (#125 Build 2; it was in More options): the "Tailor prompts to me" switch, your saved
      facts (tap ✕ to forget one), add your own, Export and Import memory.md
      (the share sheet can save it to iCloud Drive), and Forget everything. */
   import { memory, MAX_FACTS } from './lib/memory.svelte.js';
@@ -38,14 +38,14 @@
 </script>
 
 <section class="mem" id="memoryPanel">
-  <h3><span>TAILORED TO YOU</span> What it knows about you</h3>
+  <h3><span>TAILORED TO YOU</span></h3>
   <label class="check"><input type="checkbox" id="memoryOn" checked={memory.on} onchange={(e) => memory.setOn(e.target.checked)}> Tailor prompts to me</label>
-  <p class="hint">Short facts like your devices, school, or job, so Gemini stops asking what you've already told it. Only the facts that matter for a request go into that prompt. Works with a Gemini key. Saved on this browser only, never on a server.</p>
+  <p class="hint">Short facts like your devices, school, or job, so Gemini stops asking what you've already told it. A fact only goes into a prompt that would be worse without it, 2 at most. Works with a Gemini key. Saved on this browser only, never on a server.</p>
 
   {#if memory.facts.length}
     <ul class="facts" id="memoryFacts">
       {#each memory.facts as f, i (f.t)}
-        <li><span>{f.t}</span><button type="button" class="x" aria-label="Forget: {f.t}" onclick={() => memory.remove(i)}>✕</button></li>
+        <li class:never={f.never}><span>{f.t}{#if f.never}<small>Never used in a prompt</small>{/if}</span>{#if f.never}<button type="button" class="again" onclick={() => memory.allow(f.t)}>Use again</button>{/if}<button type="button" class="x" aria-label="Forget: {f.t}" onclick={() => memory.remove(i)}>✕</button></li>
       {/each}
     </ul>
   {:else}
@@ -73,7 +73,7 @@
 </section>
 
 <style>
-  section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  section { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   h3 { margin: 0; font-family: var(--display); font-size: 18px; display: flex; align-items: center; gap: 8px; }
   h3 span { font-family: var(--body); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
   .hint { margin: 0; color: var(--muted); font-size: 14px; }
@@ -81,6 +81,8 @@
   .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .facts li { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--bubble); font-size: 15px; }
   .facts span { flex: 1; }
+  .facts small { display: block; color: var(--muted); font-size: 13px; }
+  .again { flex: none; min-height: 32px; padding: 4px 12px; border-radius: 999px; font-size: 14px; }
   .x { flex: none; min-height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); }
   .addrow { display: flex; gap: 8px; }
   .addrow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; }

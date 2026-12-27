@@ -21,6 +21,8 @@ export function rowsOpen() { return typeof window !== 'undefined' && !!window.__
 
 const MORE_TAB_KEY = 'stp-more-tab';
 export const ui = $state({
+  matcher: false,     // Build 4: this key has Gemini Embedding, so the closest context goes to the writer
+  sideRoad: false,    // ⚡ Speed lanes (v2.1.182): the warm-up ping found 3.5 Flash-Lite slow, so Pal's taking the side road (3.1 lane)
   mode: mode0 || 'quick',   // 'quick', 'normal' or 'auto' (#56: the only mode with a key). Quick until a key exists (ModePicker), unless picked
   modePicked: !!mode0,      // the person chose a mode themselves (now or on an earlier visit), so it no longer follows the key
   simple: false,      // Big and simple mode (AGT-36): the #simple link or Preview it (this tab), or Keep it on (this phone). lib/simple.js
@@ -53,6 +55,7 @@ export const ui = $state({
   round: null,        // Rework rounds: { n, stage: edit | ask (v2.1.39, the tip's questions) | writing | built, viewing, from, count, max, scores }. Memory only
   compare: null,      // Compare rounds table (lib/compare.js) once 2+ rounds are built. Memory only
   grade: null,        // the Quality check for the prompt on screen: { score, pass, label, tip, working }
+  used: null,         // #125: { facts: [text], skipped: [{ id, title }], busy, note }, what Pal used about you and the picked context it left out. Memory only
   reading: false,     // Read is running on a Normal build, so Switch to Quick can show (v2.1.34)
   goQuick: false,     // Switch to Quick was tapped during Read: this build skips the questions
   /* ⚡ Quick version chip, Build to Ready (#51, v2.1.37). Memory only. */
@@ -65,6 +68,7 @@ export const ui = $state({
   hold: null,         // #56 under 2: the first prompt, kept on screen while a stronger one writes: { text, score }. Memory only
   openCompare: false, // #56: the Stronger version ready note's Compare opens the rounds table
   optionsOpen: rowsOpen(),   // the Options chip under the box is open (Mode, the sliders)
+  factsOpen: false,          // #125 Build 2: 🧠 Facts about you, the fold at the bottom of Fine-tune, is open
   contextOpen: rowsOpen()    // the My context chip next to it is open (v2.1.133: its own chip, so you can reach it while exploring)
 });
 

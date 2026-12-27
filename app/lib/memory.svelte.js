@@ -5,12 +5,12 @@
 
    How it's used, so prompts don't get bulky:
    - The intake step sees the numbered facts, skips questions they answer, and
-     picks which ones matter for this request (use_memory).
-   - Only the picked facts go into writing the prompt.
+     picks which ones this request can't do without (use_memory; relevance.js, #125).
+   - Only those go into writing the prompt, 2 at most.
    - After a run, "Remember for next time?" offers your answers and up to 2
      lasting facts Gemini spotted. Nothing is saved without a tap.
 
-   For everyone since v2.1.96: off by default, turned on in More options. It's used
+   For everyone since v2.1.96: off by default, turned on in ⚙️ Options, Fine-tune, Facts about you (it moved there from More options, #125 Build 2). It's used
    only with a Gemini key (the questions step picks the facts). */
 import { HANDOFF } from './chat.svelte.js';
 
@@ -53,12 +53,13 @@ class Memory {
   clear() { this.facts = []; this.save(); }
   setOn(v) { this.on = !!v; this.save(); }
 
-  /* Numbered list for the intake step. */
-  numbered() { return this.facts.map((f, i) => (i + 1) + '. ' + f.t).join('\n'); }
-  /* Facts by the numbers Gemini picked (1-based), ignoring anything out of range. */
-  pick(nums) {
-    const seen = new Set();
-    return (Array.isArray(nums) ? nums : []).map((n) => parseInt(n, 10)).filter((n) => n >= 1 && n <= this.facts.length && !seen.has(n) && seen.add(n)).map((n) => this.facts[n - 1].t);
+  /* What a prompt may use. "Never use this one" (#125) keeps a fact saved but out of every prompt. */
+  usable = $derived(this.facts.filter((f) => !f.never).map((f) => f.t));
+  neverUse(t) { this.#mark(t, true); }
+  allow(t) { this.#mark(t, false); }
+  #mark(t, never) {
+    this.facts = this.facts.map((f) => { if (!same(f.t, t)) return f; const { never: _, ...rest } = f; return never ? { ...rest, never: true } : rest; });
+    this.save();
   }
 
   toMarkdown() {

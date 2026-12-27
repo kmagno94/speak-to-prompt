@@ -6,10 +6,9 @@
      after Start here: someone who skipped the tutorial already said no, so it just waits up top. */
   import { onMount } from 'svelte';
   import { scale } from 'svelte/transition';
-  import { backOut } from 'svelte/easing';
   import { firstTime } from './lib/firsttime.svelte.js';
   import { startHere } from './lib/starthere.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let { onopen } = $props();
   /* StartHere decides whether to play in its own onMount; wait a beat so this never flashes in first. */
@@ -19,7 +18,7 @@
 </script>
 
 {#if show}
-  <div class="ftbig" id="firstTimeCard" role="region" aria-label="First time here" transition:scale={{ start: 0.85, duration: ms(420), easing: backOut }}>
+  <div class="ftbig" id="firstTimeCard" role="region" aria-label="First time here" transition:scale={{ start: 0.85, duration: ms(SPEED.reveal) }}>
     <button type="button" class="ftgo" id="firstTimeBig" onclick={onopen}>
       <span class="hand" aria-hidden="true">👋</span>
       <span class="words"><b>First time? Start here</b><small>See how it works with one example, then try it yourself.</small></span>

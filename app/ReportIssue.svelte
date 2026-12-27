@@ -2,7 +2,7 @@
   import { slide } from 'svelte/transition';
   import { report, REASONS, FRONT_REASONS, RELAY } from './lib/report.svelte.js';
   import { core } from './lib/core.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { ui } from './lib/ui.svelte.js';
 
   /* place: 'result' (under the finished prompt) or 'front' (the first screen). */
@@ -73,7 +73,7 @@
             onclick={() => (open = !open)}>{#if front}<span aria-hidden="true">{open ? '✕' : '🆘'}</span><b>{open ? 'Close' : 'Report'}</b>{:else}{open ? 'Close report' : 'Something went wrong?'}{/if}</button>
   </div>
   {#if open}
-    <div class="reportbox" id={id('Box')} transition:slide={{ duration: ms(200) }}>
+    <div class="reportbox" id={id('Box')} transition:slide={{ duration: ms(SPEED.reveal) }}>
       <p class="rhead">What went wrong? Tap any that fit.</p>
       <div class="chips" role="group" aria-label="What went wrong">
         {#each reasons as r}

@@ -10,7 +10,7 @@
   import { kb } from './lib/keyboard.svelte.js';
   import { stuck, addLine } from './lib/stuck.svelte.js';
   import { assess, LEVELS } from './lib/coach.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let text = $state('');
   let box;
@@ -39,7 +39,7 @@
 </script>
 
 {#if show}
-  <div class="kbcoach" id="kbCoach" role="group" aria-label="Prompt coach" style="bottom: {kb.inset}px" bind:offsetHeight={coachH} transition:fly={{ y: 20, duration: ms(180) }}>
+  <div class="kbcoach" id="kbCoach" role="group" aria-label="Prompt coach" style="bottom: {kb.inset}px" bind:offsetHeight={coachH} transition:fly={{ y: 20, duration: ms(SPEED.reveal) }}>
     <div class="meter" role="meter" aria-label="Prompt strength" aria-valuemin="0" aria-valuemax="5" aria-valuenow={a.score} aria-valuetext="{a.score} of 5: {LEVELS[a.score]}">
       <span class="ghost" aria-hidden="true">👻</span>
       <span class="bars" aria-hidden="true">{#each [0, 1, 2, 3, 4] as i}<i class:on={i < a.score}></i>{/each}</span>
@@ -72,5 +72,5 @@
     color: var(--muted); background: transparent; border: 1.5px dashed var(--line); }
   .kbchip.nudge { color: var(--accent); background: var(--accent-soft); border: 1.5px solid color-mix(in srgb, var(--accent) 35%, transparent); }
   .mini { flex: none; min-height: 40px; min-width: 40px; padding: 0; border-radius: 999px; font-size: 15px; background: transparent; border: 1px solid var(--line); }
-  @media (prefers-reduced-motion: no-preference) { .bars i { transition: background 0.25s ease; } }
+  @media (prefers-reduced-motion: no-preference) { .bars i { transition: background var(--dur-reveal) var(--ease); } }
 </style>

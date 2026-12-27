@@ -6,7 +6,7 @@
   import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { cantSeeThings, cantSeeLine } from './lib/coach.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let gone = $state('');   // the words of the prompt whose card was dismissed
   const things = $derived(xray.prompt ? (xray.run, cantSeeThings(xray.raw)) : []);
@@ -16,7 +16,7 @@
 </script>
 
 {#if show}
-  <aside class="cantsee" id="cantSee" role="status" transition:slide={{ duration: ms(250) }}>
+  <aside class="cantsee" id="cantSee" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p class="cs">🙈 {cantSeeLine(things)}</p>
     <button type="button" id="cantSeeGot" onclick={() => (gone = key)}>Got it</button>
   </aside>

@@ -5,7 +5,7 @@
      to close. Copying it and Save to Notes live in the 📝 Notes pouch on the results belt. */
   import { slide } from 'svelte/transition';
   import { myNote } from './lib/note.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   /* v2.1.175: Pal's Pocket shows a kept prompt's saved note with this same card (note = its saved parts). Without
      it, the card shows the note of the prompt on screen and keeps the page's ids. */
@@ -30,7 +30,7 @@
       <span class="chev" class:up={open} aria-hidden="true">›</span>
     </button>
     {#if open}
-      <div class="nbody" id={uid} transition:slide={{ duration: ms(220) }}>
+      <div class="nbody" id={uid} transition:slide={{ duration: ms(SPEED.reveal) }}>
         {#if n.summary}<h3>📝 Summary</h3><p>{n.summary}</p>{/if}
         {#if n.keyIdeas?.length}<h3>💡 Key ideas</h3><ul>{#each n.keyIdeas as x}<li>{x}</li>{/each}</ul>{/if}
         {#if n.actionItems?.length}<h3>✅ To-dos</h3><ul class="todo">{#each n.actionItems as x}<li>{x}</li>{/each}</ul>{/if}
@@ -50,7 +50,7 @@
   .words { flex: 1; min-width: 0; display: grid; gap: 1px; }
   .words b { font-size: 16px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .words small { font-size: 14px; color: var(--muted); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-  .chev { font-size: 24px; color: var(--muted); transition: rotate 0.2s ease; rotate: 90deg; }
+  .chev { font-size: 24px; color: var(--muted); transition: rotate var(--dur-reveal) var(--ease); rotate: 90deg; }
   .chev.up { rotate: -90deg; }
   .nbody { padding: 2px 14px 14px; display: grid; gap: 6px; font-size: 15px; line-height: 1.5; }
   .nbody p, .nbody ul { margin: 0; }

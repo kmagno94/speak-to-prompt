@@ -256,11 +256,11 @@
 <style>
   /* The dim and the ring never take a tap: the page stays usable while Pal talks. */
   .ring { position: fixed; z-index: 63; pointer-events: none; border-radius: 16px; border: 3px solid var(--coral);
-    box-shadow: 0 0 0 9999px color-mix(in srgb, var(--ink) 22%, transparent); transition: left 0.3s var(--ease), top 0.3s var(--ease), width 0.3s var(--ease), height 0.3s var(--ease); }
+    box-shadow: 0 0 0 9999px color-mix(in srgb, var(--ink) 22%, transparent); transition: left var(--dur-reveal) var(--ease), top var(--dur-reveal) var(--ease), width var(--dur-reveal) var(--ease), height var(--dur-reveal) var(--ease); }
   .hop { position: fixed; z-index: 66; pointer-events: none; width: 40px; height: 40px; animation: hop 0.45s cubic-bezier(.34,1.56,.64,1) both; }
   .tourcard { position: fixed; z-index: 66; left: 12px; right: 12px; max-width: 440px; margin: 0 auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     padding: 12px 14px; border-radius: var(--r-lg); background: var(--card); color: var(--ink); border: 2px solid var(--ink);
-    box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--ink) 50%, transparent); animation: cardin 0.22s ease-out both; }
+    box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--ink) 50%, transparent); animation: cardin var(--dur-reveal) var(--ease) both; }
   .tourcard.top { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
   /* #117: the clip sits after the line (it comes last in the markup so it can stay mounted through Order up!). */
   .tourcard { display: flex; flex-direction: column; }

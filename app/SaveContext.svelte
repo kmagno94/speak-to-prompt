@@ -168,7 +168,7 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (min-width: 560px) { .versus { grid-template-columns: 1fr 1fr; } .row3 { grid-template-columns: repeat(3, 1fr); } }
   @media (prefers-reduced-motion: no-preference) {
-    .savectx[open] { animation: ctxrise 0.22s cubic-bezier(.2, .8, .2, 1); }
+    .savectx[open] { animation: ctxrise var(--dur-reveal) var(--ease); }
     @keyframes ctxrise { from { opacity: 0; transform: translateY(14px); } }
   }
 </style>

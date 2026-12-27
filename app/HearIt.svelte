@@ -139,7 +139,7 @@
   .ktext .s { color: var(--ink); background: color-mix(in srgb, var(--coral) 16%, transparent); }
   .ktext .w { font-weight: 800; text-decoration: underline 3px var(--coral); text-underline-offset: 4px; }
   .kbar { height: 6px; border-radius: 999px; background: var(--card-edge); overflow: hidden; }
-  .kbar i { display: block; height: 100%; background: var(--coral); border-radius: inherit; transition: width 0.3s ease; }
+  .kbar i { display: block; height: 100%; background: var(--coral); border-radius: inherit; transition: width var(--dur-reveal) var(--ease); }
   .kctl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
   .ktime { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .kplay { width: 64px; height: 64px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--coral); color: var(--on-coral); padding: 0; }

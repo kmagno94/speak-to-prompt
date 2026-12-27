@@ -4,7 +4,7 @@
      It reuses #87's home screen icon. */
   import { fly } from 'svelte/transition';
   import { homeCard, platform } from './lib/homecard.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   const where = typeof navigator !== 'undefined' ? platform(navigator.userAgent, navigator.maxTouchPoints) : 'desktop';
   const icon = import.meta.env.BASE_URL + 'icons/' + (__CHANNEL__ === 'staging' ? 'staging' : 'live') + '-192.png';
@@ -12,7 +12,7 @@
 </script>
 
 {#if homeCard.show}
-  <div class="home" id="homeCard" role="dialog" aria-labelledby="homeHead" in:fly={{ y: 16, duration: ms(250) }}>
+  <div class="home" id="homeCard" role="dialog" aria-labelledby="homeHead" in:fly={{ y: 16, duration: ms(SPEED.reveal) }}>
     <img src={icon} alt="" width="44" height="44" />
     <div class="body">
       <b id="homeHead">📲 Keep {saved} safe</b>

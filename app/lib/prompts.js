@@ -36,23 +36,51 @@ export function withStackHint(analyze, stack) {
   return analyze.replace('RAW THOUGHTS:', 'If you ask which tech stack, framework, or tools to build a web app or site with, include "' + stackChoice(stack) + '" as the first choice.\n\nRAW THOUGHTS:');
 }
 
-/* Memory ("Tailored to you", dev tools on): the intake step sees what the person
-   saved, skips questions it already answers, picks which facts matter, and can
-   suggest up to 2 lasting facts to remember. numbered: "1. ...\n2. ..." or ''. */
-export function withMemory(analyze, numbered) {
+/* The one test for anything about the person (#125, SPEC LOCKED 12/21). */
+const NEEDED = 'would the finished prompt get a clearly worse result without it? Yes means the request can\'t be done well without knowing it. If it is a maybe, or it only tells you what kind of person they are, the answer is no. Sharing a word or a mood with the request is not enough (for example, what they like in a partner never matters for a phone shortcut or a timer).';
+
+/* Facts about the person (Tailored to you, only while it's on): the intake step sees them,
+   skips questions they answer, and picks the few this request can't do without (relevance.js caps it
+   at 2). It may also suggest up to 2 lasting facts to remember.
+   numbered: "1. ...\n2. ..." or ''. */
+/* short: the fact numbers Gemini Embedding found closest to the request (Build 4); only those can be used. */
+export function withMemory(analyze, numbered, short) {
   const known = numbered
     ? 'WHAT I ALREADY KNOW ABOUT THIS PERSON (they saved these on their own phone):\n' + numbered + '\n' +
-      'Never ask a question these already answer. In your JSON, also add "use_memory": the numbers of the facts that truly matter for this request (an empty list if none do).\n'
+      'Never ask a question these already answer. In your JSON, also add "use_memory": the numbers of the facts this request needs, most important first, 2 at most. Test each fact on its own: ' + NEEDED + ' Most requests need none, so an empty list is the usual answer.\n' +
+      (short ? 'A first look found these closest to the request, closest first: ' + short.join(', ') + '. Only these numbers can go in "use_memory"; most still will not belong.\n' : '') +
+      'Never put any of these facts in title, need, note, or shape.\n'
     : '';
-  return analyze.replace('RAW THOUGHTS:', known +
-    'Also add "remember": up to 2 short lasting facts about the person, stated in the raw thoughts, that would save them re-explaining next time (their devices, school, job, tools, or ongoing situation). First person, under 15 words each. Never health, money amounts, passwords, IDs, addresses, or facts about other people. Skip anything already known above. Use an empty list if nothing fits.\n\nRAW THOUGHTS:');
+  const ask = 'Also add "remember": up to 2 short lasting facts about the person, stated in the raw thoughts, that would save them re-explaining next time (their devices, school, job, tools, or ongoing situation). First person, under 15 words each. Never health, money amounts, passwords, IDs, addresses, or facts about other people. Skip anything already known above. Use an empty list if nothing fits.\n\n';
+  return analyze.replace('RAW THOUGHTS:', () => known + ask + 'RAW THOUGHTS:');
 }
 
-/* My context (dev tools): the question step sees the picked pieces too, so it never asks
-   about something they already answer. */
-export function withContext(analyze, block) {
+/* My context: the question step sees every picked piece in full, and says which ones this request doesn't
+   need (#125). A question a piece already answers still shows, filled in, for one tap (Build 4, "known").
+   titles: one per piece, in order. near: the pieces' numbers, closest to the request first (Gemini Embedding). */
+export function withContext(analyze, block, titles, near) {
   if (!block) return analyze;
-  return analyze.replace('RAW THOUGHTS:', 'CONTEXT THE PERSON PICKED FOR THIS REQUEST (already known; never ask a question it answers, and never ask them to repeat it):\n' + block + '\n\nRAW THOUGHTS:');
+  const list = (titles || []).map((t, i) => (i + 1) + '. ' + (String(t || '').trim() || 'Context')).join('\n');
+  return analyze.replace('RAW THOUGHTS:', () => 'CONTEXT THE PERSON PICKED FOR THIS REQUEST (already known; never ask a question it answers without filling in the answer, and never ask them to repeat it):\n' + block + '\n\n' +
+    (list ? 'The pieces, by number:\n' + list + '\nIn your JSON, also add "skip_context": the numbers of the pieces this request does not need (an empty list if it needs them all). Test each piece on its own: ' + NEEDED + '\n' +
+      (near && near.length > 1 ? 'A first look found the pieces closest to the request in this order, closest first: ' + near.join(', ') + '. Look there first, but judge each piece yourself.\n' : '') +
+      'If the context answers one of your most important questions, fully or in part, keep that question and add to it "known": {"piece": the piece number, "answer": "what that piece says, first person, under 25 words, nothing it does not say", "full": true if that is the whole answer, false if they still need to finish it}. The person confirms it with one tap. Leave "known" off every other question, and never add a question only to show what you know.\n\n' : '') + 'RAW THOUGHTS:');
+}
+
+/* Take it out (#125): one saved fact comes out of a finished prompt, nothing else changes. */
+export function removeFactPrompt(prompt, fact) {
+  return [
+    'TAKE OUT STEP. Remove one fact about the person from the prompt below.',
+    'Take out every mention of it, and anything in the prompt that is only there because of it. Smooth the sentence it came from if you need to. Keep every other line exactly as written, word for word, in the same order.',
+    'Add nothing. If the prompt never uses this fact, return the prompt unchanged. Output only the full prompt: no title, no commentary, and no code fences.',
+    '',
+    'FACT TO TAKE OUT: ' + fact,
+    '',
+    'PROMPT:',
+    '"""',
+    prompt,
+    '"""'
+  ].join('\n');
 }
 
 /* Save as context (#50, v2.1.37): the Read call also says whether the raw thoughts hold
@@ -231,7 +259,7 @@ export function shortWriteText(o) {
   ];
   const ls = (o.lessons || []).filter(Boolean);
   if (ls.length) out.push("", "Extra rules learned from earlier prompts (follow them when they fit; what I said always wins):", ...ls.map((l) => "- " + l));
-  if (o.core) out.push("", "ABOUT ME (my standing background: who I am, how I like answers, and the role I want the AI to take. Use it to shape the prompt where it fits this request, in plain words. Never paste it in as a block, and never let it push out a detail from my notes):", o.core);
+  if (o.core) out.push("", "ABOUT ME (my standing style: how I like answers, how I want the AI to act, and the role I want it to take. Use it to shape the prompt where it fits this request, in plain words. Never paste it in as a block, and never let it push out a detail from my notes):", o.core);
   const mem = (o.memory || []).filter(Boolean);
   if (mem.length) out.push("", "FACTS I SAVED ABOUT MYSELF (they matter for this request; work them in where they help):", ...mem.map((m) => "- " + m));
   out.push("", "MY NOTES:", '"""', o.raw || "", '"""');
@@ -271,10 +299,11 @@ export function withLessons(write, lessons) {
 /* Quality grade (run stats on): a second opinion on the finished prompt from the
    fast model, in the background after the prompt is shown. It answers only with
    a score and fixed labels (and lesson ids), so the run log never holds anyone's words.
-   Scores are 1.00 to 5.00 (two decimals); GRADE_PASS is the bar a prompt must reach. */
+   Scores are 1.00 to 5.00 (two decimals); GRADE_PASS is the bar a prompt must reach.
+   Since Build 4 this is the backup grader: Gemini Decision 2 grades first, on its own line (referee.js). */
 export const GRADE_MISSING = ['role', 'task', 'context', 'format', 'success', 'constraints', 'steps', 'ending'];
 export const GRADE_PASS = 4.5;
-export function gradePrompt(prompt, raw, answers, calibration, lessons, today) {
+export function gradePrompt(prompt, raw, answers, calibration, lessons, today, background, leftOut) {
   const ls = (lessons || []).filter((l) => l && l.id && l.text);
   const out = [
     "You are a strict senior prompt engineer reviewing one prompt written by a prompt-building tool. Compare the person's raw thoughts with the prompt to grade. Judge how well the prompt sets an AI up to give this person a great result, not how long it is or how polite it sounds. Be hard to impress: most decent prompts land in the 3s or low 4s.",
@@ -282,10 +311,11 @@ export function gradePrompt(prompt, raw, answers, calibration, lessons, today) {
     "missing: go through every label and list each one that is weak or absent: role (who the AI should be, stated up front, not buried inside the task), task (an unmistakable job), context (background the AI needs), format (the shape of the answer, such as a table, list, steps, or sections, AND roughly how long), success (what a great result looks like, or how the person will judge it), constraints (limits and hard noes the person gave; if they gave none, constraints is not missing), steps (how-to or troubleshooting, only when the request needs one; otherwise steps is not missing), ending (a clear start-now or pick-an-option ending). A prompt that never says how long or what shape the answer should be is missing format. A label that doesn't apply to this request is never missing. Use an empty list only if every label that applies is clearly covered.",
     "rearranged: true if most of the prompt is the person's own sentences reordered or relabeled, instead of clear instructions written for the AI.",
     "invented: true if it adds facts, people, devices, numbers, or requirements the person never said or confirmed. Correct math on their own numbers (a total, what is left, a split) and unit conversions are fine.",
+    "offtopic: true if the prompt states a personal fact about the person (their relationships, family, health, beliefs, home life, school, or job) that this request has nothing to do with, even if it is true. How they like answers, the AI's role and tone, and anything from their raw thoughts or answers are never offtopic.",
     "broke: the id of every lesson below that the prompt breaks (an empty list if it breaks none, or if there are no lessons). A lesson that doesn't apply to this request is not broken.",
-    "craft, 1.00 to 5.00 with two decimals (like 3.77 or 4.62), decided after the labels above. The band comes from the labels; the decimals say how strong it is inside its band: 1.00 to 1.99 = their sentences moved around under labels, with no real instructions; 2.00 to 2.99 = mostly their words reorganized, with a vague task; 3.00 to 3.99 = clear and usable, but two or more labels are weak or missing; 4.00 to 4.49 = strong but held back: one weak or missing label, a broken lesson, or lines that could be sharper; 4.50 to 4.99 = passes: nothing in missing, nothing in broke, nothing rearranged, nothing invented, and every line earns its place; 5.00 = flawless, very rare. Never give 4.50 or more if missing or broke has anything in it.",
+    "craft, 1.00 to 5.00 with two decimals (like 3.77 or 4.62), decided after the labels above. The band comes from the labels; the decimals say how strong it is inside its band: 1.00 to 1.99 = their sentences moved around under labels, with no real instructions; 2.00 to 2.99 = mostly their words reorganized, with a vague task; 3.00 to 3.99 = clear and usable, but two or more labels are weak or missing; 4.00 to 4.49 = strong but held back: one weak or missing label, a broken lesson, or lines that could be sharper; 4.50 to 4.99 = passes: nothing in missing, nothing in broke, nothing rearranged, nothing invented, nothing offtopic, and every line earns its place; 5.00 = flawless, very rare. Never give 4.50 or more if missing or broke has anything in it.",
     "",
-    'Respond with JSON only, in exactly this shape: {"missing": ["format"], "broke": [], "rearranged": false, "invented": false, "craft": 4.12}'
+    'Respond with JSON only, in exactly this shape: {"missing": ["format"], "broke": [], "rearranged": false, "invented": false, "offtopic": false, "craft": 4.12}'
   ];
   if (ls.length) out.push("", "LESSONS LEARNED (rules from reviews of earlier prompts; each one is a thing a good prompt must not get wrong. List the id of any the prompt breaks in broke):", ...ls.map((l) => "- " + l.id + ": " + l.text));
   const cal = (calibration || []).filter(Boolean);
@@ -294,6 +324,12 @@ export function gradePrompt(prompt, raw, answers, calibration, lessons, today) {
   out.push("", "PERSON'S RAW THOUGHTS:", '"""', raw, '"""');
   const a = (answers || []).filter((x) => x && x.answer);
   if (a.length) out.push("", "THEIR ANSWERS TO FOLLOW-UP QUESTIONS:", a.map((x) => "Q: " + x.question + "\nA: " + x.answer).join("\n\n"));
+  /* v2.1.181 (3.0 stall fix, Kevin 12/19): the writer is told to work My context and saved
+     memory into the prompt, so the grader has to see them too. Without this, every context
+     fact read as made up (invented), and capGrade pinned the score at exactly 3.00. */
+  const bg = String(background || "").trim();
+  if (bg) out.push("", "BACKGROUND THE PERSON GAVE FOR THIS REQUEST (their saved context, standing context, and saved memory; every fact here counts as something they said, so a prompt that uses it is not invented, and it can cover the context label. Leaving any of it out is fine: never mark a prompt down for a background fact it did not use):", '"""', bg, '"""');
+  if (leftOut) out.push("", "LEFT OUT ON PURPOSE (saved context this request has nothing to do with; it is true, so never invented, but any of it in the prompt is offtopic):", '"""', leftOut, '"""');
   out.push("", "PROMPT TO GRADE:", '"""', prompt, '"""');
   return out.join("\n");
 }
@@ -301,14 +337,15 @@ export function gradePrompt(prompt, raw, answers, calibration, lessons, today) {
 /* The same caps the page applies after the model answers, so a soft score can't
    slip through: each missing label costs a point (one missing tops out at 4.00),
    a broken lesson caps at 4.40 and each more costs half a point, rearranged caps
-   at 2, invented at 3. Kept to the nearest hundredth. */
-export function capGrade(craft, missing, rearranged, invented, broke) {
+   at 2, invented at 3, an unrelated personal fact at 3.5 (#125). Kept to the nearest hundredth. */
+export function capGrade(craft, missing, rearranged, invented, broke, offtopic) {
   let g = Math.max(1, Math.min(5, Number(craft)));
   const miss = (missing || []).length, nb = (broke || []).length;
   if (miss) g = Math.min(g, Math.max(1, 5 - miss));
   if (nb) g = Math.min(g, Math.max(1, 4.9 - 0.5 * nb));
   if (rearranged) g = Math.min(g, 2);
   if (invented) g = Math.min(g, 3);
+  if (offtopic) g = Math.min(g, 3.5);
   return Math.round(g * 100) / 100;
 }
 /* How the page shows a grade: the nearest tenth for the scale, plus the exact
@@ -324,7 +361,7 @@ export function gradeLabel(g) {
    those lines. The page checks nothing else changed, grades it again, and keeps it
    only if the grade went up. Up to two tries. */
 export const LABEL_FIXES = ['format', 'success', 'constraints', 'steps', 'ending'];
-export const LABEL_NAMES = { role: 'who the AI is', task: 'the exact job', context: 'background', format: 'how long and what shape', success: 'what a great result looks like', constraints: 'your limits', steps: 'how-to steps', ending: 'a start-now ending' };
+export const LABEL_NAMES = { tone: 'how it should sound', role: 'who the AI is', task: 'the exact job', context: 'background', format: 'how long and what shape', success: 'what a great result looks like', constraints: 'your limits', steps: 'how-to steps', ending: 'a start-now ending' };
 export function labelFixPrompt(prompt, missing, raw, answers) {
   const out = ["You are finishing a prompt by adding a few short lines. Keep every existing line exactly as written, word for word, in the same order. Do not reword, merge, or remove anything."];
   if (missing.includes('success')) out.push("", "- Add one new line, after the task, saying what a great result looks like for this request, so the AI knows how it will be judged (for example: A great answer is one I can follow tonight without looking anything else up). Use only what the prompt and the person already said.");
@@ -399,6 +436,7 @@ export const TIP_FALLBACK = {
   task: { question: 'What is the one thing you want the AI to do?', choices: ['Give me a plan', 'Write it for me', 'Help me decide', 'Explain it simply'] },
   context: { question: 'What background should the AI know first?', choices: ["I'm new to this", "I've tried and got stuck", 'It is for someone else'] },
   format: { question: 'How long should the answer be, and in what shape?', choices: ['Short bullets, one screen', 'Numbered steps', 'A table', 'A few short paragraphs'] },
+  tone: { question: 'How should the answer sound?', choices: ['Casual, like a friend', 'Straight to the point', 'Warm and encouraging'] },
   success: { question: 'What would make the answer great for you?', choices: ['I can act on it today', 'Simple enough for a beginner', 'It covers every detail'] },
   constraints: { question: 'Any limits the AI should stick to?', choices: ['Keep it cheap or free', 'Keep it quick', 'No limits'] },
   steps: { question: 'Do you want how-to steps?', choices: ['Yes, numbered steps', 'Yes, with fixes if something goes wrong', 'No, just the answer'] },

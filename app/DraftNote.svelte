@@ -6,7 +6,7 @@
      the box stays empty until you ask for the words. */
   import { slide } from 'svelte/transition';
   import { draft, startFresh, lastWordsBack, forgetLast } from './lib/draft.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let lastMsg = $state(''), seeIt = $state(false), lastBox = $state();
   async function copyLast() {
@@ -21,12 +21,12 @@
 {#if draft.restored}
   <!-- Package B2: one thin line on top of the box (was 3 lines under it). The full sentence is the line's title. -->
   {@const full = draft.built ? "Your words from your last build are back (the prompt isn't kept). Change anything and build again. Kept in this tab only, for 30 minutes." : 'Your words are back from before the page reloaded. Kept in this tab only, for 30 minutes.'}
-  <p class="draftnote" id="draftNote" role="status" title={full} transition:slide={{ duration: ms(180) }}>
+  <p class="draftnote" id="draftNote" role="status" title={full} transition:slide={{ duration: ms(SPEED.reveal) }}>
     <span aria-hidden="true">↩️</span><span class="dtext"><span class="sr">{full}</span><span aria-hidden="true">{draft.built ? 'Words from your last build are back · this tab only' : 'Words back from before the page reloaded · this tab only'}</span></span>
     <button type="button" id="draftFresh" onclick={startFresh}>Start fresh</button>
   </p>
 {:else if draft.last}
-  <div class="lastnote" id="lastPrompt" role="status" transition:slide={{ duration: ms(180) }}>
+  <div class="lastnote" id="lastPrompt" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p class="lasthead"><span>↩️ Your last prompt is still here from before the reload.</span>
       <button type="button" class="x" id="lastForget" aria-label="Forget my last prompt" onclick={forgetLast}>✕</button></p>
     <div class="lastbtns">

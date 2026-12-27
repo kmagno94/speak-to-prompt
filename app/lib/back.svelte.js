@@ -19,6 +19,7 @@ import { ui } from './ui.svelte.js';
 import { xray } from './xray.svelte.js';
 import { starter } from './starter.svelte.js';
 import { tour } from './tour.svelte.js';
+import { walk } from './walk.svelte.js';
 import { ms } from './motion.js';
 
 const byId = (id) => document.getElementById(id);
@@ -64,6 +65,9 @@ function openPouch() {
   const dialogs = [...document.querySelectorAll('dialog[open]')];
   const d = dialogs[dialogs.length - 1];
   if (d) return () => { if (typeof d.requestClose === 'function') d.requestClose(); else d.close(); };
+  /* 🚶 Walk with Pal (AGT-297): Back is its own Back button; opened from 🧭 Start, the first screen's Back is the normal page. */
+  if (walk.on && walk.canBack) return () => walk.back();
+  if (walk.on && walk.phase === 'steps' && walk.door) return () => walk.onleave?.();
   if (xray.show) return () => { xray.show = false; };
   /* D1: Pal's tour counts as a pouch: Back ends it first, and the page stays in Explore. */
   if (tour.active && ui.cookPill) return () => tour.end();
@@ -103,7 +107,11 @@ function sync(scrolled) {
 
 function back(to) {
   const close = openPouch();
-  if (close) { close(); return; }
+  if (close) {
+    close();
+    if (walk.on) sync();   /* the walk's next Back is ready at once, so quick swipes never leave the site */
+    return;
+  }
   if (ui.cookScreen) {
     ui.backCook = true;
     ui.exploring = true;

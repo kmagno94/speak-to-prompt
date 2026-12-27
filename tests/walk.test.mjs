@@ -1,0 +1,94 @@
+// 🚶 Walk with Pal (AGT-297): the plain rules in app/lib/walk.js. Run: node --test tests/walk.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.__DEV_OK__ = false;   // vite fills this in for the real build
+const { KINDS, MAX_ASKS, allAsks, asksFor, compose, guessKind, findFor, findAsks, findTaps, findSearch, savedCards } = await import('../app/lib/walk.js');
+
+test('the six picks, in order', () => {
+  assert.deepEqual(KINDS.map((k) => k.label), ['Write something', 'Understand something', 'Fix or set up something', 'Plan something', 'Find something', 'Something else']);
+});
+
+test('every follow-up is a real starter question, with choices to tap', () => {
+  for (const a of allAsks()) {
+    assert.ok(a.got, `${a.kind}: "${a.want}" is not in starters.js anymore`);
+    assert.ok(a.got.choices.length >= 1, `${a.kind}: "${a.want}" has no choices`);
+  }
+  assert.ok(!JSON.stringify(allAsks()).includes('routine visit'), 'a broken TV is not a routine visit');
+});
+
+test('a detailed request gets fewer follow-ups than a vague one, never more than 2, and none with a key', () => {
+  const pairs = {
+    write: ['a thing', 'a thank you card to my neighbor for watching the cat'],
+    understand: ['a letter', 'a letter from my insurance, what does it mean'],
+    fix: ['its broken', 'my samsung tv has no sound since monday, already tried unplugging it'],
+    plan: ['something', 'a birthday party for my kid on saturday'],
+    find: ['shoes', 'cheap running shoes near me under 60'],
+    else: ['stuff', 'help me compare two job offers and figure out which one is better']
+  };
+  for (const [kind, [vague, detailed]] of Object.entries(pairs)) {
+    const v = asksFor(kind, vague).length, d = asksFor(kind, detailed).length;
+    assert.ok(v >= 1 && v <= MAX_ASKS, `${kind} vague asks ${v}`);
+    assert.equal(d, 0, `${kind} detailed asks ${d}`);
+    assert.equal(asksFor(kind, vague, true).length, 0, `${kind} with a key asks nothing here`);
+  }
+});
+
+test('no wording in the walk says "context"', () => {
+  const all = JSON.stringify(KINDS) + JSON.stringify(allAsks().map((a) => a.got));
+  assert.ok(!/context/i.test(all));
+});
+
+test('words said on the first question pick the kind', () => {
+  assert.equal(guessKind('my tv remote stopped working'), 'fix');
+  assert.equal(guessKind('write an email to my landlord'), 'write');
+  assert.equal(guessKind('plan a trip'), 'plan');
+  assert.equal(guessKind('blah'), 'else');
+});
+
+test('the words box gets the pick, your words, and only the answers you gave', () => {
+  const asks = asksFor('write', 'a thing');
+  const text = compose({ kind: 'write', words: ' a thing ', asks, answers: { [asks[0].key]: 'My boss' } });
+  assert.equal(text, `I need help with writing something.\na thing\n${asks[0].say}: My boss.`);
+  assert.equal(compose({ kind: 'fix', picked: false, words: 'tv broke' }), 'tv broke', 'a guess is never put in your mouth');
+});
+
+/* Slice 3 */
+const seek = (words, answers = {}, id = '') => {
+  const got = findFor(words, id);
+  if (!got) return null;
+  const asks = findAsks(got.id, got.taps, words);
+  return { id: got.id, asks: asks.map((a) => a.key).join(','), search: findSearch(got.id, findTaps(got.taps, asks, answers), words) };
+};
+test('Find something: your words pick the Quick Find, and only what they left out is asked, 2 at most', () => {
+  assert.deepEqual(seek('pizza near me', { budget: '$' }), { id: 'food', asks: 'budget', search: 'cheap pizza restaurants near me' });
+  assert.deepEqual(seek('something to eat', { craving: 'Mexican', where: 'in Austin.' }), { id: 'food', asks: 'craving,where', search: 'mexican restaurants in Austin' });
+  assert.deepEqual(seek('korean bbq delivery', { where: 'Near me' }), { id: 'food', asks: 'where,budget', search: 'korean bbq delivery near me' });
+  assert.deepEqual(seek('wireless earbuds under $50'), { id: 'amazon', asks: 'musts', search: 'wireless earbuds under $50' });
+  assert.deepEqual(seek('bowling with the grandkids', { where: 'Denver' }), { id: 'activity', asks: 'where', search: 'bowling grandkids in Denver' });
+  assert.deepEqual(seek('tylenol today nearby'), { id: 'nearby', asks: '', search: 'tylenol in stock near me' });
+  assert.deepEqual(seek('how to tie a tie', { level: 'Beginner' }), { id: 'youtube', asks: 'level,length', search: 'how to tie a tie for beginners' });
+});
+test('Find something: no match gives null, and a find picked by hand keeps your words', () => {
+  for (const w of ['my old army buddy', 'a good book for my mom', '']) assert.equal(findFor(w), null, w);
+  assert.equal(seek("I'm looking for a good book for my mom.", {}, 'amazon').search, 'good book for my mom');
+  assert.equal(seek('my old army buddy', {}, 'food').asks, 'craving,where');
+  for (const id of ['food', 'amazon', 'activity', 'nearby', 'youtube']) { const a = findAsks(id, {}, ''); assert.ok(a.length === MAX_ASKS && a.every((x) => x.q && x.say && x.choices.length && !/optional/.test(x.q)), id); }
+});
+test('Pick up: thoughts and kept prompts together, newest first; off or empty gives nothing', () => {
+  assert.deepEqual(savedCards(null), []);
+  assert.deepEqual(savedCards({ thoughts: [], prompts: [] }), []);
+  const got = savedCards({ thoughts: [{ id: 't1', at: 5, parts: [{ text: 'herb garden', at: 5 }] }, { id: 't2', at: 1, parts: [{ text: 'old', at: 1 }] }], prompts: [{ id: 'p1', at: 3, title: 'Book club night', prompt: 'You are...' }, { id: 'p2', at: 9, title: '', prompt: 'x '.repeat(200) }] });
+  assert.deepEqual(got.map((c) => c.id), ['p2', 't1', 'p1', 't2']);
+  assert.equal(got[1].words, 'herb garden');
+  assert.ok(got[0].title.length <= 90 && got[2].title === 'Book club night');
+});
+
+test('Find something, talked out: a long ramble comes down to the thing itself', () => {
+  assert.deepEqual(seek('ok so um me and my sister are starving and we want somewhere with good spicy ramen, nothing fancy'), { id: 'food', asks: 'where,budget', search: 'ramen restaurants near me' });
+  assert.equal(seek('um so my dad turns 70 next week and i need to buy him a gift, he likes fishing and old westerns').search, 'gift fishing old westerns');
+  assert.equal(seek('ok um i need new headphones for watching tv at night so i dont wake up my husband').search, 'headphones watching tv night');
+  assert.equal(seek('i want a video that shows me how to fix the leaky faucet in the upstairs bathroom, its been dripping all week').search, 'how to fix the leaky faucet');
+  assert.deepEqual(seek('so my remote died and i need some batteries today, the little skinny ones, triple a i think'), { id: 'nearby', asks: 'where', search: 'batteries in stock near me' });
+  assert.equal(seek('the grandkids are coming saturday and i want to take them bowling or something like that', { where: 'Denver' }).search, 'bowling in Denver');
+});

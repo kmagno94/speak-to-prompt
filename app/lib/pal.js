@@ -32,10 +32,7 @@ import { assess } from './coach.js';
 const HOP_MS = 420;
 const SNAP_KEY = 'jp-snap';
 let pal, bubble, seat, stop = 'title', mood = 'pal-idle', moving = null, reacting = 0, intro = false, micGrace = 0;
-/* The Big Crumple (Build 2 Part D): when the cooking ring finishes, Pal stays in the kitchen for the
-   Plated! beat before he hops onto the prompt. */
-const PLATED_MS = 1500;
-let platedUntil = 0, sawKitchen = false;
+let sawKitchen = false;   /* he only cheers over a plate he cooked */
 
 /* #124: the scroll hop waits for the page to settle; follow is true once the box is in view and the title isn't. */
 const SETTLE_MS = 300;
@@ -58,6 +55,9 @@ function setMood(name) {
 
 /* Where the page is right now: [stop, host element, mood]. */
 function where() {
+  /* 🚶 Walk with Pal (AGT-297): he stands at the top of each step, with the mood that step asks for. */
+  const walkSpot = $('walkPal');
+  if (shown(walkSpot)) return ['walk', walkSpot, walkSpot.dataset.mood];
   const thoughts = $('thoughts');
   const err = [...document.querySelectorAll('.msgbox.k-error')].find(shown) || (shown($('buildStatus')) && $('buildStatus').classList.contains('bad') && $('buildStatus').textContent.trim() ? $('buildStatus') : null);
   if (err) return ['error', err, 'pal-oops'];
@@ -69,12 +69,10 @@ function where() {
   /* 12/08 (mockup 09 step 3, both modes): the questions show inside the cooking screen, with Pal asking next to the
      "Quick question!" bubble. */
   const askHost = cookEl && cookEl.querySelector('.askpal');
-  if (askHost) { sawKitchen = true; platedUntil = 0; return ['ask', askHost, 'pal-ask']; }
-  if (cookEl && stage && !cookEl.classList.contains('done') && !shown(qa)) { sawKitchen = true; platedUntil = 0; return ['kitchen', stage, 'pal-chef']; }
-  if (cookEl && stage && cookEl.classList.contains('done') && sawKitchen) {
-    if (!platedUntil) { platedUntil = Date.now() + PLATED_MS; setTimeout(check, PLATED_MS + 30); }
-    if (Date.now() < platedUntil) return ['plated', stage, 'pal-chef-cheer'];
-  }
+  if (askHost) { sawKitchen = true; return ['ask', askHost, 'pal-ask']; }
+  if (cookEl && stage && !cookEl.classList.contains('done') && (!shown(qa) || cookEl.classList.contains('intro'))) { sawKitchen = true; return ['kitchen', stage, 'pal-chef']; }
+  /* #129: he cheers until the screen itself steps aside, so he and the paper leave the plate together. */
+  if (cookEl && stage && cookEl.classList.contains('done') && sawKitchen) return ['plated', stage, 'pal-chef-cheer'];
   if (!cookEl) sawKitchen = false;
   const writing = shown($('buildTrack')) || shown($('resultTrack'));
   const big = document.documentElement.classList.contains('simple');
@@ -115,22 +113,34 @@ function onScroll() {
   }, SETTLE_MS);
 }
 
+/* #129 (AGT-284): the cooking screen swaps its whole scene, so the spot he stood on can be gone before he leaves it. `last` is
+   where he was seen last on that screen (it never scrolls), so he hops from there. With no such spot he pops in where he lands. */
+let last = null;
+const seen = () => { const r = pal.getBoundingClientRect(); return r.width && pal.isConnected ? r : null; };
+function remember() { const r = seen(); if (r) last = pal.closest('.cookscreen') ? r : null; }
+
 /* Arc hop from where he is to the new host (FLIP: measure, move, measure, animate the difference). */
 function hopTo(host, next) {
   if (moving) { if (moving.playState === 'running') palRec('hop cut', 'before it landed'); moving.cancel(); moving = null; }
-  const from = pal.getBoundingClientRect();
+  const from = seen() || last;
   host.classList.add('palhost');
   host.appendChild(pal);
   pal.classList.toggle('perched', host !== seat);
   const to = pal.getBoundingClientRect();
-  const dx = from.left - to.left, dy = from.top - to.top;
   setMood(next);
-  if (!pal.animate || (!dx && !dy) || from.width === 0) return palRec('no animation', 'jumped to ' + stop);
+  if (!pal.animate || !to.width) { last = null; return palRec('no animation', 'jumped to ' + stop); }
   if (calm()) {
     moving = pal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
     palLanding(moving);
     return;
   }
+  if (!from) {
+    palRec('pop in', stop);
+    moving = pal.animate([{ transform: 'scale(0.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: HOP_MS, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    palLanding(moving);
+    return;
+  }
+  const dx = from.left - to.left, dy = from.top - to.top;
   const lift = Math.min(90, 36 + Math.hypot(dx, dy) * 0.18);
   const sx = from.width / (to.width || 1);
   moving = pal.animate([
@@ -138,12 +148,14 @@ function hopTo(host, next) {
     { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - lift}px) scale(${(sx + 1) / 2}) rotate(-8deg)`, offset: 0.5 },
     { transform: 'translate(0, 0) scale(1)' }
   ], { duration: HOP_MS, easing: 'cubic-bezier(.3,.7,.4,1)' });
-  moving.onfinish = () => { moving = null; };
   palLanding(moving);
 }
 
 /* #palog: note when a hop actually lands, so a hop that never does stands out. */
-function palLanding(anim) { const to = stop; anim.addEventListener('finish', () => palRec('landed', to)); }
+function palLanding(anim) {
+  const to = stop;
+  anim.addEventListener('finish', () => { palRec('landed', to); if (moving === anim) moving = null; remember(); check(); });   /* the next hop waited for this */
+}
 
 let raf = 0;
 function check() {
@@ -157,6 +169,8 @@ function check() {
     if (!full) return;
     const [next, host, face] = where();
     if (!host) return palRec('no host', 'wanted ' + next + ' ' + face + ', stayed at ' + stop);
+    /* One hop at a time: a new stop waits until he lands (under half a second), unless the spot he's on is gone. */
+    if (moving && moving.playState === 'running' && pal.parentElement !== host && seen()) return;
     if (next !== stop) palRec('stop', stop + ' > ' + next);
     if (reacting && face !== mood) palRec('held', face + ' waits, Pal is reacting');
     if (pal.parentElement !== host) {
@@ -164,6 +178,7 @@ function check() {
       stop = next; hopTo(host, face); return;
     }
     stop = next;
+    if (!moving) remember();
     if (!reacting) setMood(face);
   });
 }
@@ -171,7 +186,7 @@ function check() {
 /* Unfold (Part D.6): the folded note opens flat into the prompt card. The card itself ends straight. */
 function unfold() {
   const out = $('output');
-  if (!out || calm() || !mascotFull()) return;
+  if (!out || calm() || !mascotFull() || document.documentElement.classList.contains('sheet-landing')) return;   /* #129: CookPot's own sheet is unfolding there already */
   out.classList.remove('unfold'); void out.offsetWidth; out.classList.add('unfold');
   setTimeout(() => out.classList.remove('unfold'), 900);
 }

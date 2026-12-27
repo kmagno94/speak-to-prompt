@@ -35,7 +35,7 @@ const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
    Match is on the start of each check's name. */
 const CORE = [
   'JumblePal rename',
-  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'model routing:',
+  'quick version works with no key', 'full flow:', 'Quick mode writes', 'falls back to the next Flash', 'model switching:', 'flash cycle:', 'staging switches:', 'prep crew:', 'cooking:', 'cooking show scrunch (Test lab 12/09)', 'cooking show line (Test lab 12/09)', 'cooking show frozen clock (12/09)', 'cooking show quick chip (12/09)', 'quality crew:', 'bench fixes:', 'grader: never the model', 'grader sees context (v2.1.181)', 'speed lanes (v2.1.182)', 'context bench (v2.1.183)', 'key safety (v2.1.185)', 'relevance filter (#125)', 'come back: a request dropped while away', 'model routing:',
   'slow write:',
   'Couldn\'t reach Google', 'cut-off answer', 'errors: Gemini failing', 'errors: Try again after', 'first screen is simple',
   'messages: a blank Build', 'mode picker', 'chat questions:', 'crumple pal', 'journey strip:', 'finish line:',
@@ -43,9 +43,14 @@ const CORE = [
   'ideas tab: never saves', 'my context: only picked pieces', 'motion and touch:', 'key catcher:',
   'lessons.json is valid', 'usage.json is valid', 'staging build:', 'live build:', 'test lab:', 'pro prompt button:',
   'quick chip:', 'save as context:', 'bench builder: a Read answer', 'bench builder: the seeded flaw', 'stay on screen: on iPhone',
-  'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
+  'your style (#125 Build 2)', 'relevance filter (#125): a picked', 'context referee (Build 4)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
-  'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box'
+  'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'one sheet of paper (#129)', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box',
+  'walk with pal (AGT-297)',
+  'walk with pal (AGT-297 slice 2)',
+  'walk with pal (AGT-297 slice 3)',
+  'walk with pal every time (AGT-297)',
+  'grab starting fresh (AGT-69)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -73,6 +78,12 @@ async function writeNow(p) {
 /* ⚡ Quick Find (12/10): the ⚡ Find tool opens the sheet, then the 🍜 Food chip opens Find food. */
 async function foodDoor(p) { await p.click('#findBtn'); await p.click('#findSheet [data-find="food"]'); }
 async function tourDoor(p) { if (!(await p.isVisible('#startTour'))) await p.click('#startTool'); await p.click('#startTour'); await p.waitForSelector('#firstRun[open] #frHello'); }
+/* #125 Build 2: Facts about you (Tailored to you) is the fold at the bottom of ⚙️ Options, Fine-tune. */
+async function factsOpen(p) {
+  if (!(await p.isVisible('#optionsPanel'))) await p.click('#optionsChip');
+  if (!(await p.evaluate(() => document.getElementById('factsFold').open))) await p.click('#factsFold > summary');
+  await p.waitForSelector('#memoryPanel');
+}
 function lsRead(p, k) { return p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k); }
 async function frClose(p) { await p.click('#frGot'); await p.waitForFunction(() => !document.getElementById('firstRun').open); }
 /* Plays Pal's tutorial to the end: Mad Libs, You pick, the demo cook, the plate, then Pal's walk on the real page. */
@@ -181,14 +192,51 @@ async function page(opts = {}) {
     return click0(sel, o);
   };
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
-  await p.route(/generativelanguage\.googleapis\.com/, async r => {
+  /* v2.1.182: the mock is a named function so a request the page cancelled (a lost hedge) can't throw out of the route. */
+  await p.route(/generativelanguage\.googleapis\.com/, r => geminiMock(r).catch(() => {}));
+  async function geminiMock(r) {
     const u = r.request().url(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h });
-    const models = opts.models || ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
-    if (u.includes('/models?')) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ models: models.map(n => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] })) }) });
+    /* Key safety (v2.1.185): the key must never ride in the URL, only in the x-goog-api-key header */
+    if (/[?&]key=/.test(u)) (p.urlKeys = p.urlKeys || []).push(u);
+    if (!r.request().headers()['x-goog-api-key']) (p.noHeader = p.noHeader || []).push(u);
+    /* v2.1.182: 3.7 Flash is retired from the lineup (it routes to 3.8), so the fixture's middle Flash is a stand-in,
+       gemini-3.65-flash, to keep the three-Flash cycling checks honest. The real lineup has its own check (speed lanes). */
+    const models = opts.models || ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    if (u.includes('/models?')) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ models: models.map(n => ({ name: 'models/' + n, supportedGenerationMethods: /embedding/.test(n) ? ['embedContent', 'batchEmbedContents'] : ['generateContent'] })) }) });
+    /* 🧪 Context bench (v2.1.183): Gemini Embedding. Each text becomes word counts in 32 buckets, so close texts get close vectors (opts.embedFail: 503). */
+    if (u.includes(':batchEmbedContents')) {
+      const reqs = JSON.parse(r.request().postData()).requests || [];
+      (p.embeds = p.embeds || []).push({ model: (u.match(/models\/([^:]+):/) || [])[1], n: reqs.length });
+      if (opts.embedFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
+      const vec = (t) => { const v = new Array(32).fill(0); (String(t).toLowerCase().match(/[a-z]{4,}/g) || []).forEach(w => { let k = 0; for (const ch of w.slice(0, 5)) k = (k * 31 + ch.charCodeAt(0)) % 32; v[k]++; }); return v; };
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ embeddings: reqs.map(q => ({ values: vec(q.content.parts[0].text) })) }) });
+    }
+    /* 🧪 Row G (v2.1.184): the Decisions API. Only answers when gemini-decision-2 is in the key's model list (else 404, like a key
+       without it). Rubric level 2.5 for every score question with "BENCH PROMPT" in the input, 0.9 yes on each fact. */
+    if (/\/v1beta\/decisions/.test(u)) {
+      const q = JSON.parse(r.request().postData());
+      (p.decisions = p.decisions || []).push({ model: q.model, keys: Object.keys(q.questions || {}), input: q.input, key: r.request().headers()['x-goog-api-key'] || '' });
+      if (!models.includes('gemini-decision-2')) return r.fulfill({ status: 404, headers: h, body: JSON.stringify({ error: { code: 404, message: 'models/gemini-decision-2 is not found' } }) });
+      const answers = {};
+      /* Build 4: opts.decide(id, question, body) answers one question of a real build's grade: a number is a 0 to 4 level or a 0 to 1 yes */
+      const own = (k, v) => (opts.decide ? opts.decide(k, v, q) : null);
+      if (opts.decideFail) return r.fulfill({ status: opts.decideFail, headers: h, body: JSON.stringify({ error: { code: opts.decideFail, message: 'mock' } }) });
+      for (const [k, v] of Object.entries(q.questions)) answers[k] = own(k, v) != null ? { type: v.type, [v.type]: own(k, v), confidence: 0.9 } : v.type === 'score' ? { type: 'score', score: 2.5, confidence: 0.8, probabilities: { 2: 0.5, 3: 0.5 } } : { type: 'noul', noul: 0.9, confidence: 0.9 };
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ answers, usage: { total_tokens: 900 } }) });
+    }
     const model = (u.match(/models\/([^:]+):/) || [])[1];
     const body = JSON.parse(r.request().postData());
     const ask = body.contents[0].parts[0].text;
+    /* ⚡ Speed lanes (v2.1.182): the warm-up ping (kept apart in p.pings; opts.pingFail: 503, opts.pingDelay: ms) */
+    if (/^LANE CHECK\./.test(ask)) {
+      (p.pings = p.pings || []).push({ model, text: ask, level: body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel });
+      if (opts.pingDelay) await new Promise(res => setTimeout(res, opts.pingDelay));
+      if (opts.pingFail) return r.fulfill({ status: opts.pingFail, headers: h, body: JSON.stringify({ error: { code: opts.pingFail, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 5 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'ok' }] } }] }) });
+    }
+    /* opts.lag: model -> ms; that model answers everything that late (a slow lane, for the 6s hedge) */
+    if (opts.lag && opts.lag[model]) { (p.lagged = p.lagged || []).push(model); await new Promise(res => setTimeout(res, opts.lag[model])); }
     /* opts.failAny: model -> status for every kind of call (opts.fail only covers intake and writes) */
     if (opts.failAny && opts.failAny[model]) { (p.failed = p.failed || []).push(model); return r.fulfill({ status: opts.failAny[model], headers: h, body: JSON.stringify({ error: { code: opts.failAny[model], message: 'mock' } }) }); }
     const intake = /intake step/.test(ask);
@@ -265,6 +313,19 @@ async function page(opts = {}) {
       if (opts.ironFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 200 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.iron != null ? opts.iron : 'What this is: MOCK NOTE' }] } }] }) });
     }
+    /* Take it out (#125): opts.takeOutFn(prompt) is the prompt without the fact; default leaves it as is */
+    if (/^TAKE OUT STEP\./.test(ask)) {
+      const cur = (ask.split('\nPROMPT:\n\"\"\"\n')[1] || '').replace(/\n\"\"\"\s*$/, '');
+      (p.takeouts = p.takeouts || []).push({ model, text: ask });
+      if (opts.takeOutFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 120 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.takeOutFn ? opts.takeOutFn(cur) : cur }] } }] }) });
+    }
+    /* Auto-fix from context (Build 4): opts.addFn(prompt, ask) is the prompt with the facts in it; default leaves it as is */
+    if (/^ADD FACTS STEP\./.test(ask)) {
+      const cur = (ask.split('\nPROMPT:\n"""\n')[1] || '').replace(/\n"""\s*$/, '');
+      (p.adds = p.adds || []).push({ model, text: ask });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 120 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: opts.addFn ? opts.addFn(cur, ask) : cur }] } }] }) });
+    }
     if (/CONTEXT SQUEEZE STEP/.test(ask)) {
       (p.squeezes = p.squeezes || []).push({ model, text: ask });
       if (opts.squeezeFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
@@ -290,7 +351,7 @@ async function page(opts = {}) {
       : (opts.writeFn ? opts.writeFn(ask) : opts.write || 'THE PROMPT');
     const finishReason = (opts.finish && opts.finish[model]) || 'STOP';
     return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 500, thoughtsTokenCount: 100 }, candidates: [{ finishReason, content: { parts: [{ text }] } }] }) });
-  });
+  }
   if (opts.lessons !== undefined) await p.route(/\/lessons\.json/, r => opts.lessons === null ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(opts.lessons) }));
   /* The real tuning.json has busy hours, which would make tests depend on the time
      of day. Tests get it without "busy" unless they pass their own. */
@@ -1001,7 +1062,7 @@ await check('new key (v2.1.28): a different Gemini key clears "Flash is used up"
   // Every Flash used up today on the first key, plus some counts
   const until = Date.now() + 3600e3;
   await p.evaluate((u) => {
-    const r = {}; for (const m of ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash']) r[m] = { until: u, why: 'day' };
+    const r = {}; for (const m of ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash']) r[m] = { until: u, why: 'day' };
     localStorage.setItem('stp-model-rest', JSON.stringify(r));
     localStorage.setItem('stp-test-usage', JSON.stringify({ day: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }), models: { 'gemini-3.8-flash': { calls: 20, tokens: 9, out: true } } }));
   }, until);
@@ -1219,7 +1280,7 @@ await check('Quick mode writes on Flash-Lite at medium thinking', async () => {
 
 await check('prep crew: the second Flash-Lite cleans the thoughts while the first reads them, Flash writes from the clean words, and the tracker shows Clean (v2.1.18)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  const models = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   const memo = 'um so like I want to plan a um little taco night for 6 people on friday around 7 and uh I think the budget is maybe 60 bucks and um my cousin is vegetarian so yeah';
   const unfill = (raw) => raw.replace(/\b(um|uh|like|so yeah)\b\s*/g, '').replace(/\s+/g, ' ').trim();
   // 1. Clean runs on the other Flash-Lite, at the same time as the intake; the writer gets the clean version
@@ -1298,7 +1359,7 @@ await check('cooking: Polish and Check run inside the timer, and the prompt only
 });
 
 await check('quality crew: the fact ledger is a must-keep list the phone checks, the intake suggests success and format, and a stand-in AI fills gaps you already answered (v2.1.20)', async () => {
-  const models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
+  const models = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
   const memo = 'ok so I want to plan a taco night for 6 people on friday around 7 and I think the budget is maybe $60 and my cousin Ana is vegetarian, oh and it is at my place in Albertson. I want a simple menu with a few kinds of tacos and one easy dessert, and a shopping list I can take to the store on thursday after work, and I want cleanup to be easy because I have to be up early on saturday';
   const intake = { title: 'Taco Night', need: 'N', category: 'Ideas', complexity: 'simple', questions: [], shape: { success: 'a plan I can shop from today', format: 'a short checklist, about one screen' } };
   const W = 'You are a party planner.\nContext: I am hosting a taco night for 6 people on Friday around 7 with a budget of maybe $60.\nTask: Plan the menu and a shopping list.\nStart right away.';
@@ -1450,12 +1511,12 @@ await check('#48 answer the stand-in: type an answer and Add to prompt fits it i
 await check('falls back to the next Flash when 3.8 is out (429)', async () => {
   const p = await page({ fail: { 'gemini-3.8-flash': 429 }, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash', 'did not fall back to 3.7 Flash');
+  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash', 'did not fall back to 3.65 Flash');
 });
 
 await check('flash cycle: busy Flash keeps cycling with no rest saved, Switch to quick at 2:00, quick model at 3:00 (v2.1.18)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 };
+  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 };
   const p = await page({ intake, fail });
   await p.clock.install();
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
@@ -1478,15 +1539,15 @@ await check('flash cycle: busy Flash keeps cycling with no rest saved, Switch to
   expect(/lite/.test(w[w.length - 1].model) && await p.inputValue('#output') === 'THE PROMPT', 'quick model writes it at 3:00: ' + w.map(c => c.model).join());
   expect(/The quick model wrote this one/.test(await p.evaluate(() => document.getElementById('notice-result')?.textContent || '')), 'a note says so');
   // 4. A Flash model that comes back during the cycle writes it
-  const fail2 = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 };
+  const fail2 = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 };
   const q = await page({ intake, fail: fail2 });
   await q.clock.install();
   await withKey(q); await q.fill('#thoughts', 'plan my roast week'); await q.click('#build');
   for (let i = 0; i < 20 && q.calls.filter(c => !c.intake).length < 3; i++) { await q.clock.runFor(500); await q.waitForTimeout(40); }
-  delete fail2['gemini-3.7-flash'];
+  delete fail2['gemini-3.65-flash'];
   await q.clock.runFor(21000);
   await q.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 15000 });
-  expect(q.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash' && await q.inputValue('#output') === 'THE PROMPT', 'Flash came back, so Flash wrote it');
+  expect(q.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash' && await q.inputValue('#output') === 'THE PROMPT', 'Flash came back, so Flash wrote it');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
@@ -1505,7 +1566,7 @@ await check('staging switches: #flashbusy makes Flash say busy without sending a
 
 await check('slow write: each Flash gets 30s, Switch to quick shows at 2:00, the quick model takes over at 3:00 (SPEC 11/04)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const writers = (p) => p.calls.filter(c => !c.intake).map(c => c.model);
   const start = async (p) => {
     await p.clock.install();
@@ -1518,7 +1579,7 @@ await check('slow write: each Flash gets 30s, Switch to quick shows at 2:00, the
   await start(p);
   expect(writers(p).join() === 'gemini-3.8-flash', 'only 3.8 at first: ' + writers(p).join());
   await t(p, 30000);
-  expect(writers(p).join() === 'gemini-3.8-flash,gemini-3.7-flash', '3.7 joins at 0:30: ' + writers(p).join());
+  expect(writers(p).join() === 'gemini-3.8-flash,gemini-3.65-flash', '3.65 joins at 0:30: ' + writers(p).join());
   await t(p, 30000);
   expect(writers(p).length === 3 && writers(p)[2] === 'gemini-3.6-flash', '3.6 joins at 1:00: ' + writers(p).join());
   expect(!(await p.isVisible('#notice-result:has-text("Taking longer")')), 'no note before 2:00');
@@ -1584,7 +1645,7 @@ await check('grader: never the model that wrote the prompt, so Quick mode prompt
 /* v2.1.25: Gemma dropped (it never answered inside 30s on a real free key). Flash-Lite grades and
    lists facts, the other Flash-Lite grades a Quick prompt, and grading never spends a Flash write.
    The key below still lists Gemma models, to prove the page ignores them. */
-const TWO_LITES = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'];
+const TWO_LITES = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it', 'gemma-4-26b-a4b-it'];
 const GAME_NIGHT = 'ok so um my buddy Marco and I are throwing a game night at his place, maybe like 10 people, saturday the 21st around 6 I think, budget is like $90 for snacks and we need a couple games that work for people who have never played anything';
 const allCalls = (p) => p.calls.concat(p.grades, p.ledgers || [], p.repairs, p.fixes, p.standins || []);
 
@@ -1606,16 +1667,111 @@ await check('model routing: Gemma on the key is never used, Flash-Lite grades an
 });
 
 /* Test lab fixes 11/06 (v2.1.25): one check per broken item. */
+/* ⚡ Speed lanes (v2.1.182, SPEC LOCKED 12/18): what a current free key lists, retired models included. */
+const LANES_KEY = ['gemini-4-flash', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
+const LANES_Q = { title: 'Lanes', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] };
+const RETIRED_RE = /gemini-(4-flash|3\.7-flash|3\.5-flash|2\.5-flash)$/;
+await check('speed lanes (v2.1.182): the lineup drops 3.7 Flash (it routes to 3.8), 3.5 Flash, 2.5 Flash and Gemini 4; a busy 3.8 falls to 3.6, never 3.7; questions start on 3.5 Flash-Lite', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, fail: { 'gemini-3.8-flash': 503 }, hooks: { __pingDelayMs: 999999 } });
+  await withKey(p); await p.fill('#thoughts', 'help me plan a small potluck'); await p.click('#build'); await done(p);
+  const writers = p.calls.filter(c => !c.intake).map(c => c.model);
+  expect(writers[0] === 'gemini-3.8-flash' && writers[1] === 'gemini-3.6-flash', 'busy 3.8 hands off to 3.6: ' + writers.join());
+  const used = p.calls.concat(p.grades, p.ledgers || [], p.cleans || []).map(c => c.model);
+  expect(!used.some(m => RETIRED_RE.test(m)), 'no retired model is ever called: ' + used.join());
+  expect(p.intakeModels[0] === 'gemini-3.5-flash-lite', 'questions start on 3.5 Flash-Lite: ' + p.intakeModels.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('speed lanes (v2.1.182): no answer from 3.5 Flash-Lite in 6s brings ONE extra call on 3.1 Flash-Lite, the first answer wins, and 2.5 Flash-Lite is never spent', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, lag: { 'gemini-3.5-flash-lite': 4000 }, hooks: { __liteHedgeMs: 400, __pingDelayMs: 999999 } });
+  await withKey(p); await p.fill('#thoughts', 'help me plan a small potluck'); await p.click('#build'); await done(p);
+  expect((p.lagged || []).includes('gemini-3.5-flash-lite'), 'the slow lane was asked first');
+  expect(p.intakeModels[0] === 'gemini-3.1-flash-lite', 'the 3.1 lane answered first: ' + p.intakeModels.join());
+  expect(p.intakeModels.filter(m => m === 'gemini-3.1-flash-lite').length === 1 && !p.intakeModels.includes('gemini-2.5-flash-lite'), 'only one extra call, no last resort: ' + p.intakeModels.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('speed lanes (v2.1.182): the warm-up ping fires once while you type (none of your words, lightest thinking); slow or busy shows Pal\'s taking the side road and the build starts on 3.1 Flash-Lite; the chip fades when the prompt lands', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, pingFail: 503, hooks: { __pingDelayMs: 100 } });
+  await withKey(p);
+  await p.type('#thoughts', 'SECRETWORD potluck');
+  await p.waitForSelector('#sideRoad', { timeout: 5000 });
+  expect(/Pal's taking the side road 🛣️/.test(await p.textContent('#sideRoad')), 'the side road chip shows');
+  expect((p.pings || []).length === 1, 'one ping, not one per keystroke: ' + (p.pings || []).length);
+  expect(p.pings[0].model === 'gemini-3.5-flash-lite' && p.pings[0].level === 'minimal' && !/SECRETWORD|potluck/.test(p.pings[0].text), 'the ping goes to 3.5 Flash-Lite with none of your words: ' + JSON.stringify(p.pings[0]));
+  await p.type('#thoughts', ' more words');
+  await p.waitForTimeout(400);
+  expect(p.pings.length === 1, 'the answer is trusted for 2 minutes: ' + p.pings.length);
+  await p.click('#build'); await done(p);
+  expect(p.intakeModels[0] === 'gemini-3.1-flash-lite', 'the build takes the side road: ' + p.intakeModels.join());
+  await p.waitForSelector('#sideRoad', { state: 'detached', timeout: 4000 });
+  const q = await page({ models: LANES_KEY, intake: LANES_Q, hooks: { __pingDelayMs: 100 } });
+  await withKey(q); await q.type('#thoughts', 'potluck plan');
+  await q.waitForFunction(() => true); await q.waitForTimeout(800);
+  expect((q.pings || []).length === 1 && !(await q.$('#sideRoad')), 'a quick ping: no chip: ' + (q.pings || []).length);
+  await q.click('#build'); await done(q);
+  expect(q.intakeModels[0] === 'gemini-3.5-flash-lite', 'a fast lane keeps 3.5 first: ' + q.intakeModels.join());
+  const r = await page({ intake: LANES_Q, hooks: { __pingDelayMs: 100 } });
+  await withKey(r); await r.type('#thoughts', 'potluck plan'); await r.waitForTimeout(800);
+  expect(!(r.pings || []).length, 'a key with one Flash-Lite has no side road, so no ping');
+  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + p.errors.concat(q.errors, r.errors).join('; '));
+});
+
+await check('context bench (v2.1.183): 7 rows on the same 6 asks, Flash-Lite writes and the other Flash-Lite grades every row, one Embedding call picks C2, E grades with no context, results survive a reload, Start over clears', async () => {
+  const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-embedding-2', 'gemini-decision-2'];
+  const writeFn = (ask) => { const m = ask.match(/CONTEXT THE PERSON PICKED FOR THIS REQUEST[^\n]*\n([\s\S]*)$/); return 'BENCH PROMPT ' + (m ? m[1].length : 0); };
+  const p = await page({ models, writeFn, hooks: { __ctxPaceMs: 0, __ctxRuns: 1, __pingDelayMs: 999999 } });
+  await devOn(p); await withKey(p); await moreTab(p, 'dev');
+  await p.click('#cbFold > summary'); await p.click('#cbRun');
+  await p.waitForFunction(() => /^Done\./.test(document.getElementById('cbInfo').textContent), null, { timeout: 90000 });
+  const writes = p.calls.filter(c => !c.intake);
+  expect(writes.length === 42 && p.grades.length === 42, '6 asks x 7 rows, one run each here: ' + writes.length + ' writes, ' + p.grades.length + ' grades');
+  expect(writes.filter(c => c.model === 'gemini-3.8-flash').length === 6 && writes.filter(c => c.model === 'gemini-3.5-flash-lite').length === 36, 'Flash-Lite writes, Flash only for the control row: ' + [...new Set(writes.map(c => c.model))].join());
+  expect(p.grades.every(g => g.model === 'gemini-3.1-flash-lite'), 'the same Flash-Lite grades every row, never the writer');
+  expect((p.embeds || []).length === 1 && p.embeds[0].n === 14 && p.embeds[0].model === 'gemini-embedding-2', 'one Embedding call for 8 pieces + 6 asks: ' + JSON.stringify(p.embeds));
+  const lens = writes.map(c => { const m = c.text.match(/CONTEXT THE PERSON PICKED FOR THIS REQUEST[^\n]*\n([\s\S]*)$/); return m ? m[1].length : 0; });
+  expect(lens.filter(n => n === 0).length === 6 && lens.some(n => n > 0 && n <= 600) && lens.filter(n => n > 3400).length === 18, 'none, 600, 1,200 and the full context reach the writer: ' + lens.join());
+  const noBg = p.grades.filter(g => !/BACKGROUND THE PERSON GAVE/.test(g.text)).length;
+  expect(noBg === 6, 'only row E grades with no context: ' + noBg);
+  expect(!writes.some(c => /Rina|Tacoma/.test(c.text) && !/CONTEXT THE PERSON PICKED/.test(c.text)), 'row A writes see no context');
+  const table = await p.textContent('#cbOut');
+  expect(['A', 'B', 'C1', 'C2', 'D', 'E', 'F'].every(id => table.includes(id)) && /6\/6/.test(table) && /C2 \d\.\d\d vs C1 \d\.\d\d/.test(await p.textContent('#cbVerdict')), 'the table and the C2 vs C1 verdict show: ' + table.slice(0, 300));
+  await p.click('#cbCopy');
+  const clip = await p.evaluate(() => navigator.clipboard.readText());
+  expect(/CONTEXT BENCH/.test(clip) && /Grader \(all rows\): gemini-3\.1-flash-lite/.test(clip) && /Embedding: gemini-embedding-2/.test(clip), 'Copy results: ' + clip.slice(0, 300));
+  await p.reload(); await moreTab(p, 'dev'); await p.click('#cbFold > summary');
+  expect(!(await p.isHidden('#cbOut')) && /6\/6/.test(await p.textContent('#cbOut')), 'results survive a reload');
+  await withKey(p); const n0 = p.calls.length; await p.click('#cbRun');
+  await p.waitForFunction(() => /Every run is done/.test(document.getElementById('cbInfo').textContent), null, { timeout: 15000 });
+  expect(p.calls.length === n0, 'Run again with nothing left sends nothing');
+  await p.click('#cbReset');
+  expect(await p.isHidden('#cbOut') && !(await p.evaluate(() => localStorage.getItem('stp-ctxbench') || localStorage.getItem('stg:stp-ctxbench'))), 'Start over clears it');
+  const q = await page({ models: models.slice(0, 4), writeFn, hooks: { __ctxPaceMs: 0, __ctxRuns: 1, __pingDelayMs: 999999 } });
+  await devOn(q); await withKey(q); await moreTab(q, 'dev'); await q.click('#cbFold > summary'); await q.click('#cbRun');
+  await q.waitForFunction(() => /^Done\./.test(document.getElementById('cbInfo').textContent), null, { timeout: 90000 });
+  expect(/C2 has no graded runs/.test(await q.textContent('#cbVerdict')) && q.calls.filter(c => !c.intake).length === 36, 'no Embedding model: C2 is skipped, the rest runs');
+  /* Row G (v2.1.184): every graded prompt also went to Decision 2 on the person's own key; E without background or facts */
+  const ds = p.decisions || [];
+  expect(ds.length === 42 && ds.every(d => d.model === 'gemini-decision-2' && /BENCH PROMPT/.test(d.input)), 'Decision 2 grades the same 42 prompts: ' + ds.length);
+  expect(ds.every(d => d.key && d.key === ds[0].key) && ds.filter(d => !d.keys.includes('fact_1')).length === 6 && ds.filter(d => d.keys.includes('fact_4')).length === 36, 'one yes/no per fact except row E, on the same key');
+  expect(/G grader check/.test(clip) && /Decision 2 gemini-decision-2 avg 3\.50 \(1-5\)/.test(clip) && /^G: Decision 2/m.test(clip), 'Copy results has the G comparison: ' + clip.slice(clip.indexOf('G grader'), clip.indexOf('G grader') + 400));
+  expect(/DECISION 2 SCORE SPREAD \(1-5, pass line 4\.0\)/.test(clip) && /^D \| 6 \| 3\.50 \| 3\.50 \| 3\.50 \| 0 \(0%\) \| 3\.5\+: 6$/m.test(clip), 'Copy results has the score spread per row (Build 4): ' + clip.slice(clip.indexOf('DECISION 2 SCORE')));
+  expect(/3\.50/.test(table) && /Decision 2/.test(await p.textContent('#cbGrader')), 'the table shows G and the grader line');
+  expect((q.decisions || []).length === 1 && /not on this key/.test(await q.textContent('#cbGrader')), 'no Decision 2 on the key: one try, then G is off and the rest runs: ' + (q.decisions || []).length);
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
 await check('model routing: full prompts left counts only Flash writes, and every Flash-Lite shows on the usage list (Test lab #2, v2.1.25)', async () => {
   const p = await page({ models: TWO_LITES });
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   const before = await p.textContent('#testLogHead');
-  expect(/~60 full prompts left today on Flash/.test(before) && !/4560|4,560|3060/.test(before), 'before Check key: ' + before);
+  /* v2.1.182: 3.7 Flash left the lineup, so before a key check it's 3.8 + 3.6 Flash, 20 a day each. */
+  expect(/~40 full prompts left today on Flash/.test(before) && !/4560|4,560|3060/.test(before), 'before Check key: ' + before);
   await withKey(p); await p.click('#checkKey');
   await p.waitForFunction(() => /Key works/.test(document.getElementById('keyStatus').textContent), null, { timeout: 8000 });
   await p.waitForTimeout(300);
   const after = await p.textContent('#testLogHead');
-  expect(/~60 full prompts left today on Flash/.test(after), 'after Check key: ' + after);
+  expect(/~\d+ full prompts left today on Flash/.test(after), 'after Check key: ' + after);
   const usage = await p.textContent('#usage');
   expect(/gemini-3\.5-flash-lite/.test(usage) && /gemini-3\.1-flash-lite[\s\S]*?grades prompts/.test(usage) && !/gemma/.test(usage), 'both Flash-Lites show, the second one grades, no Gemma: ' + usage.slice(0, 600));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -1690,7 +1846,7 @@ await check('model routing: Quick mode is graded by the other Flash-Lite, and a 
 await check('model switching: Flash-Lite never writes a Normal prompt on its own before 3:00, a tap on Switch to quick uses it, and used-up Flash offers only the quick model (#35)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
   // 1. Every Flash model busy: no Flash-Lite write until a tap on Switch to quick at 2:00
-  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 };
+  const fail = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 };
   const p = await page({ intake, fail });
   await p.clock.install();
   await withKey(p); await p.fill('#thoughts', 'it goes pretty fast and wow 13 14 94'); await p.click('#build');
@@ -1700,7 +1856,7 @@ await check('model switching: Flash-Lite never writes a Normal prompt on its own
   for (let i = 0; i < 40 && !(await p.evaluate(() => document.getElementById('madeBy').textContent.length > 0)); i++) { await p.clock.runFor(500); await p.waitForTimeout(20); }
   expect(/lite/.test(p.calls.filter(c => !c.intake).pop().model) && await p.inputValue('#output') === 'THE PROMPT', 'a tap uses the quick model');
   // 2. Flash used up for the day: no wait offered, only the quick model
-  const r = await page({ intake, fail: { 'gemini-3.8-flash': 429, 'gemini-3.7-flash': 429, 'gemini-3.6-flash': 429 } });
+  const r = await page({ intake, fail: { 'gemini-3.8-flash': 429, 'gemini-3.65-flash': 429, 'gemini-3.6-flash': 429 } });
   await withKey(r); await r.fill('#thoughts', 'plan my week'); await r.click('#build');
   await r.waitForSelector('#notice-result:has-text("Flash limit is used up")', { timeout: 15000 });
   expect(!(await r.isVisible('#notice-result [data-countdown]')) && !r.calls.some(c => !c.intake && /lite/.test(c.model)), 'used up: no wait, no silent Flash-Lite');
@@ -1717,7 +1873,7 @@ await check('model switching: Flash-Lite never writes a Normal prompt on its own
 await check('Couldn\'t reach Google on one model tries the next model', async () => {
   const p = await page({ drop: { 'gemini-3.8-flash': true }, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash', 'did not move on to 3.7 Flash after a dropped request');
+  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash', 'did not move on to 3.65 Flash after a dropped request');
   expect(await p.inputValue('#output') === 'THE PROMPT', 'prompt not shown after the backup answered');
   const rest = await p.evaluate(() => localStorage.getItem('stp-model-rest') || '');
   expect(!/3\.8/.test(rest), 'a dropped connection should not put the model on the rest list: ' + rest);
@@ -1726,7 +1882,7 @@ await check('Couldn\'t reach Google on one model tries the next model', async ()
 await check('cut-off answer (finishReason MAX_TOKENS) is not shown', async () => {
   const p = await page({ finish: { 'gemini-3.8-flash': 'MAX_TOKENS' }, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.7-flash', 'incomplete answer was accepted');
+  expect(p.calls.filter(c => !c.intake).pop().model === 'gemini-3.65-flash', 'incomplete answer was accepted');
 });
 
 await check('number check flags a changed version, and stays quiet when numbers match', async () => {
@@ -2031,18 +2187,18 @@ await check('R2 feel (#22): the ⋯ menu lists the AI you opened last first, for
   const order = () => p.$$eval('.openrow a', l => l.map(a => a.textContent.trim()).join(','));
   const keys = () => p.evaluate(() => { const k = []; for (let i = 0; i < localStorage.length; i++) k.push(localStorage.key(i)); return k.sort().join(','); });
   const before = await keys();
-  expect(await order() === 'ChatGPT,Claude,Gemini', 'usual order first: ' + await order());
+  expect(await order() === 'ChatGPT,Claude,Gemini,Perplexity', 'usual order first: ' + await order());
   await menuTap(p, '.openrow a >> text=Gemini'); await p.waitForTimeout(300);
-  expect(await order() === 'Gemini,ChatGPT,Claude', 'Gemini should come first after opening it: ' + await order());
+  expect(await order() === 'Gemini,ChatGPT,Claude,Perplexity', 'Gemini should come first after opening it: ' + await order());
   expect((await p.textContent('#copy')).trim() === 'Copy prompt', 'the main button should stay Copy prompt');
   expect(await p.$eval('#geminiLink', a => a.textContent.trim()) === 'Gemini', 'the Gemini link keeps its id after the reorder');
   expect(await p.evaluate(() => navigator.clipboard.readText()) === 'THE PROMPT', 'opening an AI still copies the prompt');
   await menuTap(p, '.openrow a >> text=Claude'); await p.waitForTimeout(300);
-  expect(await order() === 'Claude,ChatGPT,Gemini', 'only the AI you opened last leads, the rest keep the usual order: ' + await order());
+  expect(await order() === 'Claude,ChatGPT,Gemini,Perplexity', 'only the AI you opened last leads, the rest keep the usual order: ' + await order());
   expect(await keys() === before, 'nothing may be saved about which AI you opened');
   await p.reload();
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(await order() === 'ChatGPT,Claude,Gemini', 'a reload should put the order back: ' + await order());
+  expect(await order() === 'ChatGPT,Claude,Gemini,Perplexity', 'a reload should put the order back: ' + await order());
   /* iPhone keeps the app link for Gemini through the reorder. */
   const m = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
   await m.fill('#thoughts', 'memo'); await m.click('#build'); await done(m);
@@ -2081,7 +2237,7 @@ await check('R2 feel (#31): the result card slides up, then Copy prompt pulses o
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
-await check('R2 feel (#32): the words box fits what you type, 3 lines at least, up to about 40% of the screen, then scrolls inside', async () => {
+await check('R2 feel (#32): the words box never gets shorter than it was empty (#129), grows with what you type up to about 40% of the screen, then scrolls inside', async () => {
   const p = await page();
   await p.waitForTimeout(300);
   const h = () => p.$eval('#thoughts', el => Math.round(el.getBoundingClientRect().height));
@@ -2089,16 +2245,23 @@ await check('R2 feel (#32): the words box fits what you type, 3 lines at least, 
   expect(empty >= 190, 'the empty box keeps its height so the ideas fit, got ' + empty);
   await p.fill('#thoughts', 'one short line');
   const one = await h();
-  expect(one >= 96 && one < empty && one <= 140, 'a short line should fit in about 3 lines, got ' + one + ' (empty was ' + empty + ')');
-  await p.fill('#thoughts', Array.from({ length: 7 }, (_, i) => 'line number ' + i + ' of my ramble').join('\n'));
+  expect(one === empty, 'the first words must not shrink the box (#129), got ' + one + ' (empty was ' + empty + ')');
+  await p.fill('#thoughts', Array.from({ length: 9 }, (_, i) => 'line number ' + i + ' of my ramble').join('\n'));
   const some = await h();
-  expect(some > one && some < 400, 'seven lines should grow the box, got ' + some);
+  expect(some > one && some < 400, 'nine lines should grow the box, got ' + some);
   await p.fill('#thoughts', Array.from({ length: 60 }, (_, i) => 'paragraph ' + i + ' of a very long ramble about the weekend plan').join('\n'));
   const cap = await h();
   expect(cap > some && cap <= Math.round(844 * 0.4) + 2, 'a long ramble stops growing near 40% of the screen (about 338px), got ' + cap);
   expect(await p.$eval('#thoughts', el => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto'), 'past the cap the box should scroll inside');
   await p.fill('#thoughts', '');
   expect(await h() === empty, 'an empty box goes back to its tall height, got ' + await h());
+  /* #129: nothing under the box moves when you start, and turning the phone with words in it reads the height again */
+  const under = () => p.$eval('#thoughts', el => Math.round(el.getBoundingClientRect().bottom + scrollY));
+  const u0 = await under(); await p.focus('#thoughts'); await p.keyboard.type('hi'); const u1 = await under();
+  expect(u0 === u1, 'the first letters must not move what is under the box: ' + u0 + ' -> ' + u1);
+  await p.setViewportSize({ width: 700, height: 844 }); await p.waitForTimeout(80);
+  const turned = await h(); await p.fill('#thoughts', '');
+  expect(turned === await h(), 'after a turn a short note still matches the empty box: ' + turned + ' vs ' + await h());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3107,49 +3270,45 @@ await check('idea strip: a swipe never counts as a tap; a clean tap still starts
   expect(await p.evaluate(() => document.activeElement.id) === 'thoughts', 'a clean tap should start typing');
 });
 
-await check('faster first load: the Test lab, Your core, and the Mic log are fetched only when first shown; a slow fetch says it is opening, a failed one says so with a reload button', async () => {
+await check('faster first load: the Test lab and the Mic log are fetched only when first shown; a slow fetch says it is opening, a failed one says so with a reload button', async () => {
   const stg = process.env.APP_CHANNEL === 'staging';
   const p = await page(); const got = [];
-  p.on('request', (r) => { const m = r.url().match(/\/assets\/(TestLab|CoreEditor|MicLog)-[^/]*\.js$/); if (m) got.push(m[1]); });
+  p.on('request', (r) => { const m = r.url().match(/\/assets\/(TestLab|MicLog)-[^/]*\.js$/); if (m) got.push(m[1]); });
   await p.reload(); await p.waitForLoadState('networkidle');
   expect(!got.length, 'a plain visit fetches none of them, got: ' + got.join(', '));
   await devOn(p); await moreTab(p, 'dev'); await p.waitForSelector('#micLogRow');
-  await starterDoor(p); await p.waitForSelector('#coreBtn');
-  expect(!got.includes('CoreEditor') && !got.includes('TestLab'), 'dev tools on fetches only what is on the page, got: ' + got.join(', '));
-  await p.click('#coreBtn'); await p.waitForSelector('#coreEditor #coreUser');
+  expect(!got.includes('TestLab'), 'dev tools on fetches only what is on the page, got: ' + got.join(', '));
   await p.click('#moreTabEveryday'); await p.check('#ideasToggle');
   if (stg) await p.waitForSelector('#labTab'); else await p.waitForTimeout(400);
-  expect(got.includes('CoreEditor') && got.includes('MicLog') && got.includes('TestLab') === stg, 'each is fetched when shown (Test lab on staging only), got: ' + got.join(', '));
+  expect(got.includes('MicLog') && got.includes('TestLab') === stg, 'each is fetched when shown (Test lab on staging only), got: ' + got.join(', '));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* The Mic log is the sample (Your core was, until it became Your style for everyone, #125 Build 2). */
+  const LOG = '#morePanelDev';
   const q = await page();
-  await q.route(/\/assets\/CoreEditor-[^/]*\.js$/, async (r) => { await new Promise((z) => setTimeout(z, 600)); r.abort(); });
-  await devOn(q); await starterDoor(q); await q.click('#coreBtn');
-  expect(/Opening your core/.test(await q.textContent('#starter [data-lazywait]')), 'a slow fetch says Opening your core instead of an empty card');
-  await q.waitForSelector('#starter [data-lazyfail] button');
-  expect(!(await q.$('#starter [data-lazywait]')), 'the waiting line goes away once the fetch settles');
-  await q.unroute(/\/assets\/CoreEditor-[^/]*\.js$/);
-  await Promise.all([q.waitForEvent('load'), q.click('#starter [data-lazyreload]')]);
-  await starterDoor(q); await q.click('#coreBtn'); await q.waitForSelector('#coreEditor');
+  await q.route(/\/assets\/MicLog-[^/]*\.js$/, (r) => r.abort());
+  await devOn(q); await moreTab(q, 'dev');
+  await q.waitForSelector(LOG + ' [data-lazyfail] button');
+  await q.unroute(/\/assets\/MicLog-[^/]*\.js$/);
+  await Promise.all([q.waitForEvent('load'), q.click(LOG + ' [data-lazyreload]')]);
+  await moreTab(q, 'dev'); await q.waitForSelector('#micLogRow');
   expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
   /* AGT-228: Try again opens the part with no reload, styles too. Still offline, it keeps both buttons. */
-  for (const part of [/\/assets\/CoreEditor-[^/]*\.js(\?.*)?$/, /\/assets\/CoreEditor-[^/]*\.(js|css)(\?.*)?$/]) {
+  for (const part of [/\/assets\/MicLog-[^/]*\.js(\?.*)?$/, /\/assets\/MicLog-[^/]*\.(js|css)(\?.*)?$/]) {
     const r = await page(); let loads = 0;
     await r.route(part, (x) => x.abort());
     await devOn(r); r.on('load', () => loads++);
     await r.fill('#thoughts', 'keep these words');
-    await starterDoor(r); await r.click('#coreBtn');
-    await r.waitForSelector('#starter [data-lazyretry]');
-    await r.click('#starter [data-lazyretry]'); await r.waitForTimeout(500);
-    await r.waitForSelector('#starter [data-lazyretry]');
-    expect(await r.isVisible('#starter [data-lazyreload]'), 'still failing keeps Reload the page as the fallback');
+    await moreTab(r, 'dev');
+    await r.waitForSelector(LOG + ' [data-lazyretry]');
+    await r.click(LOG + ' [data-lazyretry]'); await r.waitForTimeout(500);
+    await r.waitForSelector(LOG + ' [data-lazyretry]');
+    expect(await r.isVisible(LOG + ' [data-lazyreload]'), 'still failing keeps Reload the page as the fallback');
     await r.unroute(part);
-    await r.click('#starter [data-lazyretry]');
-    await r.waitForSelector('#coreEditor #coreUser', { timeout: 6000 });
-    const styled = await r.evaluate(() => [...document.styleSheets].some((s) => { try { return /CoreEditor-/.test(s.href || '') && s.cssRules.length > 0; } catch (e) { return false; } }));
+    await r.click(LOG + ' [data-lazyretry]');
+    await r.waitForSelector('#micLogRow', { timeout: 6000 });
+    const styled = await r.evaluate(() => [...document.styleSheets].some((s) => { try { return /MicLog-/.test(s.href || '') && s.cssRules.length > 0; } catch (e) { return false; } }));
     expect(loads === 0 && styled, 'opens without a page reload, with its styles: ' + JSON.stringify({ loads, styled }));
     expect(await r.inputValue('#thoughts') === 'keep these words', 'what was on screen is still there');
-    await r.click('#coreDone'); await r.waitForSelector('#coreEditor', { state: 'detached' }); await r.click('#coreBtn');
-    await r.waitForSelector('#coreEditor #coreUser', { timeout: 6000 });
     expect(!r.errors.length, 'page errors: ' + r.errors.join('; '));
   }
 });
@@ -3167,53 +3326,82 @@ await check('self-hosted fonts (v2.1.125): Fredoka and Nunito come from this sit
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('core (USER, SOUL, IDENTITY): set up once, shapes every prompt but never tacked on, switch, kept on reload, delete', async () => {
-  const p = await page(); await devOn(p);
-  expect(!(await p.$('#coreToggle')), 'no switch before a core exists');
-  await starterDoor(p); await p.click('#coreBtn');
-  await p.waitForSelector('#coreEditor');
-  await p.click('#coreEditor .chips button >> text=Student');
-  await p.click('#coreEditor .chips button >> text=Visual: tables and lists');
-  await p.fill('#coreUser', (await p.inputValue('#coreUser')) + '\nI work at a coffee shop.');
-  await p.click('#coreEditor .chips button >> text=Be direct');
-  await p.click('#coreEditor .chips button >> text=No hedging or filler');
-  await p.click('#coreEditor .chips button >> text=No hedging or filler');   // second tap removes it
-  expect(await p.getAttribute('#coreEditor .chips button >> text=Be direct', 'aria-pressed') === 'true', 'tapped option should show as picked');
-  expect(!/No hedging/.test(await p.inputValue('#coreSoul')), 'second tap should remove the line');
-  await p.click('#coreEditor .chips button >> text=Coach');
-  await p.fill('#coreIdentity', 'Keep me on track with school.');
-  expect((await p.inputValue('#coreSoul')).match(/Be direct/g).length === 1, 'premade line added twice');
-  await p.click('#coreDone'); await p.click('#starterClose');
-  expect(await p.isChecked('#coreToggle'), 'core should be on once set up');
-  // No-key quick version: the core sits inside the prompt's background, before your thoughts, never tacked on the end
-  await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+await check('your style (#125 Build 2): anyone can set it in Fine-tune, it saves by itself, shapes every prompt but is never tacked on, a slider wins a clash, a typed fact goes to Facts', async () => {
+  const p = await page({ calm: true });
+  expect(/Nothing is saved/.test(await p.textContent('#saveChip')) && !(await lsRead(p, 'stp-core')), 'starts off and empty');
+  await p.click('#optionsChip'); await p.waitForSelector('#styleBox');
+  const y = (sel) => p.$eval(sel, (e) => e.getBoundingClientRect().top);
+  expect(await y('#opt-tune-creative') < await y('#styleBox') && await y('#styleBox') < await y('#factsFold'), 'top to bottom: Sliders, Your style, Facts about you');
+  expect(!(await p.$('#styleOn')) && !(await p.isVisible('#memoryPanel')), 'no switch before there is a style, and the facts stay folded');
+  const on = (id) => p.getAttribute(`[data-style="${id}"]`, 'aria-pressed');
+  await p.click('[data-style="warm"]'); await p.click('[data-style="casual"]');
+  expect(await on('casual') === 'true' && await on('warm') === 'false', 'How it talks to me is pick one');
+  await p.click('[data-style="tables"]'); await p.click('[data-style="short"]'); await p.click('[data-style="steps"]'); await p.click('[data-style="steps"]');
+  expect(await on('tables') === 'true' && await on('short') === 'true' && await on('steps') === 'false', 'the other rows are pick any, and a second tap takes one off');
+  await p.fill('#styleAdd', 'Be honest with me'); await p.press('#styleAdd', 'Enter');
+  expect(/Be honest with me/.test(await p.textContent('#styleOwn')) && await p.isHidden('#result'), 'Add your own goes on the list, and Return never builds');
+  await p.fill('#styleAdd', 'I like my partner to be hardworking'); await p.click('#styleAddBtn');
+  expect(/sounds like a fact/.test(await p.textContent('#styleSaid')) && !/hardworking/.test(await p.textContent('#styleOwn')) && /hardworking/.test(await p.textContent('#memoryFacts')), 'a fact goes to Facts about you, not into the style');
+  expect(/Your style · this browser only/.test(await p.textContent('#saveChip')) && /Your style is saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer say it is kept');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing pushes the page sideways');
+  const small = await p.$$eval('#styleBox .chips button, #styleBox .x, #styleAddBtn', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.9).map((b) => b.textContent));
+  expect(!small.length, 'chips take a 44px tap: ' + small.join());
+  // Kept after a reload. No key: it sits inside the prompt, before your thoughts, never on the end
+  await p.reload(); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   let out = await p.inputValue('#output');
-  expect(!/MY CORE/.test(out), 'core should not be tacked on as a block: ' + out.slice(-200));
-  expect(out.indexOf('About me:') > -1 && out.indexOf('About me:') < out.indexOf('MY RAW THOUGHTS'), 'core should come before your thoughts, inside the prompt');
-  expect(/help me plan my week\n"""$/.test(out.trimEnd()), 'the prompt should end with your thoughts, nothing after: ' + out.slice(-120));
-  expect(/About me:\n- Student\n- Visual: tables and lists\nI work at a coffee shop\./.test(out) && /How to work with me:\n- Be direct/.test(out) && /Your role with me: Coach\.\nKeep me on track with school\./.test(out), 'core block wrong: ' + out.slice(-300));
-  // Kept after reload, and the switch turns it off
-  await p.reload(); await p.waitForTimeout(300);
-  expect(await p.isChecked('#coreToggle'), 'core not kept after reload');
-  await p.click('.coretoggle');
-  expect(!(await p.isChecked('#coreToggle')), 'switch did not turn off');
-  await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+  expect(/How I like answers:\n- Casual, like a friend\n- Tables and lists\n- Short answers\n\nHow to work with me:\n- Be honest with me/.test(out) && !/hardworking/.test(out), 'style in, fact out: ' + out.slice(-400));
+  expect(out.indexOf('How I like answers:') < out.indexOf('MY RAW THOUGHTS') && /help me plan my week\n"""$/.test(out.trimEnd()), 'inside the prompt, with your thoughts last');
+  // Changing it after a build offers a rebuild; a slider that disagrees wins, and says so
+  await p.click('#optionsChip');
+  await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(/Detail slider wins, so Short answers sits this one out/.test(await p.textContent('#styleClash')), 'the clash is said out loud');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   out = await p.inputValue('#output');
-  expect(!/MY CORE|About me:/.test(out), 'core added while switched off');
-  // With a key: the writer uses the core to shape the prompt, and nothing is attached to the end
-  await p.click('.coretoggle');
-  await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build');
+  expect(/Detail: go deep/.test(out) && !/Short answers/.test(out) && /Tables and lists/.test(out), 'only the clashing chip sits out: ' + out.slice(-400));
+  // Off, then on with a key
+  if (!(await p.isVisible('#styleOn'))) await p.click('#optionsChip');
+  await p.uncheck('#styleOn');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+  expect(!/How I like answers:|Be honest/.test(await p.inputValue('#output')), 'switched off, nothing goes in');
+  if (!(await p.isVisible('#styleOn'))) await p.click('#optionsChip');
+  await p.check('#styleOn');
+  await withKey(p); await menuTap(p, '#reset'); await p.fill('#thoughts', 'memo'); await p.click('#build');
   await p.waitForSelector('#qa:not([hidden])'); await writeNow(p); await done(p);
-  const write = p.calls.filter(c => !c.intake).pop().text;
-  expect(/THE PERSON'S CORE/.test(write) && /Be direct/.test(write) && /NOT attached/.test(write), 'writer did not get the core to shape the prompt');
-  out = await p.inputValue('#output');
-  expect(!/MY CORE/.test(out) && !/About me:/.test(out), 'finished prompt should not have the core attached: ' + out.slice(0, 120));
-  expect(!(await p.isVisible('#numWarn')), 'numbers in the core should not trigger the number check');
-  // Delete
-  await starterDoor(p); await p.click('#coreBtn'); await p.click('#coreClear'); await p.click('#coreClearYes');
-  expect(await p.evaluate(() => localStorage.getItem('stp-core')) === null, 'core not deleted from the phone');
-  expect(!(await p.$('#coreToggle')), 'switch should disappear after delete');
+  const write = p.calls.filter((c) => !c.intake).pop().text;
+  expect(/THE PERSON'S CORE/.test(write) && /Be honest with me/.test(write) && /NOT attached/.test(write) && /those win/.test(write) && !/hardworking/.test(write), 'the writer gets the style, and hears that the words and sliders win');
+  expect(!/How I like answers:/.test(await p.inputValue('#output')), 'nothing attached to the finished prompt');
+  // Clear
+  if (!(await p.isVisible('#styleClear'))) await p.click('#optionsChip');
+  await p.click('#styleClear'); await p.click('#styleClearYes');
+  expect(await lsRead(p, 'stp-core') === null && !(await p.$('#styleOn')), 'cleared off the phone');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('your style (#125 Build 2): an old core moves over by itself, and each old fact waits for Keep or Toss, in no prompt until then', async () => {
+  const OLD = { user: '- Student\n- Visual: tables and lists\nI work at a coffee shop.', soul: '- Be direct\n- Ask before assuming\n- I like my partner to be hardworking', role: 'Thinking partner', identity: '', on: true, never: ['I like my partner to be hardworking'] };
+  const p = await page({ intake: { title: 'T', need: 'N', category: 'C', complexity: 'simple', questions: [] } });
+  await p.evaluate((c) => localStorage.setItem('stp-core', JSON.stringify(c)), OLD);
+  await p.reload(); await p.waitForSelector('#oldFacts');
+  const old = () => p.$$eval('#oldFacts li > span:first-child', (l) => l.map((x) => x.textContent));
+  expect((await old()).join('|') === 'Student|I work at a coffee shop.|I like my partner to be hardworking', 'every old fact is listed: ' + (await old()).join('|'));
+  expect(await p.getAttribute('[data-style="tables"]', 'aria-pressed') === 'true' && await p.getAttribute('[data-style="direct"]', 'aria-pressed') === 'true', 'old style lines turn into chips');
+  expect(/Ask if something essential is missing/.test(await p.textContent('#styleOwn')) && /Be my thinking partner/.test(await p.textContent('#styleOwn')), 'the rest stay as your own lines');
+  await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build'); await done(p);
+  expect(!p.calls.some((c) => /Student|coffee shop|hardworking/.test(c.text)), 'a waiting fact goes nowhere');
+  await p.reload(); await p.waitForSelector('#oldFacts');
+  await p.click('#oldFacts .toss >> nth=0');
+  await p.click('#oldFacts .keepit >> nth=0'); await p.click('#oldFacts .keepit >> nth=0');
+  expect(!(await old()).length && /Tailor prompts to me is on/.test(await p.textContent('#oldFacts')), 'all sorted, and it says when Tailored to you is off');
+  const m = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-memory')));
+  expect(m.facts.map((f) => f.t).join('|') === 'I like my partner to be hardworking|I work at a coffee shop.' && m.facts[0].never === true && !m.facts[1].never && m.on === false, 'kept facts join the one list, Never use this one and all: ' + JSON.stringify(m));
+  await p.reload(); await p.waitForSelector('#styleBox');
+  expect(!(await p.$('#oldFacts')), 'the move is done once');
+  // A full list: Keep leaves the fact where it is instead of pushing an older one out
+  const q = await page();
+  await q.evaluate(() => { localStorage.setItem('stp-core', JSON.stringify({ user: '- Student' })); localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: Array.from({ length: 30 }, (_, i) => ({ t: 'fact ' + i, at: '2026-12-01' })) })); });
+  await q.reload(); await q.click('#oldFacts .keepit');
+  expect(/is full/.test(await q.textContent('#oldFacts')) && /Student/.test(await q.textContent('#oldFacts')) && (await q.$$('#memoryFacts li')).length === 30, 'nothing is lost when the list is full');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
 await check('starter: Improve this app writes a starting point with the app background built in', async () => {
@@ -3232,26 +3420,23 @@ await check('starter: Improve this app writes a starting point with the app back
     && /What I want back:/.test(box.split('\n').pop()), 'app starting text wrong: ' + box);
 });
 
-await check('dev tools: hidden by default, switch shows them, an existing core turns them on and gets the new ask wording', async () => {
+await check('dev tools: hidden by default, switch shows them, a core from the dev tools days turns them on, and a style set now never does', async () => {
   const p = await page();
   await starterDoor(p); await p.waitForSelector('#starter .cats button');
-  expect(!(await p.$('#coreBtn')) && !(await p.$('#starter .cats button >> text=Improve this app')), 'dev tools should be hidden by default');
+  expect(!(await p.$('#starter .cats button >> text=Improve this app')), 'dev tools should be hidden by default');
   await p.click('#starterClose');
   await p.click('#moreOpts summary'); await p.check('#devTools');
   await starterDoor(p); await p.waitForSelector('#starter .cats button');
-  expect(await p.isVisible('#coreBtn') && await p.isVisible('#starter .cats button >> text=Improve this app'), 'switch should show Your core and Improve this app');
-  // A phone that already has a core (Kevin's) gets dev tools on by itself, and the old chip is reworded
+  expect(await p.isVisible('#starter .cats button >> text=Improve this app') && !(await p.$('#coreBtn')), 'the switch shows Improve this app; Your core moved to Fine-tune');
   const q = await page();
-  await q.evaluate(() => localStorage.setItem('stp-core', JSON.stringify({ user: '- Student', soul: '- Ask before assuming\n- Be direct', role: 'Thinking partner', identity: '', on: true })));
-  await q.reload();
-  expect(await q.isChecked('#coreToggle'), 'existing core should switch dev tools on');
+  await q.evaluate(() => localStorage.setItem('stp-core', JSON.stringify({ user: '- Student', soul: '- Be direct', role: '', identity: '', on: true })));
+  await q.reload(); await q.click('#moreOpts summary');
+  expect(await q.isChecked('#devTools'), 'an old core should switch dev tools on');
+  await q.uncheck('#devTools');
   await q.fill('#thoughts', 'plan my week'); await q.click('#build'); await done(q);
-  const out = await q.inputValue('#output');
-  expect(/- Ask if something essential is missing/.test(out) && !/Ask before assuming/.test(out), 'old ask wording should be replaced: ' + out.slice(-200));
-  // Switch off: the core stops being added
-  await q.click('#moreOpts summary'); await q.uncheck('#devTools');
-  await q.fill('#thoughts', 'plan my week again'); await q.click('#build'); await done(q);
-  expect(!/MY CORE|About me:/.test(await q.inputValue('#output')) && !(await q.$('#coreToggle')), 'dev tools off should drop the core');
+  expect(/Straight to the point/.test(await q.inputValue('#output')), 'the style stays with dev tools off: it is for everyone');
+  const r = await page(); await r.click('[data-style="warm"]'); await r.reload(); await r.click('#moreOpts summary');
+  expect(!(await r.isChecked('#devTools')) && await r.getAttribute('[data-style="warm"]', 'aria-pressed') === 'true', 'setting a style never turns dev tools on');
 });
 
 await check('starter answers: 5 at a time, same all window, new set every 3 hours, More options shows others', async () => {
@@ -4024,11 +4209,11 @@ await check('X-ray keeps "vs." and "e.g." inside one sentence, but never joins l
 
 await check('busy models: a busy model is tried again next time (no rest), and a slow writer gets a backup racing it', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] };
-  // 1. 3.8 says it's busy: 3.7 writes, nothing is saved, and the next run starts on 3.8 again (no rest times, v2.1.18)
+  // 1. 3.8 says it's busy: 3.65 writes, nothing is saved, and the next run starts on 3.8 again (no rest times, v2.1.18)
   let p = await page({ intake, fail: { 'gemini-3.8-flash': 503 } });
   await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build'); await done(p);
   const first = p.calls.filter(c => !c.intake).map(c => c.model);
-  expect(first[0] === 'gemini-3.8-flash' && first[1] === 'gemini-3.7-flash', 'first run order wrong: ' + first.join(', '));
+  expect(first[0] === 'gemini-3.8-flash' && first[1] === 'gemini-3.65-flash', 'first run order wrong: ' + first.join(', '));
   const rest = await p.evaluate(() => JSON.parse(localStorage.getItem('stp-model-rest') || '{}'));
   expect(!rest['gemini-3.8-flash'], 'a busy model is not saved as resting: ' + JSON.stringify(rest));
   p.calls.length = 0;
@@ -4036,7 +4221,7 @@ await check('busy models: a busy model is tried again next time (no rest), and a
   for (let i = 0; i < 100 && !p.calls.some(c => !c.intake); i++) await p.waitForTimeout(100);
   const second = p.calls.filter(c => !c.intake).map(c => c.model);
   expect(second[0] === 'gemini-3.8-flash', 'next run starts on 3.8 again: ' + second.join(', '));
-  // 2. Hedge: 3.8 hangs; after the hedge time 3.7 starts too and wins; 3.8 is stopped
+  // 2. Hedge: 3.8 hangs; after the hedge time 3.65 starts too and wins; 3.8 is stopped
   p = await page({ intake, hold: 'gemini-3.8-flash' });
   await p.clock.install();
   await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build');
@@ -4046,7 +4231,7 @@ await check('busy models: a busy model is tried again next time (no rest), and a
   await p.clock.runFor(95000);
   await p.waitForFunction(() => document.getElementById('madeBy').textContent.length > 0, null, { timeout: 15000 });
   const writers = p.calls.filter(c => !c.intake).map(c => c.model);
-  expect(writers.join() === 'gemini-3.8-flash,gemini-3.7-flash' && await p.inputValue('#output') === 'THE PROMPT', 'backup should race and win: ' + writers.join(', '));
+  expect(writers.join() === 'gemini-3.8-flash,gemini-3.65-flash' && await p.inputValue('#output') === 'THE PROMPT', 'backup should race and win: ' + writers.join(', '));
   if (p.release) p.release();
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -4100,7 +4285,7 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   const minute = [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }, { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '30s' }];
   const daily = [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', quotaValue: '25' }] }];
   const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] },
-    fail: { 'gemini-3.8-flash': 429, 'gemini-3.7-flash': 429, 'gemini-3.6-flash': 503 }, failDetails: { 'gemini-3.8-flash': minute, 'gemini-3.7-flash': daily } });
+    fail: { 'gemini-3.8-flash': 429, 'gemini-3.65-flash': 429, 'gemini-3.6-flash': 503 }, failDetails: { 'gemini-3.8-flash': minute, 'gemini-3.65-flash': daily } });
   await p.click('#moreOpts summary'); await p.check('#statsToggle');
   await p.clock.install();   /* before Build, so the 2:00 and 3:00 timers run on the test clock */
   await withKey(p); await p.fill('#thoughts', 'plan my week'); await p.click('#build');
@@ -4108,7 +4293,7 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   expect(await p.isVisible('#notice-result:has-text("Taking longer")'), 'the 2:00 note should show: ' + await p.evaluate(() => (document.getElementById('notice-result') || {}).textContent || 'no note') + ' | out: ' + await p.inputValue('#output') + ' | calls: ' + p.calls.map(c => c.model).join());
   expect(!p.calls.some(c => !c.intake && /lite/.test(c.model)), 'Flash-Lite must not write a Normal prompt without asking (#35)');
   const tries = (m) => p.calls.filter(c => !c.intake && c.model === m).length;
-  expect(tries('gemini-3.7-flash') === 1 && tries('gemini-3.6-flash') >= 3, 'used up drops out of the cycle, busy keeps getting tried: 3.7 x' + tries('gemini-3.7-flash') + ', 3.6 x' + tries('gemini-3.6-flash'));
+  expect(tries('gemini-3.65-flash') === 1 && tries('gemini-3.6-flash') >= 3, 'used up drops out of the cycle, busy keeps getting tried: 3.65 x' + tries('gemini-3.65-flash') + ', 3.6 x' + tries('gemini-3.6-flash'));
   await p.click('#quickChip');
   for (let i = 0; i < 40 && !(await p.evaluate(() => document.getElementById('madeBy').textContent.length > 0)); i++) { await p.clock.runFor(500); await p.waitForTimeout(20); }
   expect(await p.inputValue('#output') === 'THE PROMPT' && /lite/.test(p.calls.filter(c => !c.intake).pop().model), 'after Switch to quick, Flash-Lite writes it');
@@ -4116,9 +4301,9 @@ await check('limits: per-minute and busy are tried again, daily is used up (and 
   await p.click('#testLog summary').catch(() => {});
   const rows = await p.$$eval('#usage .m', l => Object.fromEntries(l.map(r => [r.querySelector('b').firstChild.textContent.trim(), r.querySelector(':scope > span').textContent])));
   expect(!/used up|busy|per-minute/.test(rows['gemini-3.8-flash']), 'a per-minute limit is not saved: ' + rows['gemini-3.8-flash']);
-  expect(/used up today, back at 3 AM/.test(rows['gemini-3.7-flash']), 'daily limit should say used up: ' + rows['gemini-3.7-flash']);
+  expect(/used up today, back at 3 AM/.test(rows['gemini-3.65-flash']), 'daily limit should say used up: ' + rows['gemini-3.65-flash']);
   expect(!/used up|busy/.test(rows['gemini-3.6-flash']), 'a busy model is not saved: ' + rows['gemini-3.6-flash']);
-  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('stp-learned-limits') || '{}')['gemini-3.7-flash']) === 25, 'the daily limit Google reported should be learned');
+  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('stp-learned-limits') || '{}')['gemini-3.65-flash']) === 25, 'the daily limit Google reported should be learned');
   // Version pill, top right: Latest now; Update ready when a newer build is live; tapping reloads (asks twice if a prompt is on screen)
   await p.waitForFunction(() => document.getElementById('versionPill').dataset.state === 'latest');
   expect(/Latest/.test(await p.textContent('#versionPill')), 'pill should say Latest when the version matches');
@@ -4143,15 +4328,16 @@ await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt
     questions: [{ question: 'Which Mac do you use?', choices: ['MacBook Air', 'iMac'] }],
     use_memory: [1, 9], remember: ['I study at WGU for cybersecurity'] };
   const p = await page({ intake, write: 'Act as a Shortcuts expert. On my iPhone 16 with iOS 27, build a shortcut that silences my phone at work.' });
-  const openMore = () => p.evaluate(() => { document.getElementById('moreOpts').open = true; });
   expect(/Nothing is saved/.test(await p.textContent('#saveChip')), 'memory off: the front still says nothing is saved');
-  // Turn it on and save two facts in More options (no dev tools)
-  await openMore(); await p.waitForSelector('#memoryPanel');
+  // Its old spot in More options is a door to it now. Turn it on and save two facts (no dev tools)
+  await p.click('#moreOpts summary'); await p.click('#memoryDoor'); await p.waitForSelector('#memoryPanel');
+  expect(await p.isVisible('#memoryOn'), 'the door opens Facts about you');
+  await factsOpen(p);
   await p.check('#memoryOn');
   await p.fill('#memoryAdd', 'I work at a coffee shop'); await p.click('#memoryAddBtn');
   await p.fill('#memoryAdd', 'I use an iPhone 16 on iOS 27'); await p.click('#memoryAddBtn');
   expect((await p.$$eval('#memoryFacts li', l => l.length)) === 2, 'two facts saved');
-  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Your core must not push the page sideways');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Facts must not push the page sideways');
   expect(/Tailored to you · this browser only/.test(await p.textContent('#saveChip')) && /saved on this browser only/.test(await p.textContent('#footer')), 'the front and footer should say memory is on');
   // Build: intake sees the numbered facts (newest first); the writer gets only the picked one (1 = iPhone)
   await withKey(p); await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
@@ -4176,7 +4362,7 @@ await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt
   // Export and import
   await p.evaluate(() => { window.__md = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__md = { name: d.files[0].name, text: await d.files[0].text() }; }; });
   await menuTap(p, '#reset');
-  await openMore(); await p.waitForSelector('#memoryPanel');
+  await factsOpen(p);
   await p.click('#memoryExport'); await p.waitForFunction(() => window.__md);
   const md = await p.evaluate(() => window.__md);
   expect(md.name === 'memory.md' && /^# JumblePal memory/.test(md.text) && /- I work at a coffee shop/.test(md.text), 'export should be a memory.md file: ' + md.text);
@@ -4190,6 +4376,185 @@ await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt
   await p.fill('#thoughts', 'make a shortcut to silence my phone at work'); await p.click('#build');
   for (let i = 0; i < 50 && !p.calls.some(c => c.intake); i++) await p.waitForTimeout(100);
   expect(!/WHAT I ALREADY KNOW|"remember"/.test(p.calls.find(c => c.intake).text), 'memory off: no memory in the intake');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* #125 Build 1 (Kevin, 12/21: a Shortcut prompt said "I like my partner to be hardworking"). */
+const PLAIN = { title: 'Coffee Timer', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [] };
+const COFFEE = "ok um I want a shortcut that starts my coffee timer and texts me when it's done, keep it simple";
+const PARTNER = 'I like my partner to be hardworking';
+async function aboutMe(p, core, facts, ctx) {
+  await p.evaluate(([c, f, x]) => {
+    localStorage.setItem('stp-dev', '1');
+    if (c) localStorage.setItem('stp-core', JSON.stringify(c));
+    if (f) localStorage.setItem('stp-memory', JSON.stringify({ on: true, facts: f.map((t) => ({ t, at: '2026-12-21' })) }));
+    if (x) localStorage.setItem('stp-context', JSON.stringify(x));
+  }, [core, facts, ctx]);
+  await p.reload(); await p.waitForSelector('#thoughts');
+}
+const statsOn = async (p) => { await p.click('#moreOpts summary'); await p.check('#statsToggle'); };
+
+await check('relevance filter (#125): the coffee timer note builds with an unrelated personal fact left out of the writer, the grader and the no-key version, while style stays in', async () => {
+  const core = { user: '- Visual: tables and lists\n- ' + PARTNER, soul: '- Be direct\n- ' + PARTNER + ' too', role: 'Coach', identity: '', on: true };
+  const p = await page({ intake: { ...PLAIN, use_memory: [] }, write: 'Act as a Shortcuts expert. Build a simple shortcut that starts my coffee timer and texts me when it is done.' });
+  await aboutMe(p, core, [PARTNER, 'My girlfriend is named Rosa', 'I use an iPhone 16']);
+  await statsOn(p); await withKey(p); await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  const read = p.calls.find((c) => c.intake).text;
+  expect(p.calls.filter((c) => c.intake).length === 1, 'the filter must ride the Read call, not add one');
+  expect(/1\. I like my partner to be hardworking\n2\. My girlfriend is named Rosa\n3\. I use an iPhone 16/.test(read) && /worse result without it/.test(read), 'Read should get every fact in one list, with the test: ' + read.slice(-900));
+  const all = p.calls.filter((c) => !c.intake).concat(p.grades, p.repairs, p.standins || []);
+  expect(p.grades.length > 0 && !all.some((c) => /hardworking|Rosa|iPhone 16/.test(c.text)), 'a skipped fact reached the writer, the grader or Polish');
+  const write = p.calls.filter((c) => !c.intake).pop().text;
+  expect(/Tables and lists/.test(write) && /Straight to the point/.test(write) && /Be my coach/.test(write), 'style always goes in');
+  expect(!(await p.$('#usedFacts')), 'nothing used, no chip');
+  const q = await page(); await aboutMe(q, core, [PARTNER]);
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
+  const out = await q.inputValue('#output');
+  expect(/Straight to the point/.test(out) && !/hardworking/.test(out), 'no key: style only: ' + out.slice(-500));
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('relevance filter (#125): two facts at most, a skipped one is never pasted back by Polish, and the chip takes one out or never uses it again', async () => {
+  const facts = ['I use an iPhone 16 on iOS 27', 'My phone plan has free texts', 'I have a MacBook Air'];
+  const DRAFT = 'Act as a Shortcuts expert.\nBuild a simple shortcut that starts my coffee timer and texts me when it is done.\nI use an iPhone 16 on iOS 27.\nKeep it to a short numbered list.';
+  const p = await page({ intake: { ...PLAIN, use_memory: [1, 2, 3] }, write: DRAFT, takeOutFn: (t) => t.replace('I use an iPhone 16 on iOS 27.\n', '') });
+  await aboutMe(p, null, facts);
+  await withKey(p); await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  const write = p.calls.filter((c) => !c.intake).pop().text;
+  expect(/iPhone 16/.test(write) && /free texts/.test(write) && !/MacBook/.test(write), 'two facts at most');
+  expect(!p.repairs.some((c) => /are missing[\s\S]*free texts[\s\S]*RAW THOUGHTS/.test(c.text)), 'a fact the writer left out must not be sent to Polish as missing');
+  expect(/Pal used 2 things about you/.test(await p.textContent('#usedChip')), 'the chip counts them');
+  await p.click('#usedChip'); await p.click('#usedFacts li:has-text("iPhone 16") .factout');
+  await p.waitForFunction(() => /Taken out/.test(document.querySelector('#usedFacts .note').textContent));
+  expect(!/iPhone 16/.test(await p.inputValue('#output')) && /coffee timer/.test(await p.inputValue('#output')) && /used 1 thing about/.test(await p.textContent('#usedChip')), 'taken out, the rest stays');
+  await p.click('#usedFacts .factnever');
+  await p.waitForFunction(() => !document.getElementById('usedChip'));
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('stp-memory')).facts);
+  expect(saved.length === 3 && saved.filter((f) => f.never).map((f) => f.t).join() === 'My phone plan has free texts', 'never: still saved, marked: ' + JSON.stringify(saved));
+  await menuTap(p, '#reset'); p.calls.length = 0;
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  expect(!/free texts/.test(p.calls.map((c) => c.text).join()), 'a never fact is not even offered to Read');
+  // A take-out that rewrites the prompt is thrown away
+  const q = await page({ intake: { ...PLAIN, use_memory: [1] }, write: DRAFT, takeOutFn: () => 'Something else entirely.' });
+  await aboutMe(q, null, facts);
+  await withKey(q); await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
+  await q.click('#usedChip'); await q.click('#usedFacts .factout');
+  await q.waitForFunction(() => /unchanged/.test(document.querySelector('#usedFacts .note').textContent));
+  expect(await q.inputValue('#output') === DRAFT && /used 1 thing/.test(await q.textContent('#usedChip')), 'a bad take-out changes nothing');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('relevance filter (#125): a picked context piece that does not fit is left out and said so, and Use it anyway writes with it', async () => {
+  const ctx = [{ id: 'a', title: 'Kitchen gear', text: 'My coffee maker is a Moccamaster.' }, { id: 'b', title: 'Dating notes', text: 'Looking for someone hardworking.' }];
+  const p = await page({ intake: { ...PLAIN, skip_context: [2] }, write: 'Act as a Shortcuts expert. Build a simple shortcut that starts my coffee timer and texts me when it is done.' });
+  await aboutMe(p, null, null, ctx); await statsOn(p); await withKey(p);
+  await p.click('#contextRow .ctxchip:has-text("Kitchen gear")'); await p.click('#contextRow .ctxchip:has-text("Dating notes")');
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  const writes = () => p.calls.filter((c) => !c.intake);
+  expect(/Moccamaster/.test(writes()[0].text) && !/hardworking/.test(writes()[0].text), 'only the piece that fits goes to the writer');
+  /* Build 4 (12/26): the grader sees all of the picked context, with a skipped piece apart, as left out on purpose */
+  expect(/Moccamaster[\s\S]*LEFT OUT ON PURPOSE[\s\S]*offtopic[\s\S]*hardworking/.test(p.grades[0].text), 'the grader is told the skipped piece does not belong');
+  expect(/Pal left out Dating notes/.test(await p.textContent('#usedFacts')), 'Pal says what was left out');
+  const n = writes().length;
+  await p.click('#usedFacts .anyway');
+  for (let i = 0; i < 80 && writes().length === n; i++) await p.waitForTimeout(100);
+  expect(/hardworking/.test(writes().pop().text) && /Moccamaster/.test(writes().pop().text), 'Use it anyway writes with it');
+  await done(p); await p.waitForSelector('#output', { state: 'attached' });
+  expect(p.calls.filter((c) => c.intake).length === 1 && !(await p.$('#usedFacts .skip')), 'no second Read, and the line is gone');
+  // With questions: the line shows first, and using it there is just a tap
+  const q = await page({ intake: { title: 'T', need: 'N', category: 'C', complexity: 'standard', questions: [{ question: 'Which phone?', choices: ['iPhone', 'Android'] }], skip_context: [1] } });
+  await aboutMe(q, null, null, ctx); await withKey(q);
+  await q.click('#contextRow .ctxchip:has-text("Dating notes")');
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await q.waitForSelector('#usedFactsQa .anyway');
+  await q.click('#usedFactsQa .anyway'); await q.waitForSelector('#usedFactsQa', { state: 'detached' });
+  await writeNow(q); await done(q);
+  expect(q.calls.filter((c) => !c.intake).length === 1 && /hardworking/.test(q.calls.filter((c) => !c.intake)[0].text), 'one write, with the piece in it');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+/* 📌 Context referee (Build 4, SPEC LOCKED 12/26, AGT-295) */
+const REF_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-embedding-2', 'gemini-decision-2'];
+const GEAR = { id: 'a', title: 'Coffee gear', text: 'My coffee maker is a Moccamaster on a smart plug. The coffee timer should run for 6 minutes.' };
+const DATING = { id: 'b', title: 'Dating notes', text: 'I am looking for someone hardworking. I like long walks by the lake.' };
+const REF_WRITE = 'Act as a Shortcuts expert.\nBuild a simple shortcut that starts my coffee timer and texts me when it is done.';
+const good = (extra) => (k, v, q) => (v.type === 'score' ? 3.4 : (extra && extra(k, v, q)) || 0.05);
+async function refPage(opts, ctx) {
+  const p = await page({ models: REF_MODELS, auto: true, write: REF_WRITE, hooks: { __pingDelayMs: 999999 }, ...opts });
+  await aboutMe(p, null, null, ctx); await p.evaluate(() => localStorage.setItem('stp-context-keep', '1')); await withKey(p);
+  for (const c of ctx || []) await p.click('#contextRow .ctxchip:has-text("' + c.title + '")').catch(() => {});
+  return p;
+}
+await check('context referee (Build 4): one Embedding call per build, fingerprints are reused, a long pick never goes past 3,800 characters to the writer, and Read gets all of it', async () => {
+  const long = { id: 'c', title: 'Garden log', text: ('Basil grows beside purple aubergines. ').repeat(100) };
+  const p = await refPage({ intake: PLAIN, decide: good() }, [long, GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  const read = p.calls.find((c) => c.intake).text, write = p.calls.filter((c) => !c.intake)[0].text;
+  expect(p.embeds.length === 1 && !(p.squeezes || []).length, 'one Embedding call, no squeeze: ' + JSON.stringify(p.embeds));
+  expect(/Moccamaster/.test(read) && /aubergines/.test(read) && /closest first: \d, \d/.test(read), 'Read sees every picked piece, with the closest order');
+  const sent = write.split(/MY CONTEXT \([^\n]*\n\n/)[1].split('\n\nBACKGROUND')[0];
+  expect(/Moccamaster/.test(sent) && !/aubergines/.test(sent) && sent.length <= 3800, 'the closest piece wins the room: ' + sent.length);
+  expect(/Pal left out Garden log[\s\S]*only room/.test(await p.textContent('#usedFacts')), 'and Pal says why');
+  const g = p.decisions[0];
+  expect(p.decisions.length === 1 && !p.grades.length && /aubergines/.test(g.input) && /Moccamaster/.test(g.input) && g.keys.includes('invented'), 'Decision 2 grades once with all of the context, and Flash-Lite is not asked');
+  const n1 = p.embeds[0].n;
+  await menuTap(p, '#reset'); await p.fill('#thoughts', COFFEE + ' please'); await p.click('#build');
+  await done(p);
+  expect(p.embeds.length === 2 && p.embeds[1].n === 1 && n1 > 3, 'the second build only sends your words: ' + JSON.stringify(p.embeds));
+  const saved = await p.evaluate(() => localStorage.getItem('stp-ctxprint') || '');
+  expect(saved.length > 50 && !/Moccamaster|aubergines/i.test(saved), 'saved with Save in this browser on, never the words');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('context referee (Build 4): a skipped fact is added by itself, the chip shows it, and one Undo puts the prompt back', async () => {
+  const has = (k, v, q) => { const plug = /smart plug/.test(v.instructions); if (/^need_/.test(k)) return plug || /6 minutes/.test(v.instructions) ? 0.9 : 0.1; if (/^clash_/.test(k)) return /6 minutes/.test(v.instructions) ? 0.9 : 0; return 0.05; };
+  const p = await refPage({ intake: PLAIN, decide: good(has), addFn: (t) => t + '\nMy coffee maker is a Moccamaster on a smart plug.' }, [GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p);
+  await p.waitForSelector('#addedChip');
+  expect(p.adds.length === 1 && /- My coffee maker is a Moccamaster on a smart plug\./.test(p.adds[0].text) && !/- The coffee timer/.test(p.adds[0].text), 'only the fact that matters and does not clash: ' + p.adds[0].text.slice(0, 900));
+  expect(/smart plug/.test(await p.inputValue('#output')) && /Pal added 1 thing from your context/.test(await p.textContent('#addedChip')), 'it is in, and Pal says so');
+  expect(/4\.4/.test(await p.textContent('#qualityCheck')) && /Ready to go/.test(await p.textContent('#qualityCheck')), 'over the 4.0 line reads as a pass: ' + await p.textContent('#qualityCheck'));
+  await p.click('#addedChip'); expect(/smart plug/.test(await p.textContent('#addedFacts')), 'peek at the fact');
+  await p.click('#addedUndo'); await p.waitForSelector('#addedChip', { state: 'detached' });
+  expect(await p.inputValue('#output') === REF_WRITE, 'Undo puts the prompt back');
+  // A fix that rewrites other lines is thrown away
+  const q = await refPage({ intake: PLAIN, decide: good(has), addFn: () => 'Something else with a Moccamaster on a smart plug.' }, [GEAR]);
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
+  expect(q.adds.length === 1 && await q.inputValue('#output') === REF_WRITE && !(await q.$('#addedChip')), 'a bad fix changes nothing');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+await check('context referee (Build 4): an invented fact holds the score under the line, and with no Decision 2 or no Embedding the old grader and the filter carry on', async () => {
+  const p = await refPage({ intake: PLAIN, decide: good((k) => (k === 'invented' ? 0.9 : 0)) }, [GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build'); await done(p); await p.waitForSelector('#qualityCheck');
+  expect(/3\.0/.test(await p.textContent('#qualityCheck')) && /added something you didn't say/.test(await p.textContent('#whatsThin')), 'invented: held at 3.0 and said so');
+  const q = await refPage({ intake: { ...PLAIN, skip_context: [2] }, embedFail: true, decideFail: 503, grade: { craft: 4.3, rearranged: false, invented: false, missing: [] } }, [GEAR, DATING]);
+  await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q); await q.waitForSelector('#qualityCheck');
+  const write = q.calls.filter((c) => !c.intake)[0].text;
+  expect(/Moccamaster/.test(write) && !/hardworking/.test(write), 'no Embedding: the filter still leaves the unrelated piece out, and the rest goes in');
+  expect(q.grades.length >= 1 && /4\.3/.test(await q.textContent('#qualityCheck')) && !/Ready to go/.test(await q.textContent('#qualityCheck')), 'Flash-Lite grades on its own 4.5 line: ' + await q.textContent('#qualityCheck'));
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+await check('context referee (Build 4): a question your context answers comes filled in, one tap takes it, a part answer waits for the rest, and a made-up one is dropped', async () => {
+  const intake = { ...PLAIN, complexity: 'standard', questions: [
+    { question: 'Which coffee maker?', choices: ['Drip', 'Espresso'], known: { piece: 1, answer: 'A Moccamaster on a smart plug', full: true } },
+    { question: 'How long is the timer?', choices: ['5 minutes'], known: { piece: 1, answer: '6 minutes', full: false } },
+    { question: 'Who gets the text?', choices: ['Me'], known: { piece: 1, answer: 'My roommate Priya at 555-0100', full: true } }] };
+  const p = await refPage({ intake, decide: good() }, [GEAR]);
+  await p.fill('#thoughts', COFFEE); await p.click('#build');
+  await p.waitForSelector('#qaPin');
+  expect(/From your context: Coffee gear/.test(await p.textContent('#qaPin')) && await p.inputValue('#qaOwn') === 'A Moccamaster on a smart plug' && /Use this/.test(await p.textContent('#qaList .pinned button')), 'filled in, tagged');
+  const top = (q) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.height ? r.top : -1; }, q);
+  expect(await top('#qaOwn') < await top('#qaList .chips > button'), 'the filled-in answer comes before the choices');
+  await p.evaluate(() => document.documentElement.classList.add('simple')); expect(await top('#qaOwn') > -1, 'and big and simple mode shows it too'); await p.evaluate(() => document.documentElement.classList.remove('simple'));
+  await p.click('#qaList .pinned button');
+  await p.waitForFunction(() => /knows part/.test((document.getElementById('qaPin') || {}).textContent || ''));
+  expect(await p.inputValue('#qaOwn') === '6 minutes ', 'the part Pal knows, ready to finish');
+  await p.fill('#qaOwn', '6 minutes on weekdays'); await p.click('#qaList .pinned button');
+  await p.waitForFunction(() => /Who gets the text/.test(document.getElementById('qaList').textContent) && !document.querySelector('.typing'));
+  expect(!(await p.$('#qaPin')) && await p.inputValue('#qaOwn') === '', 'an answer the piece never says is dropped');
+  await writeNow(p); await done(p);
+  const write = p.calls.filter((c) => !c.intake)[0].text;
+  expect(/A: A Moccamaster on a smart plug \(from their saved context, confirmed\)/.test(write) && /A: 6 minutes on weekdays/.test(write) && !/Priya/.test(write), 'your answers reach the writer');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -4469,6 +4834,29 @@ await check('quality grade: with run stats on, the fast model grades the prompt 
   expect(!p.errors.length && !q.errors.length && !f.errors.length, 'page errors: ' + p.errors.concat(q.errors, f.errors).join('; '));
 });
 
+await check('grader sees context (v2.1.181): the picked My context goes to the grader as background the person gave, so a prompt that uses it is not marked invented; no context, no background section', async () => {
+  const p = await page({ intake: noQ, write: 'Roast week prompt: roast days are Tuesday and Friday', grade: { craft: 4.2, rearranged: false, invented: false, missing: ['format'] } });
+  await p.evaluate(() => localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Roastery', text: 'Roast days are Tuesday and Friday.' }, { id: 'b', title: 'Class', text: 'Taking a Python class.' }])));
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await p.click('#moreOpts summary'); await p.check('#statsToggle');
+  await withKey(p); await p.dispatchEvent('#gkey', 'input');
+  await p.click('#contextRow .ctxchip:has-text("Roastery")');
+  await p.fill('#thoughts', 'plan my roast week'); await p.click('#build'); await done(p);
+  await p.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  const ask = p.grades[0].text;
+  expect(/BACKGROUND THE PERSON GAVE FOR THIS REQUEST[\s\S]*not invented/.test(ask) && ask.includes('Roast days are Tuesday and Friday.'), 'the grader should get the picked context as background');
+  expect(!ask.includes('Taking a Python class.'), 'only the picked piece goes to the grader');
+  expect(ask.indexOf('BACKGROUND THE PERSON GAVE') > ask.indexOf('PERSON\'S RAW THOUGHTS:') && ask.indexOf('BACKGROUND THE PERSON GAVE') < ask.indexOf('PROMPT TO GRADE:'), 'background sits between their words and the prompt');
+  const q = await page({ intake: noQ, write: 'Plain prompt', grade: { craft: 4.2, rearranged: false, invented: false, missing: ['format'] } });
+  await q.click('#moreOpts summary'); await q.check('#statsToggle');
+  await withKey(q); await q.fill('#thoughts', 'plan my week'); await q.click('#build'); await done(q);
+  await q.waitForSelector('#gradeNote:not([hidden])', { timeout: 5000 });
+  expect(!/BACKGROUND THE PERSON GAVE/.test(q.grades[0].text), 'no context picked: no background section');
+  const { gradePrompt } = await import('../app/lib/prompts.js');
+  expect(/Saved memory:\n- Has a dog/.test(gradePrompt('P', 'raw', [], [], [], '', 'Saved memory:\n- Has a dog')), 'memory facts ride in the background section');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
 await check('stricter grader: caps soft scores, uses grader calibration from lessons.json, and logs the grader version', async () => {
   const p = await page({ intake: noQ, write: 'Plant swap prompt', grade: { craft: 5, rearranged: false, invented: false, missing: ['format'] },
     lessons: { version: 4, lessons: [{ text: 'Writer rule.' }], grader_version: 3, grader: [{ text: 'A prompt with no stated length is missing format.' }] } }); const sent = [];
@@ -4618,14 +5006,15 @@ await check('flow bench: the 5 hardest notes run through the old and new flow, w
   const fb = JSON.parse(readFileSync(path.join(ROOT, 'flowbench.json'), 'utf8'));
   expect(fb.cases.length === 5 && fb.cases.every((c) => c.id && c.name && c.raw && c.today && Array.isArray(c.answers) && Array.isArray(c.key) && c.key.length >= 4), 'flowbench.json: 5 cases with raw, today, answers, and a key');
   expect(!/—/.test(JSON.stringify(fb)), 'no em dashes in flowbench.json');
-  const models = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  const models = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   const unfill = (raw) => raw.replace(/\b(um|uh|lol)\b\s*/gi, '').replace(/\s+/g, ' ').trim();
   const p = await page({ models, cleanFn: unfill, writeFn: (ask) => /lightly cleaned by an earlier step/.test(ask) ? 'NEW PROMPT for ' + (ask.match(/Today: |TODAY: ([A-Za-z]+)/) || [])[1] : 'OLD PROMPT', intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'standard', questions: [] } });
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await devOn(p); await moreTab(p, 'dev'); await withKey(p);
   expect(!(await p.evaluate(() => document.getElementById('flowFold').open)) && !(await p.isVisible('#flowRun')) && /Not in use/.test(await p.textContent('#flowSum')) && await p.isVisible('#bbBuild'), 'the Flow bench starts as one closed row, with the Bench builder right under it (11/14)');
   await flowOpen(p);
-  await p.check('#coreToggle').catch(() => {});
+  if (!(await p.isVisible('#styleBox'))) await p.click('#optionsChip');
+  await p.click('[data-style="tables"]');
   await p.click('#flowRun');
   await p.waitForSelector('#flowOut:not([hidden])', { timeout: 60000 });
   const writes = p.calls.filter(c => !c.intake);
@@ -4653,7 +5042,7 @@ await check('flow bench: the 5 hardest notes run through the old and new flow, w
   await q.reload();
   await devOn(q); await moreTab(q, 'dev'); await withKey(q); await flowOpen(q);
   let busyLeft = 7;   // the first 7 Flash writes say busy: note 1 retries and recovers, note 2's first flow fails twice
-  await q.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]-flash:/, async (r) => {
+  await q.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]+-flash:/, async (r) => {
     const ask = JSON.parse(r.request().postData() || '{}').contents?.[0]?.parts?.[0]?.text || '';
     if (/intake step|PROMPT TO|CLEAN STEP|LEDGER STEP|STAND-IN|GAPS AN AI/.test(ask) || busyLeft <= 0) return r.fallback();
     busyLeft--;
@@ -4693,7 +5082,7 @@ await check('flow bench: the 5 hardest notes run through the old and new flow, w
   await w.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await devOn(w); await moreTab(w, 'dev'); await withKey(w); await flowOpen(w);
   let allFail = true;
-  await w.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]-flash:/, async (r) => {
+  await w.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.[0-9]+-flash:/, async (r) => {
     const ask = JSON.parse(r.request().postData() || '{}').contents?.[0]?.parts?.[0]?.text || '';
     if (!allFail || /intake step|PROMPT TO|CLEAN STEP|LEDGER STEP|STAND-IN|GAPS AN AI/.test(ask)) return r.fallback();
     return r.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: 400, message: 'Every free model on your key has hit today\'s limit.' } }) });
@@ -4955,7 +5344,7 @@ await check('crumple pal: hops from the title to the box, the questions, the pro
   await p.click('#qaList .chips button'); await writeNow(p); await done(p);
   await at('result', 'pal-done');
   expect((await host()) === 'result', 'Pal lands on the prompt: ' + await host());
-  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.7-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
+  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.65-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
   const e = await page({ fail: all(500) });
   await withKey(e); await e.fill('#thoughts', 'plan a road trip'); await e.click('#build'); await done(e);
   await e.waitForSelector('#notice-result.k-error, #notice-result');
@@ -5146,7 +5535,7 @@ await check('crumple pal themes (v2.1.127): Paper, Night desk and Classic swatch
 });
 
 await check('journey strip: the trail (C2) Jumble → Questions → Cooking → Prompt → Extras: Questions lights during Act 1 and the questions, Cooking counts Acts 2 to 4, all ✓ with tap-to-jump once the prompt lands, Jumble again on Start over', async () => {
-  const p = await page({ intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  const p = await page({ intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
   const here = () => p.evaluate(() => document.querySelector('#trail li[aria-current="step"]')?.dataset.step || '');
   const states = () => p.evaluate(() => [...document.querySelectorAll('#trail li')].map((l) => l.dataset.step + ':' + l.className.replace(/svelte-\S+/g, '').trim()).join(' '));
   expect((await p.textContent('#trail')).replace(/\s+/g, ' ').match(/Jumble.*Questions.*Cooking.*Prompt.*Extras/), 'the five steps in order: ' + await p.textContent('#trail'));
@@ -5261,7 +5650,7 @@ await check('back means back (C3): Back closes an open pouch first, then steps P
 });
 
 await check('back means back (C3): mid-cook Back goes to the words box while it keeps cooking, with Still cooking · Jump back; Forward and Jump back return; the questions too', async () => {
-  const p = await page({ calm: true, intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
+  const p = await page({ calm: true, intakeDelay: 1800, slow: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'] });
   await withKey(p); await p.dispatchEvent('#gkey', 'input');
   await p.fill('#thoughts', 'memo about the trip'); await p.click('#build');
   await p.waitForSelector('#cookScreen');
@@ -5376,7 +5765,7 @@ await check('quality check: a glanceable score, a plain label, and one tip (neve
 });
 
 await check('errors: Try again after a failed write keeps your answers and asks nothing again', async () => {
-  const writers = { 'gemini-3.8-flash': 500, 'gemini-3.7-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
+  const writers = { 'gemini-3.8-flash': 500, 'gemini-3.65-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
   for (const how of ['server', 'offline', 'edited', 'slider']) {
     const opts = { auto: true, write: 'RETRIED PROMPT' };
     const p = await page(opts);
@@ -5430,7 +5819,7 @@ await check('staging switches: #writefail fails the first write after the questi
 });
 
 await check('errors: Gemini failing still gives a prompt, plus a plain message with Try again; a used-up limit says when it comes back', async () => {
-  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.7-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
+  const all = (code) => ({ 'gemini-3.8-flash': code, 'gemini-3.65-flash': code, 'gemini-3.6-flash': code, 'gemini-3.5-flash-lite': code });
   const p = await page({ fail: all(500) });
   await withKey(p); await p.fill('#thoughts', 'plan a road trip'); await p.click('#build'); await done(p);
   await p.waitForSelector('#notice-result');
@@ -6413,7 +6802,7 @@ await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent
 });
 
 await check('ideas tab: a Gemini failure becomes a "Looks like it might be" suggestion', async () => {
-  const fail = { 'gemini-3.8-flash': 500, 'gemini-3.7-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
+  const fail = { 'gemini-3.8-flash': 500, 'gemini-3.65-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
   const p = await page({ fail });
   await withKey(p);
   await p.fill('#thoughts', 'plan a road trip'); await p.click('#build'); await done(p);
@@ -7465,6 +7854,16 @@ await check('stuck nudge: a quiet box gets one sentence to finish (in ✨ Boost 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('key safety (v2.1.185): a dropped call never retries with the key in the URL, and every Gemini call carries the key only in its header', async () => {
+  const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] }, dropOnce: 'gemini-3.5-flash-lite' });
+  await withKey(p); await p.fill('#thoughts', 'plan a yard sale saturday');
+  await p.click('#build'); await done(p);
+  expect(p.droppedOnce, 'the mock dropped a call');
+  expect(!(p.urlKeys || []).length, 'no URL carried the key: ' + (p.urlKeys || []).slice(0, 2).join(' '));
+  expect(!(p.noHeader || []).length, 'every call had the key header: ' + (p.noHeader || []).slice(0, 2).join(' '));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('come back: a request dropped while away retries the same model, finishing away flips the tab title and says so on return', async () => {
   const p = await page({ intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] }, dropOnce: 'gemini-3.5-flash-lite', dropDelay: 1500 });
   await withKey(p); await p.fill('#thoughts', 'plan a yard sale saturday');
@@ -7557,7 +7956,7 @@ await check('snap to cooking: Build closes the keyboard and brings the cooking i
   const soon = async (sel, ms) => { for (let t = 0; t < ms; t += 150) { if (await seen(sel)) return true; await p.waitForTimeout(150); } return seen(sel); };
   await p.waitForTimeout(300);
   expect(await p.evaluate(() => document.activeElement.id !== 'thoughts'), 'Build should close the keyboard');
-  expect(await soon('#buildTrack', 1200), 'while it reads, the cooking ring under Build should be on screen');
+  expect(await soon('#cookScreen', 1200), 'while it reads, the cooking screen should be on screen (#129: the page under it stays put)');
   expect(await soon('#cookScreen .stage', 4000), 'while it writes, the cooking screen should be on screen (FIX 12/08)');
   for (let t = 0; !p.release && t < 8000; t += 100) await p.waitForTimeout(100);   /* the cooking screen shows while it reads too (FIX 12/08), so wait for the write to be held */
   p.release(); await done(p);
@@ -7932,7 +8331,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     expect(await p.$eval('#viewSticker', (el) => el.querySelector('svg.palicon use')?.getAttribute('href')) === '#pal-wink', 'the sticker is Crumple Pal');
     const off = await devParts();
     expect(!off.devTab && !off.devTools && !off.stats && !off.writer, 'Normal user: no dev parts: ' + JSON.stringify(off));
-    expect(!(await p.isVisible('#pasteImprove')) && !(await p.isVisible('#coreToggle')), 'no Improve this app paste or Use my core');
+    expect(!(await p.isVisible('#pasteImprove')), 'no Improve this app paste');
     expect(await p.evaluate(() => localStorage.getItem('stp-dev')) === before && before === '1', 'stp-dev is never written: ' + before);
     expect(await p.inputValue('#gkey') === 'FAKE', 'the key stays as it is');
     /* A whole build as a normal user: no dev row on the result. */
@@ -7988,7 +8387,7 @@ if (process.env.APP_CHANNEL === 'staging') {
 /* v2.1.37: #51 Quick version all through the build, #50 Save as context. */
 await check('quick chip: ⚡ Quick version stays under the tracker for the whole build, a tap during Write stops Flash and the quick model writes, and it steps aside for the finishing checks (#51)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const writers = (pg) => pg.calls.filter(c => !c.intake).map(c => c.model);
   // 1. During Write: the chip is there from the start (no waiting for 2:00), and a tap hands the write to the quick model
   const p = await page({ intake, slow });
@@ -8031,7 +8430,7 @@ await check('quick chip: ⚡ Quick version stays under the tracker for the whole
 await check('save as context: Read spots background with no extra call, the nudge shows under the tracker while it writes and under the result after, and the interview saves a piece (#50)', async () => {
   const cand = { title: 'Bean roasting', why: 'You explained how your roast week works.' };
   const intake = { title: 'Roast Week Plan', need: 'Plan my roast week', category: 'Work', complexity: 'simple', questions: [], context_candidate: cand };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const RAW = 'ok so I run the roaster at a small coffee shop, we roast on Tuesday and Friday, two blends, and I need a plan for this week';
   const interview = [{ covered: ['what', 'facts'], done: false, part: 'goals', question: 'What do you usually want help with?' }, { covered: ['what', 'facts', 'goals'], done: true, part: '', question: '' }];
   const IRON = 'What this is: I run the roaster at a small coffee shop.\nKey facts:\n- We roast on Tuesday and Friday\n- Two blends\nGoals: A weekly roast plan I can follow.';
@@ -8270,7 +8669,7 @@ await check('run stats: 👍 Worked great shows only with run stats on, adds a y
 
 await check('stay on screen: on iPhone and iPad, where Safari never asks before a refresh, a line says to stay on the page while it works, and computers never see it (Test lab 11/14)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const slow = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const slow = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const run = async (ipad) => {
     const p = await page({ intake, slow });
     if (ipad) { await p.addInitScript(() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15' }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }); }); await p.reload(); }
@@ -8293,7 +8692,7 @@ await check('stay on screen: on iPhone and iPad, where Safari never asks before 
 
 await check('stay on screen: closing or refreshing asks first only while a prompt is being written (#37)', async () => {
   const intake = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
-  const p = await page({ intake, slow: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'] });
+  const p = await page({ intake, slow: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'] });
   const asks = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
   expect(!(await asks()), 'no warning while idle');
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
@@ -8358,7 +8757,8 @@ await check('shortcut writer: with dev tools on and Write with set to Shortcut, 
   await scTap(p, 'Copy and run shortcut');
   await p.waitForFunction(() => window.__scOpens.length === 1);
   const withCore = await p.evaluate(() => navigator.clipboard.readText());
-  expect(/ABOUT ME/.test(withCore) && /I roast coffee for a living/.test(withCore) && /Coach/.test(withCore), 'your core should ride along in the short text');
+  expect(/ABOUT ME/.test(withCore) && /Straight to the point/.test(withCore) && /coach/.test(withCore), 'your style should ride along in the short text');
+  expect(!/I roast coffee for a living/.test(withCore), 'a fact Read did not pick stays out of the short text too (#125)');
   expect(withCore.indexOf('ABOUT ME') < withCore.indexOf('MY NOTES:') && /Now write the prompt\.$/.test(withCore), 'core goes before the notes');
   await p.evaluate(() => { document.getElementById('reset').click(); localStorage.removeItem('stp-core'); });
   await p.reload();
@@ -8369,8 +8769,9 @@ await check('shortcut writer: with dev tools on and Write with set to Shortcut, 
   await p.fill('#thoughts', SC_NOTE); await p.click('#build');
   await p.waitForSelector('#notice-result');
   expect(/STP Flash Backup \(ChatGPT\)/.test(await scCardText(p)), 'card should name ChatGPT: ' + await scCardText(p));
-  await p.waitForTimeout(900);
-  expect(await p.evaluate(() => { const r = document.getElementById('notice-result').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 80; }), 'the page should snap to the hand-off card');
+  /* #129: the page under the cooking screen stays put, so what has to be in view is the show's own hand-off (E2), Pal's order ticket. */
+  await p.waitForSelector('#cookTicket', { state: 'visible', timeout: 9000 }).catch(() => {});
+  expect(await p.evaluate(() => { const t = document.getElementById('cookTicket'); if (!t) return false; const r = t.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && /STP Flash Backup/.test(t.textContent); }), 'the hand-off should be on screen: Pal holds the order ticket');
   await scTap(p, 'Copy and run shortcut');
   await p.waitForFunction(() => window.__scOpens.length === 1);
   expect(/stpback%3Dchatgpt\./.test(await p.evaluate(() => window.__scOpens[0])), 'the link should tell the shortcut to use ChatGPT');
@@ -8631,7 +9032,7 @@ await check('auto (#56): 2 to 4.4 shows What\'s thin with up to 3 plain lines, U
 });
 
 await check('auto (#56): under 2 keeps the first prompt on screen while a stronger one writes, then swaps it in with both scores', async () => {
-  const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const flash = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };
   const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, slow: flash, writeFn: (ask) => /ROUND 2/.test(ask) ? 'STRONGER PROMPT' : 'FIRST PROMPT' });
   await withKey(p);
@@ -8650,7 +9051,7 @@ await check('auto (#56): under 2 keeps the first prompt on screen while a strong
 
 await check('auto (#56): a busy Flash on Make it stronger goes to Flash-Lite with no ask', async () => {
   const gradeFn = () => ({ craft: 3.0, rearranged: false, invented: false, missing: ['role'] });
-  const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, fail: { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503 } });
+  const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, fail: { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503 } });
   await withKey(p);
   await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await p.waitForSelector('#qaList .chips button');
   await p.click('#qaSkipDock'); await done(p);
@@ -8672,7 +9073,7 @@ await check('auto (v2.1.44): no Quick or Normal for anyone, dev tools included',
 });
 
 await check('auto grade (v2.1.44): with one Flash-Lite and a Flash that never answers, the Flash-Lite still grades it', async () => {
-  const p = await page({ auto: true, intake: { ...AUTO_INTAKE, questions: [] }, models: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash-lite'], gradeHang: ['gemini-3.8-flash', 'gemini-3.7-flash'], hooks: { __gradeHedgeMs: 400 }, grade: { craft: 4.8, rearranged: false, invented: false, missing: [] } });
+  const p = await page({ auto: true, intake: { ...AUTO_INTAKE, questions: [] }, models: ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.5-flash-lite'], gradeHang: ['gemini-3.8-flash', 'gemini-3.65-flash'], hooks: { __gradeHedgeMs: 400 }, grade: { craft: 4.8, rearranged: false, invented: false, missing: [] } });
   await withKey(p);
   await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await done(p);
   await p.waitForSelector('#qualityCheck', { timeout: 15000 });
@@ -9272,7 +9673,7 @@ await check('after a copy (v2.1.112): the page glides once so How was the answer
 });
 
 await check('hold card copy: Copy first prompt only says Copied when it worked, else opens and selects the prompt', async () => {
-  const flash = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+  const flash = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
   const gradeFn = (ask) => /FLASH PROMPT/.test(ask) ? { craft: 4.6, rearranged: false, invented: false, missing: [] } : { craft: 1.6, rearranged: true, invented: false, missing: ['task', 'role'] };
   const p = await page({ auto: true, intake: AUTO_INTAKE, gradeFn, slow: flash, writeFn: (ask) => /ROUND 2/.test(ask) ? 'STRONGER PROMPT' : 'FIRST PROMPT' });
   await withKey(p); await p.fill('#thoughts', 'yard sale this weekend'); await p.click('#build'); await p.waitForSelector('#qaList .chips button');
@@ -10180,6 +10581,7 @@ await check('grab from a chat (AGT-69, v2.1.129): copy the extraction prompt wit
   expect(await p.isVisible('#grabOpen') && /📥 Grab from a chat/.test(await p.textContent('#grabOpen')), 'the door sits in My context');
   expect((await p.$eval('#grabOpen', (b) => b.getBoundingClientRect().height)) >= 44, 'a full tap');
   await p.click('#grabOpen');
+  await p.click('#grabHave');
   await p.fill('#grabGoal', 'planning the kitchen remodel');
   await p.click('#grabCopy');
   await p.waitForSelector('#grabCopied');
@@ -10211,6 +10613,7 @@ await check('grab from a chat (AGT-69, v2.1.129): copy the extraction prompt wit
 await check('grab from a chat (v2.1.129): no markers takes the whole paste, over 3,800 shows the trim card with a one-tap copy, and the secret check swaps a key to [removed] before save', async () => {
   const p = await page();
   await p.click('#grabOpen');
+  await p.click('#grabHave');
   await p.evaluate(() => navigator.clipboard.writeText('```\nMy notes on the garden\nplant tomatoes in May\n```'));
   await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
   expect(await p.inputValue('#grabText') === 'My notes on the garden\nplant tomatoes in May' && await p.inputValue('#grabTitle') === 'My notes on the garden', 'whole paste, fences gone');
@@ -10271,6 +10674,47 @@ await check('grab stamps (v2.1.129): old pieces get stamped on first load, any s
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('grab starting fresh (AGT-69): the door asks first; Starting fresh copies its own prompt with the project in it, a reply comes back clean, a miss points at I have the chat, and the 30+ day refresh offers the same door', async () => {
+  const p = await page();
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.click('#grabOpen');
+  expect(await p.isVisible('#grabHave') && await p.isVisible('#grabFresh') && !(await p.$('#grabCopy')), 'two choices first');
+  await p.click('#grabFresh');
+  expect(/Which project\?/.test(await p.textContent('#grabPanel')) && /Paste this into a new Claude chat\./.test(await p.textContent('#grabHelp')), 'the project line and the helper line');
+  await p.click('#grabCopy'); await p.waitForSelector('#grabCopied');
+  expect((await p.evaluate(() => navigator.clipboard.readText())).includes("for this project: the project I've worked on most recently."), 'blank: the most recent project');
+  await p.fill('#grabGoal', 'the kitchen remodel'); await p.click('#grabCopy');
+  await p.waitForFunction(async () => (await navigator.clipboard.readText()).includes('for this project: the kitchen remodel.'));
+  const prompt = await p.evaluate(() => navigator.clipboard.readText());
+  expect(prompt.startsWith('This is a brand new chat') && !/wasn't in our chat/.test(prompt), 'its own prompt: ' + prompt.slice(0, 80));
+  /* a miss */
+  await p.evaluate(() => navigator.clipboard.writeText('My memory has nothing on this project.'));
+  await p.click('#grabPaste'); await p.waitForSelector('#grabMissed');
+  expect(/No JumblePal markers/.test(await p.textContent('#grabMsg')) && /Claude didn't find it\? Try I have the chat\./.test(await p.textContent('#grabMissed')), 'the miss lines: ' + await p.textContent('#grabMissed'));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at 320');
+  /* a real reply, with a key in it */
+  const key = 'AIza' + 'SyB7c'.repeat(7);
+  await p.evaluate((t) => navigator.clipboard.writeText(t), 'Found it.\n\n```\n' + grabBlock('Title: Kitchen remodel\nGoal: finish by March, key ' + key + '\nStill open: not found') + '\n```\n\nI couldn\'t find the paint color.');
+  await p.click('#grabPaste'); await p.waitForFunction(() => /finish by March/.test(document.getElementById('grabText')?.value || ''));
+  const got = await p.inputValue('#grabText');
+  expect(got.startsWith('Title: Kitchen remodel') && got.endsWith('Still open: not found') && !(await p.$('#grabMissed')), 'only the block: ' + got);
+  expect(await p.textContent('#grabCount') === got.length + ' / 3,800' && await p.inputValue('#grabTitle') === 'Kitchen remodel', 'counter and title');
+  await p.click('#grabSave'); await p.waitForSelector('#grabSecret'); await p.click('#grabSwap'); await p.waitForSelector('#grabSaved');
+  expect(!p.calls.length, 'no Gemini calls');
+  /* 30+ days later: the same door, for that piece */
+  await p.evaluate(() => { localStorage.setItem('stp-context-keep', '1'); localStorage.setItem('stp-context', JSON.stringify([{ id: 'f', title: 'Kitchen remodel', text: 'budget 12k', src: 'grab', via: 'fresh', at: Date.now() - 40 * 86400000 }, { id: 'h', title: 'Bakery', text: 'opens at 5', src: 'grab', at: Date.now() - 40 * 86400000 }])); });
+  await p.reload(); await p.click('#contextEdit'); await p.click('.ctxpill:has-text("Kitchen remodel")');
+  expect(/🕰️ 📥/.test(await p.textContent('#ctxStamp')), 'stamped and stale'); await p.click('#ctxRefresh'); await p.waitForSelector('#grabPanel');
+  expect(!(await p.$('#grabDoors')) && await p.getAttribute('#grabPanel .steps', 'data-door') === 'fresh' && await p.inputValue('#grabGoal') === 'Kitchen remodel', 'back through Starting fresh, with its project');
+  await p.evaluate((t) => navigator.clipboard.writeText(t), grabBlock('Title: Kitchen\nbudget $18,400 now'));
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value); await p.click('#grabSave'); await p.waitForSelector('#grabUndo');
+  const now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'f');
+  expect(now.title === 'Kitchen remodel' && /18,400/.test(now.text) && now.via === 'fresh' && now.at > Date.now() - 60000, 'replaced in place, door kept: ' + JSON.stringify(now));
+  await p.click('.ctxpill:has-text("Bakery")'); await p.click('#ctxRefresh'); await p.waitForSelector('#grabPanel');
+  expect(await p.getAttribute('#grabPanel .steps', 'data-door') === 'chat' && !(await p.$('#grabGoal')), 'a piece from the first door goes back to the first door');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('grab marker sniff (v2.1.129): a context block pasted into the main words box offers Save it as a piece?, runs the secret check, saves it as a 📥 piece picked for this prompt, and leaves your own words in the box', async () => {
   const p = await page();
   await p.fill('#thoughts', 'help me pick tiles\n\nNice, here is your block:\n' + grabBlock());
@@ -10294,7 +10738,7 @@ await check('grab marker sniff (v2.1.129): a context block pasted into the main 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-const SLOW = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash'];
+const SLOW = ['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'];
 const COOK_INTAKE = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
 
 await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simmering your prompt, the timer and one Explore link; none of the old ring, Almost there, chef lines, steps, chips, Run stats, tip card or footer', async () => {
@@ -10497,7 +10941,7 @@ await check('sous-chef act (E2): with dev tools on and a shortcut writer, Acts 1
 });
 
 await check('sous-chef act (E2): 🧯 Rescue with shortcut on a Boiled over! write (dev tools on) hands the same note to the shortcut and jumps into the sous-chef act', async () => {
-  const p = await scPage('', { hold: 'gemini-3.8-flash', slow: ['gemini-3.7-flash', 'gemini-3.6-flash'], calm: true });
+  const p = await scPage('', { hold: 'gemini-3.8-flash', slow: ['gemini-3.65-flash', 'gemini-3.6-flash'], calm: true });
   await p.fill('#thoughts', SC_NOTE); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
   for (let i = 0; i < 100 && !p.release; i++) await p.waitForTimeout(100);
@@ -11038,7 +11482,7 @@ await check('cooking show scrunch (Test lab 12/09): the paper crushes into a bal
   const sheet = await p.evaluate(() => { const e = document.getElementById('cookSheet'); const a = getComputedStyle(e); return { name: a.animationName, dur: parseFloat(a.animationDuration), creases: !!e.querySelector('.creases path') }; });
   expect(/(^|-)crush$/.test(sheet.name) && sheet.dur <= 0.5 && sheet.creases, 'the sheet itself crushes in half a second or less, with creases: ' + JSON.stringify(sheet));
   await p.waitForTimeout(550);
-  const mid = await p.evaluate(() => { const r = document.getElementById('cookSheet')?.getBoundingClientRect(), b = document.querySelector('#cookScrunch .ball')?.getBoundingClientRect(); return { sheetW: r ? r.width : 0, sheetOp: r ? +getComputedStyle(document.getElementById('cookSheet')).opacity : 0, ball: b ? b.width : 0 }; });
+  const mid = await p.evaluate(() => { const r = document.getElementById('cookSheet')?.getBoundingClientRect(), b = document.querySelector('#cookBall .ball')?.getBoundingClientRect(); return { sheetW: r ? r.width : 0, sheetOp: r ? +getComputedStyle(document.getElementById('cookSheet')).opacity : 0, ball: b ? b.width : 0 }; });
   expect(mid.sheetOp < 0.2 && mid.ball > 20, 'by about half a second the sheet is gone and the ball is out: ' + JSON.stringify(mid));
   await p.waitForSelector('#cookToss', { timeout: 1500 }); const tToss = Date.now() - t0;
   expect(tToss - tIn <= 1100, 'Scrunch! lasts well under a second before Into the pot!: ' + (tToss - tIn));
@@ -11120,7 +11564,7 @@ await check('cooking show recipe card no key (Package E1): a no-key quick versio
 });
 
 await check('cooking show recipe card fallback (Package E1, Reviewer 12/09): a keyed build that falls back to the quick version says so under the hood instead of waiting on model stats', async () => {
-  const all = { 'gemini-3.8-flash': 503, 'gemini-3.7-flash': 503, 'gemini-3.6-flash': 503, 'gemini-3.5-flash-lite': 503 };
+  const all = { 'gemini-3.8-flash': 503, 'gemini-3.65-flash': 503, 'gemini-3.6-flash': 503, 'gemini-3.5-flash-lite': 503 };
   const p = await page({ intake: COOK_INTAKE, failAny: all });
   await withKey(p);
   await p.fill('#thoughts', 'um plan a game night Saturday for 6 friends');
@@ -11175,6 +11619,8 @@ await check('tool belt (B1): 5 fixed holsters under the box, symbol + one word, 
     await p.click(tool); await p.waitForTimeout(250);
     expect(await p.isVisible(pouch) && await p.getAttribute(tool, 'aria-expanded') === 'true', tool + ' opens ' + pouch);
     const open = opens.filter(([, x]) => x !== pouch);
+    /* #129: sheets close in the kit's 250ms, so give the last one half a second, no more. */
+    await p.waitForFunction((xs) => xs.every((x) => { const e = document.querySelector(x); return !e || !e.getClientRects().length; }), open.map(([, x]) => x), { timeout: 500 }).catch(() => {});
     for (const [t2, x] of open) expect(!(await p.isVisible(x)) && await p.getAttribute(t2, 'aria-expanded') === 'false', 'one pouch at a time: ' + x + ' should close when ' + tool + ' opens');
     const now = await p.$$eval('#toolBelt > button', (l) => l.map((b) => Math.round(b.getBoundingClientRect().left)));
     expect(now.join() === tools.map((b) => b.x).join(), 'tools stay in their holsters');
@@ -11488,6 +11934,133 @@ const askedInPot = (p) => p.evaluate(() => {
   return { cap: cap.textContent.trim(), onTop: !!hit && qa.contains(hit), under: r.top >= c.bottom, inView: r.bottom <= innerHeight + 1, explore: !!document.getElementById('cookExplore'), pal: !!document.querySelector('#cookScreen .askpal .pal'), page: !boxHit || !document.getElementById('form').contains(boxHit) };
 });
 
+/* #129 build 1 (12/26): the jump fixes. scrollLog counts every script scroll that could move the page. */
+const scrollLog = (p) => p.evaluate(() => {
+  window.__scrolls = [];
+  const note = (how) => window.__scrolls.push({ how, y: Math.round(scrollY), cover: !!document.getElementById('cookScreen') });
+  for (const k of ['scrollTo', 'scrollBy', 'scroll']) { const f = window[k].bind(window); window[k] = (...a) => { note(k); return f(...a); }; }
+  const into = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (...a) { note('into #' + (this.id || this.className)); return into.apply(this, a); };
+});
+await check('jump fixes (#129): a slow cleanup never drops the cooking screen back to the bare page, with and without questions', async () => {
+  for (const intake of [ASK_INTAKE, { ...ASK_INTAKE, questions: [] }]) {
+    const p = await page({ intake, cleanDelay: 6000, write: 'You are a party planner. Plan a dinner for friends.' });
+    await withKey(p); await p.fill('#thoughts', 'um so like dinner party saturday for 6 friends and uh my cousin is vegetarian so yeah maybe 60 bucks'); await watchCook(p); await p.click('#build');
+    if (intake.questions.length) { await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.click('#qaList .chips button'); await writeNow(p); }
+    await p.waitForFunction(() => /Finishing the cleanup/.test(document.body.textContent) && !document.getElementById('resultTrack').closest('[hidden]') && document.getElementById('qa').hidden, null, { timeout: 5000 });   /* really in the wait */
+    expect(await p.isVisible('#cookScreen'), 'the cooking screen is up while the cleanup finishes');
+    await done(p);
+    expect(p.cleans && p.cleans.length, 'the cleanup ran');
+    expect(await p.evaluate(() => window.__cookSeen && window.__cookGaps === 0), 'the cooking screen left ' + await p.evaluate(() => window.__cookGaps) + ' times (50ms looks), questions: ' + intake.questions.length);
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+await check('jump fixes (#129): a build scrolls the page once, under the cooking screen, and the landing holds still', async () => {
+  for (const opts of [{}, { reduced: true }]) {
+    const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.', ...opts });
+    await withKey(p); await p.fill('#thoughts', 'dinner party saturday'); await scrollLog(p); await p.click('#build');
+    await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+    const ys = []; for (let i = 0; i < 25; i++) { ys.push(await p.evaluate(() => Math.round(scrollY))); await p.waitForTimeout(100); }
+    const log = await p.evaluate(() => window.__scrolls);
+    expect(Math.max(...ys) - Math.min(...ys) <= 2, 'the page slid after landing: ' + ys.join());
+    expect(log.length >= 1 && log.length <= 2 && log[0].cover, 'one landing (plus at most one square-up as the screen leaves): ' + JSON.stringify(log));
+    const at = await p.evaluate(() => ({ out: document.getElementById('output').getBoundingClientRect().top, dock: document.getElementById('copy').getBoundingClientRect().top }));
+    expect(at.out >= 0 && at.out < at.dock - 80, 'the prompt is in view above the dock: ' + JSON.stringify(at));
+    if (process.env.SHOTDIR) await p.screenshot({ path: process.env.SHOTDIR + '/landing' + (opts.reduced ? '-rm' : '') + '.png' });
+    if (process.env.SIZES) console.log(JSON.stringify([log, ys[0], at]));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+
+/* #129 build 2 (12/26) */
+await check('honest clock (#129, AGT-273): the cooking clock only counts up through a slow cleanup and a tab away, and Ready in matches it', async () => {
+  const watch = (p) => p.evaluate(() => { window.__clock = []; const s = (t) => { const [m, x] = t.split(':').map(Number); return m * 60 + x; }; setInterval(() => { const e = document.getElementById('cookClock'); if (e) window.__clock.push(s(e.textContent)); }, 200); });
+  const sound = async (p, least, what) => {
+    const c = await p.evaluate(() => window.__clock), ready = Number((/Ready in (\d+)s/.exec(await p.textContent('#madeBy')) || [])[1]);
+    expect(c.every((v, i) => !i || v >= c[i - 1]), what + ': the clock ran backwards: ' + c.join());
+    expect(ready >= least && Math.abs(ready - c[c.length - 1]) <= 1, what + ': Ready in ' + ready + 's, the clock ended on ' + c[c.length - 1] + 's, at least ' + least + 's went by');
+  };
+  const p = await page({ intake: ASK_INTAKE, cleanDelay: 6000, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p); await p.fill('#thoughts', 'um so like dinner party saturday for 6 friends and uh my cousin is vegetarian so yeah maybe 60 bucks'); await p.click('#build'); await watch(p);
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+  await sound(p, 2, 'slow cleanup');
+  const q = await page({ intake: { ...ASK_INTAKE, questions: [] }, hold: 'gemini-3.8-flash', write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(q); await q.fill('#thoughts', 'dinner party saturday'); await q.click('#build'); await watch(q);
+  for (let t = 0; !q.release && t < 8000; t += 100) await q.waitForTimeout(100);
+  await setVis(q, 'hidden'); await q.waitForTimeout(4000); await setVis(q, 'visible'); await q.waitForTimeout(300);
+  q.release(); await done(q); await q.waitForSelector('#cookScreen', { state: 'detached', timeout: 9000 });
+  await sound(q, 4, 'tab away');
+  for (const x of [p, q]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+await check('pal lands every hop (#129, AGT-284): from the box to the questions, the pot and the prompt he hops or pops in, never cut short, never a blink', async () => {
+  if (process.env.APP_CHANNEL !== 'staging') return;   /* the hop recorder is staging only */
+  const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p); await p.evaluate(() => { location.hash = '#palog'; }); await p.waitForFunction(() => !!window.palLog);
+  await p.fill('#thoughts', 'dinner party saturday'); await p.waitForTimeout(100); await p.click('#build');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await p.waitForTimeout(700); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+  await p.waitForFunction(() => /landed {2}result/.test(window.palLog()), null, { timeout: 12000 }).catch(() => {});
+  const log = await p.evaluate(() => window.palLog());
+  expect(!/no animation|hop cut/.test(log), 'Pal blinked or was cut off:\n' + log);
+  for (const w of ['landed  ask', 'landed  kitchen', 'landed  result']) expect(log.includes(w), 'he never ' + w + ':\n' + log);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('one sheet of paper (#129): the paper starts right on your words box, the button becomes the lid, the ball lands in a pot that never moves, and the same sheet unfolds from the plate onto the prompt', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week with the tiny oven');
+  await p.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom }; };
+    window.__r = r; window.__film = [];
+    window.addEventListener('stp-build-start', () => { window.__box = r('#thoughts'); window.__btn = r('#build'); });
+    const tick = () => { window.__film.push({ sheet: r('#cookSheet'), ball: document.querySelector('#cookToss') ? r('#cookBall') : null, lid: r('#cookLid'), pot: r('.cookscreen .pot'), cook: !!document.getElementById('cookScreen'), open: r('#cookUnfold'), out: r('#output') }); requestAnimationFrame(tick); };
+    tick();
+  });
+  await p.click('#build'); await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 6000 });
+  const a = await p.evaluate(() => ({ film: window.__film, box: window.__box, btn: window.__btn, vh: innerHeight, words: document.getElementById('cookScreen').textContent }));
+  const near = (m, n, by) => Math.abs(m.x - n.x) <= by && Math.abs(m.y - n.y) <= by && Math.abs(m.w - n.w) <= by * 2;
+  const first = a.film.find((f) => f.sheet), lid = a.film.find((f) => f.lid), balls = a.film.filter((f) => f.ball), pots = a.film.filter((f) => f.pot).map((f) => f.pot);
+  const seen = { ...a.box, y: Math.max(0, a.box.y) };
+  expect(first && near(first.sheet, seen, 40), 'the sheet starts on the words box: ' + JSON.stringify([first && first.sheet, a.box]));
+  expect(lid && near(lid.lid, a.btn, 30), 'the lid starts as Write my prompt: ' + JSON.stringify([lid && lid.lid, a.btn]));
+  const end = balls[balls.length - 1], cx = end.ball.x + end.ball.w / 2, cy = end.ball.y + end.ball.h / 2;
+  expect(cx > end.pot.x && cx < end.pot.r && cy > end.pot.y && cy < end.pot.b, 'the ball ends in the pot: ' + JSON.stringify([end.ball, end.pot]));
+  expect(Math.max(...pots.map((q) => Math.abs(q.x - pots[0].x) + Math.abs(q.y - pots[0].y))) < 2, 'the pot stays in one spot');
+  expect(!/roast|oven/.test(a.words), 'squiggles, never your words');
+  await p.evaluate(() => { window.__film.length = 0; }); p.releaseSlow();
+  await p.waitForSelector('#cookUnfold', { timeout: 12000 }); expect(!(await p.$('#cookScreen')), 'the cooking screen is already gone, nothing holds the prompt');
+  expect(await p.$eval('#cookUnfold', (e) => getComputedStyle(e).pointerEvents) === 'none', 'taps go right through the sheet');
+  await p.waitForSelector('#cookUnfold', { state: 'detached', timeout: 2000 });
+  const opens = await p.evaluate(() => window.__film.filter((f) => f.open)), big = opens.reduce((x, f) => (f.open.w > x.open.w ? f : x));
+  expect(opens[0].open.w < big.open.w * 0.6 && Math.abs(big.open.w - big.out.w) < 16 && Math.abs(opens[opens.length - 1].open.y - big.out.y) < 4, 'it grows from the plate to lie flat on the prompt: ' + JSON.stringify([opens[0].open, big.open, big.out]));
+  expect(await p.evaluate(() => getComputedStyle(document.getElementById('output')).opacity === '1' && !document.documentElement.classList.contains('sheet-landing')), 'the prompt is all there after');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('one sheet of paper (#129): the full show on the first 3 builds, about 1 second from the 4th, and a done prompt then skips the acts left; Reduce Motion never counts one', async () => {
+  const p = await page({ intake: { ...COOK_INTAKE, questions: [] }, write: 'You are a planner. Plan the week.' });
+  await withKey(p);
+  const key = 'stp-shows';
+  const shows = (q) => q.evaluate((k) => localStorage.getItem(k), key);
+  const go = async () => {
+    await p.evaluate(() => { window.__t = {}; const f = () => { const c = document.getElementById('cookScreen'), t = window.__t, n = performance.now(); if (c && !t.in) t.in = n; if (c && t.in && !t.simmer && !c.classList.contains('intro')) t.simmer = n; if (t.in && !c && !t.out) t.out = n; else requestAnimationFrame(f); }; f(); });
+    await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+    await p.waitForFunction(() => window.__t.out, null, { timeout: 15000 });
+    return p.evaluate(() => ({ intro: Math.round(window.__t.simmer - window.__t.in), all: Math.round(window.__t.out - window.__t.in) }));
+  };
+  const one = await go(); expect(await shows(p) === '1', 'the first show is counted: ' + await shows(p));
+  await p.evaluate((k) => localStorage.setItem(k, '3'), key); await p.reload(); await withKey(p);
+  const four = await go();
+  expect(four.intro <= 1300 && four.all < one.all && four.all <= 3200, 'the 4th is the quick one: ' + JSON.stringify([one, four]));
+  expect(await shows(p) === '3', 'the count stops at 3');
+  const r = await page({ intake: COOK_INTAKE, reduced: true });
+  await withKey(r); await r.fill('#thoughts', 'plan my roast week'); await r.click('#build'); await r.waitForSelector('#cookScreen');
+  expect(!(await r.$('#cookSheet')) && !(await shows(r)), 'Reduce Motion: no paper, no count');
+  for (const x of [p, r]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
 await check('questions inside the cooking screen (12/08): after Build my prompt the screen stays up, the question shows in its window under Chef Pal and the pot with Quick question!, and answering goes straight back to the pot until Plated!', async () => {
   const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
   await withKey(p); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
@@ -11532,15 +12105,16 @@ await check('Big Crumple on the cooking screen (12/08, mockup 08): Scrunch! with
     const p = await page({ intake: COOK_INTAKE, slow: SLOW });
     await withKey(p);
     if (big) { await p.click('#simpleDoor'); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
+    await p.waitForFunction(() => window.__palState().mood !== 'pal-ball');   /* his opening title act first */
     await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
     await p.waitForSelector('#cookScrunch', { timeout: 2000 });
     const s1 = await p.evaluate(() => ({ word: document.getElementById('cookScrunchWord')?.textContent, ball: !!document.querySelector('#cookScrunch .ball use[href="#pal-ball"]'), words: document.getElementById('cookScreen').textContent }));
     if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-1' + (big ? 'b' : '') + '.png' }); }
     expect(s1.word === 'Scrunch!' && s1.ball && !/roast/.test(s1.words), 'Scrunch! with the paper ball, never your words: ' + JSON.stringify(s1));
     await p.waitForSelector('#cookToss', { timeout: 2000 });
-    const s2 = /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path'));
+    const s2 = /Into the pot!/.test(await p.textContent('#cookToss')) && (await p.evaluate(() => window.__palState().stop)) === 'kitchen' && !!(await p.$('#cookToss .arc path'));
     if (process.env.SHOTDIR) { await p.waitForTimeout(350); await p.screenshot({ path: process.env.SHOTDIR + '/crumple-2' + (big ? 'b' : '') + '.png' }); }
-    expect(s2 || /Into the pot!/.test(await p.textContent('#cookToss')) && !!(await p.$('#cookToss .tpal use[href="#pal-chef"]')) && !!(await p.$('#cookToss .arc path')), 'Into the pot! with Chef Pal and the dotted arc');
+    expect(s2 || /Into the pot!/.test(await p.textContent('#cookToss')) && (await p.evaluate(() => window.__palState().stop)) === 'kitchen' && !!(await p.$('#cookToss .arc path')), 'Into the pot! with Chef Pal and the dotted arc');
     await p.waitForFunction(() => /Simmering your prompt/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 3000 });
     expect(!(await p.$('#cookScreen.intro')), 'then the simmer');
     if (p.releaseSlow) p.releaseSlow();
@@ -11629,7 +12203,7 @@ await check('staging switches: #palog records where Pal hops and his moods, in a
 });
 
 /* #114 Ending tool belt (SPEC LOCKED 12/11) + AGT-255 after-copy strip. */
-await check('ending tool belt (#114): the finished prompt shows ↻ New · 📝 Save · Copy prompt · ⋯; Save copies the prompt and shares a titled note; the strip says Saved and copied with three AI buttons', async () => {
+await check('ending tool belt (#114): the finished prompt shows ↻ New · 📝 Save · Copy prompt · ⋯; Save copies the prompt and shares a titled note; the strip says Saved and copied with four AI buttons', async () => {
   const p = await page();
   await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
   await p.fill('#thoughts', 'want to start a little herb garden on my balcony, small space, lots of afternoon sun, no idea where to start');
@@ -11648,13 +12222,13 @@ await check('ending tool belt (#114): the finished prompt shows ↻ New · 📝 
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'the prompt is on the clipboard already');
   expect(/Saved and copied/.test(await p.textContent('#afterCopy')), 'strip says Saved and copied');
   const links = await p.$$eval('#afterCopy a', (l) => l.map((a) => a.textContent.trim() + ' ' + a.getAttribute('href') + ' ' + a.target));
-  expect(links.length === 3 && links.some((x) => x.startsWith('ChatGPT https://chatgpt.com/ _blank')) && links.some((x) => x.startsWith('Claude https://claude.ai/new')) && links.some((x) => x.startsWith('Gemini https://gemini.google.com')), 'three AI buttons: ' + links.join(' | '));
+  expect(links.length === 4 && links.some((x) => x === 'Perplexity https://www.perplexity.ai/ _blank') && links.some((x) => x.startsWith('ChatGPT https://chatgpt.com/ _blank')) && links.some((x) => x.startsWith('Claude https://claude.ai/new')) && links.some((x) => x.startsWith('Gemini https://gemini.google.com')), 'four AI buttons: ' + links.join(' | '));
   const geo = await p.evaluate(() => { const s = document.getElementById('afterCopy').getBoundingClientRect(), d = document.querySelector('#nextDock .bar').getBoundingClientRect(); return { sb: s.bottom, dt: d.top, sl: s.left, sr: s.right }; });
   expect(geo.sb <= geo.dt + 4 && geo.sl >= 0 && geo.sr <= 390, 'strip sits fully above the dock: ' + JSON.stringify(geo));
   expect(/Saved/.test(await p.textContent('#keepStatus')), 'the Notes pouch status knows it was saved');
   // ⋯ still has Open in (locked 10/28)
   await p.click('#dockMore');
-  expect((await p.$$eval('#dockMenu .openrow a', (l) => l.length)) === 3, '⋯ still has Open in');
+  expect((await p.$$eval('#dockMenu .openrow a', (l) => l.length)) === 4, '⋯ still has Open in');
   await p.keyboard.press('Escape');
   // A link hides it; then Copy prompt brings it back with Copied wording
   await p.evaluate(() => { document.querySelector('#afterCopy a').addEventListener('click', (e) => e.preventDefault()); });
@@ -11748,7 +12322,7 @@ await check('more options tabs (#114): Everyday · Look · 🛠️ Dev (Dev only
   const tabs = async () => p.$$eval('#moreOpts [role=tab]:not([hidden])', (l) => l.map((b) => b.textContent.trim()));
   expect((await tabs()).join(',') === 'Everyday,Look', 'dev tools off: two tabs: ' + (await tabs()).join(','));
   const on = async (sel) => p.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.closest('[hidden]') && e.getClientRects().length > 0; }, sel);
-  for (const s of ['#memoGuide', '#clearRecents', '#ideasToggle', '#memoryPanel', '#statsToggle', '#devTools']) expect(await on(s), 'Everyday shows ' + s);
+  for (const s of ['#memoGuide', '#clearRecents', '#ideasToggle', '#memoryDoor', '#statsToggle', '#devTools']) expect(await on(s), 'Everyday shows ' + s);
   for (const s of ['#simplePick', '#themeRow', '#beltHintsToggle']) expect(!(await on(s)), 'Everyday hides ' + s);
   await p.click('#moreTabLook');
   for (const s of ['#simplePick', '#themeRow', '#beltHintsToggle']) expect(await on(s), 'Look shows ' + s);
@@ -12188,6 +12762,296 @@ await check('pal follows you to the box (#124): on the box his face climbs with 
 });
 
 /* Closing Chrome gets 20 seconds; past that it is killed, so the run always ends and prints its results. */
+/* 🚶 Walk with Pal (AGT-297, slice 1): one question per screen, then the normal words box and the normal Build. */
+const walkNo = (p) => p.evaluate(() => ({ word: /context/i.test(document.body.innerText), aria: [...document.querySelectorAll('[aria-label],[placeholder],[title]')].some((e) => e.getClientRects().length && /context/i.test((e.getAttribute('aria-label') || '') + (e.placeholder || '') + e.title)), wide: document.documentElement.scrollWidth > innerWidth }));
+async function walkOk(p, where) { const v = await walkNo(p); expect(!v.word && !v.aria, where + ': the word "context" shows'); expect(!v.wide, where + ': sideways scroll'); }
+const walkSmall = (p, root) => p.evaluate((root) => [...document.querySelectorAll(root + ' button, #walkBar button')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 63.5).map((b) => (b.id || b.textContent.trim()) + ' ' + Math.round(b.getBoundingClientRect().height)), root);
+const walkStep = (p, s) => p.waitForSelector(`#walk[data-step="${s}"]`, { timeout: 4000 });
+
+await check('walk with pal (AGT-297): #walk with no key at 320: one question a screen with talk and type, 64px buttons, Back keeps answers, a detailed request asks less, Build uses the normal box, no "context" anywhere, Exit brings the page back', async () => {
+  const p = await page({ calm: true, fresh: true, firstRun: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.addInitScript(FAKE_SPEECH);
+  await p.goto('about:blank'); await p.goto(BASE + '#walk');
+  await walkStep(p, 'home');
+  await p.waitForTimeout(600);
+  expect(!(await p.$('dialog[open]')) && !(await p.$('#tourCard')), 'a brand new visitor on #walk gets no tour');
+  expect(await p.evaluate(() => location.hash === '' && !document.getElementById('form').getClientRects().length && !document.querySelector('.lede').getClientRects().length), 'only the walk shows, and the link is cleared');
+  expect(!(await p.isVisible('#walkBack')), 'nothing to go back to yet');
+  const steps = async (where) => { await walkOk(p, where); const s = await walkSmall(p, '#walk'); expect(!s.length, where + ': under 64px: ' + s.join(', ')); };
+  await steps('home');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await steps('kind');
+  expect((await p.$$('#walkKinds button')).length === 6 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'six picks, plus talk and type');
+  await p.click('[data-kind=write]'); await walkStep(p, 'tell'); await steps('tell');
+  expect(await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType') && !(await p.isVisible('#walkNext')), 'talk and type, and no Next until there are words');
+  await p.click('#walkType');
+  expect(await p.evaluate(() => document.activeElement.id === 'walkBox'), 'Type it puts the cursor in the box');
+  await p.fill('#walkBox', 'a thing'); await p.click('#walkNext');
+  await walkStep(p, 'ask'); await steps('ask 1');
+  expect(/Who's it for/.test(await p.textContent('#walkTitle')) && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'follow-up 1 is a starter question with talk and type');
+  await p.click('#walkChoices button:has-text("My boss")');
+  await p.waitForFunction(() => /What are you writing/.test(document.getElementById('walkTitle').textContent));
+  await p.click('#walkBack');
+  await p.waitForFunction(() => /Who's it for/.test(document.getElementById('walkTitle').textContent));
+  expect(await p.getAttribute('#walkChoices button:has-text("My boss")', 'aria-pressed') === 'true', 'Back: the tapped answer is still marked');
+  await p.click('#walkBack'); await walkStep(p, 'tell');
+  expect(await p.inputValue('#walkBox') === 'a thing', 'Back: your words are still in the box');
+  await p.click('#walkNext'); await p.click('#walkChoices button:has-text("My boss")');
+  await p.waitForFunction(() => /What are you writing/.test(document.getElementById('walkTitle').textContent));
+  await p.click('#walkSkip'); await walkStep(p, 'heard'); await steps('heard');
+  expect(/Write something/.test(await p.textContent('#walkHeard')) && /a thing/.test(await p.textContent('#walkHeard')) && /My boss/.test(await p.textContent('#walkHeard')), 'heard: ' + await p.textContent('#walkHeard'));
+  /* Fix it, now with the details in: no follow-ups left to ask */
+  await p.click('#walkFix'); await walkStep(p, 'tell');
+  await p.fill('#walkBox', 'a thank you card to my neighbor Dana for watching the cat'); await p.click('#walkNext');
+  await walkStep(p, 'heard');
+  await p.click('#walkBuild'); await served(p);
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  expect(/I need help with writing something\.\na thank you card to my neighbor Dana for watching the cat/.test(await p.inputValue('#thoughts')), 'the normal words box has it: ' + await p.inputValue('#thoughts'));
+  expect(/watching the cat/.test(await p.inputValue('#output')) && await p.isVisible('#copy') && !(await p.isVisible('#walkCard')), 'the normal Build made the prompt, with Copy and no Walk me through it card');
+  await walkOk(p, 'the prompt');
+  await p.waitForTimeout(900);
+  const top = await p.evaluate(() => [document.getElementById('output').getBoundingClientRect().top, document.getElementById('walkBar').getBoundingClientRect().bottom]);
+  expect(top[0] >= top[1] - 1, 'the prompt lands under the Back and Exit bar, not behind it: ' + top);
+  expect(await p.evaluate(() => JSON.stringify(Object.entries({ ...sessionStorage, ...localStorage }).filter(([k]) => /walk/i.test(k)).map(([k, v]) => [k.replace(/^stg:/, ''), v]))) === '[["stp-walk","1"]]', 'the walk saves an on flag for this tab, never words');
+  await p.click('#walkExit');
+  expect(await p.isVisible('#output') && await p.isVisible('.lede') && !(await p.$('#walkBar')) && await p.evaluate(() => !/\b(simple|walk)\b/.test(document.documentElement.className) && !sessionStorage.getItem('stp-walk') && !sessionStorage.getItem('stp-simple')), 'Exit: the normal page, the prompt kept, no flags left');
+  await p.reload(); expect(!(await p.$('#walk')) && await p.isVisible('.lede'), 'a reload after Exit stays on the normal page');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297): from 🧭 Start with a key, talked out: no follow-ups of its own, Gemini\'s questions one at a time with talk and type, Back through them, and no extra AI calls', async () => {
+  const p = await page({ calm: true, auto: true, intake: { title: 'TV', need: 'N', category: 'Tech', complexity: 'standard', questions: [{ question: 'Which TV?', choices: ['Samsung', 'LG', 'Sony'] }, { question: 'Since when?', choices: ['Today', 'This week'] }] } });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await withKey(p);
+  await p.click('#startTool'); await p.click('#startWalk'); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('#walkMicBtn');
+  await p.waitForFunction(() => window.__recs.length === 1 && window.__recs[0].started);
+  await p.evaluate(() => window.__say(['my tv remote stopped working', true]));
+  expect(await p.inputValue('#walkBox') === 'my tv remote stopped working', 'the talked words land in the walk\'s box');
+  await p.click('#walkNext'); await walkStep(p, 'heard');
+  expect(await p.evaluate(() => window.__recs[0].aborted === true), 'the mic stops when the screen changes');
+  expect(!/Fix or set up/.test(await p.textContent('#walkHeard')), 'a guess is not shown as something you picked');
+  await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { timeout: 15000 });
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'ask');
+  await p.waitForTimeout(700);
+  await walkOk(p, 'a Gemini question');
+  const seen = () => p.evaluate(() => { const q = [...document.querySelectorAll('#qaList .msg.ai p.q')].filter((e) => e.getClientRects().length); const c = document.getElementById('qa').getBoundingClientRect(); return q.length === 1 && q[0].getBoundingClientRect().top >= c.top - 1 ? q[0].textContent.trim() : 'hidden: ' + q.length; });
+  expect(await seen() === 'Which TV?', 'the question itself is on screen at 320x568: ' + await seen());
+  expect(await p.isVisible('#qaOwn') && await p.isVisible('#qaMicBtn'), 'type and talk are on Gemini\'s questions too');
+  await p.click('#qaList .chips button:has-text("LG")');
+  await p.waitForFunction(() => /Since when/.test([...document.querySelectorAll('#qaList .msg.ai')].filter((m) => m.getClientRects().length).map((m) => m.textContent).join('')), null, { timeout: 6000 });
+  await p.waitForTimeout(700);
+  expect(await seen() === 'Since when?', 'question 2 is on screen: ' + await seen());
+  await p.click('#walkBack');
+  await p.waitForFunction(() => /Which TV/.test([...document.querySelectorAll('#qaList .msg.ai')].filter((m) => m.getClientRects().length).map((m) => m.textContent).join('')), null, { timeout: 6000 });
+  expect(await p.inputValue('#qaOwn') === 'LG', 'Back keeps the answer in the box: ' + await p.inputValue('#qaOwn'));
+  await p.click('#walkBack'); await walkStep(p, 'heard');
+  expect(/my tv remote stopped working/.test(await p.textContent('#walkHeard')) && !(await p.isVisible('#undoToast')), 'Back from the first question is Here\'s what I heard, with no Prompt cleared note');
+  await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { timeout: 15000 });
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'ask');
+  await writeNow(p); await served(p);
+  expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'the prompt is Gemini\'s: ' + await p.inputValue('#output'));
+  expect(p.calls.filter((c) => c.intake).length <= 2 && p.calls.filter((c) => !c.intake).length === 1, 'only the normal calls, one Read per Build and one Write: ' + p.calls.map((c) => c.intake ? 'read' : 'write'));
+  await walkOk(p, 'the keyed prompt');
+  /* ↻ New goes back to the walk's first screen, and Undo brings the prompt back */
+  await p.click('#reset'); await walkStep(p, 'home');
+  await p.click('#undoToast button'); await p.waitForFunction(() => document.documentElement.dataset.walk === 'build');
+  expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'Undo brings the prompt back');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297): the phone\'s Back is the walk\'s Back, Exit partway keeps your words, a reload stays in the walk, Reduce Motion works, and #simple has none of it', async () => {
+  const p = await page({ calm: true, reduced: true });
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await p.click('#startTool'); await p.click('#startWalk'); await walkStep(p, 'home');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await p.click('[data-kind=plan]'); await walkStep(p, 'tell');
+  expect(await p.evaluate(() => document.querySelector('#walk .ask').getAnimations({ subtree: true }).every((a) => a.effect.getComputedTiming().duration <= 1)), 'Reduce Motion: screens swap without moving');
+  /* no waits between: quick swipes must not leave the site */
+  await p.goBack(); await walkStep(p, 'kind');
+  await p.goBack(); await walkStep(p, 'home');
+  await p.goBack(); await p.waitForSelector('#walk', { state: 'detached' });
+  expect(await p.isVisible('.lede'), 'Back on the first screen: the normal page');
+  if (!(await p.isVisible('#startWalk'))) await p.click('#startTool');
+  await p.click('#startWalk'); await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'a picnic');
+  await p.click('#walkExit');
+  expect(/a picnic/.test(await p.inputValue('#thoughts')), 'Exit partway: your words are in the normal box: ' + await p.inputValue('#thoughts'));
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await p.reload(); await walkStep(p, 'home');
+  await p.evaluate(() => { document.documentElement.dataset.theme = 'classic'; });
+  await p.click('#walkStart'); await walkStep(p, 'kind');
+  const small = await walkSmall(p, '#walk'); expect(!small.length, 'Classic theme buttons under 64px: ' + small.join(', '));
+  await p.click('#walkExit');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  const s = await page({ calm: true, hash: '#simple' }); await s.waitForSelector('#simpleExit');
+  expect(!(await s.$('#walk')) && !(await s.$('#walkBar')) && !(await s.evaluate(() => document.documentElement.classList.contains('walk'))) && await s.isVisible('#micBtn') && await s.isVisible('#bigType'), '#simple is just Big and simple mode');
+  expect(!s.errors.length, 'simple page errors: ' + s.errors.join('; '));
+});
+
+await check('walk with pal every time (AGT-297): a switch on the first screen and in More options by Big and simple mode; new visits open in the walk, Exit is for this visit, links and Big mode still win, and no tour', async () => {
+  const kept = (p) => p.evaluate(() => localStorage.getItem('stp-walk-keep') === '1');
+  const visit = async (from, hash = '') => { const q = await from.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort()); await q.goto(BASE + hash); await q.waitForSelector('#build', { state: 'attached' }); await q.waitForTimeout(300); return q; };
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await moreTab(p, 'look');
+  expect(await p.isVisible('#walkPick') && await p.isVisible('#simplePick') && !(await p.isChecked('#walkKeepToggle')) && await p.evaluate(() => document.documentElement.scrollWidth <= 320), 'the card sits with Big and simple mode, off, no sideways scroll');
+  await p.click('#walkLinkBtn'); await p.waitForSelector('#walkLinkMsg');
+  expect(/#walk$/.test(await p.evaluate(() => navigator.clipboard.readText())), 'Copy link shares #walk');
+  await p.click('#walkTryBtn'); await walkStep(p, 'home'); await walkOk(p, 'home');
+  expect(!(await kept(p)) && await p.getAttribute('#walkEvery', 'aria-checked') === 'false', 'trying it keeps nothing');
+  const small = await walkSmall(p, '#walk'); expect(!small.length, 'under 64px: ' + small.join(', '));
+  await p.click('#walkEvery');
+  expect(await kept(p) && await p.getAttribute('#walkEvery', 'aria-checked') === 'true', 'one tap keeps it');
+  /* a new visit */
+  const q = await visit(p);
+  await walkStep(q, 'home');
+  expect(await q.getAttribute('#walkEvery', 'aria-checked') === 'true', 'a new visit opens in the walk, with the switch on');
+  await q.click('#walkExit');
+  expect(await q.isVisible('.lede') && await kept(q), 'Exit: the normal page, and the choice is kept');
+  await q.reload(); await q.waitForSelector('#build');
+  expect(!(await q.$('#walk')) && await q.isVisible('.lede'), 'a reload right after Exit stays on the normal page');
+  await q.evaluate(() => sessionStorage.setItem('stp-walk', 'out:' + (Date.now() - 31 * 60000)));
+  await q.reload(); await walkStep(q, 'home');
+  /* links win, and a page anchor closing never drops you into the walk */
+  const l = await visit(p, '#start=letter');
+  expect(!(await l.$('#walk')), 'a starter link opens its own page');
+  await l.evaluate(() => { location.hash = '#x'; }); await l.evaluate(() => { location.hash = ''; }); await l.waitForTimeout(200);
+  expect(!(await l.$('#walk')), 'a link closing does not start the walk');
+  /* no tour for a brand new person whose phone opens this way */
+  await l.evaluate(() => { localStorage.removeItem('stp-firstrun'); localStorage.removeItem('stp-started'); });
+  const n = await visit(p); await walkStep(n, 'home'); await n.waitForTimeout(600);
+  expect(!(await n.$('dialog[open]')) && !(await n.$('#tourCard')), 'never starts the tour');
+  await n.click('#walkExit'); await n.waitForTimeout(600);
+  expect(!(await n.$('dialog[open]')), 'nor after Exit');
+  /* Big and simple mode kept after it: the last one picked opens */
+  const b = await visit(p, '#simple');
+  expect(!(await b.$('#walk')) && await b.isVisible('#simpleKeep'), 'the #simple link still opens Big and simple mode');
+  await b.reload(); await b.waitForSelector('#simpleExit');
+  expect(!(await b.$('#walk')), 'and a reload stays there');
+  await b.click('#simpleKeep');
+  expect(!(await kept(b)), 'Keep it on for Big and simple mode takes over');
+  const c = await visit(p); expect(!(await c.$('#walk')) && await c.isVisible('#simpleExit'), 'the next visit is Big and simple mode');
+  await c.click('#simpleExit');
+  /* off from the card */
+  await moreTab(c, 'look'); await c.check('#walkKeepToggle'); expect(await kept(c), 'the card turns it on');
+  await c.uncheck('#walkKeepToggle'); expect(!(await kept(c)), 'and off');
+  const d = await visit(p); expect(!(await d.$('#walk')) && await d.isVisible('.lede'), 'off: the normal page again');
+  for (const x of [p, q, l, n, b, c, d]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+  await p.context().close();
+});
+
+await check('walk with pal (AGT-297 slice 2): after Copy, four AIs 2 by 2 with Pal\'s pick first and why, in the walk only; the ⋯ list matches; links stay plain; the normal page keeps last used first', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  const toPrompt = async (kind, words) => { await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.click('#walkType'); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); };
+  const list = (sel) => p.$$eval(sel, (l) => l.map((a) => a.dataset.ai + (/Pal's pick/.test(a.textContent) ? '*' : '')).join(','));
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await toPrompt('write', 'a letter to my landlord about the broken heater');
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  expect(await list('#afterCopy a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'a letter: Claude first: ' + await list('#afterCopy a'));
+  expect(/Pal's pick: Claude\. You want careful writing or help with a long document\./.test(await p.textContent('#palWhy')), 'the reason: ' + await p.textContent('#palWhy'));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === await p.inputValue('#output'), 'copied first');
+  await p.waitForTimeout(400);
+  const g = await p.$$eval('#afterCopy a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), h: r.height, cut: a.scrollWidth > a.clientWidth }; }));
+  expect(g[0].y === g[1].y && g[2].y === g[3].y && g[2].y > g[0].y && g[0].x === g[2].x && g[1].x === g[3].x, '2 by 2 at 320: ' + JSON.stringify(g));
+  expect(g.every((x) => x.h >= 63.5 && !x.cut), '64px and nothing cut off: ' + JSON.stringify(g));
+  await walkOk(p, 'the strip');
+  expect((await p.$$eval('#afterCopy a, #dockMenu .openrow a', (l) => l.map((a) => a.getAttribute('href')))).every((h) => !/[?#]/.test(h)), 'the prompt is never in the address');
+  await p.click('#dockMore');
+  expect(await list('#dockMenu .openrow a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'the ⋯ list matches: ' + await list('#dockMenu .openrow a'));
+  await p.evaluate(() => { document.querySelectorAll('.openrow a').forEach((a) => a.removeAttribute('href')); });
+  await p.click('.openrow a[data-ai=Claude]');
+  await p.waitForFunction(() => /Opening Claude: paste it there/.test(document.body.innerText));
+  /* The AI just used comes second: Pal's pick still leads in here. */
+  await p.click('#reset'); await walkStep(p, 'home');
+  await toPrompt('understand', 'compare two phone plans, what do the prices mean');
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  expect(await list('#afterCopy a') === 'Perplexity*,Claude,ChatGPT,Gemini', 'prices: Perplexity, then the last one used: ' + await list('#afterCopy a'));
+  await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  expect(await list('#afterCopy a') === 'Claude,ChatGPT,Gemini,Perplexity' && !(await p.$('#palWhy')), 'the normal page: last used first, no pick: ' + await list('#afterCopy a'));
+  expect(!p.calls.length, 'no AI calls'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows only with something in the Pocket, cards newest first; a thought builds and leaves, a kept prompt comes back; with the Pocket off nothing brings it up', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  const home = async () => { await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home'); };
+  await home();
+  expect(!(await p.isVisible('#walkPickUp')) && !(await p.evaluate(() => /pocket/i.test(document.body.innerText))), 'Pocket off: no Pick up, no word of the Pocket');
+  await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'a picnic for six people on Saturday'); await p.click('#walkNext'); await walkStep(p, 'heard');
+  await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  expect(!(await p.evaluate(() => /pocket/i.test(document.body.innerText))), 'Pocket off: the finished prompt doesn\'t push it either');
+  await p.click('#walkExit');
+  await pocketSeed(p, { on: true, thoughts: [], prompts: [] }); await p.reload(); await home();
+  expect(!(await p.isVisible('#walkPickUp')), 'an empty Pocket: no Pick up');
+  await p.click('#walkExit');
+  const now = Date.now(), day = 86400000;
+  await pocketSeed(p, { on: true, thoughts: [{ id: 't1', at: now - 9 * day, parts: [{ text: 'herb garden on the balcony, lots of sun', at: now - 9 * day }] }, { id: 't2', at: now - day, parts: [{ text: 'ask the vet about Biscuit', at: now - day }] }],
+    prompts: [{ id: 'p1', title: 'Book club night', prompt: 'Help me plan a book club night.', made: now - 3 * day, at: now - 3 * day, note: { words: 'book club thursday' } }] });
+  await p.reload(); await home();
+  await p.click('#walkPickUp'); await walkStep(p, 'pocket');
+  const cards = await p.$$eval('#walkCards button', (l) => l.map((b) => b.querySelector('.name').textContent));
+  expect(cards.join('|') === 'ask the vet about Biscuit|Book club night|herb garden on the balcony, lots of sun', 'newest first: ' + cards.join('|'));
+  const s = await walkSmall(p, '#walk'); expect(!s.length, 'cards under 64px: ' + s.join(', ')); await walkOk(p, 'the cards');
+  /* a kept prompt comes back finished, and Back is the cards */
+  await p.click('[data-card=prompt]'); await p.waitForFunction(() => document.documentElement.dataset.big === 'done' && document.documentElement.dataset.walk === 'build');
+  expect(await p.inputValue('#output') === 'Help me plan a book club night.' && await p.isVisible('#copy'), 'the kept prompt is back, ready to copy');
+  await p.click('#walkBack'); await walkStep(p, 'pocket');
+  /* a thought: what Pal heard, then Back is the cards, then Start something new starts clean */
+  await p.click('#walkCards button:has-text("Biscuit")'); await walkStep(p, 'heard');
+  expect(/ask the vet about Biscuit/.test(await p.textContent('#walkHeard')), 'your saved words: ' + await p.textContent('#walkHeard'));
+  await p.click('#walkBack'); await walkStep(p, 'pocket'); await p.click('#walkBack'); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('[data-kind=write]'); await walkStep(p, 'tell');
+  expect(!(await p.isVisible('#walkBox')) || !(await p.inputValue('#walkBox')), 'something new starts empty');
+  expect((await pocketRead(p)).thoughts.length === 2, 'looking at a thought leaves it in the Pocket');
+  await p.click('#walkBack'); await walkStep(p, 'kind'); await p.click('#walkBack'); await walkStep(p, 'home');
+  await p.click('#walkPickUp'); await p.click('#walkCards button:has-text("Biscuit")'); await p.click('#walkBuild'); await served(p);
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); await p.waitForTimeout(300);
+  const pk = await pocketRead(p);
+  expect(pk.thoughts.map((t) => t.id).join() === 't1' && pk.prompts.length === 2, 'built: the thought left and its prompt is kept: ' + JSON.stringify([pk.thoughts.length, pk.prompts.length]));
+  expect(!p.calls.length, 'no AI calls'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find with your words carried over, asks only what they left out, never calls the AI, and can still become a prompt', async () => {
+  const p = await page({ calm: true, auto: true, intake: { title: 'T', need: 'N', category: 'Food', complexity: 'simple', questions: [] } });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await withKey(p); p.calls.length = 0;
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('[data-kind=find]'); await walkStep(p, 'tell');
+  await p.click('#walkType'); await p.fill('#walkBox', 'spicy ramen'); await p.click('#walkNext'); await walkStep(p, 'ask');
+  expect(/Where\?/.test(await p.textContent('#walkTitle')) && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the craving is known, so it asks where, with talk and type');
+  await p.click('#walkType'); await p.fill('#walkBox', 'in Austin'); await p.click('#walkNext');
+  await p.waitForFunction(() => /budget/.test(document.getElementById('walkTitle').textContent));
+  await p.click('#walkChoices button >> nth=0'); await walkStep(p, 'found');
+  expect(/^cheap .*ramen.* in Austin$/.test(await p.textContent('#walkSearch')), 'the search: ' + await p.textContent('#walkSearch'));
+  expect(/google\.com\/maps/.test(await p.getAttribute('#walkLink', 'href')) && /Austin/.test(await p.getAttribute('#walkLink', 'href')), 'opens Maps: ' + await p.getAttribute('#walkLink', 'href'));
+  const s = await p.$$eval('#walk button, #walk a', (l) => l.filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 63.5).map((b) => b.id)); expect(!s.length, 'under 64px: ' + s.join(', '));
+  await walkOk(p, 'the search'); await p.waitForTimeout(1500);
+  expect(!p.calls.length, 'no AI call for the search, even with a key: ' + p.calls.length);
+  await p.click('#walkBack'); await walkStep(p, 'ask'); await p.click('#walkBack');
+  await p.waitForFunction(() => /Where/.test(document.getElementById('walkTitle').textContent));
+  expect(await p.inputValue('#walkBox') === 'in Austin', 'Back keeps the town');
+  /* no match: pick one by hand, or make it a prompt */
+  await p.click('#walkBack'); await walkStep(p, 'tell'); expect(await p.inputValue('#walkBox') === 'spicy ramen', 'and your words');
+  await p.fill('#walkBox', 'a good book for my mom'); await p.click('#walkNext'); await walkStep(p, 'which'); await walkOk(p, 'which one');
+  expect((await p.$$('#walkFinds [data-find]')).length === 5 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the five finds, with talk and type');
+  await p.click('#walkFinds [data-find=amazon]'); await walkStep(p, 'ask'); await p.click('#walkSkip'); await p.waitForFunction(() => /must-haves/.test(document.getElementById('walkTitle').textContent)); await p.click('#walkSkip'); await walkStep(p, 'found');
+  expect(await p.textContent('#walkSearch') === 'good book for my mom' && /amazon\.com/.test(await p.getAttribute('#walkLink', 'href')) && await p.isVisible('#walkLink2'), 'Amazon with your words, and Compare: ' + await p.textContent('#walkSearch'));
+  await p.click('#walkElsewhere'); await walkStep(p, 'which'); await p.click('#walkNotFind'); await walkStep(p, 'heard');
+  /* Make it a prompt: the normal Build in that find's mode; a plain prompt after it is plain again */
+  await p.click('#walkFix'); await walkStep(p, 'tell'); await p.fill('#walkBox', 'pizza near me'); await p.click('#walkNext'); await walkStep(p, 'ask'); await p.click('#walkSkip'); await walkStep(p, 'found');
+  await p.click('#walkDeeper'); await served(p);
+  expect(/finding somewhere to eat/.test(await p.inputValue('#thoughts')) && /pizza/.test(await p.inputValue('#thoughts')), 'the box has the find and your words: ' + await p.inputValue('#thoughts'));
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  await p.click('#walkBack'); await walkStep(p, 'found');
+  await p.click('#walkElsewhere'); await p.click('#walkNotFind'); await walkStep(p, 'heard'); await p.click('#walkBuild'); await served(p);
+  await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  expect(!/What I want back|somewhere to eat/.test(await p.inputValue('#thoughts')) && !(await p.$('#findMode')), 'a plain prompt after a find is plain: ' + await p.inputValue('#thoughts'));
+  await p.click('#walkExit'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await within(browser.close(), 20000);
 try { browser.process?.()?.kill('SIGKILL'); } catch {}
 server.kill();

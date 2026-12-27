@@ -80,7 +80,7 @@
   .bigpal { margin: 18px 0 8px; }
   .bigpal :global(svg) { width: 132px; height: 132px; display: block; overflow: visible; }
   @media (prefers-reduced-motion: no-preference) {
-    .bigsay { animation: bigpop 0.3s cubic-bezier(.34,1.56,.64,1) both; }
+    .bigsay { animation: bigpop var(--dur-reveal) var(--ease) both; }
     @keyframes bigpop { from { transform: scale(0.85); opacity: 0; } }
   }
 </style>

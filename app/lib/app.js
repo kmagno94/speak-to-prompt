@@ -1,7 +1,7 @@
 import { food } from './food.svelte.js';
 import { homeCard } from './homecard.svelte.js';
 import { withFindRead, searchPrompt } from './finds.js';
-import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
+import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, removeFactPrompt, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
 import { memory, answerFact } from './memory.svelte.js';   /* Tailored to you, see memory.svelte.js */
@@ -17,6 +17,9 @@ import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
 import { recipeFor } from './show.js';
 import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
+import { factList, numbered, pickFacts, skippedPieces, sameFact } from './relevance.js';   /* #125: style always, facts only when the prompt needs them */
+import { PASS_LINE, WRITER_MAX, SHORT_FACTS, pieceTexts, toEmbed, scoreAll, closest, isStylePiece, noRoom, capText, shortList, refRequest, refGrade, addFactsPrompt, withoutAdded } from './referee.js';   /* 📌 Context referee (Build 4) */
+import { prints } from './prints.js';
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
 import { context, blockTokens } from './context.svelte.js';   /* My context: main app, opt-in save, see context.svelte.js */
 import { report, RELAY, relayPost } from './report.svelte.js';
@@ -27,31 +30,59 @@ import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
 import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
-import { noteTitle, beltNote } from './notetitle.js';   /* #114: the 📝 Save note, made on the phone */
+import { noteTitle, beltNote } from './notetitle.js';
+import { CB_ROWS, CB_RUNS, cbJobs, cbSummary, cbVerdict, cbReport, cbGraders, cbSpread, writerSlice, embedPick, pieceText, fullBlock, DG_MODEL, dgRequest, dgGrade } from './ctxbench.js';   /* 🧪 Context bench (dev tools, v2.1.183; row G v2.1.184) */   /* #114: the 📝 Save note, made on the phone */
 
 export function startApp() {
   /* What you copy is the prompt only. Nothing is tacked onto the end any more: the writer
-     works your core and My context into the prompt itself, using only what this request
-     needs (the no-key quick version puts both inside the prompt, before your thoughts). */
+     works your style, My context and the few facts about you this request needs into the prompt
+     itself (#125; the no-key quick version puts your style and My context inside the prompt, before your thoughts). */
   function extras(p) { return p; }
   function extraBlock() { return ""; }
-  /* Picked context and your core as plain text: count as things you said (number check, X-ray, grade). */
-  function knownText() {
-    var parts = context.active ? context.chosen.map(function (c) { return c.text.trim(); }) : [];
-    if (core.background) parts.push(core.background);   /* core */
+  /* #125: ids of picked context pieces this build leaves out (the Read step said it doesn't need them). */
+  function ctxSkips() { return (session && session.ctxSkip || []).map(function (p) { return p.id; }); }
+  /* The writer's My context: only the pieces that passed, WRITER_MAX characters at most (Build 4). Use it anyway lifts the cap. */
+  function ctxBlock() {
+    var b = context.active ? context.blockWithout(ctxSkips()) : "", at = b.indexOf("\n\n") + 2;
+    return !b || !session || session.ctxForce ? b : b.slice(0, at) + capText(b.slice(at));
+  }
+  /* Pieces that don't belong in this prompt at all; one left out only for room still counts as background. */
+  function ctxOff() { return (session && session.ctxSkip || []).filter(function (p) { return p.why !== "room"; }).map(function (p) { return p.id; }); }
+  /* What the grader hears about those: true, but not for this prompt. */
+  function leftOutText() {
+    var off = ctxOff();
+    return context.active && off.length ? context.chosen.filter(function (c) { return off.indexOf(c.id) !== -1; }).map(pieceText).join("\n\n") : "";
+  }
+  /* Picked context and your style as plain text: count as things you said (number check, X-ray, grade).
+     Skipped pieces and skipped facts are never in here; the grader gets skipped pieces apart, as left out on purpose. */
+  function knownText(skips) {
+    var parts = context.active ? context.chosen.filter(function (c) { return (skips || []).indexOf(c.id) === -1; }).map(function (c) { return c.text.trim(); }) : [];
+    if (core.background) parts.push(core.background);   /* core, style only */
     return parts.join("\n");
   }
-  /* The background the no-key quick version puts inside the prompt: My context, then your core. */
+  /* The background the no-key quick version puts inside the prompt: My context, then your style.
+     No key means nothing checked your facts against this request, so none go in (#125). */
   function quickBackground() {
     var parts = [];
-    if (context.active) parts.push(context.block.replace(/^---\n[^\n]*\n\n?/, ""));
+    var ctx = context.active ? context.blockWithout(ctxSkips()) : "";   /* in full: the cap is only for the Gemini writer */
+    if (ctx) parts.push(ctx.replace(/^---\n[^\n]*\n\n?/, ""));
     if (core.background) parts.push(core.background);   /* core */
     return parts.join("\n\n");
   }
-  /* The grader treats your core as something you said, so working it in isn't "made up". */
+  /* The grader's view of what you said: your answers here, and everything the writer was given
+     as background (picked My context, your style, the facts this prompt uses) in gradeBackground, so working it
+     in isn't "made up". v2.1.181: My context and memory used to be missing, so any context fact
+     read as invented and the grade was capped at exactly 3.00. */
   function gradeAnswers() {
-    var a = (session && session.answers) || [];
-    return core.background ? a.concat([{ question: "My standing context (my core)", answer: core.background }]) : a;
+    return (session && session.answers) || [];
+  }
+  function gradeBackground() {
+    if (!session) return "";
+    var parts = [];
+    if (session.known) parts.push(session.known);   /* the My context pieces used + your style (knownText) */
+    var mem = session.memFacts || [];
+    if (mem.length) parts.push("Saved memory:\n- " + mem.join("\n- "));
+    return parts.join("\n\n");
   }
   function picks(ans) { return (ans || []).filter(function (a) { return a.answer === HANDOFF; }).length; }
   /* You pick answers are the app's words, not yours: the X-ray and the dropped-detail check skip them. */
@@ -74,8 +105,9 @@ export function startApp() {
   var TEST_FLAG = "stp-test", TEST_LOG = "stp-test-log", TEST_USAGE = "stp-test-usage";
   /* Free-tier daily request limits from Kevin's AI Studio (Oct 2026). Models not
      listed here show their count without a limit. */
-  var LIMITS = { "gemini-3.8-flash": 20, "gemini-3.7-flash": 20, "gemini-3.6-flash": 20, "gemini-3.5-flash-lite": 500, "gemini-3.1-flash-lite": 500 };   /* Gemma dropped in v2.1.25 */
-  var ASSUMED = { "gemini-3.7-flash": true };
+  /* v2.1.182 (Speed lanes, Kevin's AI Studio 12/18): 3.7 Flash is gone from the lineup (it routes to 3.8 since Oct 8, 2026). */
+  var LIMITS = { "gemini-3.8-flash": 20, "gemini-3.6-flash": 20, "gemini-3.5-flash-lite": 500, "gemini-3.1-flash-lite": 500, "gemini-2.5-flash-lite": 20, "gemini-decision-2": 10000, "gemini-embedding-2": 1000 };   /* Gemma dropped in v2.1.25 */
+  var ASSUMED = {};
   /* Daily limits: from a Usage Check, else what Google itself said in a limit error
      (learned on this device), else the usual free-tier number. */
   var LEARNED_KEY = "stp-learned-limits";
@@ -352,6 +384,10 @@ export function startApp() {
     else if (act === "roundback") backToBase();
     else if (act === "goquick") goQuick();
     else if (act === "worked") workedGreat();   /* #5 */
+    else if (act === "factout") factOut(e.detail.fact, false);   /* #125 */
+    else if (act === "factnever") factOut(e.detail.fact, true);
+    else if (act === "ctxanyway") contextAnyway(e.detail.id);
+    else if (act === "ctxundo") ctxUndo();   /* Build 4 */
     else if (act === "savectx") saveAsContext(e.detail.where === "nudge" ? "nudge" : "result");   /* #50 */
     else if (act === "scrun") scRun();   /* #53: the Shortcut stand-in's card */
     else if (/^scother-/.test(act)) scOther(act.slice(8));
@@ -464,7 +500,6 @@ export function startApp() {
     }
     form.requestSubmit ? form.requestSubmit() : document.getElementById("build").click();
   }
-  var GLIDE_MS = 1800;
   /* Usage counts (AGT-252): one "built" per prompt (a held first prompt and its stronger
      swap count once), and one "copied" for its first Copy or Open in. */
   var countedFor = null, copyCounted = false;
@@ -499,50 +534,19 @@ export function startApp() {
     setChatName(title);
     qa.hidden = true;
     result.hidden = false;
-    /* One tick later (AGT-239): the big Build button above steps away first, so the scroll lands on the heading. */
-    setTimeout(function () { if (!result.hidden) result.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
+    /* One tick later (AGT-239): the big Build button above steps away first, so the scroll lands on the heading.
+       #129: one scroll per build. After a cook, CookPot.svelte puts the page on the prompt (Plated!, or See my prompt),
+       so this only moves the page when nothing cooked, like a quick prompt with no key. */
+    setTimeout(function () { if (!result.hidden && !cookHasPage()) result.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
     if (!kept) countRun();   /* first-timer count for the time strip (v2.1.33) */
     window.dispatchEvent(new Event("stp-ready"));   /* a prompt just finished: the dock's Copy prompt pulses once (#31) */
-    glideToPrompt();
-  }
-  /* A keyed build ends on the cooking plate, which leaves the prompt a whole screen down. Let
-     the plate have its moment, then glide to the grade and the prompt. Your own touch, scroll,
-     tap, or key wins, and so does anything else that moved the page or started a new write. */
-  var stopGlide = null;
-  function glideToPrompt() {
-    if (stopGlide) stopGlide();
-    var track = document.getElementById("resultTrack"), madeBy = document.getElementById("madeBy");
-    if (track.hidden) return;   /* no cooking ring: the prompt is already near the top */
-    var run = writeRun, moves = ["pointerdown", "touchstart", "wheel", "keydown"];
-    var stop = function () {
-      clearTimeout(timer); stopGlide = null;
-      moves.forEach(function (n) { window.removeEventListener(n, stop, true); });
-    };
-    /* v2.1.152: while the cooking screen still shows Plated!, wait for it to step aside (its own scroll back
-       to the result comes first), then glide. Gliding under the screen got undone by that scroll, which since
-       the C2 trail's scroll padding left only a sliver of the prompt above the dock. */
-    var root = document.documentElement, waited = false;
-    var fire = function () {
-      if (root.classList.contains("cooking-screen")) { waited = true; timer = setTimeout(fire, 50); return; }
-      if (waited) { waited = false; timer = setTimeout(fire, 120); return; }   /* the screen's own scroll to the result goes first */
-      stop();
-      if (run !== writeRun || result.hidden || result.classList.contains("cooking")) return;
-      var top = result.getBoundingClientRect().top;
-      if (top < -60 || top > 120) return;   /* the page is somewhere else now */
-      if (output.getBoundingClientRect().top < window.innerHeight - 200) return;   /* already in view */
-      var calm = document.hidden || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      var pad = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;   /* land under the C2 trail on a phone */
-      window.scrollTo({ top: window.scrollY + madeBy.getBoundingClientRect().top - 12 - pad, behavior: calm ? "auto" : "smooth" });
-    };
-    var timer = setTimeout(fire, GLIDE_MS);
-    stopGlide = stop;
-    moves.forEach(function (n) { window.addEventListener(n, stop, { capture: true, passive: true }); });
   }
   function showQuick(raw, reason) {
     showResult(food.compact(raw) || buildPrompt(raw, quickBackground()),   /* core and My context go inside; Amazon's is the short request */
       reason ? "Quick version. " + reason : "Quick version.",   /* the key pitch lives in KeyNudge.svelte now (v2.1.23) */
       "");
     ui.quickResult = true;
+    ui.used = null;   /* #125: the quick version never holds a fact about you */
   }
 
 
@@ -573,7 +577,7 @@ export function startApp() {
     var swappedFrom = "";   /* the plain address while a prompt address is swapped in, so a quick double tap can't keep the old prompt on the link */
     a.addEventListener("click", function () {
       if (!output.value) return;
-      var name = a.textContent.trim(), plain = swappedFrom || a.getAttribute("href");
+      var name = a.dataset.ai || a.textContent.trim(), plain = swappedFrom || a.getAttribute("href");
       var typed = PREFILL_ON && plain ? prefillLink(name, output.value, navigator) : "";
       if (typed) {
         swappedFrom = plain;
@@ -621,6 +625,7 @@ export function startApp() {
   }
   /* Your note on screen (v2.1.118): the same note Save to Notes makes, in parts, for NoteCard.svelte. */
   function noteSync() {
+    usedSync();
     var s0 = session || { raw: thoughts.value.trim() }, n = s0.note || {};
     var list = function (v) { return Array.isArray(v) ? v.filter(Boolean).map(String) : []; };
     myNote.set({ headline: n.headline || s0.title || "", summary: n.summary || "", keyIdeas: list(n.keyIdeas), actionItems: list(n.actionItems), unknowns: list(n.unknowns),
@@ -927,7 +932,7 @@ export function startApp() {
     if (/^#stpback=/.test(h)) return;   /* a shortcut result (#53) is never a test switch */
     if (IS_STAGING && /chaos/.test(h)) {
       chaosOn = true;
-      if (!/lowgrade|writefail|flashbusy|slowtest/.test(h)) {
+      if (!/lowgrade|writefail|flashbusy|slowtest|sideroad/.test(h)) {
         try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
         notify("form", "info", "Chaos test is on", "Staging test. Every model call waits up to 8 seconds, and some act busy or fail. Build anything with your key and watch Pal. Reload to go back to normal.");
         return;
@@ -939,6 +944,12 @@ export function startApp() {
       notify("form", "info", "Low grade test is on", fakeLowGrade === "vlow"
         ? "Staging test. Build any prompt with your key: its first Quality check comes back as 1.6, so the first prompt stays on screen while a stronger one writes. Reload to go back to normal."
         : "Staging test. Build any prompt with your key: its first Quality check comes back under the bar (3.4), so you can try What's thin, Use it and Make it stronger. Reload to go back to normal.");
+      return;
+    }
+    if (IS_STAGING && /sideroad/.test(h)) {
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      fakeSideRoad = true; lane.at = 0;
+      notify("form", "info", "Side road test is on", "Staging test. With your key, start typing a note: the warm-up ping reads as slow without sending anything, so Pal's taking the side road shows and the build starts on the 3.1 Flash-Lite lane. Reload to go back to normal.");
       return;
     }
     if (IS_STAGING && /writefail/.test(h)) {
@@ -1229,6 +1240,13 @@ export function startApp() {
     var m = /gemini-(\d+(?:\.\d+)?)-flash/.exec(name);
     return m ? parseFloat(m[1]) : 0;
   }
+  /* Speed lanes (v2.1.182, SPEC LOCKED 12/18): models that never go in the chain.
+     3.7 Flash routes to 3.8 Flash since Oct 8, 2026 (a fallback to it just called the same busy
+     model again), 3.5 Flash and 2.5 Flash reroute too, and Gemini 4 models are 0/0 or 5 RPM on
+     the free tier. Lineup that's left: 3.5 Flash-Lite, 3.1 Flash-Lite (hedge lane), 2.5
+     Flash-Lite (last resort), and 3.8 / 3.6 Flash for full rewrites. */
+  var RETIRED = /^gemini-(3\.7-flash|3\.5-flash|2\.5-flash)(-\d+)?$/;
+  function retired(name) { return RETIRED.test(name) || flashVersion(name) >= 4; }
   /* Each Gemini model has its own free daily limit, so the page keeps a backup order.
      Writing uses the strongest Flash models first; questions use Flash-Lite first,
      which has a much larger free allowance. */
@@ -1237,7 +1255,7 @@ export function startApp() {
       var methods = m.supportedGenerationMethods || m.supportedActions || [];
       var n = m.name || "";
       return methods.indexOf("generateContent") !== -1 && /flash/.test(n) &&
-        !/live|tts|image|audio|thinking|exp|embedding/.test(n);
+        !/live|tts|image|audio|thinking|exp|embedding/.test(n) && !retired(n.replace(/^models\//, ""));
     });
     function byNewest(a, b) {
       var p = (/preview/.test(a.name) ? 1 : 0) - (/preview/.test(b.name) ? 1 : 0);
@@ -1258,7 +1276,7 @@ export function startApp() {
   function isGemma(model) { return /gemma/.test(model || ""); }
   function isFlashWriter(model) { return /flash/.test(model || "") && !/lite/.test(model || "") && !isGemma(model); }
   /* Plain family name for the run log: Flash-Lite or Flash (Gemma kept for old logs, v2.1.25). */
-  function familyOf(model) { return isGemma(model) ? "Gemma" : /lite/.test(model || "") ? "Flash-Lite" : /flash/.test(model || "") ? "Flash" : ""; }
+  function familyOf(model) { return /decision/.test(model || "") ? "Decision 2" : isGemma(model) ? "Gemma" : /lite/.test(model || "") ? "Flash-Lite" : /flash/.test(model || "") ? "Flash" : ""; }
   /* What happened before the model that did the job got it, from askGemini's hand-off notes
      ("gemini-3.5-flash-lite timed out at 30s"). Empty when the first pick did it. */
   function handoffs(model, history) {
@@ -1333,13 +1351,12 @@ export function startApp() {
       });
     }
     function timedOut() { var t = new Error("Gemini took too long."); t.status = "timeout"; return t; }
+    /* Key safety (v2.1.185): the key only ever goes in the x-goog-api-key header, never in the URL,
+       where it could end up in logs or history. The old ?key= retry is gone; a dropped call is a
+       network error, and askGemini's usual retries (and the come-back retry) take it from there. */
     return fetch(API + path, Object.assign({}, options, { headers: headers })).then(handle, function () {
       if (options.signal && options.signal.aborted) throw timedOut();
-      var sep = path.indexOf("?") === -1 ? "?" : "&";
-      return fetch(API + path + sep + "key=" + encodeURIComponent(key), options).then(handle, function () {
-        if (options.signal && options.signal.aborted) throw timedOut();
-        var n = new Error("Couldn't reach Google. Check your connection and try again."); n.status = "network"; throw n;
-      });
+      var n = new Error("Couldn't reach Google. Check your connection and try again."); n.status = "network"; throw n;
     });
   }
 
@@ -1350,6 +1367,7 @@ export function startApp() {
       if (!plan.write.length) throw new Error("Your key works, but no Flash model showed up for it.");
       gemini.key = key;
       gemini.plan = plan;
+      gemini.embed = embedModelOf(body.models); ui.matcher = !!gemini.embed;   /* Build 4: matches My context to the request */
       var fresh = keyChanged(key);
       testLog.refresh();
       gemini.model = plan.write[0];
@@ -1399,6 +1417,9 @@ export function startApp() {
     el.classList.toggle("indeterminate", mode === "busy");
     el.firstElementChild.style.width = mode === "pct" ? pct + "%" : "";
   }
+  /* #129: the cooking screen covers the page, or its pill is up while you explore. Either way the page stays put
+     until CookPot.svelte lands it on the prompt once. */
+  function cookHasPage() { return ui.cookScreen || ui.cookPill; }
   /* Snap to the cooking (Build 4): Build closes the keyboard and brings the tracker with the
      cooking ring to the middle of the screen. The keyboard needs a moment to get out of
      the way first, or the scroll lands short. */
@@ -1407,7 +1428,7 @@ export function startApp() {
     var a = document.activeElement, typed = a && /^(TEXTAREA|INPUT)$/.test(a.tagName);
     if (typed) a.blur();
     var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var go = function () { if (!el.hidden) el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" }); };
+    var go = function () { if (!el.hidden && !cookHasPage()) el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" }); };
     if (typed) setTimeout(go, 320); else requestAnimationFrame(go);
   }
   function setBuild(text, bad) { stopTicker(); setProgress(document.getElementById("buildProg"), "off"); buildStatus.textContent = text; buildStatus.className = "buildstatus" + (bad ? " bad" : ""); }
@@ -1582,13 +1603,79 @@ export function startApp() {
     awaySpans.forEach(function (s) { if (s[1] > t0) ms += s[1] - Math.max(s[0], t0); });
     return Math.max(0, ms);
   }
+  /* ⚡ Speed lanes (v2.1.182, SPEC LOCKED 12/18, AGT-293).
+     Warm-up ping: once, shortly after you start typing (key users only, and only when the key has
+     a second Flash-Lite lane to switch to), one tiny call to the first Flash-Lite with none of your
+     words in it: a 1-word reply at the lightest thinking. It learns whether 3.5 Flash-Lite is up and
+     how fast. The answer is trusted for 2 minutes; typing after that pings again.
+     Slow or busy: the "Pal's taking the side road 🛣️" chip shows over the Build button (no tap,
+     gone once the prompt lands) and Flash-Lite steps start on the 3.1 lane, with no hedge.
+     Up: the main Flash-Lite steps (questions, the write, label fixes) hedge to the 3.1 lane after 6s.
+     Staging #sideroad: the ping reads as slow without sending anything. */
+  var LANE_TRUST = 120000, LANE_SLOW_MS = 4000, LANE_WAIT_MS = 6000, PING_DELAY = window.__pingDelayMs || 1500;
+  var LITE_HEDGE_MS = window.__liteHedgeMs || 6000;
+  var lane = { at: 0, slow: false, ms: 0, pinging: false, timer: null }, fakeSideRoad = false;
+  function laneLites() { return gemini.plan ? gemini.plan.intake.filter(function (m) { return /lite/.test(m); }) : []; }
+  function sideRoad() { return lane.slow && Date.now() - lane.at < LANE_TRUST && laneLites().length > 1; }
+  function laneOrder(models) {
+    var L = laneLites();
+    if (!sideRoad() || models[0] !== L[0] || models.indexOf(L[1]) < 1) return models;
+    return [L[1]].concat(models.filter(function (m) { return m !== L[1]; }));
+  }
+  /* The main Flash-Lite steps only: very short helper calls (the stand-in test, tip questions) don't hedge. */
+  function laneHedge(models, limit) {
+    var L = laneLites();
+    return L.length > 1 && models[0] === L[0] && models[1] === L[1] && !sideRoad() && !(limit && limit < 20000);
+  }
+  function setLane(slow, ms) {
+    lane.at = Date.now(); lane.slow = slow; lane.ms = ms;
+    if (slow) ui.sideRoad = true; else if (!busy) ui.sideRoad = false;
+  }
+  function laneKey() { return gemini.key || gkey.value.trim(); }   /* a typed key counts before Check key */
+  function lanePing() {
+    var key = laneKey();
+    if (!key || lane.pinging || busy || Date.now() - lane.at < LANE_TRUST) return;
+    lane.pinging = true;
+    ensureModel(key).then(function () {
+      var L = laneLites();
+      if (L.length < 2) return;
+      var m = L[0], t0 = Date.now(), ctrl = window.AbortController ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, LANE_WAIT_MS) : null;
+      var call = IS_STAGING && fakeSideRoad
+        ? new Promise(function (res, rej) { setTimeout(function () { var b = new Error("Staging test: slow lane."); b.status = "timeout"; rej(b); }, 300); })
+        : callGoogle("models/" + m + ":generateContent", gemini.key, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "LANE CHECK. Reply with the one word: ok" }] }], generationConfig: { thinkingConfig: { thinkingLevel: "minimal" }, maxOutputTokens: 8 } }),
+          signal: ctrl ? ctrl.signal : undefined });
+      return call.then(function (res) {
+        var um = (res && res.usageMetadata) || {};
+        testLog.request(m, um.totalTokenCount || 0, false);
+        var ms = Date.now() - t0;
+        setLane(ms > LANE_SLOW_MS, ms);
+      }, function (e) {
+        var st = e && e.status;
+        /* Busy, limited, timed out, or unreachable: take the side road. Anything else (a setting the
+           model turns down) says nothing about speed, so the lanes stay as they are. */
+        if (st === "timeout" || st === "network" || st === 429 || st === 500 || st === 503) { testLog.miss(m, st === "timeout" ? "warm-up ping slow" : "warm-up ping busy"); setLane(true, Date.now() - t0); }
+      }).then(function () { clearTimeout(timer); });
+    }).catch(function () {}).then(function () { lane.pinging = false; });
+  }
+  thoughts.addEventListener("input", function () {
+    if (!laneKey() || lane.timer || lane.pinging || Date.now() - lane.at < LANE_TRUST) return;
+    lane.timer = setTimeout(function () { lane.timer = null; lanePing(); }, PING_DELAY);
+  });
   function askGemini(text, asJson, models, level, onModel, limit, hedgeAfter, handle) {
     var started = Date.now();
     var history = [];
+    if (laneOrder(models) !== models) { models = laneOrder(models); history.push("warm-up ping found " + laneLites()[0] + " slow, so " + models[0] + " went first"); }
+    /* Hedged call (v2.1.182): a Flash-Lite step with the 3.1 lane right behind it gets ONE extra
+       call after 6s, first answer wins, the slower one is cancelled. Skipped when the ping found
+       the first lane slow (the side road already starts on 3.1). */
     var fresh = models.filter(function (m) { return !resting(m); });
     var tired = models.filter(function (m) { return resting(m); });
     tired.forEach(function (m) { history.push(m + " skipped (used up today)"); });
     var list = fresh.concat(tired);
+    var liteLane = laneHedge(list, limit);   /* on the final order: a used-up 3.5 goes to the back, so no hedge */
     function payload(withThinking, model) {
       var cfg = {}, gem = isGemma(model);
       /* Gemma (v2.1.22) doesn't take Gemini's JSON switch or thinking level, so it gets
@@ -1664,12 +1751,13 @@ export function startApp() {
         if (ctrl) live.push(ctrl);
         var tAttempt = Date.now();
         var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, limit || TIME_LIMIT) : null;
-        var hedge = hedgeAfter && i < list.length - 1 ? setTimeout(function () {
+        var hAfter = liteLane && i === 0 && pass === 1 ? (hedgeAfter ? Math.min(hedgeAfter, LITE_HEDGE_MS) : LITE_HEDGE_MS) : hedgeAfter;
+        var hedge = hAfter && i < list.length - 1 ? setTimeout(function () {
           if (done || next !== i + 1) return;
           history.push(model + " was slow, so " + list[next] + " started too after " + Math.round((Date.now() - tAttempt - awayMs(tAttempt)) / 1000) + "s");   /* time away in another app is left out */
           cookSwitch();
           startNext();
-        }, hedgeAfter) : null;
+        }, hAfter) : null;
         var settled = false;
         function settle() { if (settled) return; settled = true; running--; clearTimeout(timer); clearTimeout(hedge); }
         /* Staging #flashbusy: Flash answers "busy" without anything being sent. */
@@ -2355,6 +2443,180 @@ export function startApp() {
     });
     return lines.join("\n");
   }
+  /* 🧪 Context bench (dev tools, v2.1.183, SPEC LOCKED 12/18, AGT-295 step 3 of 5). Rows, cuts,
+     the Embedding pick and the verdict are in lib/ctxbench.js; this runs the calls on your key.
+     contextbench.json has one made-up person's My context and 6 asks. Every Flash-Lite row runs
+     each ask 3 times, the Flash control row once, all graded by the same Flash-Lite (the other
+     lane, never the writer). Gemini Embedding fingerprints the 8 pieces and 6 asks in ONE call.
+     Calls go one at a time, at least 4.5s apart per model, so a free key's 15 a minute is never
+     hit. Results are kept on this phone (bench words only) after every run, so a reload or a
+     lock screen picks up where it stopped; Run again redoes only errors (timeouts are data).
+     Row G (v2.1.184, fold-in 12/19): every prompt the Flash-Lite grader scores also goes to Gemini
+     Decision 2 (Decisions API, same key) with the 6-item rubric and one yes/no per context fact the
+     ask needs. A Decision miss never fails the run: it's noted, and Run again fills it in later. */
+  var CB_KEY = "stp-ctxbench", CB_PACE = window.__ctxPaceMs != null ? window.__ctxPaceMs : 4500, CB_RETRY_MS = window.__ctxRetryMs || 10000, CB_WRITE_LIMIT = 45000;
+  var cbState = null, cbRunning = false, cbText = "", cbLast = {};
+  try { cbState = JSON.parse(lsGet(CB_KEY) || "null"); } catch (e) { cbState = null; }
+  function cbSave() { lsSet(CB_KEY, JSON.stringify(cbState)); }
+  function cbPace(model) {
+    var wait = Math.max(0, (cbLast[model] || 0) + CB_PACE - Date.now());
+    cbLast[model] = Date.now() + wait;
+    return new Promise(function (r) { setTimeout(r, wait); });
+  }
+  /* One call on exactly this model; a busy answer gets one more try after a short wait. A timeout is data, not retried. */
+  function cbAsk(text, asJson, model, limit, retried) {
+    return askGemini(text, asJson, [model], asJson ? "low" : "quick", null, limit).catch(function (e) {
+      if (retried || !busyErr(e) || e.status === "timeout") throw e;
+      return new Promise(function (r) { setTimeout(r, CB_RETRY_MS); }).then(function () { return cbAsk(text, asJson, model, limit, true); });
+    });
+  }
+  function cbEmbedModel(key) {
+    return callGoogle("models?pageSize=1000", key).then(function (body) {
+      return embedModelOf(body.models);
+    });
+  }
+  function embedModelOf(models) {
+    var ms = (models || []).filter(function (m) { return /embedding/.test(m.name || "") && (m.supportedGenerationMethods || m.supportedActions || []).some(function (x) { return /embedContent/.test(x); }); })
+      .map(function (m) { return m.name.replace(/^models\//, ""); });
+    ms.sort(function (a, b) { return (/embedding-2/.test(b) ? 1 : 0) - (/embedding-2/.test(a) ? 1 : 0) || (b < a ? -1 : 1); });
+    return ms[0] || "";
+  }
+  function cbEmbed(key, model, texts, signal) {
+    return callGoogle("models/" + model + ":batchEmbedContents", key, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: signal,
+      body: JSON.stringify({ requests: texts.map(function (t) { return { model: "models/" + model, content: { parts: [{ text: t }] } }; }) })
+    }).then(function (b) { return (b && b.embeddings || []).map(function (e) { return e.values || []; }); });
+  }
+  /* Row G: Decision 2 grades one prompt the Flash-Lite grader already scored. Adds dg, dsecs, dfacts, dthin, dconf
+     (or dgErr). A key without Decision 2 (400, 403, 404) turns G off for this bench instead of failing every run. */
+  function cbDecide(r, c, bg) {
+    var model = cbState.meta.decision;
+    if (!model || !r.prompt) return Promise.resolve(r);
+    var key = gemini.key || gkey.value.trim(), t0 = 0;
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 30000);
+    return cbPace(model).then(function () {
+      t0 = Date.now();
+      return callGoogle("decisions", key, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dgRequest(r.prompt, c.raw, bg, c.facts)), signal: ctl.signal });
+    }).then(function (body) {
+      var g = dgGrade(body, bg ? (c.facts || []).length : 0);
+      if (!g) throw new Error("Couldn't read Decision 2's answers.");
+      delete r.dgErr;
+      return Object.assign(r, { dg: g.grade, dsecs: Math.round((Date.now() - t0) / 100) / 10, dfacts: g.facts, dthin: g.thin, dconf: g.conf, drubric: g.rubric });
+    }).catch(function (e) {
+      if (e && (e.status === 400 || e.status === 403 || e.status === 404) && !/quota/i.test(e.message || "")) {
+        cbState.meta.decision = ""; cbState.meta.decisionNote = "Decision 2 not on this key (" + e.status + "), G skipped";
+      }
+      return Object.assign(r, { dgErr: (e && e.message) || "Decision 2 failed" });
+    }).then(function (x) { clearTimeout(timer); return x; });
+  }
+  function cbOne(j, d) {
+    var row = CB_ROWS.filter(function (r) { return r.id === j.row; })[0], c = d.cases.filter(function (x) { return x.id === j.case; })[0];
+    var base = { row: row.id, case: c.id, run: j.run };
+    var slice = writerSlice(row, d.pieces, cbState.picks && cbState.picks[c.id]);
+    var writer = row.flash ? cbState.meta.flash : cbState.meta.writer;
+    if (slice === null || !writer) return Promise.resolve(Object.assign(base, { skipped: slice === null ? "no embedding" : "no Flash on this key" }));
+    session = { raw: c.raw, known: "", today: d.today, memFacts: [], bench: true, answers: [], questions: [] };
+    var text = writerText(true);
+    if (slice) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + slice;
+    var t0 = 0, secs = null;
+    return cbPace(writer).then(function () { t0 = Date.now(); return cbAsk(text, false, writer, CB_WRITE_LIMIT); }).then(function (w) {
+      secs = Math.round((Date.now() - t0) / 100) / 10;
+      var prompt = cleanPrompt(w.text), grader = cbState.meta.grader;
+      var bg = row.grader === "full" ? fullBlock(d.pieces) : "";
+      var g0 = 0;
+      return cbPace(grader).then(function () { g0 = Date.now(); return cbAsk(gradePrompt(prompt, c.raw, [], lessons.grader, lessons.items, d.today, bg), true, grader, 30000); }).then(function (g) {
+        var gr = gradeFrom(g.text, lessons.items);
+        if (!gr) throw new Error("Couldn't read the grade.");
+        var done = Object.assign(base, { grade: gr.craft, invented: gr.invented, missing: gr.missing, secs: secs, gsecs: Math.round((Date.now() - g0) / 100) / 10, chars: slice.length, writer: w.model, grader: g.model, prompt: prompt });
+        return cbDecide(done, c, bg);
+      });
+    }).catch(function (e) {
+      if (e && e.status === "timeout" && secs == null) return Object.assign(base, { timeout: true, err: "write timed out", secs: Math.round((Date.now() - t0) / 100) / 10 });
+      return Object.assign(base, { err: (e && e.message) || "failed", secs: secs });
+    });
+  }
+  /* A graded run that Decision 2 hasn't scored yet (a miss last time): Run again fills in only G. */
+  function cbNeedsG(r) { return !!(r && typeof r.grade === "number" && r.prompt && typeof r.dg !== "number" && cbState.meta && cbState.meta.decision); }
+  function cbShow() {
+    var el = document.getElementById("cbOut");
+    if (!cbState || !cbState.results || !Object.keys(cbState.results).length) { el.hidden = true; document.getElementById("cbCopy").disabled = true; return; }
+    var sum = cbSummary(cbState.results, GRADE_PASS), v = cbVerdict(sum), gv = cbGraders(cbState.results);
+    if (cbState.meta && cbState.meta.decisionNote) gv.why = cbState.meta.decisionNote + ". " + gv.why;
+    cbText = cbReport(sum, v, Object.assign({}, cbState.meta, { decision: cbState.meta && cbState.meta.decision || (cbState.meta && cbState.meta.decisionNote ? "off" : "") }), gv, cbSpread(cbState.results, PASS_LINE), PASS_LINE);
+    function f(x, n) { return x == null ? "-" : x.toFixed(n); }
+    el.innerHTML = "<table><thead><tr><th>Row</th><th>Runs</th><th>Grade</th><th>Pass</th><th>Write s</th><th>Timeouts</th><th>G</th></tr></thead><tbody>" + sum.map(function (s) {
+      return "<tr><td>" + esc(s.id) + "<small>" + esc(s.label) + "</small></td><td>" + s.n + "/" + s.tried + "</td><td>" + f(s.grade, 2) + "<small>invented " + s.invented + "</small></td><td>" + (s.pass == null ? "-" : Math.round(s.pass * 100) + "%") + "</td><td>" + f(s.secs, 1) + "</td><td>" + s.timeouts + (s.errors ? "<small>" + s.errors + " errors</small>" : "") + "</td><td>" + (s.dn ? f(s.dg, 2) + "<small>of 5</small>" : "-") + "</td></tr>";
+    }).join("") + "</tbody></table><p class=\"benchsum\" id=\"cbVerdict\">" + esc(v.embed.why) + "</p><p class=\"benchsum\" id=\"cbGrader\">" + esc(gv.why) + "</p>" + (v.brief ? "<p class=\"hint\">Best brief size on Flash-Lite so far: " + esc(v.brief.id) + "</p>" : "");
+    el.hidden = false;
+    document.getElementById("cbCopy").disabled = false;
+  }
+  function cbRun() {
+    if (cbRunning) return;
+    var info = document.getElementById("cbInfo"), btn = document.getElementById("cbRun");
+    var key = gkey.value.trim() || gemini.key;
+    if (!key) { info.textContent = "Add your Gemini key first."; return; }
+    cbRunning = true; btn.disabled = true;
+    var keep = session, data = null, total = 0, done = 0;
+    ensureModel(key).then(function () {
+      return fetch("contextbench.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("contextbench.json didn't load"); return r.json(); });
+    }).then(function (d) {
+      data = d;
+      var L = laneLites().length ? laneLites() : gemini.plan.intake.filter(function (m) { return /lite/.test(m); });
+      if (!L.length) throw new Error("No Flash-Lite model on this key.");
+      var F = gemini.plan.write.filter(function (m) { return !/lite/.test(m); });
+      if (!cbState || cbState.v !== d.updated) cbState = { v: d.updated, results: {}, picks: null };
+      var was = cbState.meta || {};
+      cbState.meta = { writer: L[0], grader: L[1] || L[0], flash: F[0] || "", embed: was.embed || "", when: new Date().toISOString().slice(0, 16).replace("T", " "),
+        decision: window.__ctxNoDecision ? "" : DG_MODEL, decisionNote: "" };   /* G: tried again on every Run, so a key that gains Decision 2 fills it in */
+      if (cbState.picks) return;
+      info.textContent = "Fingerprinting the context with Gemini Embedding (one call)...";
+      return cbEmbedModel(key).then(function (m) {
+        if (!m) { cbState.picks = {}; cbState.meta.embed = "none on this key"; return; }
+        var texts = d.pieces.map(pieceText).concat(d.cases.map(function (c) { return c.raw; }));
+        return cbEmbed(key, m, texts).then(function (vecs) {
+          if (vecs.length !== texts.length) throw new Error("Embedding sent back " + vecs.length + " of " + texts.length);
+          var pv = vecs.slice(0, d.pieces.length);
+          cbState.picks = {};
+          d.cases.forEach(function (c, i) { cbState.picks[c.id] = embedPick(d.pieces, pv, vecs[d.pieces.length + i], 1200); });
+          cbState.meta.embed = m;
+        });
+      }).catch(function (e) { cbState.picks = null; cbState.meta.embed = "failed (" + ((e && e.message) || "?") + "), C2 skipped this run"; });
+    }).then(function () {
+      cbSave();
+      var all = cbJobs(data.cases, window.__ctxRuns || CB_RUNS);
+      var todo = all.filter(function (j) { var r = cbState.results[j.id]; return !r || (r.err && !r.timeout) || (r.skipped && r.skipped === "no embedding" && cbState.picks && cbState.picks[j.case]) || cbNeedsG(r); });
+      total = todo.length; done = 0;
+      if (!total) { info.textContent = "Every run is done. Copy results, or Start over for a fresh bench."; return; }
+      info.textContent = "Running " + total + " of " + all.length + " (one at a time so your free limits stay safe). Keep this screen open; a reload picks up where it stopped.";
+      var chain = Promise.resolve();
+      todo.forEach(function (j) {
+        chain = chain.then(function () {
+          if (!cbState.picks && j.row === "C2") return;   /* Embedding failed this run: C2 waits for the next Run */
+          var had = cbState.results[j.id];
+          var step = had && typeof had.grade === "number" ? (cbNeedsG(had) ? cbDecide(had, data.cases.filter(function (x) { return x.id === j.case; })[0], CB_ROWS.filter(function (x) { return x.id === j.row; })[0].grader === "full" ? fullBlock(data.pieces) : "") : Promise.resolve(had)) : cbOne(j, data);
+          return step.then(function (r) {
+            cbState.results[j.id] = r; cbSave(); cbShow(); done++;
+            info.textContent = "Ran " + done + " of " + total + " \u00b7 row " + j.row + ", " + j.case + " run " + j.run + (r.err ? " (" + r.err + ")" : "") + ". Keep this screen open.";
+          });
+        });
+      });
+      return chain.then(function () { info.textContent = "Done. " + (document.getElementById("cbVerdict") || { textContent: "" }).textContent + " Copy results for Claude."; });
+    }).catch(function (e) { info.textContent = "Couldn't run the context bench: " + ((e && e.message) || "unknown"); })
+      .then(function () { session = keep; cbRunning = false; btn.disabled = false; cbSave(); cbShow(); });
+  }
+  if (__DEV_OK__) {   /* context bench: left out of the live build (AGT-251) */
+  document.getElementById("cbRun").addEventListener("click", cbRun);
+  document.getElementById("cbCopy").addEventListener("click", function () {
+    if (!cbText || !navigator.clipboard) return;
+    navigator.clipboard.writeText(cbText).then(function () { document.getElementById("cbInfo").textContent = "Copied. Paste it to Claude."; }, function () {});
+  });
+  document.getElementById("cbReset").addEventListener("click", function () {
+    if (cbRunning) return;
+    cbState = null; try { localStorage.removeItem(CB_KEY); } catch (e) {}
+    cbShow(); document.getElementById("cbInfo").textContent = "Cleared. Run context bench starts fresh.";
+  });
+  if (cbState) { try { cbShow(); } catch (e) { cbState = null; } }
+  }
   if (__DEV_OK__) {   /* bench builder, bench and draft copies: left out of the live build (AGT-251) */
   document.getElementById("bbBuild").addEventListener("click", bbBuild);
   document.getElementById("bbRunSc").addEventListener("click", function () { bbRunSc(false); });
@@ -2540,13 +2802,13 @@ export function startApp() {
 
   /* offset: seconds already spent (Rework round 1), so elapsed shows the running total. */
   /* carry (v2.1.34): seconds already on the clock from Prep, so elapsed picks up where it was. */
-  function startEstimate(bar, label, usual, step, skipAsk, offset, carry) {
+  function startEstimate(bar, label, usual, step, skipAsk, offset, carry, from) {
     var track = bar.closest(".tracker");
     offset = offset || 0;
     carry = carry || 0;
     track.querySelector(".nums small").textContent = offset ? (session && session.round > 2 ? "total, all rounds" : "total, both rounds") : "elapsed";
     var elEl = track.querySelector(".el"), leftEl = track.querySelector(".left"), leftLbl = track.querySelector(".leftlbl"), right = track.querySelector(".right"), detail = track.querySelector(".detail");
-    var t0 = Date.now(), tModel = Date.now(), model = "";
+    var t0 = from || Date.now(), tModel = Date.now(), model = "";   /* from (#129): when this round's wait really began */
     setSteps(track, step, skipAsk);
     if (stayTip && track.parentNode && track.nextElementSibling !== stayTip) track.parentNode.insertBefore(stayTip, track.nextSibling);   /* the stay line follows whichever tracker is running */
     setProgress(bar, "pct", 2);
@@ -2572,16 +2834,31 @@ export function startApp() {
     var api = function (m) { model = m; tModel = Date.now(); draw(); };
     /* A new cooking step on the same clock (Polish, Check): elapsed keeps running, the
        estimate starts over for that step. */
+    api.elapsed = function () { return (Date.now() - t0) / 1000; };
     api.phase = function (lbl, secs, m) { label = lbl; usual = secs; model = m || ""; tModel = Date.now(); draw(); };
     return api;
+  }
+  /* One clock per round (#129, AGT-273): it starts at the first Write tap and keeps going through the cleanup wait, a switch
+     to the quick model and time in another app, so the screen never freezes, runs backwards or claims a shorter wait than
+     you had. Screen only: the run log, the time strip and the learned estimates still use each step's own time. */
+  function clockFrom() {
+    var key = session.round || 1;
+    if (!session.clockStart || session.clockStart.round !== key) session.clockStart = { round: key, at: (scBack && scBack.t0) || Date.now() };   /* back from the shortcut in a new tab: from when it was sent */
+    return session.clockStart.at;
+  }
+  function waitClock(carry) {
+    var track = document.getElementById("resultTrack"), from = clockFrom();
+    var draw = function () { track.querySelector(".el").textContent = clock((Date.now() - from) / 1000 + carry); cookClock(track); };
+    stopTicker(); draw();
+    ticker = setInterval(draw, 1000);
   }
   /* Prompt cooking: plain labels for what went into the pot, never the words themselves. */
   function cookIngredients(step) {
     var list = ["Your thoughts"];
     if (step === "write" && session && session.round >= 2) list.push("Your edits");
     if (step === "write" && session && session.answers && session.answers.length) list.push("Your answers");
-    if (context.active) list.push("Your context");
-    if (core.active) list.push("Your core");
+    if (step === "write" ? ctxBlock() : context.active) list.push("Your context");
+    if (core.background) list.push("Your style");
     if (step === "write" && lessons.list.length) list.push("Lessons learned");
     return list;
   }
@@ -2631,6 +2908,7 @@ export function startApp() {
       })(data.note),
       shape: (function (sh) { sh = sh && typeof sh === "object" ? sh : {}; return { success: String(sh.success || "").trim().slice(0, 240), format: String(sh.format || "").trim().slice(0, 240) }; })(data.shape),
       memUse: Array.isArray(data.use_memory) ? data.use_memory : [],
+      ctxSkip: Array.isArray(data.skip_context) ? data.skip_context : [],
       memRemember: (Array.isArray(data.remember) ? data.remember : []).map(function (x) { return String(x || "").trim(); }).filter(Boolean).slice(0, 2),
       /* Save as context (#50): background worth keeping, spotted by this same call. */
       maps: String(data.maps || "").slice(0, 120),   /* #103: food mode only */
@@ -2638,7 +2916,8 @@ export function startApp() {
       questions: qs.slice(0, 5).map(function (q) {
         return {
           question: String((q && q.question) || "").trim(),
-          choices: (Array.isArray(q && q.choices) ? q.choices : []).slice(0, 4).map(function (c) { return String(c).trim(); }).filter(Boolean)
+          choices: (Array.isArray(q && q.choices) ? q.choices : []).slice(0, 4).map(function (c) { return String(c).trim(); }).filter(Boolean),
+          known: q && q.known && typeof q.known === "object" ? q.known : null
         };
       }).filter(function (q) { return q.question; })
     };
@@ -2774,7 +3053,37 @@ export function startApp() {
     }).then(function (r) { return String((r && r.text) || "").split("\n")[0]; }).catch(function () { return ""; });
   };
 
+  /* 📌 Context referee, first pass (Build 4): one Gemini Embedding call per Build, your words plus any saved
+     text without a fingerprint yet, then the matching happens here on the phone. No Embedding on this key, a
+     slow answer or any error: null, and the #125 filter works alone. */
+  var REF_EMBED_MS = window.__refEmbedMs || 4000, REF_GRADE_MS = window.__refGradeMs || 8000;
+  function refScores(raw) {
+    var pieces = context.active ? context.chosen.map(function (c) { return { id: c.id, title: c.title.trim() || "Context", text: c.text }; }) : [];
+    var facts = session.facts.length > SHORT_FACTS ? session.facts : [];
+    if (!gemini.embed || (!pieces.length && !facts.length)) return Promise.resolve(null);
+    prints.use(gemini.embed);
+    var model = gemini.embed, texts = pieces.map(pieceText).concat(facts.map(function (f) { return f.t; }), pieces.reduce(function (a, p) { return a.concat(pieceTexts(p).slice(1)); }, []));
+    var send = toEmbed(raw, texts, prints.has), ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, REF_EMBED_MS);
+    return cbEmbed(gemini.key, model, send, ctl.signal).then(function (vecs) {
+      if (vecs.length !== send.length || !vecs[0].length) throw new Error("Embedding answer didn't match.");
+      testLog.request(model, 0, false);
+      send.forEach(function (t, i) { if (i) prints.add(t, vecs[i]); });
+      context.savePrints();
+      return scoreAll(vecs[0], pieces, facts, prints.get);
+    }).catch(function (e) {
+      if (e && (e.status === 400 || e.status === 403 || e.status === 404)) { gemini.embed = ""; ui.matcher = false; }   /* not on this key: stop asking */
+      return null;
+    }).then(function (s) { clearTimeout(timer); return s; });
+  }
+  /* A question's answer from your context, only when the piece it names really says it. */
+  function pinFor(known, pieces) {
+    var p = known && pieces[parseInt(known.piece, 10) - 1], text = String(known && known.answer || "").replace(/\s+/g, " ").trim();
+    if (!p || !text || text.length > 240 || !hasItem(text, p.text, 0.6)) return null;
+    return { text: text, full: known.full !== false, title: String(p.title || "").trim() || "Context" };
+  }
+
   function geminiFlow(raw, key) {
+    ui.used = null;
     session = { raw: raw, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
     forceAsk = false;
     result.hidden = true;
@@ -2791,16 +3100,21 @@ export function startApp() {
     var onIntakeModel = startEstimate(document.getElementById("buildProg"), "Reading your thoughts", session.estIntake, "read", false);
     snapTo(document.getElementById("buildTrack"));
     var base = core.dev ? withStackHint(ANALYZE, STACK) : ANALYZE;
-    if (memory.active) base = withMemory(base, memory.numbered());   /* memory */
+    /* Facts about you (#125): the one list, Tailored to you. Read picks the 2 at most this prompt needs. */
+    session.facts = factList(memory.active ? memory.usable : []);
     if (food.active) base = withFindRead(base, food.find, food.covered());   /* #103: don't re-ask the taps; one more field, the find's search */
     base = withCandidate(base);   /* #50: the same Read call also spots background worth saving, no extra call */
     memory.suggestions = [];
-    var intakeText = "";
-    ensureModel(key).then(function () {
-      return squeezeContext(onIntakeModel);
+    var intakeText = "", pieces = [], short = null;
+    ensureModel(key).then(function () { return refScores(raw); }).then(function (scores) {
+      session.scores = scores;
+      short = scores && scores.facts.length ? closest(scores.facts).slice(0, SHORT_FACTS) : null;
+      if (memory.active) base = withMemory(base, numbered(session.facts), short);
+      return scores ? null : squeezeContext(onIntakeModel);   /* matched: the writer gets the closest pieces that fit, so there's nothing to squeeze */
     }).then(function () {
       /* My context goes in after any squeeze, so the question step sees the same version the writer will. */
-      intakeText = (context.active ? withContext(base, context.block) : base) + "\n" + raw + '\n"""';
+      pieces = context.active ? context.chosen.map(function (c) { return { id: c.id, title: c.title, text: c.text }; }) : [];
+      intakeText = (context.active ? withContext(base, context.block, pieces.map(function (c) { return c.title; }), session.scores && closest(pieces.map(function (c) { return session.scores.pieces[c.id]; }))) : base) + "\n" + raw + '\n"""';
       session.cleanP = Promise.all([startClean(raw), startLedger(raw)]);
       setSteps(document.getElementById("buildTrack"), "read", false);
       return askGemini(intakeText, true, gemini.plan.intake, "auto", onIntakeModel);
@@ -2815,12 +3129,21 @@ export function startApp() {
       }
     }).then(function (intake) {
       session.title = intake.title;
+      intake.questions.forEach(function (q) { var pin = pinFor(q.known, pieces); delete q.known; if (pin) q.pin = pin; });
       session.questions = addStackChoice(intake.questions);
       session.note = intake.note;
       session.shape = intake.shape;
       if (session.note && !session.note.transcript && session.cleanP) session.cleanP.then(function () { if (session && session.note && !session.note.transcript && session.clean && session.clean.text) session.note.transcript = session.clean.text; });
-      /* memory: only the facts the intake picked go into writing the prompt. */
-      session.memFacts = memory.active ? memory.pick(intake.memUse) : [];
+      /* #125: only what the intake picked goes into writing the prompt, and only that reaches the grader. */
+      session.memFacts = pickFacts(session.facts, short ? intake.memUse.filter(function (n) { return short.indexOf(parseInt(n, 10)) !== -1; }) : intake.memUse);
+      /* A piece about how you like answers is always in. Then what passed has to fit the writer's share. */
+      session.ctxSkip = skippedPieces(pieces, intake.ctxSkip).filter(function (s) { return !isStylePiece(pieces.filter(function (p) { return p.id === s.id; })[0]); });
+      if (!(context.squeezed && context.squeezed.text.length <= WRITER_MAX)) {
+        var off = ctxSkips(), full = noRoom(pieces.filter(function (p) { return off.indexOf(p.id) === -1; }).map(function (p) { return { id: p.id, title: p.title.trim() || "Context", text: p.text }; }), session.scores && session.scores.pieces);
+        session.ctxSkip = session.ctxSkip.concat(pieces.filter(function (p) { return full.indexOf(p.id) !== -1; }).map(function (p) { return { id: p.id, title: p.title.trim() || "Context", why: "room" }; }));
+      }
+      session.known = knownText(ctxOff());
+      usedSync();
       session.memRemember = memory.active ? intake.memRemember : [];
       session.complexity = intake.complexity;
       session.category = intake.category;
@@ -2919,13 +3242,89 @@ export function startApp() {
     };
   };
 
+  /* #125 What Pal used (UsedFacts.svelte): the facts about you in this prompt, and the picked context it
+     left out. Follows the prompt on screen (rounds, Undo). Facts show once a prompt is written. */
+  function usedSync(note) {
+    var s = session, facts = s && s.write && s.memFacts || [], skipped = s && s.ctxSkip || [];
+    var added = s && s.ctxAdded ? s.ctxAdded.facts : [];
+    ui.used = facts.length || skipped.length || added.length || note ? { facts: facts.slice(), skipped: skipped.slice(), added: added.slice(), busy: false, note: note || "" } : null;
+  }
+  /* Take a fact out of the finished prompt: one Flash-Lite call, kept only if nothing else was
+     rewritten. Never use this one also keeps it out of every later prompt, even if this take-out fails. */
+  function factOut(fact, never) {
+    if (!session || busy || gapBusy || !ui.used || ui.used.busy || (session.memFacts || []).indexOf(fact) === -1) return;
+    if (never) memory.neverUse(fact);
+    var mine = session, cur = output.value, later = never ? " Pal won't use it again." : "";
+    ui.used = Object.assign({}, ui.used, { busy: true, note: "" });
+    askGemini(removeFactPrompt(cur, fact), false, liteCrew(0), "low", null, 15000).then(function (r) { return cleanPrompt(r.text); }, function () { return null; }).then(function (fixed) {
+      if (session !== mine) return;
+      if (fixed === null || !fixed || output.value !== cur) return usedSync("Couldn't take it out just now, so your prompt is unchanged." + later);
+      if (fixed !== cur && !onlyTrimmed(fixed, cur)) return usedSync("Taking it out changed too much else, so your prompt is unchanged." + later);
+      session.memFacts = session.memFacts.filter(function (f) { return !sameFact(f, fact); });
+      if (fixed !== cur) gapSetPrompt(fixed);
+      usedSync((fixed === cur ? "It wasn't in this prompt's words, so nothing changed." : "Taken out of this prompt.") + later);
+    });
+  }
+  /* A take-out only shortens: most lines stay word for word, it isn't gutted, and no number is new. */
+  function onlyTrimmed(fixed, prompt) {
+    var lines = prompt.split("\n").map(function (l) { return l.trim(); }).filter(Boolean), kept = lines.filter(function (l) { return fixed.indexOf(l) !== -1; }).length;
+    var len = words(fixed) / Math.max(1, words(prompt));
+    return len >= 0.5 && len <= 1.02 && kept >= lines.length - Math.max(2, Math.floor(lines.length / 3)) && numberIssues(fixed).extra.length <= numberIssues(prompt).extra.length;
+  }
+  /* Use it anyway: before the prompt is written it just goes in; on a finished prompt it writes again with it. */
+  function contextAnyway(id) {
+    if (!session || busy || gapBusy || !(session.ctxSkip || []).some(function (p) { return p.id === id; })) return;
+    session.ctxSkip = session.ctxSkip.filter(function (p) { return p.id !== id; });
+    session.ctxForce = true;
+    session.known = knownText(ctxOff());
+    usedSync();
+    if (!result.hidden && session.write) { notify("result"); writeFinal(session.answers, session.write.depth === "quick"); }
+  }
+
+  /* 📌 Auto-fix from context (Build 4): Decision 2 found saved facts this prompt needed and skipped. One
+     Flash-Lite call adds 2 at most as new lines. Kept only if every old line stayed, the facts are really in,
+     and the same grader doesn't score it lower. It runs last, so Undo puts back exactly what was there. */
+  function autoFix(run, target, fields, items, el, writer) {
+    var g = lastGrade();
+    if (run !== writeRun || !session || !g || !g.add || !g.add.length || session.ctxAdded) return;
+    var mine = session, cur = session.basePrompt, facts = g.add;
+    function used() { return run !== writeRun || session !== mine || pendingRun !== target || session.basePrompt !== cur || (session.cooking ? false : output.value !== extras(cur)); }
+    if (used()) return;
+    return askGemini(addFactsPrompt(cur, facts, session.raw, ownAnswers(session.answers)), false, liteCrew(0), "low", null, 12000).then(function (r) {
+      var fixed = cleanPrompt(r.text);
+      if (used() || !fixed || !onlyAdded(fixed, cur, facts.length)) return;
+      var extra = fixed.split("\n").filter(function (l) { return cur.split("\n").indexOf(l) === -1; }).join("\n");
+      var got = facts.filter(function (f) { return hasItem(f, extra, 0.5); });
+      if (!got.length) return;
+      return gradeOnce(fixed, session.raw, gradeAnswers(), session.today, items, lessons.grader, writer)().then(function (g2) {
+        if (used() || g2.by !== "decision" || g2.craft < g.craft) return;
+        session.ctxAdded = { facts: got, before: cur, after: fixed, grade: g };
+        session.grades.push(g2);
+        if (session.cooking) session.basePrompt = fixed; else gapSetPrompt(fixed);
+        if (cook.recipe) cook.recipe.grade = g2.craft;
+        if (target) { target.grade = g2.craft; target.grade_pass = g2.pass; target.grade_missing = g2.missing.join("+") || "none"; target.grade_invented = g2.invented; target.words_out = words(fixed); }
+        el.textContent = gradeText(g2, fields, "");
+      });
+    }).catch(function () {});   /* a miss leaves the prompt as it was */
+  }
+  function ctxUndo() {
+    var a = session && session.ctxAdded;
+    if (!a || busy || gapBusy || (ui.used && ui.used.busy)) return;
+    var same = output.value === extras(a.after), back = same ? a.before : withoutAdded(output.value, a.before, a.after);
+    session.noAdd = (session.noAdd || []).concat(a.facts);   /* a later round never adds them again */
+    session.ctxAdded = null;
+    gapSetPrompt(back);
+    if (same) { session.grades.push(a.grade); document.getElementById("gradeNote").textContent = gradeText(a.grade, session.gradeFields || {}, ""); }
+    usedSync(same ? "Undone. Your prompt is back how it was." : "Taken back out. Your other changes stayed.");
+  }
+
   /* The questions are a chat now (ChatBuilder.svelte + chat.svelte.js). */
   function renderQuestions(intake) {
     chat.start(intake, "Your prompt: " + planText(intake.complexity, gemini.plan.write[0]));
     qaStatus.textContent = "";
     cook.asking = true;   /* 12/08: the questions show inside the cooking screen (CookPot.svelte), so the cooking never stops */
     qa.hidden = false;
-    if (!ui.exploring) qa.scrollIntoView({ behavior: "smooth", block: "start" });   /* D3: exploring keeps your place (the tour card or the pill asks) */
+    if (!ui.exploring && !cookHasPage()) qa.scrollIntoView({ behavior: "smooth", block: "start" });   /* D3: exploring keeps your place (the tour card or the pill asks); #129: so does the cooking screen, which shows them in its window */
     doneAway("questions");
   }
   chat.onFinish = function (answers, quick) {
@@ -2938,7 +3337,7 @@ export function startApp() {
   /* Everything the writer reads: rules, lessons, raw thoughts, answers, context, core, memory. */
   /* bare (Flow bench): leave out My context, your core, and memory, so only the flow differs. */
   function writerText(bare) {
-    var lines = session.answers.map(function (a) { return "Q: " + a.question + "\nA: " + a.answer + (a.tapped ? " (tapped from suggested options)" : ""); });
+    var lines = session.answers.map(function (a) { return "Q: " + a.question + "\nA: " + a.answer + (a.tapped ? " (tapped from suggested options)" : a.fromContext ? " (from their saved context, confirmed)" : ""); });
     /* Prep crew: the clean step's version (filler out, every detail kept) when it passed the phone check. */
     var cleaned = session.clean && session.clean.status === "ok" ? session.clean.text : "";
     var text = withToday(withLessons(WRITE, lessons.list), session.today) + (cleaned ? "\n\nThe raw thoughts below were lightly cleaned by an earlier step: filler, false starts, and repeats removed, every detail kept." : "") + "\n\nRAW THOUGHTS:\n\"\"\"\n" + (cleaned || session.raw) + "\n\"\"\"\n\nANSWERS TO FOLLOW-UP QUESTIONS:\n" + (lines.length ? lines.join("\n\n") : "None given.");
@@ -2952,8 +3351,9 @@ export function startApp() {
     var sh0 = session.shape || {}, sh = { success: sh0.success && !strictAdds(sh0.success).length ? sh0.success : "", format: sh0.format };
     if (sh.success || sh.format) text += "\n\nSUGGESTED SHAPE (suggested by an earlier step, not the person's words. Use it only where they didn't say otherwise; their own words always win. It never makes a preference stronger and never adds safety, health, or strictness rules):" + (sh.success ? "\nA great result: " + sh.success : "") + (sh.format ? "\nFormat and length: " + sh.format : "");
     if (bare) return text;
-    if (context.active) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + context.block;
-    if (core.active) text += "\n\nTHE PERSON'S CORE (their standing context. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: who they are, how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.block;
+    var ctx = ctxBlock();   /* #125: without the pieces this request doesn't need */
+    if (ctx) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + ctx;
+    if (core.background) text += "\n\nTHE PERSON'S CORE (their standing style. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. If a line here clashes with their raw thoughts, their answers, or a Detail, Tone, My level or Ideas line in them, those win. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.background;
     if (session.reworkText) text += "\n\nROUND " + session.round + ": THE PERSON REWORKED THE PROMPT FROM ROUND " + (session.reworkOf || 1) + ". Their edited version is below, with what was weak noted at the top. Start from it: keep what works and every change they made, fix what was weak, and follow every rule above. The raw thoughts and answers above stay the source of truth for facts. Never copy the \"What was weak\" line into the prompt.\nEDITED PROMPT:\n\"\"\"\n" + session.reworkText + "\n\"\"\"";
     text = food.withWrite(text);   /* ⚡ Quick Find: Amazon prompts stay under 500 characters */
     if (session.memFacts && session.memFacts.length) text += "\n\nBACKGROUND THE PERSON SAVED ABOUT THEMSELVES (it matters for this request; work it in where it helps, in their voice, and don't list it back as a block):\n- " + session.memFacts.join("\n- ");   /* memory */
@@ -3173,6 +3573,7 @@ export function startApp() {
     ui.build = "";
     qaStatus.textContent = "";
     session.flashAsked = (session.flashAsked || 0) + 1;
+    session.clockStart = null;   /* it's waiting on you now, so the next write starts its own clock */
     logRun({ outcome: "flash used up, asked: " + why, round: session.round || null });
     document.getElementById("resultHead").textContent = "Flash is used up for today";
     return notify("result", "warn", "Today's Flash limit is used up", "Flash comes back around 3 AM Eastern. The quick model can write it now: faster, but not as strong.", [{ label: "Use quick model now", act: "flashquick" }]);
@@ -3229,8 +3630,8 @@ export function startApp() {
     var sh0 = session.shape || {};
     return shortWriteText({ raw: cleaned || session.raw, answers: session.answers, goal: session.goal && session.goal.text || "",
       shape: { success: sh0.success && !strictAdds(sh0.success).length ? sh0.success : "", format: sh0.format },
-      context: context.active ? context.block : "", today: session.today, items: session.ledger && session.ledger.items || [],
-      lessons: lessons.list, core: core.active ? core.facts : "", memory: session.memFacts || [],
+      context: ctxBlock(), today: session.today, items: session.ledger && session.ledger.items || [],
+      lessons: lessons.list, core: core.background, memory: session.memFacts || [],
       rework: session.round >= 2 ? session.reworkText || "" : "", reworkOf: session.reworkOf || 1 });
   }
   /* v2.1.47: a Rework round follows Write with too. It starts on the model the last round really
@@ -3446,8 +3847,10 @@ export function startApp() {
     if (session.cleanP && prepRunning()) {
       setBusy(true, "Finishing the cleanup...");
       showWriting(session.title);
+      cook.place = "result"; cook.asking = false;   /* #129: the cooking screen follows this tracker through the wait, or it drops back to the bare page */
       setSteps(document.getElementById("resultTrack"), "clean", session.mode === "Quick mode" || !(session.questions && session.questions.length));
       document.getElementById("resultTrack").hidden = false;
+      waitClock(session.readSecs || 0);
       var waitRun = ++writeRun, waitT0 = Date.now();
       ui.build = "write"; ui.quickOn = !!quick; session.waitingClean = true;   /* #51: the chip works here too */
       return session.cleanP.then(function () {
@@ -3466,7 +3869,7 @@ export function startApp() {
       var askedHere = session.questions && session.questions.length && chat.readGoal && chat.readGoal === session.need;
       session.goal = askedHere && chat.need ? { text: chat.need, edited: !!chat.goalEdited } : null;
     }
-    session.polished = false; session.checked = false; session.cooking = false; session.standin = null;
+    session.polished = false; session.checked = false; session.cooking = false; session.standin = null; session.ctxAdded = null;
     var lines = session.answers.map(function (a) { return "Q: " + a.question + "\nA: " + a.answer + (a.tapped ? " (tapped from suggested options)" : ""); });
     session.lessonsV = lessons.list.length ? lessons.v : 0;
     session.today = todayText();
@@ -3493,13 +3896,14 @@ export function startApp() {
        (Kevin: "when it switches the timer shouldn't restart from 0"). Display only: run stats,
        learned estimates and the Ready in line still use the write time itself. */
     var carry = offset ? 0 : session.readSecs || 0;
+    var clockPrior = offset ? Math.max(offset, session.clockSecs || 0) : 0;   /* #129: a new round picks up from what the last one showed */
     var busyP = quick ? null : busyNow();
     var baseModels = quick ? writeModels(true) : fullWriters();
     var models = busyP ? busyOrder(baseModels, busyP.start) : baseModels;
     var movedStart = busyP && models[0] !== baseModels[0];
     session.busyPlan = busyP ? (movedStart ? models[0].replace(/^gemini-/, "") + " first, " : "") + "backup at " + busyP.race + "s" : "";
     var writeLabel = (session.round >= 2 ? "Round " + session.round + " \u00b7 " : "") + depth.label + (techOn() ? " \u00b7 " + depth.words + (est.learned ? " \u00b7 estimate learned from your runs" : est.tuned ? " \u00b7 estimate from recent runs" : "") + (busyP ? " \u00b7 busy hours: " + session.busyPlan : "") : "");
-    var eta = startEstimate(resultProg, writeLabel, est.secs, "write", skipAsk, offset, carry);
+    var eta = startEstimate(resultProg, writeLabel, est.secs, "write", skipAsk, clockPrior, carry, clockFrom());
     snapTo(document.getElementById("resultTrack"));
     /* Each writer gets 30 seconds on its own (SPEC 11/04), then the next one starts too
        and the first good prompt wins. Busy hours can start the backup sooner. */
@@ -3524,6 +3928,7 @@ export function startApp() {
       : viaSc ? askShortcut(scText(), run, onWriter) : askGemini(text, false, models, depth.level, onWriter, WRITE_LIMIT, hedgeAfter, handle)).then(function (r) {
       if (slowWrite && slowWrite.run === run) { if (slowWrite.offered) notify("result"); stopSlowWrite(); }
       if (run !== writeRun) { setBusy(false); return; }
+      ui.sideRoad = false;   /* ⚡ the side road chip fades once the prompt lands (v2.1.182) */
       var draft = cleanPrompt(r.text);
       /* Auto-Repair: check the draft on the phone; only a real problem costs a Gemini call. */
       var before = fullCheck(draft);
@@ -3633,9 +4038,11 @@ export function startApp() {
           qaStatus.textContent = "";
           var finalPrompt = session.basePrompt || prompt, more = (rep.secs || 0) + (checkSecs || 0);
           /* v2.1.34: Ready in counts Prep too (carry), so it matches the timer, which no longer restarts at Write. */
-          var secs = Math.max(1, Math.round(r.ms / 1000 + more + carry)) + "s";
+          var wall = Math.max(eta.elapsed(), r.ms / 1000 + more);   /* #129: the wait you watched, so Ready in never undercuts the clock */
+          session.clockSecs = clockPrior + carry + wall;
+          var secs = Math.max(1, Math.round(wall + carry)) + "s";
           /* Elapsed matches the total: Polish and Check count, and the line under Done says how much they added. */
-          finishTrack(resultProg, r.ms / 1000 + more, skipAsk, offset + carry);
+          finishTrack(resultProg, wall, skipAsk, clockPrior + carry);
           resultProg.closest(".tracker").querySelector(".detail").textContent = writeLabel + (techOn() ? " \u00b7 " + r.model : "");
           var stripTrack = resultProg.closest(".tracker"), stripParts = [
             ["prep", ((session.intakeMs || 0) + (session.prepWaitMs || 0)) / 1000, "Prep", !(session.round >= 2) && session.intakeMs != null],
@@ -3650,16 +4057,16 @@ export function startApp() {
             var now = stripTrack.querySelector(".tsdetail"); if (now && open) now.open = true;
           };
           if (more >= 0.5) { resultProg.closest(".tracker").querySelector(".leftlbl").textContent = "includes " + Math.max(1, Math.round(more)) + "s " + (rep.secs && checkSecs ? "polish and check" : rep.secs ? "polish" : "check"); cookClock(resultProg.closest(".tracker")); }
-          var total = offset ? " (" + Math.max(1, Math.round(session.workSecs + (checkSecs || 0))) + "s total, " + (session.round > 2 ? "all rounds" : "both rounds") + ")" : "";
+          var total = offset ? " (" + Math.max(1, Math.round(clockPrior + wall)) + "s total, " + (session.round > 2 ? "all rounds" : "both rounds") + ")" : "";
           var bySc = /^shortcut-/.test(r.model) ? SC_NAME + " (" + scLabel(scOf(r.model)) + ")" : "";   /* #53 */
           showResult(extras(finalPrompt), techOn()   /* core */
             ? (offset ? "Round " + session.round + " built" : "Built") + " with " + (bySc || "Gemini (" + r.model + ", " + depthWords(depth, r.model) + ")") + " in " + secs + total + detour + ". Your AI can start working right away."
             : (offset ? "Round " + session.round + " ready in " : "Ready in ") + secs + total + (bySc ? ", written by " + bySc : "") + ". Your AI can start working right away.", session.title);
-          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(r.ms / 1000 + more + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
+          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(wall + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
           if (session.round >= 2 && ui.round) roundBuilt(session.round);
           /* Left mid-build and came back before it finished: say it picked back up. */
           if (!doneAway("prompt") && (session.intakeAway || 0) + (r.away || 0) >= 3000) notify("result", "info", "Picked back up", "You left mid-build, so it paused and finished when you came back. Nothing was lost.");
-          session.writeStart = null;
+          session.writeStart = null; session.clockStart = null;
           if (session.autoQuick) { session.autoQuick = false; session.autoQuickNote = !!session.auto; if (session.auto) notify("result", "info", "Flash-Lite wrote the stronger version", "Flash was busy, so Flash-Lite reworked it to keep you moving. Check the Quality check before you paste it."); else notify("result", "info", "The quick model wrote this one", "Flash couldn't finish within 3 minutes, so the quick model wrote it to keep you moving. Check the Quality check before you paste it."); }
           showRepairNote(rep);
           showGapNote(session.standin);
@@ -3667,7 +4074,7 @@ export function startApp() {
           /* memory: offer to remember lasting facts and your answers. Nothing saves without a tap. */
           if (memory.active) {
             var offer = [];
-            (session.memRemember || []).concat(session.answers.map(answerFact)).forEach(function (t) {
+            (session.memRemember || []).concat(session.answers.filter(function (a) { return !a.fromContext; }).map(answerFact)).forEach(function (t) {
               if (t && !memory.has(t) && offer.every(function (o) { return o.toLowerCase() !== t.toLowerCase(); })) offer.push(t);
             });
             memory.suggestions = offer.slice(0, 4);
@@ -3696,7 +4103,7 @@ export function startApp() {
          Offline and key problems keep their own messages below. */
       if (!quick && flashOnly() && flashBusy(e)) return flashUsedUp() && !session.auto ? askFlashWait(e && e.message ? e.message : "unknown") : quickAfterBusy();   /* #56: Auto never asks */
       if (!quick && session.auto && flashBusy(e)) return quickAfterBusy();
-      session.writeStart = null;
+      session.writeStart = null; session.clockStart = null;
       if (session.round >= 2 && rounds.length) {   /* A Rework round failed: the round it came from comes back, nothing lost */
         var why = e && e.message ? e.message : "unknown", failedN = session.round, backN = reworkFrom + 1;
         logRun({ depth: depthKey, est_s: est.secs, est_from: est.from, outcome: "write failed: " + why, round: failedN });
@@ -3739,7 +4146,9 @@ export function startApp() {
     var n = [];
     if (g.rearranged) n.push("It reads like your words rearranged, not clear instructions for the AI.");
     if (g.invented) n.push("It added something you didn't say.");
+    if (g.offtopic) n.push("It brings up something personal that has nothing to do with this request. Take that out.");
     g.missing.forEach(function (m) { n.push("It's missing " + (LABEL_NAMES[m] || m) + "."); });
+    weakOnly(g).forEach(function (m) { n.push("It's weak on " + (LABEL_NAMES[m] || m) + "."); });
     (g.broke || []).forEach(function (b) { n.push("It broke lesson " + b + "."); });
     if (g.numCheck) n.push("The number check flagged a number or date.");
     if (!n.length) n.push("It could be sharper and more specific.");
@@ -3847,9 +4256,9 @@ export function startApp() {
   var guideRun = 0;
   function tipWeak(g) {
     if (!g || g.pass) return [];
-    var w = g.missing.slice();
+    var w = g.missing.concat(weakOnly(g));
     if (g.rearranged && w.indexOf("task") === -1) w.unshift("task");
-    if (!w.length && !g.invented && !g.numCheck) w.push("detail");
+    if (!w.length && !g.invented && !g.offtopic && !g.numCheck) w.push("detail");
     return w.slice(0, TIP_MAX);
   }
   function startGuided() {
@@ -3949,8 +4358,8 @@ export function startApp() {
     var ids = (items || []).map(function (l) { return l.id; });
     var broke = (Array.isArray(j.broke) ? j.broke : []).map(function (b) { return String(b).toUpperCase().trim(); })
       .filter(function (b, i, a) { return ids.indexOf(b) !== -1 && a.indexOf(b) === i; });
-    var re = j.rearranged === true, inv = j.invented === true, g = capGrade(c, miss, re, inv, broke);
-    return { craft: g, pass: g >= GRADE_PASS, rearranged: re, invented: inv, missing: miss, broke: broke };
+    var re = j.rearranged === true, inv = j.invented === true, off = j.offtopic === true, g = capGrade(c, miss, re, inv, broke, off);
+    return { craft: g, bar: GRADE_PASS, pass: g >= GRADE_PASS, rearranged: re, invented: inv, offtopic: off, missing: miss, broke: broke };
   }
   /* One grade: a promise of the parsed grade (with .model), or an error. */
   /* The grader is never the model that wrote the prompt, so it can't go easy on its own
@@ -3973,14 +4382,35 @@ export function startApp() {
     if (/lite/.test(writer || "") && lites.length) return flashes.slice(0, 1).concat(lites);
     return flashes.length ? flashes.slice(0, 1) : lites;
   }
+  /* 📌 Build 4: Gemini Decision 2 grades first (about 0.3s, its own free limits), with all of the picked
+     context. Not on this key, slow, or an answer it can't read: null, and Flash-Lite grades on its own line. */
+  function decide(prompt, raw, answers, today, background, leftOut) {
+    var key = gemini.key;
+    if (!key || !session || gemini.noDecision === key) return Promise.resolve(null);
+    var facts = session.scores ? shortList(session.scores.thoughts, ctxOff(), session.noAdd, function (t) { return hasItem(t, prompt, 0.8); }) : [];
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, REF_GRADE_MS);
+    return callGoogle("decisions", key, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+      body: JSON.stringify(refRequest({ prompt: prompt, raw: raw, answers: answers, today: today, background: background, leftOut: leftOut, facts: facts })) }).then(function (body) {
+      testLog.request(DG_MODEL, body && body.usage && body.usage.total_tokens || 0, false);
+      var g = refGrade(body, facts);
+      return g ? Object.assign(g, { model: DG_MODEL, history: [] }) : null;
+    }).catch(function (e) {
+      if (e && (e.status === 400 || e.status === 403 || e.status === 404)) gemini.noDecision = key;
+      return null;
+    }).then(function (g) { clearTimeout(timer); return g; });
+  }
   function gradeOnce(prompt, raw, answers, today, items, grader, writer) {
+    var background = gradeBackground(), leftOut = leftOutText();
     return function () {
-      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today), true, route("grade", writer), "low", null, 30000, GRADE_HEDGE_MS).then(function (r) {
+      return decide(prompt, raw, answers, today, background, leftOut).then(function (g) { return g ? numberDock(g, session ? promptFlags(prompt) : null) : liteGrade(); });
+    };
+    function liteGrade() {
+      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today, background, leftOut), true, route("grade", writer), "low", null, 30000, GRADE_HEDGE_MS).then(function (r) {
         var g = gradeFrom(r.text, items); if (!g) throw new Error("Couldn't read the grade.");
         g = numberDock(g, session ? promptFlags(prompt) : null);   /* the number check flagged: docked */
         g.model = r.model; g.history = r.history || []; return g;
       });
-    };
+    }
   }
   var GRADE_HEDGE_MS = window.__gradeHedgeMs || 12000;   /* v2.1.25: the other Flash-Lite joins a slow grade after 12s */
   /* Confirm passes: the grader varies a little run to run, so a borderline prompt
@@ -3989,7 +4419,7 @@ export function startApp() {
      come back, the first grade stands, marked unconfirmed. */
   function gradeConfirmed(once) {
     return once().then(function (g) {
-      if (!g.pass) return g;
+      if (!g.pass || g.by === "decision") return g;   /* Decision 2 gives set scores, so a second look adds nothing */
       return once().then(function (g2) {
         var low = g2.craft < g.craft ? g2 : g;
         low.confirm = g2.pass ? "held" : "dropped"; low.firstCraft = g.craft; low.secondCraft = g2.craft;
@@ -4006,7 +4436,7 @@ export function startApp() {
     var items = lessons.items;
     var job = gradeConfirmed(gradeOnce(prompt, session.raw, gradeAnswers(), session.today, items, lessons.grader, writer)).then(function (g) {
       /* Staging #lowgrade test: round 1 reads as under the bar, whatever the grader said. */
-      if (IS_STAGING && fakeLowGrade && !(session && session.round >= 2)) g = { craft: fakeLowGrade === "vlow" ? 1.6 : 3.4, pass: false, rearranged: false, invented: false, missing: ["role", "context"], broke: [], model: g.model, history: g.history };
+      if (IS_STAGING && fakeLowGrade && !(session && session.round >= 2)) g = { craft: fakeLowGrade === "vlow" ? 1.6 : 3.4, pass: false, rearranged: false, invented: false, missing: ["role", "context"], broke: [], bar: g.bar, model: g.model, history: g.history };
       var r = g;
       var fields = { grade: g.craft, grade_pass: g.pass, grade_rearranged: g.rearranged, grade_invented: g.invented, grade_missing: g.missing.join("+") || "none",
         grade_broke: g.broke.join("+") || "none", grade_confirm: g.confirm || "none", grade_numcheck: g.numCheck ? g.numCheck.join("+") : "none",
@@ -4025,7 +4455,7 @@ export function startApp() {
       /* #56 (SPEC LOCKED 11/15): an Auto first prompt under 2 gets a Flash rework by itself, no label fix first.
          Still in the Check: it starts right after the prompt shows (reveal), so the prompt is never skipped. */
       if (session.auto && !(session.round >= 2) && !g.pass && g.craft < AUTO_REWORK_BELOW) { if (session.cooking) session.strongerAfterReveal = true; else setTimeout(autoStronger, 0); return; }
-      if (canFix(g)) return fixLabel(prompt, run, target, g, fields, items, el, writer);
+      return Promise.resolve(canFix(g) ? fixLabel(prompt, run, target, g, fields, items, el, writer) : null).then(function () { return autoFix(run, target, fields, items, el, writer); });
     }, function (e) {
       /* Every grader missed (v2.1.25): say so, instead of "Still grading" forever. */
       if (run !== writeRun || !session) return;
@@ -4041,11 +4471,15 @@ export function startApp() {
      Rework round). Under 2: the first prompt stays on screen (ui.hold) while a stronger one
      writes, then swaps in with both scores. Rounds, Back and Compare work as before. */
   var AUTO_REWORK_BELOW = 2;
+  /* Decision 2 scores every part: the ones that are there but under the pass line. */
+  function weakOnly(g) { return (g.weak || []).filter(function (m) { return g.missing.indexOf(m) === -1; }); }
   function thinLines(g) {
     var n = [];
     if (g.rearranged) n.push("It reads like your words rearranged, not clear steps for the AI.");
     if (g.invented) n.push("It added something you didn't say.");
+    if (g.offtopic) n.push("It mentions something about you that doesn't fit this request.");
     g.missing.forEach(function (m) { n.push("Missing " + (LABEL_NAMES[m] || m) + "."); });
+    weakOnly(g).forEach(function (m) { n.push("Could be stronger on " + (LABEL_NAMES[m] || m) + "."); });
     if (g.numCheck) n.push("A number or date may not match what you said.");
     if (!n.length) n.push("It could be more specific about what you want.");
     return n.slice(0, 3);
@@ -4073,8 +4507,9 @@ export function startApp() {
     var tip = g.pass ? "Paste it as is. It covers what a great answer needs."
       : g.numCheck ? "Check the numbers and dates in the Heads up note before you paste it."
       : g.invented ? "Check it didn't add anything you didn't say."
+      : g.offtopic ? "Take out the part about you that doesn't fit this request."
       : g.rearranged ? "Say what you want done, not only what's on your mind."
-      : g.missing.length ? "It could say " + andList(g.missing.slice(0, TIP_MAX).map(function (m) { return LABEL_NAMES[m] || m; })) + "."
+      : g.missing.concat(weakOnly(g)).length ? (g.missing.length ? "It could say " : "It could say more about ") + andList(g.missing.concat(weakOnly(g)).slice(0, TIP_MAX).map(function (m) { return LABEL_NAMES[m] || m; })) + "."
       : "A detail or two about what you want would sharpen it.";
     var score = Math.round(g.craft * 10) / 10, ask = tipWeak(g).length;
     return { score: score, pass: !!g.pass, ask: ask, label: g.pass ? "Ready to go" : score >= 3.5 ? "Good start" : "Could be sharper", tip: tip, working: /adding .*\.\.\.$/.test(extra || ""),
@@ -4083,10 +4518,11 @@ export function startApp() {
   function gradeText(g, fields, extra) {
     ui.grade = gradeView(g, extra);
     if (ui.round) queueMicrotask(refreshCompare);   /* Compare rounds reads the new grade */
-    var notes = [g.pass ? "\u2705 passes the " + GRADE_PASS + " bar" + (g.confirm === "held" ? ", confirmed" : "") : "\u270b below the " + GRADE_PASS + " bar"];
+    var notes = [g.pass ? "\u2705 passes the " + (g.bar || GRADE_PASS) + " bar" + (g.confirm === "held" ? ", confirmed" : "") : "\u270b below the " + (g.bar || GRADE_PASS) + " bar"];
     if (confirmNote(g)) notes.push(confirmNote(g));
     if (g.rearranged) notes.push("reads like your words rearranged");
     if (g.invented) notes.push("added something you didn't say");
+    if (g.offtopic) notes.push("mentions something about you that doesn't fit");
     if (g.missing.length) notes.push("could add: " + g.missing.map(function (m) { return m + (LABEL_NAMES[m] ? " (" + LABEL_NAMES[m] + ")" : ""); }).join(", "));
     if (g.broke.length) notes.push("broke lesson " + g.broke.join(", "));
     if (g.numCheck) notes.push("docked from " + g.numBefore.toFixed(2) + ": the number check flagged it");
@@ -4102,7 +4538,7 @@ export function startApp() {
      it helped but the prompt is still under the bar with something left to add. */
   function andList(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
   function fixList(g) { return g.missing.filter(function (m) { return LABEL_FIXES.indexOf(m) !== -1; }); }
-  function canFix(g) { return !g.pass && !g.rearranged && !g.invented && fixList(g).length > 0; }
+  function canFix(g) { return !g.pass && !g.rearranged && !g.invented && !g.offtopic && fixList(g).length > 0; }
   function fixLabel(prompt, run, target, g, fields, items, el, writer) {
     var t0 = Date.now(), first = g, best = g, cur = prompt, tries = 0, added = [], last = "", lastStatus = "kept original";
     function secs() { return Math.round((Date.now() - t0) / 100) / 10; }
@@ -4132,7 +4568,7 @@ export function startApp() {
         if (!onlyAdded(fixed, cur, list.length)) return again("kept original", "tried adding " + what + ", but it changed other lines");
         if (used()) return end("skipped, already used", "skipped adding " + what + " because you already used this prompt");
         return gradeConfirmed(gradeOnce(fixed, session.raw, gradeAnswers(), session.today, items, lessons.grader, writer)).then(function (g2) {
-          if (!g2 || g2.craft <= best.craft) return again("kept original", "tried adding " + what + ", but it didn't score higher");
+          if (!g2 || g2.by !== best.by || g2.craft <= best.craft) return again("kept original", "tried adding " + what + ", but it didn't score higher");
           if (used()) return end("skipped, already used", "skipped adding " + what + " because you already used this prompt");
           list.forEach(function (m) { if (g2.missing.indexOf(m) === -1 && added.indexOf(m) === -1) added.push(m); });
           if (!added.length) added = list.slice();
@@ -4173,7 +4609,8 @@ export function startApp() {
      missing (the number check). score = how many things a fix would address. */
   function qualityCheck(prompt) {
     /* You pick (AGT-101): the app's own words, so a rewording never costs a repair call. */
-    var x = analyze(prompt, session.raw, withMem(ownAnswers(session.answers)));
+    /* #125: a saved fact the writer left out is never "dropped", or Polish would paste it back in. */
+    var x = analyze(prompt, session.raw, ownAnswers(session.answers));
     var dropped = x.sources.filter(function (s) { return !s.used && words(s.text) >= 4 && !isAside(s.text); }).map(function (s) { return s.text; });
     var n = numberIssues(prompt), strict = strictAdds(prompt);
     return { pct: x.pct, dropped: dropped, stray: n.extra, missingNums: n.missing, strict: strict, score: dropped.length + n.extra.length + n.missing.length + strict.length };
@@ -4245,14 +4682,15 @@ export function startApp() {
     var mem = (session && session.memFacts) || [];
     return (answers || []).concat(mem.map(function (f) { return { question: "Your saved memory", answer: f }; }));
   }
-  function saidText() { return ownText() + (session.known ? "\n" + session.known : ""); }
-  /* What you said for this prompt only: your thoughts, answers, and the memory facts picked for
-     it. Picked context and your core are background (session.known): their numbers count as
-     yours, but a skipped one is never "left out" (#3). */
-  function ownText() { return session.raw + "\n" + withMem(session.answers).map(function (a) { return a.answer; }).join("\n"); }
+  function saidText() { var bg = bgText(); return ownText() + (bg ? "\n" + bg : ""); }
+  /* What you said for this prompt only: your thoughts and answers. Picked context, your style and the
+     saved facts it uses are background (bgText): their numbers count as yours, but a skipped one is
+     never "left out" (#3; facts moved here in #125). */
+  function ownText() { return session.raw + "\n" + (session.answers || []).map(function (a) { return a.answer; }).join("\n"); }
+  function bgText() { return [session.known || ""].concat(session.memFacts || []).filter(Boolean).join("\n"); }
   /* Number check: lib/numcheck.js (shared with the grader bench). */
-  function numberIssues(promptText) { return numberIssuesFor(promptText, ownText(), session.known || ""); }
-  function promptFlags(promptText) { return numberFlags(promptText, ownText(), session.today || new Date(), session.known || ""); }
+  function numberIssues(promptText) { return numberIssuesFor(promptText, ownText(), bgText()); }
+  function promptFlags(promptText) { return numberFlags(promptText, ownText(), session.today || new Date(), bgText()); }
   /* The Heads up note: made-up or missing numbers, and a weekday that doesn't match its date. */
   function showNumberCheck(promptText) {
     var el = document.getElementById("numWarn");

@@ -85,7 +85,7 @@
   .ghost { border-radius: 999px; border: 1px solid var(--line, color-mix(in srgb, var(--ink) 20%, transparent)); background: transparent; color: var(--ink); font-weight: 700; }
   .status { margin: 0; min-height: 1.4em; font-size: 15px; color: var(--muted); text-align: center; }
   @media (prefers-reduced-motion: no-preference) {
-    .sharecard[open] { animation: rise 0.22s ease-out; }
+    .sharecard[open] { animation: rise var(--dur-reveal) var(--ease); }
     @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
   }
 </style>

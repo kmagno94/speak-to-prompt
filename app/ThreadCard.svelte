@@ -5,7 +5,7 @@
   import { slide } from 'svelte/transition';
   import { looksLikeChat, tidyChat } from './lib/thread.js';
   import { hasMarkers } from './lib/grab.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let text = $state('');
   let swapNames = $state(true);
@@ -30,7 +30,7 @@
       sync();
       await tick();
       card?.scrollIntoView({ block: 'nearest', behavior: ms(1) ? 'smooth' : 'auto' });
-    }, ms(220));
+    }, ms(SPEED.reveal));
     box.addEventListener('paste', onPaste);
     box.addEventListener('stp:pasted', onPaste);
     sync();
@@ -52,7 +52,7 @@
 </script>
 
 {#if show}
-  <div class="thread" id="threadCard" role="group" aria-label="Group chat" bind:this={card} transition:slide={{ duration: ms(200) }}>
+  <div class="thread" id="threadCard" role="group" aria-label="Group chat" bind:this={card} transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p class="head"><span aria-hidden="true">💬</span> <b>Looks like a group chat</b> ({found.speakers.length} people, {n(found.messages, 'message')}).</p>
     <p class="sub">Tidy it so your AI sorts out what's agreed, what's still open, and what to send next.</p>
     <label class="check"><input type="checkbox" id="threadSwap" bind:checked={swapNames}> Swap the senders' names for Person A, B</label>
@@ -63,7 +63,7 @@
     </div>
   </div>
 {:else if tidied}
-  <p class="tidied" id="threadDone" role="status" transition:slide={{ duration: ms(200) }}>
+  <p class="tidied" id="threadDone" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <span>✓ Tidied for your AI.</span>
     <button type="button" class="linkish" id="threadUndo" onclick={undo}>Undo</button>
   </p>

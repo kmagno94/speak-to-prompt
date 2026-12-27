@@ -11,7 +11,7 @@
   import Lazy from './Lazy.svelte';
   import { ui } from './lib/ui.svelte.js';
   import { xray } from './lib/xray.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let { place = 'form' } = $props();
 
@@ -28,7 +28,7 @@
 
 {#if show}
   {#if place === 'form'}
-    <div class="strip" id="keyNudge" role="group" aria-label="Unlock follow-up questions" transition:slide={{ duration: ms(200) }}>
+    <div class="strip" id="keyNudge" role="group" aria-label="Unlock follow-up questions" transition:slide={{ duration: ms(SPEED.reveal) }}>
       <button type="button" class="go" id="keyNudgeGo" onclick={unlock}>
         <span class="lead">You're on Quick mode.</span>
         <span class="pitch">Unlock follow-up questions, free, 1 min →</span>

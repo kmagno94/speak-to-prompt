@@ -181,12 +181,12 @@ export function flagText(f) {
 }
 /* Grade dock: when the number check flags, the prompt can't pass. Each kind of flag
    (a made-up number, a number left out, a weekday that doesn't match) takes half a point
-   off the 4.50 bar: one kind tops out at 4.00, two at 3.50, three at 3.00. */
+   off the grader's bar (4.50 for Flash-Lite: one kind tops out at 4.00, two at 3.50, three at 3.00). */
 export function numberDock(g, f) {
   if (!g || !f) return g;
   const kinds = ["extra", "missing", "dates"].filter((k) => f[k] && f[k].length);
   if (!kinds.length) return g;
-  const top = 4.5 - 0.5 * kinds.length;
+  const top = (g.bar || 4.5) - 0.5 * kinds.length;
   const craft = Math.round(Math.min(g.craft, top) * 100) / 100;
   return { ...g, craft, pass: false, numCheck: kinds, numBefore: g.craft };
 }

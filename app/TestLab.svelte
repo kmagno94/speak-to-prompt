@@ -4,7 +4,7 @@
      this phone; a broken one can go to the 💡 Ideas jar. See lib/testlab.svelte.js. */
   import { onMount, tick } from 'svelte';
   import { fly, fade } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { lab } from './lib/testlab.svelte.js';
   import { SEMVER } from './lib/channel.js';
   import { releaseStatus } from './lib/releases.js';
@@ -90,8 +90,8 @@
 {/if}
 
 {#if lab.visible && lab.open}
-  <button type="button" class="veil" aria-label="Close Test lab" onclick={close} transition:fade={{ duration: ms(180) }}></button>
-  <aside class="labpanel" id="labPanel" role="dialog" aria-modal="true" aria-labelledby="labTitle" bind:this={panel} transition:fly={{ x: -380, duration: ms(240), opacity: 1 }}>
+  <button type="button" class="veil" aria-label="Close Test lab" onclick={close} transition:fade={{ duration: ms(SPEED.reveal) }}></button>
+  <aside class="labpanel" id="labPanel" role="dialog" aria-modal="true" aria-labelledby="labTitle" bind:this={panel} transition:fly={{ x: -380, duration: ms(SPEED.reveal), opacity: 1 }}>
     <div class="head">
       <div>
         <h2 id="labTitle">🧪 {walk ? walk.title : 'Test lab'}</h2>
@@ -184,7 +184,7 @@
     position: fixed; z-index: 40; left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
     display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 10px 16px; border-radius: 999px;
     background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-weight: 700; font-variant-numeric: tabular-nums;
-    box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--ink) 55%, transparent); transition: transform 0.15s ease-out;
+    box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--ink) 55%, transparent); transition: transform var(--dur-fast) var(--ease);
   }
   .labtab:active { transform: scale(0.96); }
   .golinks { margin: 0; display: grid; gap: 6px; justify-items: start; }

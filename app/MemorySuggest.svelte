@@ -4,7 +4,7 @@
      tap one, and it's saved only in this browser. */
   import { slide } from 'svelte/transition';
   import { memory } from './lib/memory.svelte.js';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
 
   let saved = $state([]);
   $effect(() => { memory.suggestions; saved = []; });
@@ -14,7 +14,7 @@
 </script>
 
 {#if memory.active && memory.suggestions.length}
-  <div class="remember" id="memorySuggest" transition:slide={{ duration: ms(180) }}>
+  <div class="remember" id="memorySuggest" transition:slide={{ duration: ms(SPEED.reveal) }}>
     <p class="head"><span aria-hidden="true">🧠</span> Remember for next time?</p>
     <p class="hint">Tap anything you're tired of explaining. It stays on this browser only.</p>
     <div class="chips">

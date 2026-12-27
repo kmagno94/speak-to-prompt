@@ -169,7 +169,7 @@
   .screen { position: relative; min-width: 0; border-radius: 12px; border: 1.5px solid var(--card-edge, var(--line)); background: var(--surface, var(--card)); overflow: hidden; user-select: none; -webkit-user-select: none; }
   .paper .screen { background: color-mix(in srgb, var(--surface, #fff) 70%, transparent); border-color: var(--note-edge, var(--line)); }
   .screen:focus-visible { outline: 3px solid var(--coral, var(--accent)); outline-offset: 2px; }
-  .framewrap { animation: fr-in 0.25s var(--ease, ease-out) both; }
+  .framewrap { animation: fr-in var(--dur-reveal) var(--ease) both; }
   .stage { display: grid; gap: 6px; padding: 10px 10px 14px; min-height: 104px; align-content: start; font-size: 13px; color: var(--ink); }
   .stage > span { position: relative; min-width: 0; }
   /* The opening line of each little story: whose day it is and what's going on. */
@@ -177,7 +177,7 @@
   .mtool { justify-self: start; padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--card-edge, var(--line)); font-weight: 700; background: var(--card, var(--surface)); }
   .mtool.tap { border-color: var(--coral, var(--accent)); }
   .meter { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
-  .meter > span { display: block; height: 100%; background: var(--coral, var(--accent)); transition: width 0.5s var(--ease, ease); }
+  .meter > span { display: block; height: 100%; background: var(--coral, var(--accent)); transition: width var(--dur-reveal) var(--ease); }
   .mbox { padding: 6px 9px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card, var(--surface)); line-height: 1.3; overflow-wrap: anywhere; }
   .add { color: var(--coral, var(--accent)); }
   .mchips { display: flex; flex-wrap: wrap; gap: 4px; }

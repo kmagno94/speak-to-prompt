@@ -1,3 +1,10 @@
+<script module>
+  /* Shared by every mic on the page (the normal box, and Walk with Pal's): Safari's mic hears once per page, not once per button. */
+  let runN = 0;                          // mic log (never words): counts recognizers made on this page
+  let deaf = $state(false);              // Safari's mic stopped hearing on this page (iOS 27 bug): use the keyboard mic
+  let ranOnce = $state(false);           // a run already happened on this page
+</script>
+
 <script>
   /* Talk it out (AGT-2, v2.1.26 as Talk here; v2.1.27 took over the Talk it out name and red record dot): the browser's own speech-to-text (Web Speech API,
      SpeechRecognition or webkitSpeechRecognition), not Gemini audio, so no key and no quota.
@@ -42,9 +49,12 @@
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import { fly } from 'svelte/transition';
-  import { ms } from './lib/motion.js';
+  import { ms, SPEED } from './lib/motion.js';
   import { kb } from './lib/keyboard.svelte.js';
   import { micMark } from './lib/miclog.svelte.js';
+
+  /* target: the box the words go into. name: the start of its ids (micBtn, micNote, micKeyboard, micStop). */
+  let { target = 'thoughts', name = 'mic' } = $props();
 
   const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
@@ -61,8 +71,7 @@
   let said = '', skip = 0;         // this run's words so far, and how much of them is already part of base (after you type)
   let live = false, watchT = 0, retried = false;
   let glow = $state(false), glowT = 0;   // Use my keyboard mic wears the halo after Keep talking
-  let deaf = $state(false), deafT = 0;   // Safari's mic stopped hearing on this page (iOS 27 bug): use the keyboard mic
-  let ranOnce = $state(false);           // a run already happened on this page
+  let deafT = 0;
   const DEAF_KEY = 'stp-mic-deaf';
   const safariVer = appleTouch ? ((ua.match(/Version\/([\d.]+)/) || [])[1] || '') : '';
   let knownDeaf = $state(false);
@@ -71,8 +80,6 @@
   const kbMode = $derived(deaf || (knownDeaf && ranOnce));
   const KEEP_NOTE = 'To keep going, tap Keep talking: it opens your keyboard, then tap its 🎤. Safari\'s mic only listens once per page on this iPhone right now (an Apple bug in iOS 27).';
   const DEAF_NOTE = 'Safari\'s mic only listens once per page on this iPhone right now (an Apple bug in iOS 27). Tap the 🎤 on your keyboard to keep talking. Your words go where the cursor is.';
-  /* Mic log (never words): runN counts recognizers made on this page. */
-  let runN = 0;
   const mark = micMark;
   const clock = $derived(Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'));
   /* The pill sits on the keyboard, or above the keyboard coach bar when that's up. */
@@ -99,7 +106,7 @@
     return () => document.body.classList.remove('fabs-away-mic');
   });
 
-  const box = () => document.getElementById('thoughts');
+  const box = () => document.getElementById(target);
   const service = google ? "Google's" : "Apple's";
 
   function put(text) {
@@ -307,18 +314,18 @@
 </script>
 
 {#if SR}
-  <button type="button" class="mic" class:on id="micBtn" aria-pressed={on} onclick={toggle}>
+  <button type="button" class="mic" class:on id={name + 'Btn'} aria-pressed={on} onclick={toggle}>
     <span class="dot" aria-hidden="true">{#if !on}<svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><rect x="8.5" y="3" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>{/if}</span>
     <span>{on ? 'Stop listening' : kbMode ? 'Keep talking ⌨️' : 'Talk it out'}</span>
   </button>
   {#if on || note}
-    <p class="micnote" class:warn={!!note} id="micNote" role="status" transition:slide={{ duration: ms(160) }}>
-      {#if note}{note}{#if kbMode} <button type="button" class="kbbtn" class:glow id="micKeyboard" onclick={keyboard}>⌨️ Use my keyboard mic</button>{/if}{:else}Listening. Your words show up in the box as you talk. Tap the red Tap to stop button at the bottom when you're done. While the mic is on, your voice goes to {service} speech service; nothing is saved here.{/if}
+    <p class="micnote" class:warn={!!note} id={name + 'Note'} role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
+      {#if note}{note}{#if kbMode} <button type="button" class="kbbtn" class:glow id={name + 'Keyboard'} onclick={keyboard}>⌨️ Use my keyboard mic</button>{/if}{:else}Listening. Your words show up in the box as you talk. Tap the red Tap to stop button at the bottom when you're done. While the mic is on, your voice goes to {service} speech service; nothing is saved here.{/if}
     </p>
   {/if}
   {#if on}
-    <button type="button" class="micstop" id="micStop" use:toBody style="bottom: calc({lift}px + 14px + env(safe-area-inset-bottom, 0px))" onclick={pillStop}
-      aria-label="Stop listening, {clock}" transition:fly={{ y: 24, duration: ms(180) }}>
+    <button type="button" class="micstop" id={name + 'Stop'} use:toBody style="bottom: calc({lift}px + 14px + env(safe-area-inset-bottom, 0px))" onclick={pillStop}
+      aria-label="Stop listening, {clock}" transition:fly={{ y: 24, duration: ms(SPEED.reveal) }}>
       <span class="sq" aria-hidden="true"></span>
       <span>Tap to stop</span>
       <span class="time" aria-hidden="true">{clock}</span>

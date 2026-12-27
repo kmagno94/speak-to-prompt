@@ -2,6 +2,534 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.199",
+      "date": "2026-12-27",
+      "title": "🚶 Walk with Pal, every time if you like (AGT-297)",
+      "items": [
+        "Walk with Pal can be the way JumblePal opens, every time. Turn on Open this way every time on its first screen.",
+        "It has its own card in More options, on the Look tab, right by Big and simple mode: try it, turn it on, or copy the link to share.",
+        "Exit takes you to the normal page for now. The next visit opens in the walk again until you turn the switch off.",
+        "Links still open what they're for, and if you keep Big and simple mode on later, that one takes over."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, then Open this way every time",
+          "see": "A check mark next to it"
+        },
+        {
+          "say": "Close the tab and open JumblePal again",
+          "see": "Walk with Pal, right away"
+        },
+        {
+          "say": "Tap Exit, then reload",
+          "see": "The normal page both times"
+        },
+        {
+          "say": "Open More options, Look",
+          "see": "A 🚶 Walk with Pal card under Big and simple mode, with Open this way every time checked"
+        },
+        {
+          "say": "Uncheck it, then open JumblePal in a new tab",
+          "see": "The normal page"
+        }
+      ]
+    },
+    {
+      "version": "2.1.198",
+      "date": "2026-12-27",
+      "title": "🔎 Find something understands a ramble (AGT-297)",
+      "items": [
+        "Walk with Pal's Find something now handles long, talked-out requests. It pulls out the thing you're after instead of searching for your whole sentence.",
+        "If you already said what you're craving, Pal doesn't ask again."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, Start something new, Find something, Type it, paste, Next, then skip both questions",
+          "see": "The search is short: gift fishing old westerns",
+          "paste": "um so my dad turns 70 next week and i need to buy him a gift, he likes fishing and old westerns"
+        },
+        {
+          "say": "Tap ← Back until your words show, paste this instead, then Next",
+          "see": "Pal asks where, not what you're craving",
+          "paste": "ok so um me and my sister are starving and we want somewhere with good spicy ramen, nothing fancy"
+        }
+      ]
+    },
+    {
+      "version": "2.1.197",
+      "date": "2026-12-27",
+      "title": "🌱 Starting fresh: bring a project over with no chat to go back to (AGT-69)",
+      "items": [
+        "📥 Grab from a chat now asks first: I have the chat, or Starting fresh. I have the chat works the same as before.",
+        "Starting fresh is for when there's no chat to go back to. Name the project, copy the prompt, and paste it into a new Claude chat. Claude looks through its memory and your past chats.",
+        "If Claude has nothing on it, Pal says so and points you back to I have the chat.",
+        "The rest is the same: only the block is kept, then the counter, the secret check and Save. A piece past 30 days offers the same door it came from."
+      ],
+      "checks": [
+        {
+          "say": "Tap 📎 Context, then 📥 Grab from a chat",
+          "see": "Two choices: I have the chat, and Starting fresh"
+        },
+        {
+          "say": "Tap Starting fresh, type a project, tap Copy prompt, and paste it into a new Claude chat",
+          "see": "The prompt says your project's name, and Claude answers with one block",
+          "paste": "the kitchen remodel"
+        },
+        {
+          "say": "Copy Claude's block, come back, tap Paste context, then Save to My context",
+          "see": "Only the block came in, with its title filled in, and it's picked for your next prompt"
+        },
+        {
+          "say": "Do it again with a project you made up",
+          "see": "Claude says it found nothing. Paste that and Pal says: Claude didn't find it? Try I have the chat"
+        },
+        {
+          "say": "Tap 📥 Grab from a chat, then I have the chat",
+          "see": "The same steps as always"
+        }
+      ]
+    },
+    {
+      "version": "2.1.196",
+      "date": "2026-12-27",
+      "title": "🚶 Pick up where you left off, and Find something (AGT-297 slice 3 of 3)",
+      "items": [
+        "Walk with Pal can pick up where you left off: with something in your 🗂️ Pocket, the first screen offers it, and your saved cards show big, newest first.",
+        "A saved thought comes back as Here's what I heard. A kept prompt comes back finished, ready to copy.",
+        "Find something now opens ⚡ Quick Find with your words carried over. Pal asks 2 things at most, then gives you one big button to open the search.",
+        "Pocket off or empty? Pal never brings it up here. No AI calls in any of it."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, Start something new, Find something, Type it, paste, then Next",
+          "see": "Where? with Near me, and Pal already knows it's ramen",
+          "paste": "spicy ramen"
+        },
+        {
+          "say": "Tap Near me, then Skip this one",
+          "see": "Here's your search, with a big Open in Maps button"
+        },
+        {
+          "say": "Tap Look somewhere else",
+          "see": "The five finds, plus Something else"
+        },
+        {
+          "say": "Save a thought in 🗂️ Pocket on the normal page, then open Walk with Pal",
+          "see": "Pick up where I left off, under Start something new"
+        },
+        {
+          "say": "Tap it, then tap your card",
+          "see": "Your words under Here's what I heard, with Build my prompt"
+        }
+      ]
+    },
+    {
+      "version": "2.1.195",
+      "date": "2026-12-27",
+      "title": "🚶 Four ways out, with Pal's pick (AGT-297 slice 2 of 3)",
+      "items": [
+        "After Copy prompt there are four AIs to open now: ChatGPT, Claude, Gemini and Perplexity. Same four under ⋯. On phones they sit 2 by 2.",
+        "In Walk with Pal, the AI Pal would use goes first, marked Pal's pick, with a short reason. A letter gets Claude, prices and news get Perplexity, pictures and Google apps get Gemini, the rest get ChatGPT.",
+        "Everywhere else, the AI you opened last still goes first.",
+        "It's all word rules on your phone. Your prompt is copied, never put in a web address."
+      ],
+      "checks": [
+        {
+          "say": "Type anything, tap Write my prompt, then Copy prompt",
+          "see": "Four AIs, 2 by 2 on a phone, with Perplexity as the fourth"
+        },
+        {
+          "say": "Tap ⋯",
+          "see": "Perplexity is in the Open in list too"
+        },
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, Start something new, Write something, Type it, paste, then keep tapping Next or Skip to Build my prompt. Tap Copy prompt",
+          "see": "Claude is first and orange, marked Pal's pick, with the reason above it",
+          "paste": "a letter to my landlord about the broken heater"
+        },
+        {
+          "say": "Tap ↻, then do it again with these words",
+          "see": "Pal's pick is Perplexity",
+          "paste": "compare two cell phone plans for one person"
+        }
+      ]
+    },
+    {
+      "version": "2.1.194",
+      "date": "2026-12-26",
+      "title": "🚶 Walk with Pal: one question at a time (AGT-297 slice 1 of 3)",
+      "items": [
+        "A new way to make a prompt: Pal asks one question per screen, with big buttons. Open it from 🧭 Start, or with the #walk link.",
+        "Talk it out and Type it are on every question, and Back keeps what you already said.",
+        "Pal skips what your words already answered: 2 quick follow-ups at most without a key, and the usual questions with one.",
+        "Here's what I heard shows it all back, with Fix it and Build my prompt. The normal page and Big and simple mode stay the same."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, then 🚶 Walk with Pal, then Start something new",
+          "see": "One question on the screen: What do you need?"
+        },
+        {
+          "say": "With no key, tap Write something, Type it, type two words, then Next",
+          "see": "Pal asks who it's for",
+          "paste": "a note"
+        },
+        {
+          "say": "Tap an answer, then tap ← Back twice",
+          "see": "Your answer is marked, then your words are still in the box"
+        },
+        {
+          "say": "Tap Next until Here's what I heard, then Build my prompt",
+          "see": "Your prompt shows up with Copy prompt at the bottom"
+        },
+        {
+          "say": "Tap Exit",
+          "see": "The normal page is back"
+        }
+      ]
+    },
+    {
+      "version": "2.1.193",
+      "date": "2026-12-26",
+      "title": "📄 One Sheet of Paper: your words become the prompt (#129 Build 3 of 3)",
+      "items": [
+        "The paper starts right on your words box, crumples, and arcs into the pot. After Plated! the same sheet unfolds onto your prompt.",
+        "Write my prompt turns into the pot's lid, and the pot stays in one spot the whole time.",
+        "You get the full 2 second show on your first 3 builds. After that it's about 1 second, and a finished prompt skips the acts left.",
+        "Reduce Motion still gets simple fades, no flying paper."
+      ],
+      "checks": [
+        {
+          "say": "Type a messy note, then tap Write my prompt and watch the paper",
+          "see": "Your box itself crumples into a ball and drops in the pot",
+          "paste": "um ok so its my turn to host book club thursday, like 7 people, two dont drink, and i never finished the book lol. need snacks that arent just chips, a loose plan for the night, and maybe 5 questions that make it sound like i read it"
+        },
+        {
+          "say": "Watch the orange button as you tap it",
+          "see": "It squishes, flies up, and claps down as the lid"
+        },
+        {
+          "say": "Wait for Plated! and watch the note on the plate",
+          "see": "It unfolds and lands flat on your prompt, no jump"
+        },
+        {
+          "say": "Build a 4th prompt",
+          "see": "The paper part takes about 1 second"
+        }
+      ]
+    },
+    {
+      "version": "2.1.192",
+      "date": "2026-12-26",
+      "title": "⏱️ Honest clock, calmer moves: Pal lands every hop (#129 Build 2 of 3)",
+      "items": [
+        "The cooking clock counts from your tap to Plated!, cleanup and model switches included. Ready in shows the same wait you watched, never a shorter one.",
+        "Pal finishes each hop before the next one, and never blinks between the questions, the pot and your prompt.",
+        "Cards, menus and chips all move at the same two speeds now. Only Pal and the paper bounce.",
+        "In the cooking show, the ums fly into the trash like they were meant to."
+      ],
+      "checks": [
+        {
+          "say": "Build something and watch the clock under the pot until Plated!",
+          "see": "It only counts up, and Ready in matches it"
+        },
+        {
+          "say": "Start a build, leave for another app for 20 seconds, then come back",
+          "see": "The clock includes the time you were away"
+        },
+        {
+          "say": "Watch Pal from the box, to the questions, to the pot, to your prompt",
+          "see": "He hops or pops in every time, never blinks to a new spot"
+        },
+        {
+          "say": "Open and close Options, Context, Find and the ⋯ menu",
+          "see": "They all glide the same way, with no bounce"
+        }
+      ]
+    },
+    {
+      "version": "2.1.191",
+      "date": "2026-12-26",
+      "title": "📄 Jump fixes, follow-up: the Your answer box stays above the dock on small iPhones (#129 Build 1 of 3)",
+      "items": [
+        "On a small iPhone, a new question brings its answer buttons and the Your answer box into view together. Version 2.1.190 left the box under the dock."
+      ],
+      "checks": [
+        {
+          "say": "On the smallest phone you have, build something that gets a question",
+          "see": "The answer buttons and the Your answer box both sit above the bottom bar"
+        }
+      ]
+    },
+    {
+      "version": "2.1.190",
+      "date": "2026-12-26",
+      "title": "📄 Jump fixes: the cooking screen stays up, the words box holds still, one smooth landing (#129 Build 1 of 3)",
+      "items": [
+        "The cooking screen no longer drops back to the main page when the cleanup is still finishing as the writing starts.",
+        "The words box never shrinks when you start typing, so nothing under it jumps. Long notes still grow it, up to about 40% of the screen.",
+        "After Plated! the page lands on your prompt once and holds still. It used to land, then slide some more.",
+        "Nothing scrolls the page behind the cooking screen any more. Questions scroll inside their own card."
+      ],
+      "checks": [
+        {
+          "say": "Type one letter in the empty words box, then keep going",
+          "see": "The box keeps its height and the buttons under it don't move"
+        },
+        {
+          "say": "Paste a long, messy note, tap Write my prompt, and answer the questions fast",
+          "paste": "ok so um my coworker Marisol is leaving and like I said I'd do the goodbye potluck, uh maybe 15 people, in the break room, and two of them can't have nuts, and um I need a sign up list and I guess a short toast or something, idk, I always freeze up when I have to talk",
+          "see": "The cooking screen stays up the whole time until Plated!, never the bare page"
+        },
+        {
+          "say": "Watch the moment Plated! goes away, hands off the screen",
+          "see": "Your prompt is right there and the page doesn't slide"
+        },
+        {
+          "say": "Build again, tap Explore while it cooks, then See my prompt",
+          "see": "The page stays where you put it, then one glide to your prompt"
+        }
+      ]
+    },
+    {
+      "version": "2.1.189",
+      "date": "2026-12-26",
+      "title": "📌 Context referee: your context fills in questions and checks the grade (Build 4)",
+      "items": [
+        "Gemini Embedding matches your picked context to what you said, with one small call per build. The writer gets 3,800 characters at most, and only the pieces that fit. The relevance filter still makes the final call.",
+        "A question your context already answers comes filled in, tagged 📌 From your context. Tap ✓ Use this, or tap the words to change them.",
+        "Gemini Decision 2 is the grader now, with all of your picked context and a check for made-up facts. It passes at 4.0, one setting. If it's not available, the old grader steps in with its own 4.5.",
+        "When the prompt skipped a context fact it really needed, Pal adds it, 2 at most, and says so: Pal added 2 things from your context 👀. Tap to peek, with one Undo.",
+        "Context bench: Copy results now shows how the Decision 2 scores spread out on each row, from the runs already saved."
+      ],
+      "checks": [
+        {
+          "say": "Save a context piece about your coffee gear, pick it, then build a coffee timer shortcut",
+          "see": "A question about it comes filled in with 📌 From your context, or the prompt already uses the right facts"
+        },
+        {
+          "say": "Pick a piece that has nothing to do with it too, then build",
+          "see": "📎 Pal left it out, and none of it is in the prompt"
+        },
+        {
+          "say": "When you see Pal added things from your context 👀, tap it, then Undo",
+          "see": "The facts in plain words, then the prompt back how it was"
+        },
+        {
+          "say": "More options, 🛠️ Dev, Context bench, Copy results, and paste it to Claude",
+          "see": "DECISION 2 SCORE SPREAD, with one line per row"
+        }
+      ]
+    },
+    {
+      "version": "2.1.188",
+      "date": "2026-12-22",
+      "title": "🎚️ Sliders back on top of Fine-tune (#125)",
+      "items": [
+        "Fine-tune now runs 🎚️ Sliders, 🧬 Your style, 🧠 Facts about you."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚙️ Auto (or Quick or Normal) under the box and look at Fine-tune it",
+          "see": "Sliders first, then Your style, then Facts about you"
+        }
+      ]
+    },
+    {
+      "version": "2.1.187",
+      "date": "2026-12-21",
+      "title": "🧬 Your style, for everyone: tap chips at the top of Fine-tune (#125 Build 2)",
+      "items": [
+        "⚙️ Options, Fine-tune now runs top to bottom: 🧬 Your style, 🎚️ Sliders, 🧠 Facts about you. Your style is for everyone, starts empty, and saves by itself.",
+        "Tap how it talks to you (Casual, Straight to the point, Warm), how it lays things out (Step by step, Tables and lists, Short answers) and how it works with you (Give me one pick, Challenge me, Explain like I'm new), or add your own.",
+        "A slider wins when it clashes with a chip, and the screen says so. A fact typed into Add your own goes to Facts about you instead.",
+        "Tailored to you moved from More options to Facts about you, right under your style, so there is one list. Its old spot takes you there.",
+        "An old Your core moves over by itself: its style turns into chips and your own lines, and each fact waits for Keep or Toss. Nothing is deleted without a tap.",
+        "The privacy card says your style and saved facts stay in this browser, and go to Google only with your key on."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚙️ Auto (or Quick or Normal) under the box and look at Fine-tune it",
+          "see": "🎚️ Sliders, then 🧬 Your style, then 🧠 Facts about you (the sliders moved on top in v2.1.188). If you had a core, its old facts are listed with Keep and Toss"
+        },
+        {
+          "say": "Tap Casual, then Warm, then Tables and lists. Reload and open it again",
+          "see": "Only Warm and Tables and lists are on, and they're still on after the reload"
+        },
+        {
+          "say": "Tap Short answers, then slide Detail all the way to In depth",
+          "see": "Your Detail slider wins, so Short answers sits this one out"
+        },
+        {
+          "say": "In Add your own, type I like my partner to be hardworking and tap Add",
+          "see": "Pal says it sounds like a fact and puts it in Facts about you, not in your style"
+        },
+        {
+          "say": "Open the GitHub Actions run for this build: https://github.com/kmagno94/speak-to-prompt/actions/workflows/deploy.yml?query=branch%3Astaging",
+          "see": "Tests passed, including the your style checks"
+        }
+      ]
+    },
+    {
+      "version": "2.1.186",
+      "date": "2026-12-21",
+      "title": "🧬 Core that knows when to butt in: facts about you stay out unless the prompt needs them (#125 Build 1)",
+      "items": [
+        "Your style (how you like answers, how the AI should act, its role) still shapes every prompt. A fact about you now goes in only if the prompt would be worse without it: 2 at most, from Your core and Tailored to you together. With no key, it's style only.",
+        "A context piece you picked that doesn't fit this request is left out, and Pal says so with Use it anyway.",
+        "New chip under a finished prompt: 👀 Pal used 1 thing about you. Tap it to take the fact out or choose Never use this one.",
+        "The Quality check never sees the skipped facts, and a prompt that brings up something personal and unrelated can't pass.",
+        "Fixed: Polish could paste a saved fact back in after the writer sensibly left it out."
+      ],
+      "checks": [
+        {
+          "say": "With your key saved, add \"I like my partner to be hardworking\" in ⚙️ Options, Facts about you (with Tailor prompts to me ticked), then build: ok um I want a shortcut that starts my coffee timer and texts me when it's done, keep it simple",
+          "see": "A coffee timer prompt with nothing about a partner in it, and your style still showing"
+        },
+        {
+          "say": "Save \"I use an iPhone 16 on iOS 27\" too, build the same note, and look above the Quality check",
+          "see": "👀 Pal used 1 thing about you, if Pal used it. Tap it for Take it out and Never use this one"
+        },
+        {
+          "say": "Pick a context piece that has nothing to do with coffee, then build the same note",
+          "see": "Pal left out that piece, with Use it anyway"
+        },
+        {
+          "say": "Open the GitHub Actions run for this build: https://github.com/kmagno94/speak-to-prompt/actions/workflows/deploy.yml?query=branch%3Astaging",
+          "see": "Tests passed, including the relevance filter checks"
+        }
+      ]
+    },
+    {
+      "version": "2.1.185",
+      "date": "2026-12-21",
+      "title": "🔐 Key safety: your Gemini key never goes in a web address",
+      "items": [
+        "Your Gemini key only travels in a hidden request header to Google, never in the web address, where it could end up in logs or browser history.",
+        "Before, if a call to Google dropped, the app retried with the key in the address. Now a dropped call just gets the usual retry, with the key still in the header."
+      ],
+      "checks": [
+        {
+          "say": "Build a prompt with your key saved, then turn on Airplane mode partway through and turn it back off",
+          "see": "Couldn't reach Google, or it picks back up on its own. Nothing else changes."
+        },
+        {
+          "say": "Open the GitHub Actions run for this build: https://github.com/kmagno94/speak-to-prompt/actions/workflows/deploy.yml?query=branch%3Astaging",
+          "see": "Tests passed, including the key safety check"
+        }
+      ]
+    },
+    {
+      "version": "2.1.184",
+      "date": "2026-12-19",
+      "title": "🧪 Context bench row G: Gemini Decision 2 as the grader (dev tools, AGT-295 fold-in)",
+      "items": [
+        "Every prompt the Flash-Lite grader scores in the Context bench also goes to Gemini Decision 2 on your own key, as row G.",
+        "Decision 2 scores a 6-item rubric (role, task, context used, format, tone, success criteria) from 1 to 5, plus one yes or no for each context fact that ask needs.",
+        "Copy results now adds a grader check: both graders' averages, seconds per grade, and how many land on 3.0, so you can see if the steady 3.0 goes away.",
+        "If your key doesn't have Decision 2, the bench says so once and runs everything else. The bench starts fresh once, because each ask now lists the facts it needs."
+      ],
+      "checks": [
+        {
+          "say": "More options, 🛠️ Dev tab, open Context bench, tap Run context bench (key saved)",
+          "see": "Ran 1 of 114... and the table fills in, now with a G column next to Timeouts"
+        },
+        {
+          "say": "Watch the line under the table while it runs",
+          "see": "A Decision 2 line comparing it with Flash-Lite (near 3.0 counts and seconds a grade), or Decision 2 not on this key"
+        },
+        {
+          "say": "When it says Done, tap Copy results and paste it to Claude",
+          "see": "CONTEXT BENCH with a G column, a G grader check line, and a G: verdict line"
+        }
+      ]
+    },
+    {
+      "version": "2.1.183",
+      "date": "2026-12-19",
+      "title": "🧪 Context bench: how much of My context should the writer get? (dev tools, AGT-295)",
+      "items": [
+        "A new Context bench on the 🛠️ Dev tab runs 6 made-up asks against one made-up My context, with only the writer's slice of the context changing: none, 600 characters, the first 1,200, 1,200 picked by Gemini Embedding, or all of it.",
+        "Two controls: all of it with no context for the grader, and all of it written by Flash instead of Flash-Lite.",
+        "Flash-Lite writes and the other Flash-Lite grades every row, 3 runs per ask (the Flash row once, to save your 20 a day). Embedding is one call for the whole bench.",
+        "It goes one call at a time so your free limits stay safe, saves after every run, and picks up where it stopped after a reload. Copy results gives the table plus whether Embedding beats a plain cut."
+      ],
+      "checks": [
+        {
+          "say": "More options, 🛠️ Dev tab, open Context bench, tap Run context bench (key saved)",
+          "see": "Fingerprinting the context with Gemini Embedding, then Ran 1 of 114... and a table that fills in row by row"
+        },
+        {
+          "say": "After a few runs, reload the page and open Context bench again",
+          "see": "The table is still there; tap Run context bench and it picks up where it stopped"
+        },
+        {
+          "say": "When it says Done, tap Copy results and paste it to Claude",
+          "see": "CONTEXT BENCH with all 7 rows, the writer, grader and Embedding model names, and a C2 vs C1 line"
+        }
+      ]
+    },
+    {
+      "version": "2.1.182",
+      "date": "2026-12-19",
+      "title": "⚡ Speed lanes: a warm-up ping, a 6 second backup lane, and no more 3.7 Flash (AGT-293)",
+      "items": [
+        "🧱 3.7 Flash is out of the lineup. It quietly sends you to 3.8 Flash, so when 3.8 was busy the backup just knocked on the same busy door. 3.5 Flash, 2.5 Flash and Gemini 4 models stay out too. A busy 3.8 now hands off to 3.6.",
+        "🏓 Shortly after you start typing, Pal sends one tiny warm-up ping to 3.5 Flash-Lite (none of your words) to see if it's quick today. It counts for 2 minutes.",
+        "🛣️ If it's slow or busy, a small Pal's taking the side road chip shows over the main button and your build starts on 3.1 Flash-Lite instead. No tap needed; it goes away once your prompt lands.",
+        "🏁 If 3.5 Flash-Lite hasn't answered a main step in 6 seconds, one backup call goes to 3.1 Flash-Lite, the first answer wins, and the slower one is stopped so it doesn't spend your free turns."
+      ],
+      "checks": [
+        {
+          "say": "Tap the #sideroad test link, then with your key start typing the note below",
+          "see": "A small Pal's taking the side road 🛣️ chip shows just over the main button",
+          "paste": "ok so my cousin Teodora is turning 9 and wants a dinosaur party in our backyard, like 12 kids, saturday afternoon, I need a simple game plan and a snack list that isn't all sugar"
+        },
+        {
+          "say": "Tap Write my prompt and go through the questions",
+          "see": "It builds normally; the chip stays while it cooks and is gone once the prompt shows"
+        },
+        {
+          "say": "Turn on Show run stats, reload (no test link), type the note again and build",
+          "see": "No chip. Step by step shows 3.5 Flash-Lite doing the questions"
+        },
+        {
+          "say": "In More options, look at Today's usage",
+          "see": "No 3.7 Flash row anywhere"
+        }
+      ]
+    },
+    {
+      "version": "2.1.181",
+      "date": "2026-12-19",
+      "title": "🎯 Quality check sees your My context, so prompts that use it stop sticking at 3.0",
+      "items": [
+        "The grader now gets the same My context, standing context, and saved memory the writer used, marked as things you gave it.",
+        "Before, any fact from your context looked made up to the grader, so it marked the prompt invented and the score got capped at exactly 3.0, every round.",
+        "Only the context pieces you picked for that prompt go along. No context picked works exactly like before."
+      ],
+      "checks": [
+        {
+          "say": "Open More options and turn on Show run stats. Open My context, add a piece titled Bakery with the text below, then pick it for this prompt",
+          "see": "The Bakery chip shows as picked (1 added to this prompt)",
+          "paste": "I run a tiny weekend bakery stall called Crumb Theory at the Elmwood farmers market. Saturdays only, 8am to 1pm. Best sellers are cardamom buns and a rye sourdough. I bake alone, max about 60 items a market."
+        },
+        {
+          "say": "Paste the note below and tap Write my prompt, answer or skip the questions",
+          "see": "The prompt mentions things from the Bakery piece (Saturdays, the buns, the 60 item limit)",
+          "paste": "ok so um I want to try a new pastry for the holidays at the stall, something that won't wreck my timing, maybe like two options and how many to make, idk, I always sell out of the buns by like 11"
+        },
+        {
+          "say": "Look at the 🎯 Quality check line under the prompt",
+          "see": "The line does NOT say added something you didn't say, and the score is not pinned at exactly 3.0 (it can still be under the bar for other reasons, like format)"
+        },
+        {
+          "say": "Unpick Bakery, build the same note again",
+          "see": "Still graded normally, no errors"
+        }
+      ]
+    },
+    {
       "version": "2.1.180",
       "date": "2026-12-18",
       "title": "✏️ Pocket: Add to it puts your thought back in the box to change or keep typing (#121)",
