@@ -20,7 +20,7 @@
 # machines. A real test failure still stops the deploy.
 #
 # Two speeds, so staging stays quick and live stays safe:
-#   staging push  release check + QUICK core smoke tests gate the deploy (a few minutes);
+#   staging push  release check + QUICK core smoke tests, in 3 shards, gate the deploy (a few minutes);
 #                 live is rebuilt but not re-tested if main's commit already passed;
 #                 the full suite runs in the background ("Full tests") and turns the run red if it fails
 #   promote PR    promote-check.yml runs the full suite on what will go live, before the merge
@@ -29,8 +29,8 @@
 # Split tests (v2.1.136): every full run is 3 parallel shards per lane with a 30-minute limit each
 # (test-live, test-staging, full-staging), not one long step inside build. The suite outgrew one
 # run (about 38 minutes on 12/08), and the old main deploy ran it twice in a row with no time limit
-# (about 75 minutes, up to 6 hours if it hung). Build now only installs, runs the QUICK set on a
-# staging push, and builds; "Tests passed" holds every deploy job until the shards it needs are green.
+# (about 75 minutes, up to 6 hours if it hung). Build now only installs and builds (the QUICK set has
+# its own 3 shards, quick-staging, since 12/27, when it grew to 19 of build's 20 minutes); "Tests passed" holds every deploy job until the shards it needs are green.
 #
 # One-time setup: repo Settings > Pages > Source: "GitHub Actions", and Settings >
 # Environments > github-pages > Deployment branches: allow main AND staging.
@@ -119,7 +119,7 @@ jobs:
   build:
     needs: pick
     runs-on: ubuntu-latest
-    timeout-minutes: 20   # installs, the QUICK set and two builds take a few minutes; the full suites are in the shard jobs
+    timeout-minutes: 20   # installs and two builds take a few minutes; every smoke test is in the shard jobs
     permissions:
       contents: read
     steps:
@@ -158,18 +158,12 @@ jobs:
           LIVE_PACKAGE: ${{ github.workspace }}/live/package.json
         run: |
           if [ -f scripts/check-release.mjs ]; then node scripts/check-release.mjs; else echo "No release check on this branch yet."; fi
-      # Staging push: the QUICK core set gates the deploy (about a minute); the full suite runs
-      # in the full-staging shards in the background. Main push or roll back: the test-staging
-      # shards run the full suite and gate the deploy (v2.1.136), so build only installs here.
+      # Staging push: the QUICK core set gates the deploy from the quick-staging shards; the full
+      # suite runs in the full-staging shards in the background. Main push or roll back: the
+      # test-staging shards run the full suite and gate the deploy (v2.1.136). Build only installs here.
       - name: Staging lane, install
         working-directory: stg
         run: npm ci
-      - name: Staging lane, smoke tests (quick)
-        if: needs.pick.outputs.quick == '1'
-        working-directory: stg
-        run: |
-          npx playwright install --with-deps chromium || npx playwright install chromium
-          env -u GITHUB_SHA APP_CHANNEL=staging QUICK=1 npm test
 
       - name: Build live
         working-directory: live
@@ -228,8 +222,36 @@ jobs:
       - run: npx playwright install --with-deps chromium || npx playwright install chromium
       - run: env -u GITHUB_SHA PROGRESS=1 SHARD=${{ matrix.shard }}/3 npm test
 
+  # Staging push only: the QUICK core set, which gates the deploy through Tests passed. 3 shards side by
+  # side (12/27): in one piece inside build it took 19 of build's 20 minutes, and one green run was
+  # cut off before it could deploy.
+  quick-staging:
+    name: Quick tests (staging) ${{ matrix.shard }}/3
+    needs: pick
+    if: needs.pick.outputs.quick == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: staging
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium || npx playwright install chromium
+      - run: env -u GITHUB_SHA PROGRESS=1 APP_CHANNEL=staging QUICK=1 SHARD=${{ matrix.shard }}/3 npm test
+
   # Main push, manual run or roll back: the full staging suite gates the deploy, in 3 shards
-  # (v2.1.136). A staging push uses the QUICK set in build plus full-staging below instead.
+  # (v2.1.136). A staging push uses quick-staging above plus full-staging below instead.
   test-staging:
     name: Full tests (staging) ${{ matrix.shard }}/3
     needs: pick
@@ -259,19 +281,21 @@ jobs:
   # skipped, even through this one, so deploy, staging-site, worker and tag each check the results
   # they need in their own if: (!cancelled() plus success of build and Tests passed, or of deploy). always() so it runs even when a shard job is
   # skipped, and then checks that each skip was meant: live is skipped only when pick said it
-  # needs no re-test, staging only on a staging push (where full-staging runs in the background).
+  # needs no re-test, full staging only on a staging push (where the quick shards must be green and
+  # full-staging runs in the background), quick only on every other run.
   tests-passed:
     name: Tests passed
-    needs: [pick, test-live, test-staging]
+    needs: [pick, test-live, test-staging, quick-staging]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every full suite this run needs is green
+      - name: Every suite this run needs is green
         env:
           PICK: ${{ needs.pick.result }}
           LIVE: ${{ needs.test-live.result }}
           STG: ${{ needs.test-staging.result }}
+          FAST: ${{ needs.quick-staging.result }}
           TEST_LIVE: ${{ needs.pick.outputs.test_live }}
           QUICK: ${{ needs.pick.outputs.quick }}
         run: |
@@ -279,8 +303,9 @@ jobs:
           [ "$PICK" = "success" ] || { echo "::error title=Pick failed::pick ended with: $PICK"; ok=false; }
           if [ "$LIVE" != "success" ] && ! { [ "$LIVE" = "skipped" ] && [ "$TEST_LIVE" != "true" ]; }; then echo "::error title=Live tests::Full tests (live) ended with: $LIVE"; ok=false; fi
           if [ "$STG" != "success" ] && ! { [ "$STG" = "skipped" ] && [ "$QUICK" = "1" ]; }; then echo "::error title=Staging tests::Full tests (staging) ended with: $STG"; ok=false; fi
+          if [ "$FAST" != "success" ] && ! { [ "$FAST" = "skipped" ] && [ "$QUICK" = "0" ]; }; then echo "::error title=Quick tests::Quick tests (staging) ended with: $FAST"; ok=false; fi
           $ok || exit 1
-          echo "live: $LIVE, staging: $STG"
+          echo "live: $LIVE, staging: $STG, quick: $FAST"
 
   # Staging push only: the full suite on the pushed staging commit, next to the quick deploy.
   # It never holds up the deploy, but a failure turns the run red so it's caught long before

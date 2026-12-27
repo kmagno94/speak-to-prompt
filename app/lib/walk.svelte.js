@@ -2,11 +2,14 @@
    One question per screen, then the normal words box and the normal Build. A way to make a prompt, not onboarding.
      home   Start something new
      kind   What do you need?
-     tell   Tell Pal about it
-     ask    up to 2 follow-ups (lib/walk.js), none with a key
+     tell   what is it? Tap one, or say it your way (lib/walkstart.js)
+     ask    up to 2 leading questions, each picked from what you said so far (lib/walkroute.js)
+     more   one last screen after a tapped tile or start: anything else, or the letter or message itself. One tap to pass
      heard  Here's what I heard: Fix it, Build my prompt
    Slice 3: 'pocket' (Pick up where I left off, only with something in Pal's Pocket), and Find something goes to ⚡ Quick
    Find: 'which' when your words fit none of the five, its questions on 'ask', then 'found' with the search to open.
+   Slice 5: 'key' (Set it up for them, WalkKey.svelte) talks to whoever is setting up the phone, never to the person who'll
+   use it. Opens from the first screen when there's no key, or from the #walk=key link. Nothing is saved until Hand it over.
    After Build (phase 'build') the questions, the pot and the prompt wear Big and simple mode's look: this adds the
    same "simple" class, but never its saved flags, so Big and simple mode itself is untouched.
    Ways in: the #walk link, and the door in 🧭 Start. Saved: one on flag for this tab,
@@ -17,11 +20,17 @@ import { firstRun } from './firstrun.svelte.js';
 import { pocket } from './pocket.svelte.js';
 import { finds } from './finds.svelte.js';
 import { findOf } from './finds.js';
-import { isWalkKept, keepWalk, stepOut, opensInWalk } from './walkkeep.js';
-import { kindOf, guessKind, asksFor, compose, findFor, findAsks, findTaps, findSearch, savedCards } from './walk.js';
+import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash } from './walkkeep.js';
+import { rememberKey } from './keypaste.js';
+import { homeCard } from './homecard.svelte.js';
+import { starterOf } from './walkroute.js';
+import { STARTS, moreFor } from './walkstart.js';
+import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards } from './walk.js';
 
 const KEY = 'stp-walk';   // this tab (sessionStorage)
 const byId = (id) => document.getElementById(id);
+/* The saved key, by name only: is there one? (#freshnokey hides it for one load.) */
+const hasSavedKey = () => { try { return ui.hasKey || (!!localStorage.getItem('stp-gemini-key') && !(__DEV_OK__ && sessionStorage.getItem('stp-nokey-once') === '1')); } catch (e) { return ui.hasKey; } };
 const big = () => document.documentElement.dataset.big || '';
 
 class Walk {
@@ -31,6 +40,9 @@ class Walk {
   step = $state('home');
   at = $state(0);            // which follow-up
   kind = $state('');
+  topic = $state('');        // a real-life starter you tapped (letter, scam...)
+  start = $state('');        // what it is, tapped (A thank you note...). words then holds only their own words
+  later = $state(false);     // they'll give the letter or message to their AI instead
   picked = $state(false);    // tapped, not guessed from your words
   words = $state('');
   asks = $state([]);
@@ -41,6 +53,11 @@ class Walk {
   saved = $state('');        // the Pocket thought you picked up
   from = $state('');         // 'pocket': the prompt on screen came from the Pocket
   door = $state(false);      // opened from 🧭 Start, so the phone's Back on the first screen returns to the page
+  ais = $state(keptAIs());   // the AIs they use: the after Copy buttons and Pal's pick, in the walk only
+  unsaved = $state(false);   // a key passed the check in setup, but Hand it over wasn't tapped yet
+  checked = $derived(ui.hasKey && this.unsaved);   // setup is on All set
+  setup = $derived(!ui.hasKey || this.unsaved);   // the first screen offers Set it up for them
+  #link = false;             // came in on #walk=key
   keepBox = null;            // set by Walk.svelte: saves what's in the open box before going back or out
   onleave = null;            // set by App.svelte: leaves the mode and brings the normal page back
   #carried = '';             // words already in the normal box when the walk opened
@@ -48,7 +65,11 @@ class Walk {
 
   ask = $derived(this.asks[this.at] || null);
   info = $derived(kindOf(this.kind));
-  text = $derived(compose({ kind: this.kind, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers }));
+  moment = $derived(starterOf(this.topic));
+  begins = $derived(STARTS[this.info.id]);
+  last = $derived(moreFor({ kind: this.kind, topic: this.topic, start: this.start }));   // the 'more' screen
+  tapped = $derived(!!(this.topic || this.start));   // taps first, so 'more' comes before 'heard'
+  text = $derived(compose({ kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers }));
 
   cards = $derived(savedCards(pocket.data));
   taps = $derived(this.find ? findTaps(this.known, this.asks, this.answers) : {});
@@ -56,10 +77,12 @@ class Walk {
   findInfo = $derived(findOf(this.find));
   end = $derived(this.from === 'pocket' ? 'pocket' : this.find ? 'found' : 'heard');   // the screen a build started from
 
-  #clear() { this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
+  #clear() { this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.start = ''; this.later = false; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
 
   enter(door = false) {
-    if (this.on) return;
+    const link = this.#link;
+    this.#link = false;
+    if (this.on) { if (link && this.phase === 'steps' && this.setup) this.openSetup(); return; }
     this.#clear();
     this.door = door;
     /* Words you already typed come along, unless they were already built. */
@@ -71,14 +94,34 @@ class Walk {
     document.documentElement.classList.add('simple', 'walk');
     ui.simple = true;
     this.on = true;
+    /* The link, or a reload partway through setup. App.svelte opens the walk before app.js has read the saved key, so ask here. */
+    if ((link || setupStep()) && !hasSavedKey()) this.openSetup(); else keepSetup('');
     window.scrollTo({ top: 0 });
   }
+  openSetup() { this.hush(); if (!setupStep()) keepSetup('key'); this.step = 'key'; }
+  #leaveSetup() { keepSetup(''); if (location.hash === KEY_HASH) setHash(''); }
+  notNow() { this.#leaveSetup(); this.step = 'home'; }
+  /* The only place setup saves anything: the two switches and the AIs they use, then the walk's clean first screen. */
+  handOver(remember, every, ais) {
+    rememberKey(remember);
+    homeCard.close();   /* setup already covered the Home Screen, and that card names the key */
+    this.keepOn(every);
+    this.useAIs(ais);
+    this.unsaved = false;
+    this.#leaveSetup();
+    this.#clear();
+    this.#carried = '';
+    this.door = false;
+    window.scrollTo({ top: 0 });
+  }
+  useAIs(list) { this.ais = keepAIs(list); }
   keepOn(yes) { this.kept = yes; keepWalk(yes); }
   /* The link (#walk), a reload while it was on, or every visit if you chose that (only as the page loads). Any other link
      wins, and a reload after it stays on the page it opened. */
   wanted(load = false) {
-    if (location.hash === '#walk') {
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (location.hash === '#walk' || location.hash === KEY_HASH) {
+      this.#link = location.hash === KEY_HASH;
+      setHash('');
       return true;
     }
     if (location.hash) { if (load && this.kept) stepOut(); return false; }
@@ -88,12 +131,14 @@ class Walk {
   exit() {
     if (!this.on) return;
     stepOut();
+    this.#leaveSetup();
     this.hush();
     this.keepBox?.();
     /* Leaving partway: what you said so far goes in the normal box, never over words of your own. */
     const box = byId('thoughts'), now = box ? box.value.trim() : '';
-    if (this.phase === 'steps' && this.words.trim() && box && (!now || now === this.#carried)) {
-      this.#fill(this.words === this.#carried ? this.words : this.text);
+    const some = this.words.trim() || this.start || Object.values(this.answers).some(Boolean);
+    if (this.phase === 'steps' && some && box && (!now || now === this.#carried)) {
+      this.#fill(this.words && this.words === this.#carried && !this.tapped ? this.words : this.text);
       if (this.saved) pocket.addTo = this.saved;   /* still that same Pocket thought, not a second one */
     }
     this.on = false;
@@ -104,7 +149,7 @@ class Walk {
   /* The mic stops when a screen changes (MicButton listens for this). */
   hush() { document.dispatchEvent(new Event('stp:held')); }
 
-  start() {
+  begin() {
     if (this.saved) { this.words = this.#carried; this.saved = ''; }   /* a saved thought isn't something new */
     this.step = 'kind';
   }
@@ -113,7 +158,7 @@ class Walk {
   resume(card) {
     if (card.kind === 'thought') {
       this.#dropFind();
-      this.saved = card.id; this.words = card.words; this.kind = 'else'; this.picked = false; this.asks = []; this.answers = {}; this.at = 0;
+      this.saved = card.id; this.words = card.words; this.kind = 'else'; this.topic = ''; this.start = ''; this.picked = false; this.asks = []; this.answers = {}; this.at = 0;
       this.step = 'heard';
       return;
     }
@@ -122,10 +167,17 @@ class Walk {
     pocket.useAgain(card.id);
     if (!kept || byId('output')?.value !== kept) { this.phase = 'steps'; this.from = ''; }   /* still busy with the last one: stay on the cards */
   }
-  pick(id) { this.kind = id; this.picked = true; this.step = 'tell'; }
+  pick(id) { if (this.kind !== id) this.start = ''; this.kind = id; this.topic = ''; this.picked = true; this.step = 'tell'; }
+  /* Tapped what it is. Words already in the box come along. */
+  pickStart(label, text = '') { if (text) this.words = text; this.start = label; this.topic = ''; this.picked = true; this.#dropFind(); this.#ask(); }
+  pickFind(id, text = '') { this.words = text; this.start = ''; this.picked = true; this.chose = false; this.#startFind(findFor(text, id)); }
+  /* A real-life starter: straight to its own questions, and its own ask at the end of the prompt. */
+  pickMoment(id) { this.kind = 'else'; this.topic = id; this.start = ''; this.picked = true; this.#dropFind(); this.#ask(); }
+  /* The last screen: their own words, or one tap to pass. */
+  finish(text = '') { this.words = text; this.later = !text && !!this.last.need; this.step = 'heard'; }
   /* Said or typed on "What do you need?": that is already telling Pal about it. */
-  say(text) { this.kind = guessKind(text); this.picked = false; this.words = text; this.#afterTell(); }
-  tell(text) { this.words = text; this.#afterTell(); }
+  say(text) { this.kind = guessKind(text); this.topic = ''; this.start = ''; this.picked = false; this.words = text; this.#afterTell(); }
+  tell(text) { this.words = text; this.start = ''; this.#afterTell(); }
   #dropFind() { if (this.find) this.answers = {}; this.find = ''; this.known = {}; this.chose = false; }
   /* ⚡ Quick Find, on the phone, no AI call. */
   #startFind(got) {
@@ -146,25 +198,33 @@ class Walk {
     }
     this.#dropFind(); this.#ask();
   }
-  #ask() { this.asks = asksFor(this.kind, this.words, ui.hasKey); this.at = 0; this.step = this.asks.length ? 'ask' : 'heard'; }
+  #next(asked) { return askAfter({ kind: this.kind, topic: this.topic, start: this.start, words: this.words, answers: this.answers, asked }); }
+  #ask() { const first = this.#next([]); this.asks = first ? [first] : []; this.at = 0; this.step = first ? 'ask' : this.tapped ? 'more' : 'heard'; }
   answer(text) {
     if (this.ask) this.answers[this.ask.key] = text;
-    if (this.at + 1 < this.asks.length) this.at++; else this.step = this.end;
+    if (!this.find) {   /* what you just said picks the next question, so going Back and changing it can change the next one too */
+      const asked = this.asks.slice(0, this.at + 1), more = this.#next(asked);
+      this.asks = more ? [...asked, more] : asked;
+    }
+    if (this.at + 1 < this.asks.length) this.at++; else this.step = this.tapped ? 'more' : this.end;
   }
   /* What's in the box when you go Back stays with its question. */
   keep(text) {
-    if (this.step === 'tell' || (/^(kind|which)$/.test(this.step) && text)) this.words = text;
+    if (this.step === 'tell') { if (text || !this.start) { this.words = text; this.start = ''; } }
+    else if (this.step === 'more' || (/^(kind|which)$/.test(this.step) && text)) this.words = text;
     else if (this.step === 'ask' && this.ask && text) this.answers[this.ask.key] = text;
   }
-  fix() { this.step = 'tell'; }
+  fix() { if (this.topic) { this.at = 0; this.step = this.asks.length ? 'ask' : 'more'; } else this.step = 'tell'; }
 
   get canBack() { return this.phase === 'steps' ? this.step !== 'home' : /^(ask|say|done)$/.test(big()); }
   back() {
     this.hush();
     this.keepBox?.();
+    if (this.step === 'key' && this.phase === 'steps') return this.notNow();
     if (this.phase === 'build') return this.#backFromBuild();
-    const start = this.chose ? 'which' : 'tell';
-    if (this.step === 'heard' || this.step === 'found') { if (this.asks.length) { this.at = this.asks.length - 1; this.step = 'ask'; } else this.step = this.saved ? 'pocket' : start; }
+    const start = this.chose ? 'which' : this.topic ? 'kind' : 'tell';
+    if (this.step === 'heard' && this.tapped) this.step = 'more';
+    else if (/^(heard|found|more)$/.test(this.step)) { if (this.asks.length) { this.at = this.asks.length - 1; this.step = 'ask'; } else this.step = this.saved ? 'pocket' : start; }
     else if (this.step === 'ask') { if (this.at > 0) this.at--; else this.step = start; }
     else if (this.step === 'which') this.step = 'tell';
     else if (this.step === 'tell') this.step = this.saved ? 'pocket' : 'kind';
@@ -212,7 +272,7 @@ class Walk {
   /* ↻ New prompt clears the walk too; its Undo brings both back. */
   cleared() {
     if (!this.on || this.#quiet || this.phase !== 'build') return;
-    this.#before = { kind: this.kind, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from };
+    this.#before = { kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from };
     this.#clear();
   }
   undone() {

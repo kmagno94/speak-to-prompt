@@ -3,6 +3,7 @@
      user if they choose and give them a preview"). Lives in More options. A small drawing shows what big
      mode looks like; Preview it turns it on for this tab with a bar on top (Keep it on / Go back);
      Copy link to share copies the #simple link for someone else. Nothing but an on or off flag is saved. */
+  import ModeQR from './ModeQR.svelte';
   import { ui } from './lib/ui.svelte.js';
   import { enterSimple, simpleLink } from './lib/simple.js';
   let msg = $state(''), byHand = $state('');
@@ -39,6 +40,7 @@
     <button type="button" class="primary" id="simplePreviewBtn" onclick={preview}>👀 Preview it</button>
     <button type="button" id="simpleLinkBtn" onclick={copyLink}>🔗 Copy link to share</button>
   </div>
+  <ModeQR id="simpleQr" name="Big and simple mode" links={[{ id: 'simple', url: simpleLink(), say: 'Point their phone\'s camera at this. It opens big and simple mode. Then tap Keep it on.' }]} />
   {#if msg}<p class="hint" id="simpleLinkMsg" role="status">{msg}</p>{/if}
   {#if byHand}<input class="byhand" id="simpleLinkText" readonly value={byHand} onfocus={(e) => e.currentTarget.select()}>{/if}
 </div>

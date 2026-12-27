@@ -147,6 +147,7 @@ export function startApp() {
        model that ran today. Before the key is checked, the known models show. */
     var planLoading = false;
     function roleOf(m) {
+      if (/embedding/.test(m)) return "matches My context and facts to your words";
       var plan = gemini.plan;
       if (!plan) return "";
       var flashes = plan.write.filter(function (x) { return !/lite/.test(x); });
@@ -169,9 +170,9 @@ export function startApp() {
     function studioToday() { return studio && studio.day === pacificDay() && studioMine() ? studio : null; }
     function since(s, t) { return (s.log || []).filter(function (e) { return e[0] > t; }); }
     function clockTime(iso) { try { return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
-    var fullLeft = null;
+    var fullLeft = null, flashRan = false, idleOpen = false;
     function renderUsage() {
-      fullLeft = null;
+      fullLeft = null; flashRan = false;
       var u = usage(), box = document.getElementById("usage");
       box.textContent = "";
       loadStudio();
@@ -188,6 +189,13 @@ export function startApp() {
         var k = gemini.key || (document.getElementById("gkey").value || "").trim();
         if (k) { planLoading = true; ensureModel(k).catch(function () {}).then(function () { planLoading = false; if (gemini.plan) render(); }); }
       }
+      /* Embedding (v2.1.207): the one this key uses, or one that ran earlier today. */
+      if (gemini.plan) {
+        var emb = gemini.embed || Object.keys(u.models).filter(function (x) { return /embedding/.test(x); })[0];
+        if (emb) names.push(emb);
+      }
+      /* Flash that didn't run today folds away at the bottom (v2.1.207), and comes back up by itself once it runs. */
+      var idle = document.createElement("div"), idleN = 0; idle.className = "usage";
       names.forEach(function (m) {
         var local = u.models[m] || { calls: 0, tokens: 0, out: false, log: [] }, lim = dailyLimit(m);
         var sm = st && st.models[m], s, detail;
@@ -198,7 +206,8 @@ export function startApp() {
           detail = (sm.requests || 0) + " in AI Studio" + (extra.length ? " + " + extra.length + " since" : "") + ", about " + n(tok) + " tokens";
         } else {
           s = local;
-          detail = s.calls + " request" + (s.calls === 1 ? "" : "s") + " counted, " + n(s.tokens) + " tokens";
+          /* Embedding answers come with no token count, so it shows how many texts it read instead. */
+          detail = s.calls + " request" + (s.calls === 1 ? "" : "s") + " counted, " + (/embedding/.test(m) ? n(s.texts || 0) + " text" + (s.texts === 1 ? "" : "s") + " matched" : n(s.tokens) + " tokens");
         }
         if (lim && s.calls >= lim) s.out = true;
         /* What's true right now beats the count: a model Google says is used up for today. */
@@ -208,6 +217,8 @@ export function startApp() {
         /* Full prompts left (v2.1.25): only the Flash models that write Normal prompts count
            (it summed Gemma's ~1,500 a day in v2.1.22, so it said ~4,560). */
         if (lim && isFlashWriter(m)) fullLeft = (fullLeft || 0) + Math.max(0, lim - used);
+        var ran = s.calls > 0 || s.out || Object.keys(local.miss || {}).length > 0, asleep = isFlashWriter(m) && !ran;
+        if (isFlashWriter(m) && ran) flashRan = true;
         var row = document.createElement("div"); row.className = "m" + (s.out ? " out" : "");
         var b = document.createElement("b"); b.textContent = m;
         var role = roleOf(m);
@@ -223,8 +234,15 @@ export function startApp() {
         var mm = local.miss || {}, mk = Object.keys(mm), mn = mk.reduce(function (a, k) { return a + mm[k]; }, 0);
         d.textContent = detail + (mn ? " · " + mn + " more tried, no answer (" + mk.map(function (k) { return mm[k] + " " + k; }).join(", ") + ")" : "");
         row.appendChild(b); row.appendChild(t); row.appendChild(bar); row.appendChild(d);
-        box.appendChild(row);
+        if (asleep) { idle.appendChild(row); idleN++; } else box.appendChild(row);
       });
+      if (idleN) {
+        var fold = document.createElement("details"), sum = document.createElement("summary");
+        fold.id = "usageIdle"; fold.className = "usageidle"; fold.open = idleOpen;
+        sum.textContent = "Flash not used today (" + idleN + ")" + (!flashRan && fullLeft != null ? " \u00b7 ~" + fullLeft + " full prompts left" : "");
+        fold.addEventListener("toggle", function () { if (fold.isConnected) idleOpen = fold.open; });
+        fold.appendChild(sum); fold.appendChild(idle); box.appendChild(fold);
+      }
     }
     function render() {
       document.getElementById("testLog").hidden = !on;
@@ -241,7 +259,7 @@ export function startApp() {
       head.textContent = "";
       var ht = document.createElement("span"); ht.className = "title"; ht.textContent = "Run stats";
       var hc = document.createElement("span"); hc.className = "counts";
-      hc.textContent = list.length + " run" + (list.length === 1 ? "" : "s") + (fullLeft != null ? " \u00b7 ~" + fullLeft + " full prompts left today on Flash" : "");
+      hc.textContent = list.length + " run" + (list.length === 1 ? "" : "s") + (flashRan && fullLeft != null ? " \u00b7 ~" + fullLeft + " full prompts left today on Flash" : "");
       head.appendChild(ht); head.appendChild(hc);
       document.getElementById("testRuns").textContent = list.length ? list.slice().reverse().map(fmt).join("\n\n") : "No runs yet. Build a prompt and it will show up here.";
     }
@@ -270,10 +288,10 @@ export function startApp() {
     }
     /* Called for every request Gemini answers or refuses. A refusal for the daily
        limit marks the model used up, which also corrects for uncounted runs. */
-    function request(model, tokens, limitHit) {
+    function request(model, tokens, limitHit, texts) {
       if (!on) return;
       var u = usage(), s = u.models[model] || (u.models[model] = { calls: 0, tokens: 0, out: false });
-      if (limitHit) s.out = true; else { s.calls++; s.tokens += tokens || 0; (s.log || (s.log = [])).push([Date.now(), tokens || 0]); }
+      if (limitHit) s.out = true; else { s.calls++; s.tokens += tokens || 0; if (texts) s.texts = (s.texts || 0) + texts; (s.log || (s.log = [])).push([Date.now(), tokens || 0]); }
       store(TEST_USAGE, JSON.stringify(u));
       render();
     }
@@ -483,7 +501,7 @@ export function startApp() {
       ? notify("result", "warn", "Google needs a short breather", kept ? "Too many requests this minute. Your answers are kept: wait a minute, then tap Try again. The quick prompt below doesn't include them."
         : "Too many requests this minute. Your quick prompt is below. Wait a minute, then tap Try again.", [retry])
       : notify("result", "warn", "Today's free Gemini limit is used up", "Your quick prompt is below and ready to copy. Google's free limit refreshes overnight, so follow-up questions are back tomorrow.");
-    if (st === 400 || st === 403) return notify("result", "error", "Google didn't accept your key", "Your quick prompt is below. Copy your key again from Google AI Studio, paste it, and tap Check key.", [{ label: "Fix my key", act: "key", primary: true }]);
+    if (st === 400 || st === 401 || st === 403) return notify("result", "error", "Google didn't accept your key", "Your quick prompt is below. Copy your key again from Google AI Studio, paste it, and tap Check key.", [{ label: "Fix my key", act: "key", primary: true }]);
     notify("result", "error", "Gemini didn't come through", kept ? "Your answers are kept. Tap Try again to write the full version with them. The quick prompt below doesn't include them."
       : "No problem: your quick prompt is below, ready to copy. Tap Try again for the full version with follow-up questions.", [retry]);
   }
@@ -1080,12 +1098,16 @@ export function startApp() {
     ideasShowBtn.hidden = !(ideasEl.classList.contains("gone") && !thoughts.value.trim() && !shortcutMode() && !startHere.active);
   }
   function ideasHide() { clearTimeout(ideasBack); ideasEl.classList.add("gone"); ideasStop(); ideasBtnSync(); }
+  /* Short screens (#129 follow-up): the box rests at the lines that fit over the dock, so the notes wait for 💡 Show ideas
+     (lib/grow.js sets data-short at load or on a turn). Asking for them gives the box its full height back. */
+  var ideasAsked = false;
+  thoughts.addEventListener("stp:short", function () { ideasAsked = false; ideasSync(); });
   function ideasSync() {
     if (!ideasEl) return;
     /* Start here (StartHere.svelte) shows first; the ideas come in when it ends. */
     /* Talk it out (MicButton.svelte) sets data-listening, so the ideas stay away while the mic is on. */
     /* Big and simple mode (AGT-36) has no idea strip, so the box keeps its own hint there. */
-    if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active || document.documentElement.classList.contains("simple")) { ideasHide(); return; }
+    if (thoughts.value.trim() || thoughts.dataset.listening || document.activeElement === thoughts || shortcutMode() || startHere.active || document.documentElement.classList.contains("simple") || ("short" in thoughts.dataset && !ideasAsked)) { ideasHide(); return; }
     var wasGone = ideasEl.classList.contains("gone");
     ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
@@ -1100,7 +1122,9 @@ export function startApp() {
     ideasPanel.style.minHeight = "0";
     var need = ideasPanel.offsetHeight + 18 + 2;
     ideasPanel.style.minHeight = "";
-    thoughts.style.minHeight = Math.max(240, need) + "px";
+    /* A CSS variable, not the height itself: lib/grow.js reads it as the empty box's height, so the first letter can't shrink it. */
+    thoughts.style.setProperty("--ideas-h", need + "px");
+    thoughts.dispatchEvent(new Event("stp:room"));
     ideasGo(ideasIdx, false);
   }
   window.addEventListener("stp-starthere-end", function () { ideasSync(); });
@@ -1133,6 +1157,7 @@ export function startApp() {
   ideasShowBtn.addEventListener("click", function () {
     clearTimeout(ideasBack);
     thoughts.blur();
+    if ("short" in thoughts.dataset) { ideasAsked = true; delete thoughts.dataset.short; thoughts.dispatchEvent(new Event("stp:room")); }
     ideasEl.classList.remove("gone", "flat");
     ideasBtnSync();
     ideasStart();
@@ -1333,7 +1358,7 @@ export function startApp() {
   var API = "https://generativelanguage.googleapis.com/v1beta/";
 
   function googleError(status, body) {
-    if (status === 400 || status === 403) return "Google didn't accept the key. Copy it again from AI Studio and paste it below. If you locked the key to a website, check that this site is on its list.";
+    if (status === 400 || status === 401 || status === 403) return "Google didn't accept the key. Copy it again from AI Studio and paste it below. If you locked the key to a website, check that this site is on its list.";
     if (status === 429) return "Google says you've hit a limit. Wait a minute and try again.";
     var msg = (body && body.error && body.error.message) || "";
     return "Google returned an error (" + status + ")." + (msg ? " " + msg : "");
@@ -1419,7 +1444,7 @@ export function startApp() {
   }
   /* #129: the cooking screen covers the page, or its pill is up while you explore. Either way the page stays put
      until CookPot.svelte lands it on the prompt once. */
-  function cookHasPage() { return ui.cookScreen || ui.cookPill; }
+  function cookHasPage() { return ui.cookScreen || ui.cookPill || ui.cookServed; }
   /* Snap to the cooking (Build 4): Build closes the keyboard and brings the tracker with the
      cooking ring to the middle of the screen. The keyboard needs a moment to get out of
      the way first, or the scroll lands short. */
@@ -2485,7 +2510,16 @@ export function startApp() {
     return callGoogle("models/" + model + ":batchEmbedContents", key, {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: signal,
       body: JSON.stringify({ requests: texts.map(function (t) { return { model: "models/" + model, content: { parts: [{ text: t }] } }; }) })
-    }).then(function (b) { return (b && b.embeddings || []).map(function (e) { return e.values || []; }); });
+    }).then(function (b) {
+      testLog.request(model, 0, false, texts.length);
+      return (b && b.embeddings || []).map(function (e) { return e.values || []; });
+    }, function (e) {
+      /* Every Embedding call shows in Run stats, answered or not (v2.1.207). */
+      var st = e && e.status;
+      if (st === 429 && limitKind(e).daily) testLog.request(model, 0, true);
+      else testLog.miss(model, st === "timeout" ? "timed out" : st === 429 ? "per-minute limit" : st === "network" ? "no connection" : st === 400 || st === 403 || st === 404 ? "not on this key" : "busy");
+      throw e;
+    });
   }
   /* Row G: Decision 2 grades one prompt the Flash-Lite grader already scored. Adds dg, dsecs, dfacts, dthin, dconf
      (or dgErr). A key without Decision 2 (400, 403, 404) turns G off for this bench instead of failing every run. */
@@ -3066,7 +3100,6 @@ export function startApp() {
     var send = toEmbed(raw, texts, prints.has), ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, REF_EMBED_MS);
     return cbEmbed(gemini.key, model, send, ctl.signal).then(function (vecs) {
       if (vecs.length !== send.length || !vecs[0].length) throw new Error("Embedding answer didn't match.");
-      testLog.request(model, 0, false);
       send.forEach(function (t, i) { if (i) prints.add(t, vecs[i]); });
       context.savePrints();
       return scoreAll(vecs[0], pieces, facts, prints.get);

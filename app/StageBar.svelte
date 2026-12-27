@@ -14,6 +14,8 @@
   function openPulse() { if (location.hash === '#pulse') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#pulse'; }
   function flip() { core.setViewAs(core.viewAs === 'user' ? 'dev' : 'user'); }
   $effect(() => { document.documentElement.classList.toggle('viewas-user', core.asUser); });
+  /* This bar loads late and pushes the page down, so the words box decides its short-screen height again (lib/grow.js). */
+  $effect(() => { document.getElementById('thoughts')?.dispatchEvent(new Event('stp:room')); });
 </script>
 
 <div class="stagebar" id="stageBar" role="toolbar" aria-label="Staging tools">

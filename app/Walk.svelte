@@ -7,13 +7,16 @@
   import { ui } from './lib/ui.svelte.js';
   import { walk } from './lib/walk.svelte.js';
   import { KINDS } from './lib/walk.js';
+  import { MOMENTS, starterOf } from './lib/walkroute.js';
   import { FINDS } from './lib/finds.js';
   import { BUDGET } from './lib/food.js';
   import { ago } from './lib/pocket.js';
   import { hasSpeech } from './lib/voice.js';
   import { ms, SPEED } from './lib/motion.js';
   import MicButton from './MicButton.svelte';
+  import WalkKey from './WalkKey.svelte';
 
+  const OPEN = /^(ask|tell|more)$/;   // the box is open from the start here
   let text = $state('');       // this question's box
   let typing = $state(false);  // the box is open
   let box = $state(), head = $state();
@@ -21,11 +24,13 @@
   const steps = $derived(walk.on && walk.phase === 'steps');
   const here = $derived(walk.step + (walk.step === 'ask' ? walk.at : ''));
   const said = $derived(!!text.trim());
-  const title = $derived({ home: 'Hi! Let\'s take this one step at a time.', kind: 'What do you need?', tell: 'Tell Pal about it', ask: walk.ask?.q || '', heard: 'Here\'s what I heard',
+  const title = $derived({ home: 'Hi! Let\'s take this one step at a time.', kind: 'What do you need?', tell: walk.begins.q, more: walk.last.q, ask: walk.ask?.q || '', heard: 'Here\'s what I heard',
+    key: walk.checked ? 'All set!' : 'Set it up for them',
     pocket: 'Pick up where you left off', which: 'What kind of thing is it?', found: 'Here\'s your search' }[walk.step]);
-  const sub = $derived({ home: 'Pal asks, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: walk.info.tell + ' Messy is fine.', ask: walk.ask?.where ? 'Tap it, or say the town.' : 'Tap one, or say it your way.', heard: 'Does this look right?',
+  const sub = $derived({ home: 'Pal asks, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: 'Tap one, or use your own words below.', more: walk.last.sub, ask: walk.ask?.where ? 'Tap it, or say the town.' : walk.ask?.why || 'Tap one, or use your own words below.', heard: 'Does this look right?',
+    key: walk.checked ? 'Google said yes. Everything here starts on. Tap to change it.' : 'This part is for you, the helper, on their phone.',
     pocket: 'Newest first. Tap one.', which: 'Tap the closest one, or say it another way.', found: 'Tap the big button to open it.' }[walk.step]);
-  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' ? 'pal-cheers' : typing ? 'pal-listen' : walk.step === 'tell' || walk.step === 'pocket' ? 'pal-peek' : 'pal-ask');
+  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (!OPEN.test(walk.step) || said) ? 'pal-listen' : walk.step === 'more' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : 'pal-ask');
   const mine = $derived(walk.step === 'ask' && walk.ask ? walk.answers[walk.ask.key] || '' : '');   // the answer already given here
 
   /* A new screen: its own words come back into the box, and the reader lands on the question. */
@@ -34,8 +39,8 @@
     const now = steps ? here : '';
     if (now === was) return;
     was = now;
-    const own = walk.step === 'tell' ? walk.words : walk.step === 'ask' && walk.ask && !walk.ask.choices.includes(mine) ? mine : '';
-    text = own; typing = !!own;
+    const own = walk.step === 'more' || (walk.step === 'tell' && !walk.start) ? walk.words : walk.step === 'ask' && walk.ask && !walk.ask.choices.includes(mine) ? mine : '';
+    text = own; typing = !!own || OPEN.test(walk.step);
     if (!now) return;
     tick().then(() => { window.scrollTo({ top: 0 }); head?.focus({ preventScroll: true }); });
   });
@@ -45,7 +50,7 @@
     walk.hush();
     const t = text.trim();
     if (!t) return;
-    if (walk.step === 'kind') walk.say(t); else if (walk.step === 'tell' || walk.step === 'which') walk.tell(t); else walk.answer(t);
+    if (walk.step === 'kind') walk.say(t); else if (walk.step === 'tell' || walk.step === 'which') walk.tell(t); else if (walk.step === 'more') walk.finish(t); else walk.answer(t);
   }
   function choose(c) { walk.hush(); walk.answer(c); }
 
@@ -78,6 +83,15 @@
   });
 </script>
 
+<!-- What Pal has so far, pinned up as you answer. Back is how you change one. -->
+{#snippet soFar(asks, own = false)}
+  <ul class="notes" id="walkNotes" aria-label="What Pal has so far">
+    {#if walk.moment}<li><span aria-hidden="true">{walk.moment.emoji}</span> {walk.moment.label}</li>{:else if walk.start}<li>{walk.start}</li>{:else if walk.find && !walk.words}<li>{walk.findInfo.title}</li>{/if}
+    {#if own && walk.words}<li>{walk.words}</li>{/if}
+    {#each asks as a (a.key)}{#if walk.answers[a.key]}<li><b>{a.say}:</b> {walk.answers[a.key]}</li>{/if}{/each}
+  </ul>
+{/snippet}
+
 {#if walk.on}
   <nav class="walkbar" id="walkBar" aria-label="Walk with Pal">
     {#if walk.phase === 'build' || walk.step !== 'home'}
@@ -94,11 +108,15 @@
         <h2 id="walkTitle" tabindex="-1" bind:this={head}>{title}</h2>
         <p class="sub" id="walkSub">{sub}</p>
         {#if walk.step === 'home'}
-          <button type="button" class="big go" id="walkStart" onclick={() => walk.start()}>Start something new</button>
+          <button type="button" class="big go" id="walkStart" onclick={() => walk.begin()}>Start something new</button>
           <!-- Only with something in Pal's Pocket. Off or empty, the walk never brings the Pocket up. -->
           {#if walk.cards.length}<button type="button" class="big" id="walkPickUp" onclick={() => walk.pickUp()}>Pick up where I left off</button>{/if}
           <!-- Every visit opens here while it's on, like Big and simple mode's Keep it on. The same switch is in More options > Look. -->
           <button type="button" class="every" id="walkEvery" role="switch" aria-checked={walk.kept} onclick={() => walk.keepOn(!walk.kept)}><span class="tick" aria-hidden="true">{walk.kept ? '✓' : ''}</span> Open this way every time</button>
+          <!-- Only until there's a key (slice 5). One quiet line for whoever is setting this phone up. -->
+          {#if walk.setup}<button type="button" class="skip" id="walkSetup" onclick={() => walk.openSetup()}><span aria-hidden="true">🔑</span> Helping someone? Set it up for them</button>{/if}
+        {:else if walk.step === 'key'}
+          <WalkKey />
         {:else if walk.step === 'pocket'}
           <div class="picks" id="walkCards" role="group" aria-labelledby="walkTitle">
             {#each walk.cards as c (c.id)}
@@ -110,7 +128,7 @@
             {#each FINDS as f (f.id)}
               <button type="button" class="big pick" class:chosen={walk.find === f.id} data-find={f.id} onclick={() => { walk.hush(); walk.which(f.id); }}><span aria-hidden="true">{f.emoji}</span> {f.title}</button>
             {/each}
-            <button type="button" class="big pick" id="walkNotFind" onclick={() => { walk.hush(); walk.notFind(); }}><span aria-hidden="true">✨</span> Something else</button>
+            {#if walk.words}<button type="button" class="big pick" id="walkNotFind" onclick={() => { walk.hush(); walk.notFind(); }}><span aria-hidden="true">✨</span> Something else</button>{/if}
           </div>
         {:else if walk.step === 'found' && walk.findInfo}
           <div class="heard" id="walkFound">
@@ -125,10 +143,25 @@
         {:else if walk.step === 'kind'}
           <div class="picks" id="walkKinds" role="group" aria-labelledby="walkTitle">
             {#each KINDS as k (k.id)}
-              <button type="button" class="big pick" class:chosen={walk.picked && walk.kind === k.id} data-kind={k.id} onclick={() => { walk.hush(); walk.pick(k.id); }}><span aria-hidden="true">{k.emoji}</span> {k.label}</button>
+              <button type="button" class="big pick" class:chosen={walk.picked && !walk.topic && walk.kind === k.id} data-kind={k.id} onclick={() => { walk.hush(); walk.pick(k.id); }}><span aria-hidden="true">{k.emoji}</span> {k.label}</button>
             {/each}
           </div>
+        {:else if walk.step === 'tell'}
+          <div class="picks" id="walkStarts" role="group" aria-labelledby="walkTitle">
+            {#if walk.kind === 'find'}
+              {#each FINDS as f (f.id)}
+                <button type="button" class="big pick" class:chosen={walk.find === f.id} data-find={f.id} onclick={() => { walk.hush(); walk.pickFind(f.id, text.trim()); }}><span aria-hidden="true">{f.emoji}</span> {f.title}</button>
+              {/each}
+            {:else}
+              {#each walk.begins.picks as s (s.label)}
+                <button type="button" class="big pick" class:chosen={walk.start === s.label} data-start={s.label} onclick={() => { walk.hush(); walk.pickStart(s.label, text.trim()); }}>{s.label}</button>
+              {/each}
+            {/if}
+          </div>
+        {:else if walk.step === 'more'}
+          {@render soFar(walk.asks)}
         {:else if walk.step === 'ask' && walk.ask}
+          {@render soFar(walk.asks.slice(0, walk.at), true)}
           <div class="picks" id="walkChoices" role="group" aria-labelledby="walkTitle">
             {#each walk.ask.choices as c (c)}
               <button type="button" class="big pick" class:chosen={mine === c} aria-pressed={mine === c} onclick={() => choose(c)}>{BUDGET[c] || c}</button>
@@ -136,9 +169,11 @@
           </div>
         {:else if walk.step === 'heard'}
           <div class="heard" id="walkHeard">
-            {#if walk.picked && walk.info.phrase}<p class="kind"><span aria-hidden="true">{walk.info.emoji}</span> {walk.info.label}</p>{/if}
-            <p class="own">{walk.words}</p>
+            {#if walk.moment}<p class="kind"><span aria-hidden="true">{walk.moment.emoji}</span> {walk.moment.label}</p>{:else if walk.picked && (walk.info.phrase || walk.start)}<p class="kind"><span aria-hidden="true">{walk.info.emoji}</span> {walk.info.label}</p>{/if}
+            {#if walk.start}<p><b>{walk.begins.say}:</b> {walk.start}</p>{/if}
+            {#if walk.words}<p class="own">{walk.words}</p>{/if}
             {#each walk.asks as a (a.key)}{#if walk.answers[a.key]}<p><b>{a.say}:</b> {walk.answers[a.key]}</p>{/if}{/each}
+            {#if walk.tapped && walk.later && !walk.words}<p id="walkLaterNote">Your AI will ask you for the {walk.last.need}. You can paste it or send a photo there.</p>{/if}
           </div>
           <button type="button" class="big go" id="walkBuild" onclick={() => walk.build()}>Build my prompt</button>
           <button type="button" class="big" id="walkFix" onclick={() => walk.fix()}><span aria-hidden="true">✏️</span> Fix it</button>
@@ -146,9 +181,11 @@
       </div>
     {/key}
     <!-- One box and one mic for the whole walk (outside the key), so the mic keeps its place from screen to screen. -->
-    <div class="own-words" hidden={/^(home|heard|pocket|found)$/.test(walk.step)}>
-      <textarea id="walkBox" bind:this={box} bind:value={text} hidden={!typing} rows="4" autocomplete="off" aria-labelledby="walkTitle"
-                placeholder="Your words go here" oninput={() => { typing = true; }}></textarea>
+    <div class="own-words" hidden={/^(home|heard|pocket|found|key)$/.test(walk.step)}>
+      <textarea id="walkBox" bind:this={box} bind:value={text} hidden={!typing} rows={/^(ask|tell)$/.test(walk.step) ? 2 : 4} autocomplete="off" aria-labelledby="walkTitle"
+                placeholder={/^(ask|tell)$/.test(walk.step) ? 'Or type your own' : 'Your words go here'} oninput={() => { typing = true; }}></textarea>
+      <!-- One tap to pass. For a letter or message, the prompt tells their AI to ask for it. -->
+      {#if walk.step === 'more' && !said}<button type="button" class="big" class:go={!walk.last.need} id="walkPass" onclick={() => { walk.hush(); walk.finish(); }}>{walk.last.need ? 'I\'ll show my AI instead' : 'That\'s it'}</button>{/if}
       {#if said}<button type="button" class="big go" id="walkNext" onclick={next}>Next</button>{/if}
       <div class="ways" class:one={typing || !hasSpeech}>
         <MicButton target="walkBox" name="walkMic" />
@@ -157,6 +194,15 @@
       {#if !hasSpeech}<p class="sub">Want to talk? Tap Type it, then the 🎤 on your keyboard.</p>{/if}
       {#if walk.step === 'ask' && !said}<button type="button" class="skip" id="walkSkip" onclick={() => choose('')}>Skip this one</button>{/if}
     </div>
+    <!-- Under Talk it out and Type it, so those stay close to the six picks. -->
+    {#if walk.step === 'kind'}
+      <p class="sub more" id="walkMomentsLbl">Or start from one of these</p>
+      <div class="tiles" id="walkMoments" role="group" aria-labelledby="walkMomentsLbl">
+        {#each MOMENTS as m (m.id)}
+          <button type="button" class="big tile" class:chosen={walk.topic === m.id} data-moment={m.id} onclick={() => { walk.hush(); walk.pickMoment(m.id); }}><span aria-hidden="true">{starterOf(m.id).emoji}</span>{starterOf(m.id).label}</button>
+        {/each}
+      </div>
+    {/if}
   </section>
 {/if}
 
@@ -166,8 +212,18 @@
   .walkbar button { min-height: 64px; min-width: 64px; padding: 8px 14px; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 20px; font-weight: 700; }
   .walkbar .exit { margin-left: auto; text-decoration: underline; text-underline-offset: 4px; font-weight: 600; }
   .walk { display: grid; justify-items: stretch; gap: 14px; min-width: 0; max-width: 560px; width: 100%; margin: 0 auto; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .big.tile { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 96px; padding: 10px 8px; border-radius: var(--radius-card); font-size: 19px; overflow-wrap: anywhere; }
+  .big.tile span { font-size: 26px; }
+  .big.tile.chosen { border-color: var(--coral); background: color-mix(in srgb, var(--coral) 12%, var(--card)); }
+  .more { margin-top: 10px; }
+  .notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .notes li { max-width: 100%; box-sizing: border-box; padding: 6px 14px; border: 2px dashed var(--coral); border-radius: 14px; background: var(--card); font-size: 18px; line-height: 1.35;
+    overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .notes li:nth-child(odd) { transform: rotate(-1deg); }
+  .notes li:nth-child(even) { transform: rotate(1deg); }
   .walkpal { justify-self: center; width: 104px; height: 104px; margin-top: 8px; }
-  .ask, .picks, .own-words { display: grid; gap: 14px; min-width: 0; }
+  .ask, .picks, .own-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
   .own-words[hidden] { display: none; }
   h2 { margin: 0; font-family: var(--font-head); font-size: 30px; line-height: 1.2; font-weight: 600; text-align: center; overflow-wrap: anywhere; outline: none; }
   .sub { margin: 0; font-size: 20px; line-height: 1.4; text-align: center; color: var(--ink); }

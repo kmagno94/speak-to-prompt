@@ -39,7 +39,13 @@
      the pot goes on low and the strip stays on Cooking; the dock shows 🛠️ Run STP Flash Backup, then 📥 Paste result
      (NextDock.svelte). The pasted prompt finishes Acts 3 and 4 with Order up!. When a write boils over, dev tools add
      🧯 Rescue with shortcut, which hands the same note to the shortcut and jumps into the sous-chef act.
-     Dev tools off (and live) never see any of it. */
+     Dev tools off (and live) never see any of it.
+     #129 follow-up (SPEC LOCKED 12/27): 🍲 Simple pot (OldPot.svelte) is the other look, picked on the words box or with the quiet
+     link beside Explore (lib/cookstyle.svelte.js). No crumple, no flying paper, no acts on screen, a 0.5s Plated and no
+     unfold; the screen, the questions, the dock, Explore, the pill and the one landing are the same. The link works
+     mid-cook and never touches the run. Pot builds aren't counted in stp-shows. The sous-chef act keeps the show.
+     #129 follow-up: Tap to serve. Once the prompt is done, a tap anywhere here (or Enter or Space) goes straight to it: the
+     same landing, early. Before that a tap does nothing new, and buttons and links always keep their own jobs. */
   import { onMount, tick, untrack } from 'svelte';
   import { cook } from './lib/cook.svelte.js';
   import { ui } from './lib/ui.svelte.js';
@@ -47,6 +53,8 @@
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
   import { tour } from './lib/tour.svelte.js';
+  import OldPot from './OldPot.svelte';
+  import { cookStyle, COOK_NAMES } from './lib/cookstyle.svelte.js';
   import { core } from './lib/core.svelte.js';
   import { walk } from './lib/walk.svelte.js';
   import { actFor, ACT_MIN_MS, ACT_FAST_MS, ACT_NAMES, spotted, fillerCount, spottedLine, tossedLine, tipAt, secsOf, recipeLine } from './lib/show.js';
@@ -54,6 +62,8 @@
   const PLATED_MS = 1600;   /* pal.js keeps the cheering chef there until the screen goes */
   const FULL_SHOW = { scrunch: 700, toss: 800, plop: 500 };    /* the 2s crumple (Test lab 12/09: a quick, real scrunch, then into the pot) */
   const QUICK_SHOW = { scrunch: 400, toss: 400, plop: 200 };   /* #129: about 1s, from the 4th build on */
+  const POT_PLATED_MS = 500;   /* Simple pot */
+  const pot = $derived(cookStyle.pot && !cook.sous);   /* the sous-chef act needs its order ticket */
   const SHOWS_KEY = 'stp-shows', FULL_SHOWS = 3, QUICK_PLATED_MS = 700;
   let full = $state(mascotFull());
   let live = $state(false);      // a tracker is cooking on screen, or the questions are up mid-build
@@ -82,7 +92,7 @@
      (time sync, a frozen test clock) used to stall the acts and leave the screen over a finished prompt. Exploring skips the show: the pill says Plated! as soon as it's done. */
   function advance() {
     if (!cook.place || intro) return;
-    if (cook.done && quick) { act = 5; return; }   /* #129: past the first 3 builds, a done prompt skips the acts left */
+    if (cook.done && (quick || pot)) { act = 5; return; }   /* #129: past the first 3 builds, a done prompt skips the acts left */
     const target = actFor(cook.step, cook.done);
     if (cook.done && ui.exploring) { act = 5; return; }
     if (act < target && performance.now() - actAt >= (cook.done ? ACT_FAST_MS : ACT_MIN_MS)) { act++; actAt = performance.now(); }
@@ -136,7 +146,7 @@
     if (cook.place === 'result' && intro) return;   /* a quick Read hands straight to Write: let the toss finish */
     introT.forEach(clearTimeout); introT = [];
     quick = showsSeen() >= FULL_SHOWS;
-    if (cook.place !== 'build' || !full || !ms(1)) { intro = ''; return; }
+    if (cook.place !== 'build' || !full || !ms(1) || pot) { intro = ''; return; }
     if (!quick) countShow();
     pace = quick ? QUICK_SHOW : FULL_SHOW;
     paper = sheetFrom();
@@ -152,6 +162,12 @@
       else if (intro === 'toss') { setPace({ plop }); const left = Math.max(0, Math.min(toss, pace.toss - (performance.now() - tossAt))); if (flight) flight.finishIn(left); run([[left, toPlop], [left + plop, end]]); }
       else run([[plop, end]]);
     });
+  });
+
+  /* Switched to Simple pot while the paper is still flying: the scene goes at once, and the show picks up at the real step if they switch back. */
+  $effect(() => {
+    if (!pot || !intro) return;
+    untrack(() => { introT.forEach(clearTimeout); introT = []; intro = ''; paper = null; actAt = performance.now(); });
   });
 
   /* ---- #129 One Sheet of Paper ---- */
@@ -276,8 +292,35 @@
       land('auto'); ended = run;
       await toResult();
       unfoldFrom(from);
-    }, quick ? QUICK_PLATED_MS : PLATED_MS);
+    }, pot ? POT_PLATED_MS : quick ? QUICK_PLATED_MS : PLATED_MS);
     return () => clearTimeout(plateT);
+  });
+  /* Tap to serve: done means done, wherever the show is. Same way out as Plated!, so the page still moves once. */
+  const canServe = $derived(screen && cook.done && !askShow);
+  async function serve() {
+    if (!canServe) return;
+    clearTimeout(plateT); introT.forEach(clearTimeout); introT = [];
+    const from = plate();
+    ui.cookServed = true; setTimeout(() => { ui.cookServed = false; }, 1000);   /* a tap this quick can beat app.js's own scroll to the result */
+    if (from) document.documentElement.classList.add('sheet-landing');
+    land('auto'); intro = ''; paper = null; act = 5; ended = cook.run;
+    cookStyle.served();
+    await toResult();
+    unfoldFrom(from);
+  }
+  /* The pot stirs while it cooks; once it's done it's part of the tap. Every other button and link keeps its job. */
+  const ownJob = (t) => !!t?.closest?.('button, a, input, textarea, select, summary') && !t.closest('#cookStir');
+  function tapServe(e) { if (canServe && !ownJob(e.target)) serve(); }
+  $effect(() => {
+    if (!canServe) return;
+    const key = (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+      /* Something on top of the screen has the focus: that's its key. Focus left on the page underneath isn't. */
+      if (ownJob(e.target) && e.target.closest('#cookScreen, #nextDock, #trail, #walkBar, #guide')) return;
+      e.preventDefault(); serve();
+    };
+    addEventListener('keydown', key, true);
+    return () => removeEventListener('keydown', key, true);
   });
   /* v2.1.152: right before Plated! steps aside, put the page on the prompt while the screen still covers it, so
      the prompt is already in view when the screen goes (no jump, nothing left for a later glide). Since the C2
@@ -351,7 +394,8 @@
 {/snippet}
 
 {#if screen}
-  <div class="cook cookscreen" class:done={ready && !intro} class:boil={moment === 'boil'} class:asking={askShow} class:intro={!!intro} class:big={ui.simple} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt">
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Enter and Space are on the window, above) -->
+  <div class="cook cookscreen" class:done={ready && !intro} class:boil={moment === 'boil'} class:asking={askShow} class:intro={!!intro} class:big={ui.simple} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt" onclick={tapServe}>
     {#if ui.simple}
       <div class="bigdots" aria-hidden="true">{#each [0, 1, 2] as i}<i class:on={i === (ready ? 2 : 1)} class:past={i < (ready ? 2 : 1)}></i>{/each}</div>
     {/if}
@@ -380,6 +424,10 @@
         <p class="bubble" id="cookCap" role="status">Quick question!</p>
       </div>
     {:else}
+      {#if pot}
+      <OldPot />
+      {#if rescue}<button type="button" class="rescue" id="cookRescue" onclick={rescueIt}>🧯 Rescue with shortcut</button>{/if}
+      {:else}
       <div class="stage" class:stir class:low={sous} data-act={ready ? 5 : act}>
         {#if !full}<PalIcon name={ready ? 'pal-chef-cheer' : act === 4 ? 'pal-chef-cheer' : 'pal-chef'} cls="chef" />{/if}
         {#if ready}
@@ -429,7 +477,13 @@
           {#if tipOn}<p class="tip" id="cookTip">{tipAt(secs)}</p>{/if}
         </div>
       {/if}
-      <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
+      {/if}
+      <div class="links">
+        <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
+        {#if !cook.sous}<button type="button" class="explore stylelink" id="cookSwitch" aria-label="Switch to {COOK_NAMES[cookStyle.other].replace(/^\S+ /, '')}" onclick={() => cookStyle.flip()}>{COOK_NAMES[cookStyle.other]}</button>{/if}
+      </div>
+      <!-- Its room is always there, so nothing moves when it shows. -->
+      <p class="serve" id="cookServe" role="status">{canServe ? 'Ready. Tap to serve.' : ''}</p>
     {/if}
   </div>
 {/if}
@@ -465,7 +519,7 @@
 {/if}
 
 <style>
-  .cookscreen { position: fixed; inset: 0; z-index: 65; background: var(--bg); display: grid; grid-template-rows: 1fr auto auto 1fr auto;
+  .cookscreen { position: fixed; inset: 0; z-index: 65; background: var(--bg); display: grid; grid-template-rows: 1fr auto auto 1fr auto auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     justify-items: center; align-items: end; padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom)); text-align: center; overscroll-behavior: contain; }
   .stage { grid-row: 1; position: relative; width: min(230px, 62vw); aspect-ratio: 1; margin-bottom: 18px; }
   .pot { position: absolute; left: 12%; right: 0; bottom: 0; width: 88%; overflow: visible; }
@@ -522,7 +576,7 @@
   .pop.ink { color: var(--ink); }
   .arc { position: absolute; inset: 0; width: 100%; height: 100%; }
   .arc path { fill: none; stroke: var(--coral); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; }
-  .intro .cap, .intro .clock, .intro .show, .intro .explore { visibility: hidden; }
+  .intro .cap, .intro .clock, .intro .show, .intro .explore:not(.stylelink) { visibility: hidden; }
   .veil { position: fixed; inset: 0; z-index: 33; background: var(--bg); pointer-events: none; }
   .unfolding { position: fixed; z-index: 34; pointer-events: none; overflow: hidden; box-shadow: 0 10px 24px -14px rgba(20, 40, 70, 0.5); }
   .unfolding svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -565,7 +619,11 @@
   .lid svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .lidbtn { position: absolute; inset: 0; border-radius: 999px; background: var(--cta); opacity: 0; }
   .lid path, .lid rect { fill: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
-  .explore { grid-row: 5; min-height: 44px; padding: 8px 12px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
+  .links { grid-row: 5; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
+  .stylelink { white-space: nowrap; }
+  .serve { grid-row: 6; margin: 0; min-height: 24px; font-size: 16px; font-weight: 700; line-height: 24px; color: var(--ink); }
+  .big .serve { font-size: 20px; }
+  .explore { min-height: 44px; padding: 8px 6px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
 
   .cookpill { position: fixed; z-index: 64; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto;
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 8px 8px 8px; border-radius: 999px;

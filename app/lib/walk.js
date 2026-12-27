@@ -5,17 +5,19 @@ import { CATEGORIES } from './starters.js';
 import { SIGNALS, clean, findOf, keywords, matchFind, noPlace, phoneSearch, spotPlace } from './finds.js';
 import { FOODS } from './food.js';
 import { thoughtText } from './pocket.js';
+import { MAX_ASKS, nextAsk, momentLines, starterOf } from './walkroute.js';
+import { STARTS, startAsks, moreFor, laterLine } from './walkstart.js';
 
-export const MAX_ASKS = 2;
+export { MAX_ASKS };
 
 /* phrase is how a tapped pick is written into the words box ("I need help with ..."). */
 export const KINDS = [
-  { id: 'write', emoji: '✉️', label: 'Write something', phrase: 'writing something', tell: 'Tell Pal what you want to write.' },
-  { id: 'understand', emoji: '💡', label: 'Understand something', phrase: 'understanding something', tell: 'Tell Pal what you want to understand.' },
-  { id: 'fix', emoji: '🔧', label: 'Fix or set up something', phrase: 'fixing or setting up something', tell: 'Tell Pal what needs fixing or setting up.' },
-  { id: 'plan', emoji: '🗓️', label: 'Plan something', phrase: 'planning something', tell: 'Tell Pal what you are planning.' },
-  { id: 'find', emoji: '🔎', label: 'Find something', phrase: 'finding something', tell: 'Tell Pal what you want to find.' },
-  { id: 'else', emoji: '✨', label: 'Something else', phrase: '', tell: 'Tell Pal what is on your mind.' }
+  { id: 'write', emoji: '✉️', label: 'Write something', phrase: 'writing something' },
+  { id: 'understand', emoji: '💡', label: 'Understand something', phrase: 'understanding something' },
+  { id: 'fix', emoji: '🔧', label: 'Fix or set up something', phrase: 'fixing or setting up something' },
+  { id: 'plan', emoji: '🗓️', label: 'Plan something', phrase: 'planning something' },
+  { id: 'find', emoji: '🔎', label: 'Find something', phrase: 'finding something' },
+  { id: 'else', emoji: '✨', label: 'Something else', phrase: '' }
 ];
 export const kindOf = (id) => KINDS.find((k) => k.id === id) || KINDS[KINDS.length - 1];
 
@@ -77,24 +79,31 @@ function ready(a) {
   return q ? { key: a.from + ':' + q.say, q: q.q, say: q.say, choices: q.choices.filter((c) => !a.not?.test(c)).slice(0, 6) } : null;
 }
 
-/* Up to 2 follow-ups. With a key there are none: the normal questions ask instead. */
-export function asksFor(kind, words, hasKey = false) {
-  if (hasKey) return [];
+/* This pick's own follow-ups, minus the ones your words already answered. */
+function poolFor(kind, words) {
   const t = String(words || '');
-  return (ASKS[kind] || ASKS.else).filter((a) => (!a.when || a.when(t)) && !a.hit(t)).map(ready).filter(Boolean).slice(0, MAX_ASKS);
+  return (ASKS[kind] || ASKS.else).filter((a) => (!a.when || a.when(t)) && !a.hit(t)).map(ready).filter(Boolean);
 }
+/* The leading question after the ones already asked (lib/walkroute.js), or null. Key or no key, Pal asks first. */
+export const askAfter = ({ kind, topic = '', start = '', words, answers = {}, asked = [] }) => nextAsk({ kind, topic, start, words, answers, asked, pool: topic ? [] : start ? startAsks(kind, start) : poolFor(kind, words) });
 /* Every question the walk can ask (tests check each one still exists in starters.js). */
 export const allAsks = () => Object.entries(ASKS).flatMap(([kind, list]) => list.map((a) => ({ kind, want: a.q, got: ready(a) })));
 
-/* What goes into the normal words box. picked is false when the kind was only a guess, so it isn't put in your mouth. */
-export function compose({ kind, picked = true, words, asks = [], answers = {} }) {
+/* What goes into the normal words box. picked is false when the kind was only a guess, so it isn't put in your mouth.
+   start: what it is, tapped. later: they'll give the letter or message to their AI, so the AI is told to ask for it. */
+export function compose({ kind, topic = '', start = '', later = false, picked = true, words, asks = [], answers = {} }) {
   const lines = [], k = kindOf(kind), own = String(words || '').trim();
-  if (picked && k.phrase) lines.push('I need help with ' + k.phrase + '.');
+  if (topic) lines.push('I need help with ' + starterOf(topic).phrase + '.');
+  else if (picked && k.phrase) lines.push('I need help with ' + k.phrase + '.');
+  if (start) lines.push(STARTS[kind].say + ': ' + start + '.');
   if (own) lines.push(own);
   for (const a of asks) {
     const said = String(answers[a.key] || '').trim().replace(/[.\s]+$/, '');
     if (said) lines.push(a.say + ': ' + said + '.');
   }
+  lines.push(...momentLines(topic, asks, answers));
+  const { need } = moreFor({ kind, topic, start });
+  if (later && need && !own) lines.push(laterLine(need));
   return lines.join('\n');
 }
 

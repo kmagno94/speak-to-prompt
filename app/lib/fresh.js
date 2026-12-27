@@ -11,7 +11,7 @@
                   the next reload.
    Never touches words, context, ideas, Test lab marks, or settings. main.js imports this right after
    channel.js, so a #fresh link opened from the address bar is handled before anything reads storage. */
-export const FRESH_KEYS = ['stp-firstrun', 'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-shows', 'stp-first', 'stp-tip'];
+export const FRESH_KEYS = ['stp-firstrun', 'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-shows', 'stp-cook-style', 'stp-serves', 'stp-first', 'stp-tip'];
 const CARRY = 'stp-key-carry';
 const NOKEY = 'stp-nokey-once';
 
@@ -19,7 +19,7 @@ export function freshFrom(hash) { return hash === '#fresh' ? 'key' : hash === '#
 
 function clearFirstVisit(mode) {
   try { FRESH_KEYS.forEach((k) => localStorage.removeItem(k)); } catch (e) {}
-  try { sessionStorage.removeItem('stp-simple'); sessionStorage.removeItem('stp-walk'); if (mode === 'nokey') { sessionStorage.setItem(NOKEY, '1'); sessionStorage.removeItem(CARRY); } } catch (e) {}
+  try { sessionStorage.removeItem('stp-simple'); sessionStorage.removeItem('stp-walk'); sessionStorage.removeItem('stp-walk-step'); if (mode === 'nokey') { sessionStorage.setItem(NOKEY, '1'); sessionStorage.removeItem(CARRY); } } catch (e) {}
 }
 function dropHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
 

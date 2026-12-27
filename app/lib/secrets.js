@@ -3,6 +3,7 @@
 
 const SHAPES = [
   { kind: 'key', re: /AIza[0-9A-Za-z_-]{35}/g },                               // Google, Gemini
+  { kind: 'key', re: /\bAQ\.(?=[0-9A-Za-z_-]*\d)[0-9A-Za-z_-]{30,}/g },          // Google, Gemini: how new keys look since 2026
   { kind: 'key', re: /\bsk-(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{20,}/g },         // OpenAI, Anthropic
   { kind: 'key', re: /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})/g },
   { kind: 'key', re: /\bAKIA[0-9A-Z]{16}\b/g },                                // AWS

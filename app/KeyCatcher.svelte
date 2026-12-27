@@ -20,12 +20,7 @@
      says up front that Safari's Paste bubble needs one tap (Apple asks every site for it). */
   import { onMount } from 'svelte';
   import { ui } from './lib/ui.svelte.js';
-
-  const STUDIO = 'https://aistudio.google.com/apikey';
-  /* Gemini keys today look like AIza plus 35 letters, numbers, - or _. A different-looking
-     single word is still tried (the test call is the real check); spaces or a sentence are not. */
-  const KEY_RE = /AIza[0-9A-Za-z_-]{35}/;
-  const LOOSE_RE = /^[0-9A-Za-z_.-]{30,80}$/;
+  import { STUDIO, KEY_LOOKS, findKey, readClipboard, checkKey, onIos } from './lib/keypaste.js';   /* shared with Walk with Pal's setup */
 
   let hunting = $state(false);   // went to AI Studio from here and hasn't pasted yet
   let pulse = $state(false);
@@ -68,20 +63,9 @@
   });
 
   function getKey() { hunting = true; note = ''; kind = ''; }
-  const ios = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  const ios = onIos();
 
   function say(text, k = '') { note = text; kind = k; }
-
-  /* Waits for Check key's answer in #keyStatus (app.js sets class good or bad). */
-  function awaitCheck() {
-    const st = document.getElementById('keyStatus');
-    return new Promise((done) => {
-      if (!st) return done('bad');
-      const obs = new MutationObserver(() => { if (st.className === 'good' || st.className === 'bad') { obs.disconnect(); clearTimeout(t); done(st.className); } });
-      const t = setTimeout(() => { obs.disconnect(); done('bad'); }, 20000);
-      obs.observe(st, { attributes: true, childList: true, characterData: true, subtree: true });
-    });
-  }
 
   /* auto: tried by itself on the way back from AI Studio. Anything that doesn't work out
      (no permission, no key on the clipboard) quietly leaves the pulsing button to tap. */
@@ -132,7 +116,7 @@
     const box = document.getElementById('gkey');
     let text = '';
     if (auto && !(navigator.clipboard && navigator.clipboard.readText)) return;
-    try { text = (await navigator.clipboard.readText()) || ''; }
+    try { text = await readClipboard(); }
     catch (e) {
       if (auto) return say('Welcome back! Tap Paste my key. On iPhone, tap the Paste bubble that pops up too, that part is Apple\'s rule.');
       pulse = false;
@@ -140,21 +124,17 @@
       return say('Your browser kept the clipboard closed. Long-press the key box below and tap Paste, then Check key.', 'bad');
     }
     const raw = text.trim();
-    const key = (raw.match(KEY_RE) || [])[0] || (LOOSE_RE.test(raw) ? raw : '');
+    const key = findKey(raw);
     if (auto && !key) return;   /* clipboard isn't a key yet: leave the button pulsing, say nothing */
     pulse = false;
     if (!key) {
-      return say(raw ? "That doesn't look like a Gemini key (they start with AIza). In AI Studio, tap the copy button next to your key, then come back." : 'Your clipboard is empty. Copy your key in AI Studio first, then tap Paste my key.', 'bad');
+      return say(raw ? "That doesn't look like a Gemini key (" + KEY_LOOKS + "). In AI Studio, tap the copy button next to your key, then come back." : 'Your clipboard is empty. Copy your key in AI Studio first, then tap Paste my key.', 'bad');
     }
-    box.value = key;
-    box.dispatchEvent(new Event('input', { bubbles: true }));   // app.js resets status and updates ui.hasKey
     busy = true;
     say('Got it. Checking with Google...');
-    const waiting = awaitCheck();
-    document.getElementById('checkKey')?.click();
-    const res = await waiting;
+    const res = await checkKey(key);
     busy = false;
-    if (res === 'good') {
+    if (res.ok) {
       hunting = false;
       const keep = document.getElementById('remember');
       say('🎉 You\'re in! Your next prompt asks a few quick questions first.' + (keep && !keep.checked ? ' Tick Remember my key (glowing below) so you never paste it again.' : ''), 'good');
@@ -168,7 +148,7 @@
 {#if !ui.hasKey || busy}
   <div class="catcher" id="keyCatcher">
     <a class="step" class:lead={!hunting} id="getKey" href={STUDIO} target="_blank" rel="noopener" onclick={getKey}>
-      <span class="n">1</span><span><b>Get my free key</b><small>Opens Google AI Studio. Sign in, tap Create API key, copy it.</small></span>
+      <span class="n">1</span><span><b>Get my free key</b><small>Opens Google AI Studio. Sign in, tap Create API key (or use the one already there), copy it.</small></span>
     </a>
     <button type="button" class="step paste" class:lead={hunting} class:pulse id="pasteKey" onclick={() => pasteKey(false)} disabled={busy}>
       <span class="n">2</span><span><b>📋 Paste my key</b><small id="pasteHint">{ios ? 'Come back here, tap, then tap Paste on the bubble Safari shows. We check it for you.' : 'Come back here and tap. We check it for you.'}</small></span>

@@ -2,6 +2,252 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.207",
+      "date": "2026-12-27",
+      "title": "📊 Run stats: Embedding shows up, unused Flash folds away",
+      "items": [
+        "Today's usage has a row for Gemini Embedding: how many times it ran today, how many texts it matched, and any calls that got no answer.",
+        "Flash models that haven't run today fold into one line at the bottom, with how many full prompts are left. Once Flash runs, it comes back up top by itself."
+      ],
+      "checks": [
+        {
+          "say": "More options, Run stats (with stats on), before using Flash today",
+          "see": "The two Flash-Lite rows and gemini-embedding-2 up top, and one Flash not used today line under them"
+        },
+        {
+          "say": "Pick something in My context, build a prompt, then open Run stats again",
+          "see": "The Embedding row went up by 1 request"
+        },
+        {
+          "say": "Tap Flash not used today",
+          "see": "The Flash rows open, with what's left on each"
+        }
+      ]
+    },
+    {
+      "version": "2.1.206",
+      "date": "2026-12-27",
+      "title": "📱 QR codes for Walk with Pal and Big and simple mode (AGT-297)",
+      "items": [
+        "The Walk with Pal and Big and simple mode cards in More options, Look each have Show QR code. Point someone's phone camera at it and it opens that mode for them.",
+        "The Walk with Pal code can switch to With key setup, which opens the setup screen for whoever is helping. The key is never in the code.",
+        "Press and hold a code to save it as a picture or send it."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Walk with Pal, Show QR code. Scan it with another phone's camera",
+          "see": "Walk with Pal opens on that phone"
+        },
+        {
+          "say": "Tap With key setup and scan again, on a phone with no key",
+          "see": "Set it up for them opens"
+        },
+        {
+          "say": "On the Big and simple mode card, tap Show QR code and scan it",
+          "see": "Big and simple mode opens, with Keep it on at the top"
+        },
+        {
+          "say": "Press and hold a code",
+          "see": "Your phone offers to save or share the picture"
+        }
+      ]
+    },
+    {
+      "version": "2.1.205",
+      "date": "2026-12-27",
+      "title": "🚶 Walk with Pal: tap your way there (AGT-297, slice 6)",
+      "items": [
+        "Every choice in Walk with Pal now opens with answers to tap, not an empty box. The six real-life cards, like Is this a scam?, go straight to their first question.",
+        "You can get all the way to Build my prompt with taps alone, whatever you pick.",
+        "The text box and Talk it out are on every question, for saying it your own way.",
+        "The last screen asks if there's anything else. One tap passes it. For a letter or a message, I'll show my AI instead has your AI ask for it, by paste or photo."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Walk with Pal, Try it. Tap Start something new, then Is this a scam?",
+          "see": "A question with answers to tap, plus a box and Talk it out"
+        },
+        {
+          "say": "Answer both questions, then tap I'll show my AI instead",
+          "see": "Here's what I heard says your AI will ask you for the message"
+        },
+        {
+          "say": "Tap Back to What do you need?, tap Write something, then keep tapping answers",
+          "see": "You reach Build my prompt without typing a word"
+        },
+        {
+          "say": "On any question, use Talk it out or type your own answer, then tap Next",
+          "see": "Your words show up in Here's what I heard"
+        }
+      ]
+    },
+    {
+      "version": "2.1.204",
+      "date": "2026-12-27",
+      "title": "🍽️ Tap to serve (#129 follow-up, 3 of 3)",
+      "items": [
+        "When your prompt is done, the cooking screen says Ready. Tap to serve. One tap anywhere, or Enter or Space, goes straight to it. Leave it alone and it still goes there by itself.",
+        "Before it's done a tap skips nothing. The pot still stirs, and the buttons do what they always did.",
+        "After you've tapped to serve 3 times, the chip on the words box glows once to point out the calmer pot. Once ever.",
+        "Fixed: a long press on the cooking screen doesn't select text anymore, and the first question always starts at its top."
+      ],
+      "checks": [
+        {
+          "say": "Copy the note into the words box and tap Write my prompt. Tap an empty part of the screen while it cooks",
+          "see": "Nothing is skipped",
+          "paste": "ok so my cousin is moving saturday and i said id help but now theres like 5 of us and one truck, she has a cat thats scared of everything, the couch might not fit the new door, and i need to be done by 4. can you make me a plan for the day and like a text i can send everybody friday night"
+        },
+        {
+          "say": "When it says Ready. Tap to serve. tap anywhere",
+          "see": "Straight to your prompt, one move"
+        },
+        {
+          "say": "Long press on the cooking screen",
+          "see": "No text gets selected"
+        },
+        {
+          "say": "Do 3 of those taps with 🍳 Cooking show on, then go back up to the words box",
+          "see": "The 🍳 Cooking show chip glows once, and never again"
+        }
+      ]
+    },
+    {
+      "version": "2.1.203",
+      "date": "2026-12-27",
+      "title": "🍲 Pick your pot (#129 follow-up, 2 of 3)",
+      "items": [
+        "A little chip on the top edge of the words box picks what you see while your prompt cooks: 🍳 Cooking show (what you have now) or 🍲 Simple pot, the calm pot in a progress ring from before Chef Pal.",
+        "One tap flips it and it's remembered. Your words, your cursor and a finished prompt stay just as they are.",
+        "Simple pot has no crumple and no acts, and goes to your prompt half a second after it's done.",
+        "The cooking screen has the same switch beside Explore, and it works while your prompt is cooking."
+      ],
+      "checks": [
+        {
+          "say": "Copy the note into the words box, then tap 🍳 Cooking show on the top left of the box",
+          "see": "It flips to 🍲 Simple pot, and your words and cursor stay put",
+          "paste": "ok so my cousin is moving saturday and i said id help but now theres like 5 of us and one truck, she has a cat thats scared of everything, the couch might not fit the new door, and i need to be done by 4. can you make me a plan for the day and like a text i can send everybody friday night"
+        },
+        {
+          "say": "Tap Write my prompt",
+          "see": "A ring fills around a pot with the timer inside. No flying paper, no acts"
+        },
+        {
+          "say": "While it cooks, tap 🍳 Cooking show under Explore",
+          "see": "Chef Pal is back and the timer keeps counting"
+        },
+        {
+          "say": "Close the app and open it again",
+          "see": "The chip still shows the last one you picked"
+        }
+      ]
+    },
+    {
+      "version": "2.1.202",
+      "date": "2026-12-27",
+      "title": "📝 The words box clears the dock (#129 follow-up, 1 of 3)",
+      "items": [
+        "Your last line always sits above Write my prompt. Tap in, type, paste, talk or open the keyboard, and the page slides up just enough, once.",
+        "Scroll by hand and nothing pulls you back.",
+        "Paste sits right beside Talk it out now, and the tagline only shows on your first visits, so the box starts higher up the screen.",
+        "On a short screen the empty box rests at the lines that fit, with the idea notes one tap away under 💡 Show ideas."
+      ],
+      "checks": [
+        {
+          "say": "Open the app on your phone",
+          "see": "Paste beside Talk it out, no tagline, and the words box higher up. On a small phone the last lines can wait behind the button until you tap in"
+        },
+        {
+          "say": "Copy the note, then tap 📋 Paste",
+          "see": "The page slides up once if it needs to, and the last line sits above Write my prompt",
+          "paste": "ok so my cousin is moving saturday and i said id help but now theres like 5 of us and one truck, she has a cat thats scared of everything, the couch might not fit the new door, and i need to be done by 4. can you make me a plan for the day and like a text i can send everybody friday night"
+        },
+        {
+          "say": "Tap at the end of the note and keep typing",
+          "see": "Your line stays in view above the button, and nothing jumps"
+        },
+        {
+          "say": "Scroll up and down with your finger",
+          "see": "The page goes where you put it, even with the box behind the button"
+        },
+        {
+          "say": "Tap ↻ or clear the box, then tap 🎤 Talk it out and ramble for a bit",
+          "see": "Your words stay above the red Tap to stop button"
+        }
+      ]
+    },
+    {
+      "version": "2.1.201",
+      "date": "2026-12-27",
+      "title": "🔑 Set it up for them, inside Walk with Pal (AGT-297)",
+      "items": [
+        "Setting up someone's phone? With no key yet, Walk with Pal's first screen has one quiet line at the bottom: Helping someone? Set it up for them.",
+        "It walks you, the helper, through three things: the Home Screen, getting the key, and pasting it. Pal checks it with Google right away. Then tap Hand it over, and they start on a clean first screen with nothing about a key.",
+        "Check off the AIs they use. In Walk with Pal, only those show after Copy, and Pal's pick is always one of them. You can change it later in More options, Look, Walk with Pal.",
+        "More options, Look, Walk with Pal has a new button: Copy link with key setup. Open that link on their phone. The key itself is never in the link.",
+        "Google's new keys start with AQ. now, and the app says so. A new-style key that Google turns down gets a plain answer, and the privacy check spots one in your words too."
+      ],
+      "checks": [
+        {
+          "say": "On a phone with no key, tap 🧭 Start, 🚶 Walk with Pal, then Helping someone? Set it up for them",
+          "see": "Set it up for them, with the Home Screen step first"
+        },
+        {
+          "say": "On iPhone, add it to the Home Screen from that screen, then open the new icon",
+          "see": "The same setup screen, with On the Home Screen checked off"
+        },
+        {
+          "say": "Copy anything that isn't a key, tap Paste the key, then tap Paste on the little bubble",
+          "see": "That doesn't look like a key, and what to do next",
+          "paste": "milk, eggs, birthday candles, and that good sourdough from the corner place"
+        },
+        {
+          "say": "Copy a real key in Google AI Studio, come back, and tap the button on the last step",
+          "see": "All set! with two switches already on, and four AIs checked"
+        },
+        {
+          "say": "Uncheck Claude, then tap Hand it over, finish a prompt, and tap Copy prompt",
+          "see": "ChatGPT, Gemini and Perplexity, with no Claude, and Pal's pick is one of the three"
+        },
+        {
+          "say": "Close the app, and open it from the Home Screen again",
+          "see": "Walk with Pal's first screen, and nothing about a key"
+        },
+        {
+          "say": "On your own phone, open More options, Look, and tap 🔑 Copy link with key setup, then open that link",
+          "see": "With your key saved, the normal first screen of Walk with Pal"
+        }
+      ]
+    },
+    {
+      "version": "2.1.200",
+      "date": "2026-12-27",
+      "title": "🚶 Walk with Pal asks better questions (AGT-297 slice 4)",
+      "items": [
+        "Pal's questions follow what you say. Mention a trip and he asks who's going. Mention debt and he asks what kind.",
+        "Type, talk or tap: the answer box is open on every question, and a typed answer steers the next one too.",
+        "What you told Pal stays pinned up while you answer.",
+        "Six real-life starting points sit under the first six picks, like a confusing letter or a possible scam."
+      ],
+      "checks": [
+        {
+          "say": "Open #walk, tap Start something new, Plan something, Type it, type something, then Next. Type a little graduation party and tap Next",
+          "see": "How many people? with a line saying why Pal asks"
+        },
+        {
+          "say": "Tap Back, then A trip",
+          "see": "Who's going? instead"
+        },
+        {
+          "say": "Go Back to What do you need? and tap Is this a scam?",
+          "see": "Pal asks you to paste the message and says not to tap its links"
+        },
+        {
+          "say": "With your key on, do Plan something the same way",
+          "see": "Pal's questions come first, then Gemini's after Build my prompt"
+        }
+      ]
+    },
+    {
       "version": "2.1.199",
       "date": "2026-12-27",
       "title": "🚶 Walk with Pal, every time if you like (AGT-297)",

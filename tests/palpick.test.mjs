@@ -1,7 +1,8 @@
 /* Pal's pick (app/lib/palpick.js, AGT-297 slice 2): the word rules, first match wins, and the order of the four AIs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { palPick, orderAIs, RULES, ANYTHING_ELSE } from '../app/lib/palpick.js';
+import { palPick, orderAIs, RULES, ANYTHING_ELSE, AI_NAMES } from '../app/lib/palpick.js';
+import { tidyAIs } from '../app/lib/walkkeep.js';
 
 const picks = (ai, list) => { for (const t of list) assert.equal(palPick(t).ai, ai, t); };
 
@@ -28,4 +29,15 @@ test('order: the pick, then the last used, then the usual', () => {
   assert.equal(names('Gemini'), 'Gemini,ChatGPT,Claude,Perplexity');
   assert.equal(names('Gemini', 'Perplexity'), 'Perplexity,Gemini,ChatGPT,Claude');
   assert.equal(names('Claude', 'Claude'), 'Claude,ChatGPT,Gemini,Perplexity');
+});
+
+test('only the AIs they use: a rule for one they do not is passed over', () => {
+  const three = ['ChatGPT', 'Gemini', 'Perplexity'];
+  assert.equal(palPick('a letter to my landlord about the heat', three).ai, 'ChatGPT');
+  assert.equal(palPick('write a letter in Google Docs', three).ai, 'Gemini');
+  assert.equal(palPick('how much does a new roof cost', three).ai, 'Perplexity');
+  assert.deepEqual(palPick('plan a picnic', ['Gemini', 'Perplexity']), { ai: 'Gemini', why: 'It handles most things well' });
+  for (const n of AI_NAMES) for (const t of ['', 'draw me a cake', 'a letter', 'iPad vs Kindle']) assert.equal(palPick(t, [n]).ai, n);
+  assert.deepEqual(tidyAIs('Perplexity,ChatGPT,Nope'), ['ChatGPT', 'Perplexity']);
+  for (const all of ['', null, 'Nope']) assert.deepEqual(tidyAIs(all), AI_NAMES);
 });

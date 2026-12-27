@@ -17,6 +17,7 @@
   import StuckNudge from './StuckNudge.svelte';
   import KeyboardCoach from './KeyboardCoach.svelte';
   import CookPot from './CookPot.svelte';
+  import CookStyle from './CookStyle.svelte';
   import PalTour from './PalTour.svelte';
   import FieldNotes from './FieldNotes.svelte';
   import FirstRun from './FirstRun.svelte';
@@ -30,7 +31,7 @@
   /* The run log pass (AGT-251): kept on this browser only, sent with each run, checked by the relay. */
   let runPass = $state(DEV ? (() => { try { return localStorage.getItem('stp-run-pass') || ''; } catch (e) { return ''; } })() : '');
   function saveRunPass(v) { runPass = String(v || '').trim(); try { if (runPass) localStorage.setItem('stp-run-pass', runPass); else localStorage.removeItem('stp-run-pass'); } catch (e) {} }
-  import { watchKeyboard } from './lib/keyboard.svelte.js';
+  import { watchKeyboard, kb } from './lib/keyboard.svelte.js';
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import PromptXray from './PromptXray.svelte';
@@ -71,6 +72,7 @@
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { fromHash, exitSimple, isKept } from './lib/simple.js';
   import { walk } from './lib/walk.svelte.js';
+  import { KEY_HASH } from './lib/walkkeep.js';
   import Walk from './Walk.svelte';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
@@ -114,6 +116,9 @@
   /* Staging bar (12/16): 🧪 Test lab, Pulse and 👀 View as (AGT-292). Staging only, so live never fetches it. */
   const stageBarPart = () => import('./StageBar.svelte');
   $effect.pre(() => { if (lab.visible) labWanted = true; });
+  /* #129 follow-up: the keyboard (or its coach bar) moved the dock, so the words box checks it's still clear of it (lib/grow.js). */
+  let dockSeen = false;
+  $effect(() => { kb.open; kb.coach; if (dockSeen) window.dispatchEvent(new Event('stp-dock-moved')); dockSeen = true; });
   /* v2.1.27: where the browser has speech-to-text, Talk it out is the mic and the shortcut hides
      unless Show my dev tools is on (kept for anyone who still likes the Voice Memos way). */
   const shortcutAway = $derived(hasSpeech && !core.dev);
@@ -142,7 +147,7 @@
   function leaveWalk() { walk.exit(); ui.bigTyping = false; syncSimple(); window.scrollTo({ top: 0 }); }
   walk.onleave = leaveWalk;
   function syncWalk(load) {
-    const other = location.hash && location.hash !== '#walk';
+    const other = location.hash && location.hash !== '#walk' && location.hash !== KEY_HASH;
     if (walk.wanted(load === true)) walk.enter();
     else if (other && (walk.phase === 'steps' || location.hash === '#simple')) walk.exit();
   }
@@ -263,7 +268,7 @@
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
       <MicButton />
       {#if ui.simple}<button type="button" class="bigtype" id="bigType" onclick={bigType}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7.5 14h9"/></svg>Type it</button>{/if}
-      <!-- v2.1.125: Paste and File voice note sit as smaller chips on the line under Talk it out. -->
+      <!-- #129 follow-up: Paste sits beside Talk it out; this break only shows with File voice note (app.css). -->
       <span class="vbreak" aria-hidden="true"></span>
       <!-- The Voice Memos shortcut: the main way to talk where there's no speech-to-text, otherwise behind dev tools. -->
       <a class="btnlink sxh" class:away={shortcutAway} id="talkLink" href="shortcuts://run-shortcut?name=Speak%20to%20Prompt">{hasSpeech ? 'Voice Memos shortcut' : 'Talk it out'}</a>
@@ -278,6 +283,7 @@
     <RoundBanner place="form" />
     <DraftNote />
     <div class="ideabox">
+      <CookStyle />
       <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
@@ -456,8 +462,8 @@
       <summary>Show me the steps</summary>
       <ol class="keysteps">
         <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and sign in with any Google account.</li>
-        <li>Tap <b>Create API key</b>. Accept the terms if it asks.</li>
-        <li>Copy the key it shows you.</li>
+        <li>Accept the terms if it asks. If a key is already there, use that one. If not, tap <b>Create API key</b>.</li>
+        <li>Tap the copy button next to the key. New keys start with AQ.</li>
         <li>Come back and tap <b>Paste my key</b> (or paste it below, tick <b>Remember my key</b>, and tap <b>Check key</b>).</li>
       </ol>
       </details>

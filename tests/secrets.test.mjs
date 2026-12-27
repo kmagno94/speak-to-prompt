@@ -5,12 +5,13 @@ import { findSecrets, blankOut, secretNames, luhn } from '../app/lib/secrets.js'
 const kinds = (t) => findSecrets(t).map((f) => f.kind).join(',');
 /* Made-up keys, put together here so no scanner mistakes this file for a leak. */
 const google = 'AIza' + 'a1B2'.repeat(8) + 'xyz';
+const googleNew = 'AQ' + '.' + 'Ab8R' + 'a1B2'.repeat(11) + 'x';   /* how AI Studio's keys look since 2026 */
 const openai = 'sk-' + 'proj-' + 'a1B2'.repeat(8);
 const github = 'ghp' + '_' + 'a1B2'.repeat(9);
 const aws = 'AKIA' + 'ABCD2345'.repeat(2);
 
 test('finds each kind', () => {
-  for (const k of [google, openai, github, aws]) assert.equal(kinds('here ' + k + ' ok'), 'key', k);
+  for (const k of [google, googleNew, openai, github, aws]) assert.equal(kinds('here ' + k + ' ok'), 'key', k);
   for (const p of ['admin password: Tiger!2291 firmware 3.2', 'wifi pw is hunter2', 'Password: sunshine', 'passcode = 99812', 'my PIN is 4821.', 'password: "p@ssword"']) assert.equal(kinds(p), 'password', p);
   for (const c of ['card 4111 1111 1111 1111 exp 04/29', 'amex 3782-822463-10005', '5555555555554444']) assert.equal(kinds(c), 'card', c);
   assert.equal(kinds('ssn 123-45-6789 for the form'), 'ssn');

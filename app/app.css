@@ -50,6 +50,8 @@ h1 .l { display: inline-block; }
    a touch of space after the waveform. Spacing only, no emojis (Build 1, #15). */
 .lede { margin: 6px 0 4px; color: var(--muted); max-width: 46ch; font-size: 17px; line-height: 1.65; letter-spacing: 0.005em; display: grid; gap: 10px; text-wrap: pretty; }
 .lede span:first-child { color: var(--ink); font-weight: 600; }
+/* #129 follow-up (Kevin 12/27): the tagline is for first visits. main.js sets .used before the first paint, so nothing jumps. */
+html.used .lede { display: none; }
 .chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); border-radius: 999px; padding: 4px 11px; }
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 /* Memory on: say so up front, in the accent color instead of the "nothing saved" green. */
@@ -104,8 +106,17 @@ textarea#thoughts { resize: none; }
 /* Idea strip: silly but real requests float on frosted glass over the ruled box,
    and clear the moment you tap in to type. */
 .ideabox { position: relative; }
-.ideabox #thoughts { min-height: 240px; }
-.ideas { position: absolute; inset: 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease), visibility 0s; }
+.ideabox #thoughts { display: block; min-height: max(240px, var(--ideas-h, 0px)); }
+/* #129 follow-up: a short screen rests the empty box at whole lines that fit over the dock (lib/grow.js). */
+.ideabox #thoughts[data-short] { min-height: var(--short); }
+#thoughts[data-short] ~ .ideas.gone { transition: none; }
+/* The top strip (CookStyle.svelte) and the box share one frame, so the box starts where the strip ends and the frame wears the focus
+   ring. The idea notes cover the words part only. Big mode and Walk with Pal have no strip. */
+html:not(.simple) .ideabox { --strip: 36px; border-radius: 10px; }
+html:not(.simple) .ideabox > #thoughts { border-top: 0; border-radius: 0 0 10px 10px; }
+html:not(.simple) .ideabox:has(> #thoughts:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+html:not(.simple) .ideabox > #thoughts:focus-visible { outline: none; }
+.ideas { position: absolute; inset: var(--strip, 0px) 0 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease), visibility 0s; }
 .ideas.gone { opacity: 0; transform: translateY(-4px); visibility: hidden; transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), visibility 0s var(--dur-fast); }
 .ideas .blob { position: absolute; border-radius: 50%; }
 .ideas .b1 { width: 150px; height: 150px; right: -30px; top: -40px; background: color-mix(in srgb, var(--record) 30%, transparent); }
@@ -225,6 +236,10 @@ details.benchfold .benchbody { display: flex; flex-direction: column; gap: 10px;
 .usage .m { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; }
 .usage .m b { font-family: var(--mono); font-weight: 400; font-size: 13px; overflow-wrap: anywhere; }
 .usage .m span { color: var(--muted); text-align: right; }
+.usageidle > summary { min-height: var(--tap); display: flex; align-items: center; gap: 8px; margin: 0 !important; font-family: var(--body) !important; font-weight: 400 !important; font-size: 14px !important; color: var(--muted) !important; }
+.usageidle > summary::-webkit-details-marker { display: none; }
+.usageidle > summary::before { content: '▸'; }
+.usageidle[open] > summary::before { content: '▾'; }
 .usage .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .usage .bar i { display: block; height: 100%; background: var(--accent); }
 .usage .m.out .bar i { background: var(--danger); }
@@ -318,6 +333,8 @@ button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-
 .tracker > ol, .tracker > .progress, .tracker > .nums, .tracker > .detail { display: none !important; }
 /* While the cooking screen covers the page, the page underneath doesn't scroll. */
 html.cooking-screen, html.cooking-screen body { overflow: hidden; }
+/* AGT-289: a long press or a double tap up there never selects text (the question card's own box still types). */
+html.cooking-screen #trail, html.cooking-screen #nextDock { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Explore while it cooks: room at the bottom so the sticky cooking pill never covers what you tap. */
 /* 12/08: the questions stay inside the cooking screen (CookPot.svelte puts the pot and "Quick question!" on
    top and sets --ask-top under them). The card keeps its own look and scrolls on its own. */
@@ -730,10 +747,10 @@ html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-
 label, .card h2, .herolabel { font-family: var(--font-head); }
 .hero { border-radius: var(--radius-card); border: 1px solid var(--card-edge); box-shadow: var(--shadow-paper); padding: var(--sp-4) var(--sp-4) var(--sp-4); }
 .card { box-shadow: var(--shadow-paper); }
-/* One big Talk it out; Paste and File voice note become smaller chips on the line under it. */
+/* One big Talk it out with Paste beside it (#129 follow-up, 12/27); with File voice note showing, the two chips take the line under it. */
 .hero .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .vbreak { display: none; }
-.hero .voice:has(> .pastewrap:not([hidden]):not(.banner), > .filelink:not([hidden])) .vbreak { display: block; flex-basis: 100%; height: 0; }
+.hero .voice:has(> .filelink:not([hidden])) .vbreak { display: block; flex-basis: 100%; height: 0; }
 .hero .voice .pastewrap:not(.banner) { flex: 0 0 auto; }
 .pastewrap:not(.banner) button.pastebtn, .hero .filelink { flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 700;
   background: var(--chip-bg); color: var(--ink); border: 1px solid var(--card-edge); text-decoration: none; display: inline-flex; align-items: center; }

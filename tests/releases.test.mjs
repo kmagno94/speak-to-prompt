@@ -1,5 +1,6 @@
 // Release registry and release limit (app/lib/releases.js), plus the real releases.json.
 // Fast, no browser: node --test tests/releases.test.mjs (npm test runs it first).
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -198,11 +199,11 @@ test('deploy: read-only by default, the build job (npm) gets read only, write ac
 /* Split tests (v2.1.136): the full suites run as shards with time limits, never one long step in build,
    and nothing deploys before they pass. 12/08: the suite outgrew one 30-minute run, a shard hung after
    its last check, and pick's quick output pointed at itself, so every staging push ran the full suite. */
-test('deploy: full suites run in time-limited shards, build runs only the QUICK set, every deploy waits for Tests passed', () => {
+test('deploy: every suite runs in time-limited shards, build runs no smoke tests, every deploy waits for Tests passed', () => {
   const yml = readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8');
   const job = (name) => { const i = yml.indexOf('\n  ' + name + ':\n'); assert.ok(i >= 0, 'deploy.yml has a ' + name + ' job'); const rest = yml.slice(i + 1); const j = rest.search(/\n  [\w-]+:\n/); return j < 0 ? rest : rest.slice(0, j); };
   assert.match(job('pick'), /quick: \$\{\{ steps\.src\.outputs\.quick \}\}/, "pick's quick output comes from its own step, not from itself");
-  for (const name of ['test-live', 'test-staging', 'full-staging']) {
+  for (const name of ['test-live', 'test-staging', 'full-staging', 'quick-staging']) {
     const j = job(name);
     assert.match(j, /timeout-minutes: (\d+)/, name + ' has a time limit');
     assert.ok(Number(j.match(/timeout-minutes: (\d+)/)[1]) <= 30, name + ' fails within 30 minutes');
@@ -211,9 +212,21 @@ test('deploy: full suites run in time-limited shards, build runs only the QUICK 
   }
   const build = job('build');
   assert.match(build, /timeout-minutes: \d+/, 'build has a time limit');
-  for (const line of build.split('\n').filter((l) => /npm test/.test(l))) assert.match(line, /QUICK=1/, 'build runs only the QUICK set: ' + line.trim());
+  assert.ok(!/npm test/.test(build), 'build runs no smoke tests: the QUICK set has its own shards');
+  assert.match(job('quick-staging'), /QUICK=1 SHARD=/, 'quick-staging runs the QUICK set');
+  assert.match(job('quick-staging'), /if: needs\.pick\.outputs\.quick == '1'/);
   assert.match(job('tests-passed'), /if: always\(\)/, 'Tests passed runs even when a shard job is skipped, and checks the skip was meant');
-  assert.match(job('tests-passed'), /needs: \[pick, test-live, test-staging\]/);
+  assert.match(job('tests-passed'), /needs: \[pick, test-live, test-staging, quick-staging\]/);
+  /* The gate itself, run for real: only the skips a run means to have are let through. */
+  const script = job('tests-passed').split('        run: |\n')[1].split('\n').filter((l) => /^ {10}/.test(l)).map((l) => l.slice(10)).join('\n');
+  const gate = (env) => spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, PICK: 'success', ...env } }).status === 0;
+  const push = { LIVE: 'skipped', TEST_LIVE: 'false', STG: 'skipped', QUICK: '1', FAST: 'success' }, main = { LIVE: 'success', TEST_LIVE: 'true', STG: 'success', QUICK: '0', FAST: 'skipped' };
+  assert.ok(gate(push), 'a green staging push deploys');
+  assert.ok(gate(main), 'a green main push deploys');
+  for (const FAST of ['failure', 'cancelled', 'skipped', '']) assert.ok(!gate({ ...push, FAST }), 'a staging push with quick tests "' + FAST + '" must not deploy');
+  for (const STG of ['failure', 'cancelled', 'skipped']) assert.ok(!gate({ ...main, STG }), 'a main push with staging tests ' + STG + ' must not deploy');
+  for (const LIVE of ['failure', 'cancelled', 'skipped']) assert.ok(!gate({ ...main, LIVE }), 'a main push with live tests ' + LIVE + ' must not deploy');
+  assert.ok(!gate({ PICK: 'failure', LIVE: 'skipped', STG: 'skipped', FAST: 'skipped', QUICK: '', TEST_LIVE: '' }), 'a failed pick must not deploy');
   for (const name of ['deploy', 'staging-site', 'worker']) assert.match(job(name), /needs: \[[^\]]*tests-passed[^\]]*\]/, name + ' waits for Tests passed');
   /* A skipped shard job upstream skips every job below it unless that job has its own if: (12/08: v2.1.136's
      first staging push skipped deploy, staging-site, worker and tag). Each must check the results it needs. */

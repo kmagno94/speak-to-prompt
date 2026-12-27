@@ -203,8 +203,11 @@
   ];
   let lastAI = $state('');
   /* Walk with Pal only: what you said picks the AI (a prompt from the Pocket has only itself to go by). */
-  const pick = $derived(walk.on && showCopy && xray.prompt ? (xray.run, palPick([xray.raw || xray.prompt, ...xray.answers.map((a) => a.answer || '')].join('\n'))) : null);
+  const pick = $derived(walk.on && showCopy && xray.prompt ? (xray.run, palPick([xray.raw || xray.prompt, ...xray.answers.map((a) => a.answer || '')].join('\n'), walk.ais)) : null);
   const openList = $derived(orderAIs(AIS, lastAI, pick?.ai));
+  /* Walk with Pal shows only the AIs they use (setup's checkboxes). Under ⋯ the rest are hidden, not taken out: app.js set Gemini's href once. */
+  const shown = (name) => !walk.on || walk.ais.includes(name);
+  const stripList = $derived(openList.filter((a) => shown(a.name)));
   const openedIn = (name) => setTimeout(() => { lastAI = name; menu = false; }, 0);
   function shareApp() { menu = false; window.dispatchEvent(new CustomEvent('stp-share')); }
   function saveCtx() { menu = false; window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'savectx', where: 'result' } })); }
@@ -281,8 +284,8 @@
   <div class="aftercopy" id="afterCopy" data-how={strip.how} role="status" aria-live="polite" style="bottom: {undoBottom}">
     <p class="atext" id="afterCopyText">{stripText}</p>
     {#if pick}<p class="why" id="palWhy"><b>Pal's pick: {pick.ai}.</b> {pick.why}.</p>{/if}
-    <div class="ais">
-      {#each openList as ai (ai.name)}
+    <div class="ais" class:odd={stripList.length % 2 === 1}>
+      {#each stripList as ai (ai.name)}
         <a class="openai stripai" class:pick={pick?.ai === ai.name} data-ai={ai.name} href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
       {/each}
       <button type="button" class="ax" id="afterCopyClose" aria-label="Close" onclick={hideStrip}>✕</button>
@@ -296,7 +299,7 @@
       <span class="ghead" id="dockOpenHead">Open in</span>
       <!-- Keyed so a reorder moves the same links (app.js wired them once, and sets Gemini's href). -->
       {#each openList as ai (ai.name)}
-        <a class="openai" id={ai.id} data-ai={ai.name} href={ai.href} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
+        <a class="openai" id={ai.id} data-ai={ai.name} href={ai.href} hidden={!shown(ai.name)} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
       {/each}
     </div>
     <!-- Save as context (#50): turn this prompt's background into a My context piece. -->
@@ -484,6 +487,8 @@
   }
   :global(html.walk) .aftercopy { margin-bottom: 10px; }   /* the walk's taller dock */
   :global(html.walk) .aftercopy .ais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :global(html.walk) .aftercopy .ais.odd .stripai:first-child { grid-column: 1 / -1; }   /* three (or one): the first goes full width */
+  .openrow a[hidden] { display: none; }
   :global(html.walk) .aftercopy .ax { position: absolute; top: 0; right: 0; width: 64px; min-height: 64px; font-size: 24px; color: var(--ink); }
   :global(html.walk) .aftercopy .atext { padding-right: 56px; min-height: 48px; display: flex; align-items: center; font-size: 20px; }
   :global(html.walk) .aftercopy .why { margin: 0; font-size: 18px; line-height: 1.35; }

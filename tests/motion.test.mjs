@@ -11,12 +11,12 @@ const app = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app')
 const files = ['app.css', ...readdirSync(app).filter((f) => f.endsWith('.svelte'))];
 const OWN = {
   'pal and paper': ['jp-snap', 'jp-unfold', 'sheetwords', 'fn-unfold', 'jp-chefhop', 'hop', 'jp-cheer', 'ft-wave', 'xscan'],
-  'attention pulses': ['spinonce', 'dockpulse', 'keepglow', 'ft-glow', 'readyzoom', 'catchpulse'],
+  'attention pulses': ['spinonce', 'dockpulse', 'keepglow', 'ft-glow', 'readyzoom', 'catchpulse', 'chipglow'],
   'classic logo, party bits, a filling bar': ['speak', 'settle', 'fall', 'pop', 'jp-fill'],
 };
 const own = new Set(Object.values(OWN).flat());
-/* The cooking show and the first-run story are paper and Pal from end to end. */
-const SHOWS = new Set(['CookPot.svelte', 'FirstRun.svelte']);
+/* The cooking show and the first-run story are paper and Pal from end to end; Simple pot is the original pot, kept at its own timing (v2.1.126). */
+const SHOWS = new Set(['CookPot.svelte', 'OldPot.svelte', 'FirstRun.svelte']);
 
 /* The styles without their Reduce Motion blocks (the kit is 0ms there, so those fades carry their own time). */
 function styles(f) {
