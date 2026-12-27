@@ -83,3 +83,12 @@ test('Pick up: thoughts and kept prompts together, newest first; off or empty gi
   assert.equal(got[1].words, 'herb garden');
   assert.ok(got[0].title.length <= 90 && got[2].title === 'Book club night');
 });
+
+test('Find something, talked out: a long ramble comes down to the thing itself', () => {
+  assert.deepEqual(seek('ok so um me and my sister are starving and we want somewhere with good spicy ramen, nothing fancy'), { id: 'food', asks: 'where,budget', search: 'ramen restaurants near me' });
+  assert.equal(seek('um so my dad turns 70 next week and i need to buy him a gift, he likes fishing and old westerns').search, 'gift fishing old westerns');
+  assert.equal(seek('ok um i need new headphones for watching tv at night so i dont wake up my husband').search, 'headphones watching tv night');
+  assert.equal(seek('i want a video that shows me how to fix the leaky faucet in the upstairs bathroom, its been dripping all week').search, 'how to fix the leaky faucet');
+  assert.deepEqual(seek('so my remote died and i need some batteries today, the little skinny ones, triple a i think'), { id: 'nearby', asks: 'where', search: 'batteries in stock near me' });
+  assert.equal(seek('the grandkids are coming saturday and i want to take them bowling or something like that', { where: 'Denver' }).search, 'bowling in Denver');
+});

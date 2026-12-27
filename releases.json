@@ -2,6 +2,27 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.198",
+      "date": "2026-12-27",
+      "title": "🔎 Find something understands a ramble (AGT-297)",
+      "items": [
+        "Walk with Pal's Find something now handles long, talked-out requests. It pulls out the thing you're after instead of searching for your whole sentence.",
+        "If you already said what you're craving, Pal doesn't ask again."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, Start something new, Find something, Type it, paste, Next, then skip both questions",
+          "see": "The search is short: gift fishing old westerns",
+          "paste": "um so my dad turns 70 next week and i need to buy him a gift, he likes fishing and old westerns"
+        },
+        {
+          "say": "Tap ← Back until your words show, paste this instead, then Next",
+          "see": "Pal asks where, not what you're craving",
+          "paste": "ok so um me and my sister are starving and we want somewhere with good spicy ramen, nothing fancy"
+        }
+      ]
+    },
+    {
       "version": "2.1.197",
       "date": "2026-12-27",
       "title": "🌱 Starting fresh: bring a project over with no chat to go back to (AGT-69)",

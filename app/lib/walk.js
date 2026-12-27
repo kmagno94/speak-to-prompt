@@ -3,6 +3,7 @@
    No AI call anywhere here. The follow-ups are the ones already in starters.js, found by their own words. */
 import { CATEGORIES } from './starters.js';
 import { SIGNALS, clean, findOf, keywords, matchFind, noPlace, phoneSearch, spotPlace } from './finds.js';
+import { FOODS } from './food.js';
 import { thoughtText } from './pocket.js';
 
 export const MAX_ASKS = 2;
@@ -107,6 +108,29 @@ const place = (t) => clean(String(t || '').replace(/^(?:in|near|around|at)\s+/i,
 /* You named the thing itself (bowling, a museum), so there's nothing to narrow down but where. */
 const named = (id, words) => id === 'activity' && SIGNALS.activity[1][0].test(words.toLowerCase());
 
+/* Talked out, a request runs long ("um so my dad turns 70 and I need to buy him a gift, he likes fishing"). A search needs
+   just the thing: the phrase that starts at the word that gave it away. Short requests are left as you said them. */
+const LONG = 7;
+const THING = {
+  amazon: [SIGNALS.amazon[1][0], /\b(?:gift|present)\b/, /\b(?:buy(?:ing)?|order(?:ing)?|shop(?:ping)? for) (?=\w)/],
+  nearby: [SIGNALS.nearby[1][0], SIGNALS.nearby[0][0]],
+  activity: [SIGNALS.activity[1][0]],
+  youtube: [/\bhow to\b/, SIGNALS.youtube[1][0], /\b(?:videos?|tutorials?|lessons?)\b(?: (?:on|about|of|for|that shows? me))? (?=\w)/]
+};
+function gist(id, words) {
+  const t = noPlace(words).toLowerCase().replace(OPENER, '');
+  if (wordCount(t) <= LONG) return '';
+  const at = (THING[id] || []).findIndex((re) => re.test(t));
+  if (at < 0) return keywords(t, 5);
+  const m = THING[id][at].exec(t), verb = /\s$/.test(m[0]);
+  const rest = t.slice(m.index + (verb ? m[0].length : 0)), phrase = rest.split(/[,.;:!?\n]|\s(?:so|because|cause|but|and|or|since|if|it['’]?s)\s/)[0];
+  if (/^how to/.test(phrase)) return clean(phrase.split(/\s+/).slice(0, 8).join(' ').replace(/(?:\s+(?:the|a|an|my|our|in|on|at|of|for|to|with))+$/, ''));
+  const before = verb ? '' : keywords((t.slice(0, m.index).match(/([a-z0-9'-]+)\s+$/) || [])[1] || '', 1).replace(/^(?:them|him|her|us|go)$/, '');
+  /* "a gift" alone says little, so who it's for or what they like comes along */
+  const about = /^(?:gift|present)/.test(rest) ? keywords(rest.replace(/\b(?:he|she|they|likes?|loves?|really|into)\b/g, ' '), 5) : keywords(phrase, 5);
+  return clean([before, about].filter(Boolean).join(' '));
+}
+
 /* Which find your words fit, and what they already say. id picks one by hand (no match, or Look somewhere else). null: no match. */
 export function findFor(words, id = '') {
   const w = String(words || ''), m = matchFind(w), use = id || m?.id;
@@ -115,6 +139,9 @@ export function findFor(words, id = '') {
   const taps = {}, key = find.steps.find((s) => s.key === 'what' || s.key === 'craving')?.key;
   let term = (m && m.id === use ? m.term : use === 'food' ? '' : clean(noPlace(w).toLowerCase().replace(OPENER, '').replace(/[.!?]+$/, ''), 60)).replace(/^(?:on|about|of) /, '');
   if (use === 'food' && /\b(?:something|somewhere|anything|anywhere|places?|eat)\b/.test(term)) term = '';   /* hungry, but for what? */
+  const dish = use === 'food' && FOODS.find((f) => new RegExp('\\b' + f + 's?\\b', 'i').test(w));
+  if (dish && (!term || wordCount(term) > LONG)) term = dish;
+  else if (use !== 'food' && gist(use, w)) term = gist(use, w);
   if (use === 'nearby' && /\btoday\b/i.test(w)) { taps.today = 'Yes, today'; term = clean(term.replace(/\btoday\b/, ' ')); }
   if (use === 'food') for (const [re, how] of HOW) if (re.test(w)) { taps.how = how; term = clean(term.replace(re, ' ')); }
   if (key && term) taps[key] = term;
@@ -141,7 +168,7 @@ export function findTaps(taps, asks, answers) {
 export function findSearch(id, taps, words) {
   const find = findOf(id);
   if (!find) return '';
-  if (named(id, String(words || ''))) return clean(keywords(noPlace(words), 5) + (!taps.where || taps.where === 'near' ? ' near me' : ' in ' + taps.where));
+  if (named(id, String(words || ''))) return clean((gist(id, words) || keywords(noPlace(words), 5)) + (!taps.where || taps.where === 'near' ? ' near me' : ' in ' + taps.where));
   return phoneSearch(find, Object.keys(taps).length ? taps : { where: 'near' }, words) || find.fallback;
 }
 
