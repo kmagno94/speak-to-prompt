@@ -51,7 +51,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 3)',
   'walk with pal (AGT-297 slice 4)',
   'walk with pal (AGT-297 slice 5)',
-  'walk with pal (AGT-297 slice 6)',
+  'walk with pal (AGT-297 slice 6): every real-life tile',   // the two that tap through every pick take about 45s: full suite only
   'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
