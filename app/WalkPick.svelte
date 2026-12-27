@@ -2,6 +2,7 @@
   /* 🚶 Walk with Pal as a choice, next to Big and simple mode in More options > Look (AGT-297, v2.1.199). Try it opens the
      walk, the switch opens it on every visit (the same switch is on the walk's first screen), Copy link shares #walk.
      Copy link with key setup shares #walk=key, for whoever is setting up someone's phone (v2.1.201). Never a key in it. */
+  import ModeQR from './ModeQR.svelte';
   import AiChecks from './AiChecks.svelte';
   import { walk } from './lib/walk.svelte.js';
   import { walkLink, walkKeyLink } from './lib/walkkeep.js';
@@ -26,6 +27,9 @@
     <button type="button" id="walkLinkBtn" onclick={() => copyLink()}>🔗 Copy link to share</button>
     <button type="button" id="walkKeyLinkBtn" onclick={() => copyLink(true)}>🔑 Copy link with key setup</button>
   </div>
+  <ModeQR id="walkQr" name="Walk with Pal" links={[
+    { id: 'walk', tab: '🚶 Just open it', url: walkLink(), say: 'Point their phone\'s camera at this. It opens Walk with Pal. Then tap Open this way every time.' },
+    { id: 'key', tab: '🔑 With key setup', url: walkKeyLink(), say: 'Point their phone\'s camera at this. It opens a setup screen for you, then you hand the phone over. No key is in the code.' }]} />
   <label class="check"><input type="checkbox" id="walkKeepToggle" bind:checked={() => walk.kept, (v) => walk.keepOn(v)}> Open this way every time</label>
   <p class="hint">On this browser only. Exit takes you to this page any time.</p>
   <p class="hint" id="walkUse"><b>AIs to use in Walk with Pal.</b> Uncheck any you don't use. This page still shows all four.</p>

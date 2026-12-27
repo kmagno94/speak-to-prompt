@@ -51,7 +51,6 @@ const CORE = [
   'walk with pal (AGT-297 slice 3)',
   'walk with pal (AGT-297 slice 4)',
   'walk with pal (AGT-297 slice 5)',
-  'walk with pal (AGT-297 slice 6): every real-life tile',   // the two that tap through every pick take about 45s: full suite only
   'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
@@ -13367,6 +13366,33 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(!/What I want back|somewhere to eat/.test(await p.inputValue('#thoughts')) && !(await p.$('#findMode')), 'a plain prompt after a find is plain: ' + await p.inputValue('#thoughts'));
   await p.click('#walkExit'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 📱 QR codes for the two easy modes (v2.1.206), read back from a screenshot the way a camera would. */
+await check('mode QR codes (AGT-297): the Big and simple and Walk with Pal cards each show a QR code that scans to their own link, the walk one switches to key setup, it fits at 320 in the dark, and opening what it scanned lands in that mode', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 }); await p.emulateMedia({ colorScheme: 'dark' });
+  await moreTab(p, 'look');
+  expect(!(await p.$('#simpleQrBox')) && !(await p.$('#walkQrBox')), 'no codes until asked');
+  const { default: jsQR } = await import('jsqr');
+  const scan = async (id, want) => {
+    await p.waitForSelector(`#${id}Img`); await p.waitForFunction((id) => { const i = document.getElementById(id); return i && i.complete && i.naturalWidth > 200; }, id + 'Img');
+    await p.waitForTimeout(700);   /* it scrolls into the clear by itself. The whole screen is the picture, bars and all */
+    const png = (await p.screenshot()).toString('base64');
+    const { d, w, h } = await p.evaluate(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return { d: [...g.getImageData(0, 0, c.width, c.height).data], w: c.width, h: c.height }; }, png);
+    const got = jsQR(Uint8ClampedArray.from(d), w, h)?.data || '';
+    expect(got.endsWith(want) && got.startsWith(new URL(BASE).origin), id + ' scans to ' + got);
+    return got;
+  };
+  await p.click('#simpleQrBtn'); const simple = await scan('simpleQr', '#simple');
+  await p.click('#walkQrBtn'); const walk = await scan('walkQr', '#walk');
+  await p.click('[data-qr=key]'); await p.waitForFunction(() => /walk=key/.test(document.querySelector('#walkQrBox figcaption').textContent)); await scan('walkQr', '#walk=key');
+  expect(/setup screen for you/.test(await p.textContent('#walkQrSay')), 'and says who the setup is for');
+  const fit = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth, small: [...document.querySelectorAll('#simpleQrBtn, #walkQrBtn, .qrtab')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.textContent) }));
+  expect(fit.wide <= 320 && !fit.small.length, 'fits at 320 with 44px buttons: ' + JSON.stringify(fit));
+  await p.click('#walkQrBtn'); await p.waitForSelector('#walkQrBox', { state: 'detached' });
+  expect(!p.calls.length && !p.errors.length, 'no AI calls or errors: ' + p.errors.join('; '));
+  for (const [link, on] of [[simple, '#simpleBar'], [walk, '#walk']]) { const q = await page({ calm: true, fresh: true, firstRun: true }); await q.goto('about:blank'); await q.goto(link); await q.waitForSelector(on); expect(!q.errors.length, 'page errors: ' + q.errors.join('; ')); }
 });
 
 /* 🔑 Walk with Pal, slice 5 (v2.1.201): Set it up for them. Made-up keys only, and Google is always the mock. */

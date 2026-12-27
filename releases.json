@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.206",
+      "date": "2026-12-27",
+      "title": "📱 QR codes for Walk with Pal and Big and simple mode (AGT-297)",
+      "items": [
+        "The Walk with Pal and Big and simple mode cards in More options, Look each have Show QR code. Point someone's phone camera at it and it opens that mode for them.",
+        "The Walk with Pal code can switch to With key setup, which opens the setup screen for whoever is helping. The key is never in the code.",
+        "Press and hold a code to save it as a picture or send it."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Walk with Pal, Show QR code. Scan it with another phone's camera",
+          "see": "Walk with Pal opens on that phone"
+        },
+        {
+          "say": "Tap With key setup and scan again, on a phone with no key",
+          "see": "Set it up for them opens"
+        },
+        {
+          "say": "On the Big and simple mode card, tap Show QR code and scan it",
+          "see": "Big and simple mode opens, with Keep it on at the top"
+        },
+        {
+          "say": "Press and hold a code",
+          "see": "Your phone offers to save or share the picture"
+        }
+      ]
+    },
+    {
       "version": "2.1.205",
       "date": "2026-12-27",
       "title": "🚶 Walk with Pal: tap your way there (AGT-297, slice 6)",
