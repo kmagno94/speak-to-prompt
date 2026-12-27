@@ -483,7 +483,7 @@ export function startApp() {
       ? notify("result", "warn", "Google needs a short breather", kept ? "Too many requests this minute. Your answers are kept: wait a minute, then tap Try again. The quick prompt below doesn't include them."
         : "Too many requests this minute. Your quick prompt is below. Wait a minute, then tap Try again.", [retry])
       : notify("result", "warn", "Today's free Gemini limit is used up", "Your quick prompt is below and ready to copy. Google's free limit refreshes overnight, so follow-up questions are back tomorrow.");
-    if (st === 400 || st === 403) return notify("result", "error", "Google didn't accept your key", "Your quick prompt is below. Copy your key again from Google AI Studio, paste it, and tap Check key.", [{ label: "Fix my key", act: "key", primary: true }]);
+    if (st === 400 || st === 401 || st === 403) return notify("result", "error", "Google didn't accept your key", "Your quick prompt is below. Copy your key again from Google AI Studio, paste it, and tap Check key.", [{ label: "Fix my key", act: "key", primary: true }]);
     notify("result", "error", "Gemini didn't come through", kept ? "Your answers are kept. Tap Try again to write the full version with them. The quick prompt below doesn't include them."
       : "No problem: your quick prompt is below, ready to copy. Tap Try again for the full version with follow-up questions.", [retry]);
   }
@@ -1333,7 +1333,7 @@ export function startApp() {
   var API = "https://generativelanguage.googleapis.com/v1beta/";
 
   function googleError(status, body) {
-    if (status === 400 || status === 403) return "Google didn't accept the key. Copy it again from AI Studio and paste it below. If you locked the key to a website, check that this site is on its list.";
+    if (status === 400 || status === 401 || status === 403) return "Google didn't accept the key. Copy it again from AI Studio and paste it below. If you locked the key to a website, check that this site is on its list.";
     if (status === 429) return "Google says you've hit a limit. Wait a minute and try again.";
     var msg = (body && body.error && body.error.message) || "";
     return "Google returned an error (" + status + ")." + (msg ? " " + msg : "");

@@ -2,6 +2,8 @@
    can be a path they use every time". One on or off flag on this phone (localStorage), never any words.
    While it's on, every visit opens in the walk. Exit is only for this visit: a reload within 30 minutes stays on the normal
    page (as long as the words box draft lasts), and the next visit opens in the walk again. */
+import { AI_NAMES } from './palpick.js';
+
 const KEEP = 'stp-walk-keep';   // this phone (localStorage)
 const TAB = 'stp-walk';         // this tab (sessionStorage): '1' in the walk, 'out:<time>' after Exit
 const VISIT_MS = 30 * 60000;
@@ -25,3 +27,18 @@ export function opensInWalk(now = Date.now()) {
 }
 /* The link to share (a parent, a cousin): this page with #walk on the end. */
 export function walkLink() { return location.origin + location.pathname + '#walk'; }
+/* 🔑 The link for whoever is setting up someone's phone (slice 5, v2.1.201). No key there yet: it opens Set it up for them.
+   A key already there: the walk's normal first screen. The link never holds a key. */
+export const KEY_HASH = '#walk=key';
+export function walkKeyLink() { return location.origin + location.pathname + KEY_HASH; }
+/* ☑️ The AIs they use, for Walk with Pal only (v2.1.201). Saved as names, like "ChatGPT,Gemini"; nothing saved = all four. */
+const USE = 'stp-walk-ais';
+export function tidyAIs(text) { const has = String(text || '').split(','), l = AI_NAMES.filter((n) => has.includes(n)); return l.length ? l : [...AI_NAMES]; }
+export function keptAIs() { try { return tidyAIs(localStorage.getItem(USE)); } catch (e) { return [...AI_NAMES]; } }
+export function keepAIs(list) { const l = tidyAIs(list.join(',')); try { if (l.length < AI_NAMES.length) localStorage.setItem(USE, l.join(',')); else localStorage.removeItem(USE); } catch (e) {} return l; }
+/* A reload partway comes back to the setup screen: only the step's name, for this tab. 'paste' = already been to Google. */
+const STEP = 'stp-walk-step';
+export function setupStep() { try { const s = sessionStorage.getItem(STEP); return s === 'key' || s === 'paste' ? s : ''; } catch (e) { return ''; } }
+export function keepSetup(step) { try { if (step) sessionStorage.setItem(STEP, step); else sessionStorage.removeItem(STEP); } catch (e) {} }
+/* The page's address, without adding a stop for the phone's Back. */
+export function setHash(hash) { try { if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }

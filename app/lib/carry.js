@@ -25,6 +25,7 @@
 
    🗂️ Pal's Pocket (#121, 12/16) rides along too (stp-pocket): thoughts and kept prompts, rebuilt in its
    saved shape on arrival (pocket.js tidyPocket), merged with Merge, mirrored with Replace. Never the key. */
+import { AI_NAMES } from './palpick.js';
 import { tidyPocket, mergePocket, count as pocketCount } from './pocket.js';
 
 /* What comes along. Your stuff only: no key, no run log pass, nothing about this one browser
@@ -32,7 +33,7 @@ import { tidyPocket, mergePocket, count as pocketCount } from './pocket.js';
 export const CARRY_KEYS = [
   'stp-context', 'stp-context-keep', 'stp-core', 'stp-writer', 'stp-memory',
   'stp-ideas', 'stp-ideas-on', 'stp-ideas-name',
-  'stp-mode', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-myshortcuts', 'stp-mine',
+  'stp-mode', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-walk-ais', 'stp-myshortcuts', 'stp-mine',
   'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip',
   'stp-pocket'
 ];
@@ -90,6 +91,7 @@ export function tidy(k, v) {
   if (k === 'stp-runs') return /^\d{1,6}$/.test(v) ? v : null;
   if (k === 'stp-hear-rate') return /^\d(\.\d{1,2})?$/.test(v) ? v : null;
   if (['stp-mode', 'stp-writer', 'stp-first'].includes(k)) return SHORT.test(v) ? v : null;
+  if (k === 'stp-walk-ais') return v && v.split(',').every((n) => AI_NAMES.includes(n)) ? v : null;
   if (k === 'stp-ideas-name') return v.slice(0, 30);
   const x = parse(v);
   if (k === 'stp-context') {

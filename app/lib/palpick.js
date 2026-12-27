@@ -24,13 +24,18 @@ export const RULES = [
     /\b(?:contracts?|leases?|polic(?:y|ies)|documents?|pdfs?|paperwork|fine print|terms and conditions|legal|medical bill|read (?:through|over))\b/,
     /\b(?:javascript|python|html|css|sql|programming|(?<!(?:dress|zip|promo|area|gift|discount|bar|qr|door|gate) )code|coding|spreadsheet formula)\b/] }
 ];
+export const AI_NAMES = ['ChatGPT', 'Claude', 'Gemini', 'Perplexity'];
 export const ANYTHING_ELSE = { ai: 'ChatGPT', why: 'You\'re not sure. It\'s a good all-rounder' };
 
-/* { ai, why } for these words. The walk's own opening line ("I need help with ...") isn't something you said, so it doesn't count. */
-export function palPick(text) {
+/* When none of the rules fit and ChatGPT isn't one they use: the first one they do. */
+const THEIRS = 'It handles most things well';
+/* use: the AIs they use (the checkboxes in setup). A rule for one they don't is passed over.
+   { ai, why } for these words. The walk's own opening line ("I need help with ...") isn't something you said, so it doesn't count. */
+export function palPick(text, use = AI_NAMES) {
   const t = String(text || '').replace(/^I need help with [^\n]*\.$/m, '').toLowerCase();
-  const hit = RULES.find((r) => r.words.some((w) => w.test(t)));
-  return hit ? { ai: hit.ai, why: hit.why } : { ...ANYTHING_ELSE };
+  const hit = RULES.find((r) => use.includes(r.ai) && r.words.some((w) => w.test(t)));
+  if (hit) return { ai: hit.ai, why: hit.why };
+  return use.includes(ANYTHING_ELSE.ai) || !use.length ? { ...ANYTHING_ELSE } : { ai: use[0], why: THEIRS };
 }
 /* Pal's pick first, then the AI used last, then the usual order. */
 export function orderAIs(list, last = '', pick = '') {

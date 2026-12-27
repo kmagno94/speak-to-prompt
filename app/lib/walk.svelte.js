@@ -7,6 +7,8 @@
      heard  Here's what I heard: Fix it, Build my prompt
    Slice 3: 'pocket' (Pick up where I left off, only with something in Pal's Pocket), and Find something goes to ⚡ Quick
    Find: 'which' when your words fit none of the five, its questions on 'ask', then 'found' with the search to open.
+   Slice 5: 'key' (Set it up for them, WalkKey.svelte) talks to whoever is setting up the phone, never to the person who'll
+   use it. Opens from the first screen when there's no key, or from the #walk=key link. Nothing is saved until Hand it over.
    After Build (phase 'build') the questions, the pot and the prompt wear Big and simple mode's look: this adds the
    same "simple" class, but never its saved flags, so Big and simple mode itself is untouched.
    Ways in: the #walk link, and the door in 🧭 Start. Saved: one on flag for this tab,
@@ -17,12 +19,16 @@ import { firstRun } from './firstrun.svelte.js';
 import { pocket } from './pocket.svelte.js';
 import { finds } from './finds.svelte.js';
 import { findOf } from './finds.js';
-import { isWalkKept, keepWalk, stepOut, opensInWalk } from './walkkeep.js';
+import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash } from './walkkeep.js';
+import { rememberKey } from './keypaste.js';
+import { homeCard } from './homecard.svelte.js';
 import { MOMENTS, starterOf } from './walkroute.js';
 import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards } from './walk.js';
 
 const KEY = 'stp-walk';   // this tab (sessionStorage)
 const byId = (id) => document.getElementById(id);
+/* The saved key, by name only: is there one? (#freshnokey hides it for one load.) */
+const hasSavedKey = () => { try { return ui.hasKey || (!!localStorage.getItem('stp-gemini-key') && !(__DEV_OK__ && sessionStorage.getItem('stp-nokey-once') === '1')); } catch (e) { return ui.hasKey; } };
 const big = () => document.documentElement.dataset.big || '';
 
 class Walk {
@@ -43,6 +49,11 @@ class Walk {
   saved = $state('');        // the Pocket thought you picked up
   from = $state('');         // 'pocket': the prompt on screen came from the Pocket
   door = $state(false);      // opened from 🧭 Start, so the phone's Back on the first screen returns to the page
+  ais = $state(keptAIs());   // the AIs they use: the after Copy buttons and Pal's pick, in the walk only
+  unsaved = $state(false);   // a key passed the check in setup, but Hand it over wasn't tapped yet
+  checked = $derived(ui.hasKey && this.unsaved);   // setup is on All set
+  setup = $derived(!ui.hasKey || this.unsaved);   // the first screen offers Set it up for them
+  #link = false;             // came in on #walk=key
   keepBox = null;            // set by Walk.svelte: saves what's in the open box before going back or out
   onleave = null;            // set by App.svelte: leaves the mode and brings the normal page back
   #carried = '';             // words already in the normal box when the walk opened
@@ -63,7 +74,9 @@ class Walk {
   #clear() { this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
 
   enter(door = false) {
-    if (this.on) return;
+    const link = this.#link;
+    this.#link = false;
+    if (this.on) { if (link && this.phase === 'steps' && this.setup) this.openSetup(); return; }
     this.#clear();
     this.door = door;
     /* Words you already typed come along, unless they were already built. */
@@ -75,14 +88,34 @@ class Walk {
     document.documentElement.classList.add('simple', 'walk');
     ui.simple = true;
     this.on = true;
+    /* The link, or a reload partway through setup. App.svelte opens the walk before app.js has read the saved key, so ask here. */
+    if ((link || setupStep()) && !hasSavedKey()) this.openSetup(); else keepSetup('');
     window.scrollTo({ top: 0 });
   }
+  openSetup() { this.hush(); if (!setupStep()) keepSetup('key'); this.step = 'key'; }
+  #leaveSetup() { keepSetup(''); if (location.hash === KEY_HASH) setHash(''); }
+  notNow() { this.#leaveSetup(); this.step = 'home'; }
+  /* The only place setup saves anything: the two switches and the AIs they use, then the walk's clean first screen. */
+  handOver(remember, every, ais) {
+    rememberKey(remember);
+    homeCard.close();   /* setup already covered the Home Screen, and that card names the key */
+    this.keepOn(every);
+    this.useAIs(ais);
+    this.unsaved = false;
+    this.#leaveSetup();
+    this.#clear();
+    this.#carried = '';
+    this.door = false;
+    window.scrollTo({ top: 0 });
+  }
+  useAIs(list) { this.ais = keepAIs(list); }
   keepOn(yes) { this.kept = yes; keepWalk(yes); }
   /* The link (#walk), a reload while it was on, or every visit if you chose that (only as the page loads). Any other link
      wins, and a reload after it stays on the page it opened. */
   wanted(load = false) {
-    if (location.hash === '#walk') {
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (location.hash === '#walk' || location.hash === KEY_HASH) {
+      this.#link = location.hash === KEY_HASH;
+      setHash('');
       return true;
     }
     if (location.hash) { if (load && this.kept) stepOut(); return false; }
@@ -92,6 +125,7 @@ class Walk {
   exit() {
     if (!this.on) return;
     stepOut();
+    this.#leaveSetup();
     this.hush();
     this.keepBox?.();
     /* Leaving partway: what you said so far goes in the normal box, never over words of your own. */
@@ -173,6 +207,7 @@ class Walk {
   back() {
     this.hush();
     this.keepBox?.();
+    if (this.step === 'key' && this.phase === 'steps') return this.notNow();
     if (this.phase === 'build') return this.#backFromBuild();
     const start = this.chose ? 'which' : 'tell';
     if (this.step === 'heard' || this.step === 'found') { if (this.asks.length) { this.at = this.asks.length - 1; this.step = 'ask'; } else this.step = this.saved ? 'pocket' : start; }

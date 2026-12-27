@@ -14,6 +14,7 @@
   import { hasSpeech } from './lib/voice.js';
   import { ms, SPEED } from './lib/motion.js';
   import MicButton from './MicButton.svelte';
+  import WalkKey from './WalkKey.svelte';
 
   let text = $state('');       // this question's box
   let typing = $state(false);  // the box is open
@@ -23,10 +24,12 @@
   const here = $derived(walk.step + (walk.step === 'ask' ? walk.at : ''));
   const said = $derived(!!text.trim());
   const title = $derived({ home: 'Hi! Let\'s take this one step at a time.', kind: 'What do you need?', tell: 'Tell Pal about it', ask: walk.ask?.q || '', heard: 'Here\'s what I heard',
+    key: walk.checked ? 'All set!' : 'Set it up for them',
     pocket: 'Pick up where you left off', which: 'What kind of thing is it?', found: 'Here\'s your search' }[walk.step]);
   const sub = $derived({ home: 'Pal asks, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: walk.tellSub, ask: walk.ask?.where ? 'Tap it, or say the town.' : walk.ask?.why || 'Tap one, or say it your way.', heard: 'Does this look right?',
+    key: walk.checked ? 'Google said yes. Everything here starts on. Tap to change it.' : 'This part is for you, the helper, on their phone.',
     pocket: 'Newest first. Tap one.', which: 'Tap the closest one, or say it another way.', found: 'Tap the big button to open it.' }[walk.step]);
-  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' ? 'pal-cheers' : typing && (walk.step !== 'ask' || said) ? 'pal-listen' : walk.step === 'tell' || walk.step === 'pocket' ? 'pal-peek' : 'pal-ask');
+  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (walk.step !== 'ask' || said) ? 'pal-listen' : walk.step === 'tell' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : 'pal-ask');
   const mine = $derived(walk.step === 'ask' && walk.ask ? walk.answers[walk.ask.key] || '' : '');   // the answer already given here
 
   /* A new screen: its own words come back into the box, and the reader lands on the question. */
@@ -100,6 +103,10 @@
           {#if walk.cards.length}<button type="button" class="big" id="walkPickUp" onclick={() => walk.pickUp()}>Pick up where I left off</button>{/if}
           <!-- Every visit opens here while it's on, like Big and simple mode's Keep it on. The same switch is in More options > Look. -->
           <button type="button" class="every" id="walkEvery" role="switch" aria-checked={walk.kept} onclick={() => walk.keepOn(!walk.kept)}><span class="tick" aria-hidden="true">{walk.kept ? '✓' : ''}</span> Open this way every time</button>
+          <!-- Only until there's a key (slice 5). One quiet line for whoever is setting this phone up. -->
+          {#if walk.setup}<button type="button" class="skip" id="walkSetup" onclick={() => walk.openSetup()}><span aria-hidden="true">🔑</span> Helping someone? Set it up for them</button>{/if}
+        {:else if walk.step === 'key'}
+          <WalkKey />
         {:else if walk.step === 'pocket'}
           <div class="picks" id="walkCards" role="group" aria-labelledby="walkTitle">
             {#each walk.cards as c (c.id)}
@@ -152,7 +159,7 @@
       </div>
     {/key}
     <!-- One box and one mic for the whole walk (outside the key), so the mic keeps its place from screen to screen. -->
-    <div class="own-words" hidden={/^(home|heard|pocket|found)$/.test(walk.step)}>
+    <div class="own-words" hidden={/^(home|heard|pocket|found|key)$/.test(walk.step)}>
       <textarea id="walkBox" bind:this={box} bind:value={text} hidden={!typing} rows={walk.step === 'ask' ? 2 : 4} autocomplete="off" aria-labelledby="walkTitle"
                 placeholder={walk.step === 'ask' ? 'Or type your answer' : 'Your words go here'} oninput={() => { typing = true; }}></textarea>
       {#if said}<button type="button" class="big go" id="walkNext" onclick={next}>Next</button>{/if}

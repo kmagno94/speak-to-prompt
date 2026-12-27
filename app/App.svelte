@@ -71,6 +71,7 @@
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { fromHash, exitSimple, isKept } from './lib/simple.js';
   import { walk } from './lib/walk.svelte.js';
+  import { KEY_HASH } from './lib/walkkeep.js';
   import Walk from './Walk.svelte';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
@@ -142,7 +143,7 @@
   function leaveWalk() { walk.exit(); ui.bigTyping = false; syncSimple(); window.scrollTo({ top: 0 }); }
   walk.onleave = leaveWalk;
   function syncWalk(load) {
-    const other = location.hash && location.hash !== '#walk';
+    const other = location.hash && location.hash !== '#walk' && location.hash !== KEY_HASH;
     if (walk.wanted(load === true)) walk.enter();
     else if (other && (walk.phase === 'steps' || location.hash === '#simple')) walk.exit();
   }
@@ -456,8 +457,8 @@
       <summary>Show me the steps</summary>
       <ol class="keysteps">
         <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and sign in with any Google account.</li>
-        <li>Tap <b>Create API key</b>. Accept the terms if it asks.</li>
-        <li>Copy the key it shows you.</li>
+        <li>Accept the terms if it asks. If a key is already there, use that one. If not, tap <b>Create API key</b>.</li>
+        <li>Tap the copy button next to the key. New keys start with AQ.</li>
         <li>Come back and tap <b>Paste my key</b> (or paste it below, tick <b>Remember my key</b>, and tap <b>Check key</b>).</li>
       </ol>
       </details>

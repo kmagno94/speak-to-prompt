@@ -2,6 +2,49 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.201",
+      "date": "2026-12-27",
+      "title": "🔑 Set it up for them, inside Walk with Pal (AGT-297)",
+      "items": [
+        "Setting up someone's phone? With no key yet, Walk with Pal's first screen has one quiet line at the bottom: Helping someone? Set it up for them.",
+        "It walks you, the helper, through three things: the Home Screen, getting the key, and pasting it. Pal checks it with Google right away. Then tap Hand it over, and they start on a clean first screen with nothing about a key.",
+        "Check off the AIs they use. In Walk with Pal, only those show after Copy, and Pal's pick is always one of them. You can change it later in More options, Look, Walk with Pal.",
+        "More options, Look, Walk with Pal has a new button: Copy link with key setup. Open that link on their phone. The key itself is never in the link.",
+        "Google's new keys start with AQ. now, and the app says so. A new-style key that Google turns down gets a plain answer, and the privacy check spots one in your words too."
+      ],
+      "checks": [
+        {
+          "say": "On a phone with no key, tap 🧭 Start, 🚶 Walk with Pal, then Helping someone? Set it up for them",
+          "see": "Set it up for them, with the Home Screen step first"
+        },
+        {
+          "say": "On iPhone, add it to the Home Screen from that screen, then open the new icon",
+          "see": "The same setup screen, with On the Home Screen checked off"
+        },
+        {
+          "say": "Copy anything that isn't a key, tap Paste the key, then tap Paste on the little bubble",
+          "see": "That doesn't look like a key, and what to do next",
+          "paste": "milk, eggs, birthday candles, and that good sourdough from the corner place"
+        },
+        {
+          "say": "Copy a real key in Google AI Studio, come back, and tap the button on the last step",
+          "see": "All set! with two switches already on, and four AIs checked"
+        },
+        {
+          "say": "Uncheck Claude, then tap Hand it over, finish a prompt, and tap Copy prompt",
+          "see": "ChatGPT, Gemini and Perplexity, with no Claude, and Pal's pick is one of the three"
+        },
+        {
+          "say": "Close the app, and open it from the Home Screen again",
+          "see": "Walk with Pal's first screen, and nothing about a key"
+        },
+        {
+          "say": "On your own phone, open More options, Look, and tap 🔑 Copy link with key setup, then open that link",
+          "see": "With your key saved, the normal first screen of Walk with Pal"
+        }
+      ]
+    },
+    {
       "version": "2.1.200",
       "date": "2026-12-27",
       "title": "🚶 Walk with Pal asks better questions (AGT-297 slice 4)",

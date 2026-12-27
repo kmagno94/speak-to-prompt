@@ -50,6 +50,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 2)',
   'walk with pal (AGT-297 slice 3)',
   'walk with pal (AGT-297 slice 4)',
+  'walk with pal (AGT-297 slice 5)',
   'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)'
 ];
@@ -13083,6 +13084,156 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(!/What I want back|somewhere to eat/.test(await p.inputValue('#thoughts')) && !(await p.$('#findMode')), 'a plain prompt after a find is plain: ' + await p.inputValue('#thoughts'));
   await p.click('#walkExit'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🔑 Walk with Pal, slice 5 (v2.1.201): Set it up for them. Made-up keys only, and Google is always the mock. */
+const SETUP_KEY = 'AQ' + '.' + 'Ab8R' + 'zQ7w'.repeat(11) + 'k';
+const setupIPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
+const setupStored = (p) => p.evaluate(() => { const g = (k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k); return { key: g('stp-gemini-key') || '', every: g('stp-walk-keep') || '' }; });
+const setupNote = (p, re) => p.waitForFunction((s) => new RegExp(s).test(document.getElementById('setupNote')?.textContent || ''), re, { timeout: 6000 });
+const setupCopy = (p, t) => p.evaluate((t) => navigator.clipboard.writeText(t), t);
+const setupClean = async (p, where) => { const t = await p.evaluate(() => document.body.innerText); expect(!/\bkeys?\b|AI Studio|AQ\./i.test(t), where + ': something about a key still shows: ' + (t.match(/.{0,40}(\bkeys?\b|AI Studio).{0,40}/i) || [''])[0]); };
+const setupFits = async (p, where) => { await walkOk(p, where); const small = await p.evaluate(() => [...document.querySelectorAll('#walk button, #walk a, #walk input, #walkBar button')].filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 63.5).map((b) => b.id)); expect(!small.length, where + ' under 64px: ' + small.join(', ')); };
+const setupOpen = async (p, hash = '#walk=key') => { await p.goto('about:blank'); await p.goto(BASE + hash); await p.waitForSelector('#walk'); };
+
+await check('walk with pal (AGT-297 slice 5): with no key the first screen offers setup; a good key is checked, saved only by Hand it over, still there on the next visit, and nothing mentions a key after', async () => {
+  const p = await page({ calm: true, fresh: true, firstRun: true, homeCard: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  const urls = []; p.on('request', (r) => urls.push(r.url()));
+  const logs = []; p.on('console', (m) => logs.push(m.text()));
+  await setupOpen(p, '#walk'); await walkStep(p, 'home');
+  expect(await p.isVisible('#walkStart') && /Helping someone\? Set it up for them/.test(await p.textContent('#walkSetup')), 'the quiet line is there');
+  await setupFits(p, 'home');
+  await p.click('#walkSetup'); await walkStep(p, 'key'); await setupFits(p, 'setup');
+  expect(!(await p.$('#setupHome')) && await p.getAttribute('#setupGet', 'href') === 'https://aistudio.google.com/apikey' && /goes only to Google/.test(await p.textContent('#setupFine')), 'a computer has no Home Screen step; Google and the plain line are there');
+  await p.evaluate(() => document.getElementById('remember').checked = true);   /* even if Remember was already ticked */
+  await setupCopy(p, SETUP_KEY); await p.click('#setupPaste');
+  await p.waitForSelector('#setupDone'); await setupFits(p, 'all set');
+  expect(/All set/.test(await p.textContent('#walkTitle')) && await p.getAttribute('#setupRemember', 'aria-checked') === 'true' && await p.getAttribute('#setupEvery', 'aria-checked') === 'true', 'both switches start on');
+  let s = await setupStored(p); expect(!s.key && !s.every, 'nothing is saved before Hand it over');
+  /* Back never strands the helper: setup is still offered and picks up on All set */
+  await p.click('#walkBack'); await walkStep(p, 'home'); await p.click('#walkSetup'); await p.waitForSelector('#setupDone');
+  await p.click('#setupDone'); await walkStep(p, 'home');
+  s = await setupStored(p); expect(s.key === SETUP_KEY && s.every === '1', 'Hand it over saves both');
+  expect(!(await p.$('#walkSetup')) && await p.evaluate(() => location.hash === '' && !sessionStorage.getItem('stp-walk-step')), 'a clean first screen, link and step gone');
+  await setupClean(p, 'first screen');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await setupClean(p, 'the next screen');
+  const q = await p.context().newPage(); await q.goto(BASE); await walkStep(q, 'home');
+  expect(!(await q.$('#walkSetup')), 'the next visit opens in the walk, key kept'); await setupClean(q, 'next visit'); await q.close();
+  await p.click('#walkExit'); expect(!(await p.$('#homeCard')), 'no Keep your key safe card after');
+  expect(!urls.some((u) => u.includes(SETUP_KEY)) && !logs.some((l) => l.includes(SETUP_KEY)) && !(await p.content()).includes(SETUP_KEY), 'the key is never in an address, a log or the page');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* both switches off: nothing kept */
+  const o = await page({ calm: true }); await setupOpen(o); await setupCopy(o, SETUP_KEY); await o.click('#setupPaste'); await o.waitForSelector('#setupDone');
+  await o.click('#setupRemember'); await o.click('#setupEvery'); await o.click('#setupDone'); await walkStep(o, 'home');
+  s = await setupStored(o); expect(!s.key && !s.every, 'switches off: nothing saved'); await setupClean(o, 'switches off');
+});
+
+await check('walk with pal (AGT-297 slice 5): a bad key, an empty clipboard, words that are not a key and a blocked clipboard each say what to do next, and a bad key is never left behind', async () => {
+  const p = await page({ calm: true });
+  let status = 401;
+  await p.route(/generativelanguage\.googleapis\.com.*\/models\?/, (r) => {
+    if (r.request().method() === 'OPTIONS' || !status) return r.fallback();
+    if (status === 'down') return r.abort();
+    return r.fulfill({ status, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: status, message: 'Expected OAuth 2 access token' } }) });
+  });
+  await setupOpen(p); await walkStep(p, 'key');
+  await p.evaluate(() => { window.__read = navigator.clipboard.readText.bind(navigator.clipboard); navigator.clipboard.readText = async () => ''; });
+  await p.click('#setupPaste'); await setupNote(p, 'Nothing is copied yet');
+  await p.evaluate(() => { navigator.clipboard.readText = window.__read; });
+  await setupCopy(p, 'zxqv parrot marmalade note'); await p.click('#setupPaste'); await setupNote(p, 'doesn.t look like a key \\(they start with AQ');
+  expect(!/zxqv parrot/.test(await p.content()), 'what was copied is never shown');
+  const empty = async (w) => { expect(await p.inputValue('#gkey') === '' && !(await setupStored(p)).key && await p.isVisible('#setupPaste') && !(await p.isVisible('#setupDone')), w + ': no key left behind'); };
+  await setupCopy(p, SETUP_KEY);
+  for (const st of [400, 401, 403]) { status = st; await p.click('#setupPaste'); await setupNote(p, 'Google said no to that key'); expect(!/OAuth/.test(await p.textContent('#setupNote')), 'plain words'); await empty(st); }
+  status = 'down'; await p.click('#setupPaste'); await setupNote(p, 'Check the internet'); await empty('no internet');
+  status = 429; await p.click('#setupPaste'); await setupNote(p, 'wait a minute'); await empty('limit');
+  /* blocked: a box to paste into, a bad one then a good one */
+  await p.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('NotAllowedError')); });
+  await p.click('#setupPaste'); await p.waitForSelector('#setupBox'); await setupNote(p, 'Press and hold the box'); await setupFits(p, 'paste box');
+  expect(await p.evaluate(() => document.activeElement.id === 'setupBox') && await p.getAttribute('#setupBox', 'type') === 'password', 'the box is ready and hides the key');
+  status = 401; await p.fill('#setupBox', SETUP_KEY); await p.click('#setupCheck'); await setupNote(p, 'Google said no'); await empty('box');
+  status = 0; await p.fill('#setupBox', SETUP_KEY); await p.click('#setupCheck'); await p.waitForSelector('#setupDone');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 5): #walk=key opens setup with no key and the first screen with one; a reload partway, Back, the phone\'s Back and Not now never strand anyone, and the walk still works with no key', async () => {
+  const p = await page({ calm: true });
+  await setupOpen(p); await walkStep(p, 'key');
+  const studio = async (x) => { await x.evaluate(() => document.getElementById('setupGet').addEventListener('click', (e) => e.preventDefault(), { once: true })); await x.click('#setupGet'); };
+  await studio(p); await p.waitForSelector('#setupPaste.go');
+  await p.waitForTimeout(300);   /* a tap's own stop for the phone's Back lands about 13ms after it; a reload inside that gap is faster than any person */
+  await p.reload(); await walkStep(p, 'key');
+  expect(await p.$('#setupPaste.go'), 'a reload partway: the same screen, Paste the key still lit');
+  expect(await p.evaluate(() => JSON.stringify(Object.entries({ ...sessionStorage, ...localStorage }).filter(([k]) => /walk/i.test(k)).map(([k, v]) => [k.replace(/^stg:/, ''), v]).sort())) === '[["stp-walk","1"],["stp-walk-step","paste"]]', 'only the step name is kept, for this tab');
+  await p.click('#setupLater'); await walkStep(p, 'home');
+  await p.waitForTimeout(300); await p.reload(); await walkStep(p, 'home'); expect(await p.isVisible('#walkSetup'), 'Not now: the first screen, and it stays there');
+  await p.click('#walkSetup'); await walkStep(p, 'key'); await p.click('#walkBack'); await walkStep(p, 'home');
+  await p.click('#walkSetup'); await walkStep(p, 'key'); await p.waitForTimeout(300);
+  await p.goBack(); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.click('#walkType'); await p.fill('#walkBox', 'a thank you card to my neighbor Dana for watching the cat'); await p.click('#walkNext');
+  await walkStep(p, 'heard'); await p.click('#walkBuild'); await served(p);
+  expect(/watching the cat/.test(await p.inputValue('#output')), 'no key: the walk still builds');
+  /* the link while the walk is already open, then with a key */
+  await p.click('#walkExit'); await p.evaluate(() => { location.hash = '#walk=key'; }); await walkStep(p, 'key');
+  await setupCopy(p, SETUP_KEY); await p.click('#setupPaste'); await p.waitForSelector('#setupDone'); await p.click('#setupDone'); await walkStep(p, 'home');
+  const q = await p.context().newPage(); await q.goto(BASE + '#walk=key'); await walkStep(q, 'home');
+  expect(!(await q.$('#walkSetup')) && await q.evaluate(() => location.hash === ''), 'with a key: the normal first screen, link cleared'); await setupClean(q, 'link with a key');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 5): on iPhone the Home Screen comes first and the address carries setup to the new icon; inside the app it is checked off; More options copies the setup link', async () => {
+  const p = await page({ calm: true, ua: setupIPhone });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await setupOpen(p, '#walk'); await p.click('#walkSetup'); await walkStep(p, 'key'); await setupFits(p, 'iPhone setup');
+  expect(/Add to Home Screen/.test(await p.textContent('#setupHome')) && /tap Paste on the little bubble/.test(await p.textContent('#setupSteps')) && !(await p.$('#setupGet.go')), 'Home Screen first, and the bubble is explained');
+  await p.waitForFunction(() => location.hash === '#walk=key');
+  await p.click('#walkBack'); await walkStep(p, 'home'); await p.waitForTimeout(800);
+  expect(await p.evaluate(() => location.hash === ''), 'the address goes back to plain');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await p.goBack(); await walkStep(p, 'home'); await p.goBack().catch(() => {}); await p.waitForTimeout(300);
+  expect(!(await p.$('#walk[data-step="key"]')), 'the phone\'s Back never lands in setup by itself');
+  /* the new icon: its own storage, no key yet */
+  const a = await page({ calm: true, ua: setupIPhone });
+  await a.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+  await setupOpen(a); await walkStep(a, 'key');
+  expect(/On the Home Screen/.test(await a.textContent('#setupHome')) && await a.$('#setupGet.go'), 'in the app: step 1 is done, Google is next');
+  await setupCopy(a, SETUP_KEY); await a.click('#setupPaste'); await a.waitForSelector('#setupDone'); await a.click('#setupDone'); await walkStep(a, 'home');
+  await setupOpen(a); await walkStep(a, 'home'); await setupClean(a, 'the icon opened again');
+  const m = await page({ calm: true }); await moreTab(m, 'look'); await m.click('#walkKeyLinkBtn'); await m.waitForSelector('#walkLinkMsg');
+  const link = await m.evaluate(() => navigator.clipboard.readText());
+  expect(/#walk=key$/.test(link) && !/AQ\.|AIza/.test(link), 'the link opens setup and holds no key: ' + link);
+  for (const x of [p, a, m]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with Hand it over, then after Copy and under ⋯ only those show in the walk, Pal\'s pick is one of them, the normal page keeps all four, and the card in More options changes it', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  const used = () => p.evaluate(() => localStorage.getItem('stp-walk-ais') || localStorage.getItem('stg:stp-walk-ais') || '');
+  const names = (sel) => p.$$eval(sel, (l) => l.filter((a) => !a.hidden).map((a) => a.dataset.ai + (/Pal's pick/.test(a.textContent) ? '*' : '')).join(','));
+  await setupOpen(p); await setupCopy(p, SETUP_KEY); await p.click('#setupPaste'); await p.waitForSelector('#setupDone'); await setupFits(p, 'all set with the AIs');
+  expect((await p.$$('#walk [data-ai-use][aria-checked=true]')).length === 4, 'all four start checked');
+  for (const n of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity']) await p.click(`#walk [data-ai-use=${n}]`);
+  expect((await p.$$('#walk [data-ai-use][aria-checked=true]')).length === 1 && /Keep at least one/.test(await p.textContent('#walk')), 'the last one stays checked');
+  for (const n of ['ChatGPT', 'Gemini']) await p.click(`#walk [data-ai-use=${n}]`);
+  expect(!(await used()), 'nothing saved before Hand it over');
+  await p.click('#setupDone'); await walkStep(p, 'home'); expect(await used() === 'ChatGPT,Gemini,Perplexity', 'saved: ' + await used());
+  /* no key for the rest, so the prompt is instant */
+  await p.evaluate(() => document.getElementById('removeKey').click());
+  await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.click('#walkType'); await p.fill('#walkBox', 'a letter to my landlord about the broken heater'); await p.click('#walkNext');
+  while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); }
+  await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  expect(await names('#afterCopy a') === 'ChatGPT*,Gemini,Perplexity' && !/Claude/.test(await p.textContent('#afterCopy')), 'no Claude, and the pick is one of theirs: ' + await names('#afterCopy a'));
+  await p.waitForTimeout(400); await walkOk(p, 'the strip with three');
+  const g = await p.$$eval('#afterCopy a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), r.height >= 63.5, a.scrollWidth <= a.clientWidth]; }));
+  expect(g[1][0] === g[2][0] && g[0][0] < g[1][0] && g[0][1] > g[1][1] * 1.8 && g.every((x) => x[2] && x[3]), 'the pick is full width, two under it: ' + JSON.stringify(g));
+  await p.click('#dockMore'); expect(await names('#dockMenu .openrow a') === 'ChatGPT*,Gemini,Perplexity' && !(await p.isVisible('#dockMenu [data-ai=Claude]')), 'the ⋯ list matches');
+  await p.click('#dockMore'); await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
+  await p.click('#copy'); await p.waitForSelector('#afterCopy'); expect(await names('#afterCopy a') === 'ChatGPT,Claude,Gemini,Perplexity', 'the normal page still has all four');
+  await moreTab(p, 'look');
+  expect(await p.getAttribute('#walkPick [data-ai-use=Claude]', 'aria-checked') === 'false', 'the card shows the choice');
+  await p.click('#walkPick [data-ai-use=Claude]'); expect(!(await used()), 'all four again: nothing kept');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await within(browser.close(), 20000);
