@@ -46,7 +46,8 @@ const CORE = [
   'your style (#125 Build 2)', 'relevance filter (#125): a picked', 'context referee (Build 4)', 'questions card (idea mwk245csqohp)', 'auto (#56): with a key', 'security pass:', 'privacy card:', 'relay backup:',
   'ending tool belt (#114): the finished prompt', 'more options tabs (#114):',
   'jump fixes (#129):', 'honest clock (#129', 'pal lands every hop (#129', 'one sheet of paper (#129)', 'usage counts:', "pal's pulse:", 'staging bar:', 'view as:', "pal's pocket:", 'pal follows you to the box',
-  'walk with pal (AGT-297)'
+  'walk with pal (AGT-297)',
+  'walk with pal (AGT-297 slice 2)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -2183,18 +2184,18 @@ await check('R2 feel (#22): the ⋯ menu lists the AI you opened last first, for
   const order = () => p.$$eval('.openrow a', l => l.map(a => a.textContent.trim()).join(','));
   const keys = () => p.evaluate(() => { const k = []; for (let i = 0; i < localStorage.length; i++) k.push(localStorage.key(i)); return k.sort().join(','); });
   const before = await keys();
-  expect(await order() === 'ChatGPT,Claude,Gemini', 'usual order first: ' + await order());
+  expect(await order() === 'ChatGPT,Claude,Gemini,Perplexity', 'usual order first: ' + await order());
   await menuTap(p, '.openrow a >> text=Gemini'); await p.waitForTimeout(300);
-  expect(await order() === 'Gemini,ChatGPT,Claude', 'Gemini should come first after opening it: ' + await order());
+  expect(await order() === 'Gemini,ChatGPT,Claude,Perplexity', 'Gemini should come first after opening it: ' + await order());
   expect((await p.textContent('#copy')).trim() === 'Copy prompt', 'the main button should stay Copy prompt');
   expect(await p.$eval('#geminiLink', a => a.textContent.trim()) === 'Gemini', 'the Gemini link keeps its id after the reorder');
   expect(await p.evaluate(() => navigator.clipboard.readText()) === 'THE PROMPT', 'opening an AI still copies the prompt');
   await menuTap(p, '.openrow a >> text=Claude'); await p.waitForTimeout(300);
-  expect(await order() === 'Claude,ChatGPT,Gemini', 'only the AI you opened last leads, the rest keep the usual order: ' + await order());
+  expect(await order() === 'Claude,ChatGPT,Gemini,Perplexity', 'only the AI you opened last leads, the rest keep the usual order: ' + await order());
   expect(await keys() === before, 'nothing may be saved about which AI you opened');
   await p.reload();
   await withKey(p); await p.fill('#thoughts', 'memo'); await p.click('#build'); await done(p);
-  expect(await order() === 'ChatGPT,Claude,Gemini', 'a reload should put the order back: ' + await order());
+  expect(await order() === 'ChatGPT,Claude,Gemini,Perplexity', 'a reload should put the order back: ' + await order());
   /* iPhone keeps the app link for Gemini through the reorder. */
   const m = await page({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
   await m.fill('#thoughts', 'memo'); await m.click('#build'); await done(m);
@@ -12156,7 +12157,7 @@ await check('staging switches: #palog records where Pal hops and his moods, in a
 });
 
 /* #114 Ending tool belt (SPEC LOCKED 12/11) + AGT-255 after-copy strip. */
-await check('ending tool belt (#114): the finished prompt shows ↻ New · 📝 Save · Copy prompt · ⋯; Save copies the prompt and shares a titled note; the strip says Saved and copied with three AI buttons', async () => {
+await check('ending tool belt (#114): the finished prompt shows ↻ New · 📝 Save · Copy prompt · ⋯; Save copies the prompt and shares a titled note; the strip says Saved and copied with four AI buttons', async () => {
   const p = await page();
   await p.evaluate(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
   await p.fill('#thoughts', 'want to start a little herb garden on my balcony, small space, lots of afternoon sun, no idea where to start');
@@ -12175,13 +12176,13 @@ await check('ending tool belt (#114): the finished prompt shows ↻ New · 📝 
   expect(await p.evaluate(() => navigator.clipboard.readText()) === prompt, 'the prompt is on the clipboard already');
   expect(/Saved and copied/.test(await p.textContent('#afterCopy')), 'strip says Saved and copied');
   const links = await p.$$eval('#afterCopy a', (l) => l.map((a) => a.textContent.trim() + ' ' + a.getAttribute('href') + ' ' + a.target));
-  expect(links.length === 3 && links.some((x) => x.startsWith('ChatGPT https://chatgpt.com/ _blank')) && links.some((x) => x.startsWith('Claude https://claude.ai/new')) && links.some((x) => x.startsWith('Gemini https://gemini.google.com')), 'three AI buttons: ' + links.join(' | '));
+  expect(links.length === 4 && links.some((x) => x === 'Perplexity https://www.perplexity.ai/ _blank') && links.some((x) => x.startsWith('ChatGPT https://chatgpt.com/ _blank')) && links.some((x) => x.startsWith('Claude https://claude.ai/new')) && links.some((x) => x.startsWith('Gemini https://gemini.google.com')), 'four AI buttons: ' + links.join(' | '));
   const geo = await p.evaluate(() => { const s = document.getElementById('afterCopy').getBoundingClientRect(), d = document.querySelector('#nextDock .bar').getBoundingClientRect(); return { sb: s.bottom, dt: d.top, sl: s.left, sr: s.right }; });
   expect(geo.sb <= geo.dt + 4 && geo.sl >= 0 && geo.sr <= 390, 'strip sits fully above the dock: ' + JSON.stringify(geo));
   expect(/Saved/.test(await p.textContent('#keepStatus')), 'the Notes pouch status knows it was saved');
   // ⋯ still has Open in (locked 10/28)
   await p.click('#dockMore');
-  expect((await p.$$eval('#dockMenu .openrow a', (l) => l.length)) === 3, '⋯ still has Open in');
+  expect((await p.$$eval('#dockMenu .openrow a', (l) => l.length)) === 4, '⋯ still has Open in');
   await p.keyboard.press('Escape');
   // A link hides it; then Copy prompt brings it back with Copied wording
   await p.evaluate(() => { document.querySelector('#afterCopy a').addEventListener('click', (e) => e.preventDefault()); });
@@ -12839,6 +12840,39 @@ await check('walk with pal (AGT-297): the phone\'s Back is the walk\'s Back, Exi
   const s = await page({ calm: true, hash: '#simple' }); await s.waitForSelector('#simpleExit');
   expect(!(await s.$('#walk')) && !(await s.$('#walkBar')) && !(await s.evaluate(() => document.documentElement.classList.contains('walk'))) && await s.isVisible('#micBtn') && await s.isVisible('#bigType'), '#simple is just Big and simple mode');
   expect(!s.errors.length, 'simple page errors: ' + s.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 2): after Copy, four AIs 2 by 2 with Pal\'s pick first and why, in the walk only; the ⋯ list matches; links stay plain; the normal page keeps last used first', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  const toPrompt = async (kind, words) => { await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.click('#walkType'); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); };
+  const list = (sel) => p.$$eval(sel, (l) => l.map((a) => a.dataset.ai + (/Pal's pick/.test(a.textContent) ? '*' : '')).join(','));
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await toPrompt('write', 'a letter to my landlord about the broken heater');
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  expect(await list('#afterCopy a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'a letter: Claude first: ' + await list('#afterCopy a'));
+  expect(/Pal's pick: Claude\. You want careful writing or help with a long document\./.test(await p.textContent('#palWhy')), 'the reason: ' + await p.textContent('#palWhy'));
+  expect(await p.evaluate(() => navigator.clipboard.readText()) === await p.inputValue('#output'), 'copied first');
+  await p.waitForTimeout(400);
+  const g = await p.$$eval('#afterCopy a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), h: r.height, cut: a.scrollWidth > a.clientWidth }; }));
+  expect(g[0].y === g[1].y && g[2].y === g[3].y && g[2].y > g[0].y && g[0].x === g[2].x && g[1].x === g[3].x, '2 by 2 at 320: ' + JSON.stringify(g));
+  expect(g.every((x) => x.h >= 63.5 && !x.cut), '64px and nothing cut off: ' + JSON.stringify(g));
+  await walkOk(p, 'the strip');
+  expect((await p.$$eval('#afterCopy a, #dockMenu .openrow a', (l) => l.map((a) => a.getAttribute('href')))).every((h) => !/[?#]/.test(h)), 'the prompt is never in the address');
+  await p.click('#dockMore');
+  expect(await list('#dockMenu .openrow a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'the ⋯ list matches: ' + await list('#dockMenu .openrow a'));
+  await p.evaluate(() => { document.querySelectorAll('.openrow a').forEach((a) => a.removeAttribute('href')); });
+  await p.click('.openrow a[data-ai=Claude]');
+  await p.waitForFunction(() => /Opening Claude: paste it there/.test(document.body.innerText));
+  /* The AI just used comes second: Pal's pick still leads in here. */
+  await p.click('#reset'); await walkStep(p, 'home');
+  await toPrompt('understand', 'compare two phone plans, what do the prices mean');
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  expect(await list('#afterCopy a') === 'Perplexity*,Claude,ChatGPT,Gemini', 'prices: Perplexity, then the last one used: ' + await list('#afterCopy a'));
+  await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
+  await p.click('#copy'); await p.waitForSelector('#afterCopy');
+  expect(await list('#afterCopy a') === 'Claude,ChatGPT,Gemini,Perplexity' && !(await p.$('#palWhy')), 'the normal page: last used first, no pick: ' + await list('#afterCopy a'));
+  expect(!p.calls.length, 'no AI calls'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await within(browser.close(), 20000);

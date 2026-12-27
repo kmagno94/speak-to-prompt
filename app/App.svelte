@@ -424,7 +424,7 @@
     <div class="sx"><GoesTo /></div>
     <!-- ⚡ Quick Find links (#103): only for a prompt built in find mode. -->
     <div class="sx"><FindLinks /></div>
-    <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini) and New prompt live in the Next step dock (NextDock.svelte, #17).
+    <!-- Copy prompt, Open in (ChatGPT, Claude, Gemini, Perplexity) and New prompt live in the Next step dock (NextDock.svelte, #17).
          The other copy sits right under the prompt (#18); Report and Remember for next time? come after it. -->
     <!-- Your note, both ways to copy it and Save to Notes moved up into the results plate (C1). -->
     <p id="status" class="status openstatus" role="status"></p>

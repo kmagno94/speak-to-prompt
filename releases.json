@@ -2,6 +2,37 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.195",
+      "date": "2026-12-27",
+      "title": "🚶 Four ways out, with Pal's pick (AGT-297 slice 2 of 3)",
+      "items": [
+        "After Copy prompt there are four AIs to open now: ChatGPT, Claude, Gemini and Perplexity. Same four under ⋯. On phones they sit 2 by 2.",
+        "In Walk with Pal, the AI Pal would use goes first, marked Pal's pick, with a short reason. A letter gets Claude, prices and news get Perplexity, pictures and Google apps get Gemini, the rest get ChatGPT.",
+        "Everywhere else, the AI you opened last still goes first.",
+        "It's all word rules on your phone. Your prompt is copied, never put in a web address."
+      ],
+      "checks": [
+        {
+          "say": "Type anything, tap Write my prompt, then Copy prompt",
+          "see": "Four AIs, 2 by 2 on a phone, with Perplexity as the fourth"
+        },
+        {
+          "say": "Tap ⋯",
+          "see": "Perplexity is in the Open in list too"
+        },
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, Start something new, Write something, Type it, paste, then keep tapping Next or Skip to Build my prompt. Tap Copy prompt",
+          "see": "Claude is first and orange, marked Pal's pick, with the reason above it",
+          "paste": "a letter to my landlord about the broken heater"
+        },
+        {
+          "say": "Tap ↻, then do it again with these words",
+          "see": "Pal's pick is Perplexity",
+          "paste": "compare two cell phone plans for one person"
+        }
+      ]
+    },
+    {
       "version": "2.1.194",
       "date": "2026-12-26",
       "title": "🚶 Walk with Pal: one question at a time (AGT-297 slice 1 of 3)",

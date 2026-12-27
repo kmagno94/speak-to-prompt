@@ -577,7 +577,7 @@ export function startApp() {
     var swappedFrom = "";   /* the plain address while a prompt address is swapped in, so a quick double tap can't keep the old prompt on the link */
     a.addEventListener("click", function () {
       if (!output.value) return;
-      var name = a.textContent.trim(), plain = swappedFrom || a.getAttribute("href");
+      var name = a.dataset.ai || a.textContent.trim(), plain = swappedFrom || a.getAttribute("href");
       var typed = PREFILL_ON && plain ? prefillLink(name, output.value, navigator) : "";
       if (typed) {
         swappedFrom = plain;

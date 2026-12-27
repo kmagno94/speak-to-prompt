@@ -626,6 +626,11 @@ body.dock-on.undo-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12p
 body.dock-on.aftercopy-on #ideaTab { bottom: calc(var(--dock-lift) + 12px + 112px); }
 body.dock-on.aftercopy-on #labTab { bottom: calc(var(--dock-lift) + 12px + 112px); }
 body.dock-on.aftercopy-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12px + 112px + 56px); }
+/* Phones (AGT-297 slice 2): the strip's four AIs sit 2 by 2, one row taller. */
+@media (max-width: 479px) {
+  body.dock-on.aftercopy-on #ideaTab, body.dock-on.aftercopy-on #labTab { bottom: calc(var(--dock-lift) + 12px + 158px); }
+  body.dock-on.aftercopy-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12px + 158px + 56px); }
+}
 @media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab, #guide { transition: opacity var(--dur-reveal) var(--ease), translate var(--dur-reveal) var(--ease), transform var(--dur-fast) var(--ease), bottom var(--dur-reveal) var(--ease); } }
 /* Step by step under the time strip (v2.1.20) */
 .tsdetail { margin-top: 2px; font-size: var(--fs-xs); }

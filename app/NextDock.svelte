@@ -4,7 +4,7 @@
      lives:
        - Writing your thoughts, and the questions: see Package B3 below (until B3 Build sat under the box and
          the dock only showed its copy once you scrolled past it; the questions had ↻ New · Write my prompt (N of 3) · ⋯).
-       - Result: ↻ New · Copy prompt · ⋯ (A1, v2.1.139: New left the menu). ⋯ has Open in ChatGPT, Claude, Gemini.
+       - Result: ↻ New · Copy prompt · ⋯ (A1, v2.1.139: New left the menu). ⋯ has Open in ChatGPT, Claude, Gemini, Perplexity.
      Change your words (or Quick or Normal, Your style, My context) after a build and the next
      step is to build again. On a finished prompt that's the 'redo' moment: Copy prompt stays
      (so an accidental word never takes it away) next to Rebuild, and ⋯ still has Open in and
@@ -34,7 +34,10 @@
      📝 Save (#dockSave, wired in app.js) copies the prompt AND saves the note in one tap. Rule from #33: Save stays out
      in the open, never inside ⋯. 320px phones show 📝 only. Then the AGT-255 strip (#afterCopy) floats just above the
      pill: "Saved and copied" after Save, "Copied" after Copy prompt, with ChatGPT · Claude · Gemini buttons. It stays
-     until a new prompt, ✕, one of its buttons, the questions, Share JumblePal, or the Undo toast. */
+     until a new prompt, ✕, one of its buttons, the questions, Share JumblePal, or the Undo toast.
+     AGT-297 slice 2 (SPEC LOCKED 12/26): Perplexity joins both lists, for everyone, as a plain link like the rest (the prompt
+     never goes in the address); the strip's four buttons sit 2 by 2 on phones. In Walk with Pal only, the AI Pal would use
+     goes first with "Pal's pick" and why (lib/palpick.js, word rules on the phone, no AI call). */
   import { onMount } from 'svelte';
   import { kb } from './lib/keyboard.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -47,6 +50,8 @@
   import { pocket } from './lib/pocket.svelte.js';
   import { questionName } from './lib/qname.js';
   import { cook } from './lib/cook.svelte.js';
+  import { walk } from './lib/walk.svelte.js';
+  import { palPick, orderAIs } from './lib/palpick.js';
 
   let read0 = $state('input');    // what the page shows: 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
   /* B3: the cooking screen covers the page, so its stage wins: the questions on it, else the cooking. Once the
@@ -193,10 +198,13 @@
   const AIS = [
     { name: 'ChatGPT', id: undefined, href: 'https://chatgpt.com/' },
     { name: 'Claude', id: undefined, href: 'https://claude.ai/new' },
-    { name: 'Gemini', id: 'geminiLink', href: 'https://gemini.google.com/app' }
+    { name: 'Gemini', id: 'geminiLink', href: 'https://gemini.google.com/app' },
+    { name: 'Perplexity', id: undefined, href: 'https://www.perplexity.ai/' }
   ];
   let lastAI = $state('');
-  const openList = $derived([...AIS.filter((a) => a.name === lastAI), ...AIS.filter((a) => a.name !== lastAI)]);
+  /* Walk with Pal only: what you said picks the AI (a prompt from the Pocket has only itself to go by). */
+  const pick = $derived(walk.on && showCopy && xray.prompt ? (xray.run, palPick([xray.raw || xray.prompt, ...xray.answers.map((a) => a.answer || '')].join('\n'))) : null);
+  const openList = $derived(orderAIs(AIS, lastAI, pick?.ai));
   const openedIn = (name) => setTimeout(() => { lastAI = name; menu = false; }, 0);
   function shareApp() { menu = false; window.dispatchEvent(new CustomEvent('stp-share')); }
   function saveCtx() { menu = false; window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'savectx', where: 'result' } })); }
@@ -272,9 +280,10 @@
 {#if stripOn}
   <div class="aftercopy" id="afterCopy" data-how={strip.how} role="status" aria-live="polite" style="bottom: {undoBottom}">
     <p class="atext" id="afterCopyText">{stripText}</p>
+    {#if pick}<p class="why" id="palWhy"><b>Pal's pick: {pick.ai}.</b> {pick.why}.</p>{/if}
     <div class="ais">
       {#each openList as ai (ai.name)}
-        <a class="openai stripai" href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}</a>
+        <a class="openai stripai" class:pick={pick?.ai === ai.name} data-ai={ai.name} href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
       {/each}
       <button type="button" class="ax" id="afterCopyClose" aria-label="Close" onclick={hideStrip}>✕</button>
     </div>
@@ -287,7 +296,7 @@
       <span class="ghead" id="dockOpenHead">Open in</span>
       <!-- Keyed so a reorder moves the same links (app.js wired them once, and sets Gemini's href). -->
       {#each openList as ai (ai.name)}
-        <a class="openai" id={ai.id} href={ai.href} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}</a>
+        <a class="openai" id={ai.id} data-ai={ai.name} href={ai.href} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
       {/each}
     </div>
     <!-- Save as context (#50): turn this prompt's background into a My context piece. -->
@@ -467,6 +476,20 @@
     border: 1.5px solid var(--accent); color: var(--accent); background: transparent; font-weight: 700; font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
   .aftercopy .stripai:hover { background: var(--accent-soft); }
   .aftercopy .ax { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 18px; }
+  /* Phones, and Walk with Pal everywhere: four buttons 2 by 2, with ✕ up in the corner by the words. */
+  @media (max-width: 479px) {
+    .aftercopy .ais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .aftercopy .ax { position: absolute; top: 2px; right: 4px; }
+    .aftercopy .atext { padding-right: 40px; min-height: 32px; display: flex; align-items: center; }
+  }
+  :global(html.walk) .aftercopy { margin-bottom: 10px; }   /* the walk's taller dock */
+  :global(html.walk) .aftercopy .ais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :global(html.walk) .aftercopy .ax { position: absolute; top: 0; right: 0; width: 64px; min-height: 64px; font-size: 24px; color: var(--ink); }
+  :global(html.walk) .aftercopy .atext { padding-right: 56px; min-height: 48px; display: flex; align-items: center; font-size: 20px; }
+  :global(html.walk) .aftercopy .why { margin: 0; font-size: 18px; line-height: 1.35; }
+  :global(html.walk) .aftercopy .stripai { flex-direction: column; min-height: 64px; font-size: 20px; line-height: 1.15; }
+  .stripai small { font-size: 15px; font-weight: 700; }
+  .aftercopy .stripai.pick, .aftercopy .stripai.pick:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
   @media (prefers-reduced-motion: no-preference) {
     .aftercopy { animation: stripin var(--dur-reveal) var(--ease); }
     @keyframes stripin { from { opacity: 0; translate: 0 12px; } }
