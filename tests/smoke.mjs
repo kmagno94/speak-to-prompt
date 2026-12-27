@@ -28,7 +28,7 @@ const browser = await chromium.launch({ executablePath: browserPath() });
 
 const results = [];
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
-/* QUICK=1: the core set that gates every staging deploy, about 20 checks in under a minute:
+/* QUICK=1: the core set that gates every staging deploy (3 shards side by side on GitHub):
    the main journey (build, questions, copy), Gemini failures and fallback, the privacy rules,
    the Ideas tab fix session, and the staging/live split. Everything else runs in the full
    suite: in the background on every staging push, and as the gate for a promote and for main.
@@ -101,10 +101,11 @@ async function frThrough(p) {
    suite across parallel jobs. Each check keeps its slot whatever ONLY or QUICK skip. */
 const SHARD = /^(\d+)\/(\d+)$/.exec(process.env.SHARD || '');
 if (process.env.SHARD && !(SHARD && +SHARD[1] >= 1 && +SHARD[1] <= +SHARD[2])) { console.log('SHARD must look like 2/3 (a shard from 1 to the total), got ' + process.env.SHARD); process.exit(1); }
-let skipped = 0, seen = 0;
+let skipped = 0, seen = 0, core = 0;
 const CHECK_LIMIT = Number(process.env.CHECK_LIMIT || 300000); /* ms one check may take (5 minutes; most take seconds) */
 async function check(name, fn) {
   const slot = seen++;
+  if (QUICK && CORE.some((c) => name.startsWith(c))) core++;   /* counted before SHARD skips, so every shard can tell if CORE is stale */
   if (SHARD && slot % Number(SHARD[2]) !== Number(SHARD[1]) - 1) { skipped++; return; }
   if (ONLY && !ONLY.test(name)) { skipped++; return; }
   if (QUICK && !CORE.some((c) => name.startsWith(c))) { skipped++; return; }
@@ -13553,7 +13554,7 @@ for (const r of results) console.log(r.join('  '));
 if (process.env.GITHUB_ACTIONS) for (const r of results) if (r[0] === 'FAIL') console.log('::error title=Smoke test failed::' + (r[1] + ': ' + (r[2] || '')).replace(/\r?\n/g, ' ').slice(0, 900));
 const failed = results.filter(r => r[0] === 'FAIL').length;
 console.log(`\n${results.length - failed} passed, ${failed} failed` + (ONLY ? `, ${skipped} skipped (ONLY=${process.env.ONLY}; run plain npm test before pushing)` : QUICK ? `, ${skipped} skipped (QUICK core set; the full suite runs in the background and gates promote)` : SHARD ? `, ${skipped} skipped (SHARD=${process.env.SHARD}; the other shards run the rest)` : ''));
-if (QUICK && !SHARD && results.length < CORE.length - 1) { console.log(`QUICK ran ${results.length} checks but CORE lists ${CORE.length}: a core check was renamed or removed. Update CORE in tests/smoke.mjs.`); process.exit(1); }
+if (QUICK && !ONLY && core < CORE.length - 1) { console.log(`QUICK found ${core} checks but CORE lists ${CORE.length}: a core check was renamed or removed. Update CORE in tests/smoke.mjs.`); process.exit(1); }
 if (ONLY && !results.length) { console.log('No check name matches ONLY=' + process.env.ONLY); process.exit(1); }
 if (SHARD && !ONLY && !results.length) { console.log('SHARD=' + process.env.SHARD + ' ran no checks'); process.exit(1); }
 process.exit(failed ? 1 : 0);
