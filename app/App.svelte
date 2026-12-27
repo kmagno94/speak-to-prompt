@@ -17,6 +17,7 @@
   import StuckNudge from './StuckNudge.svelte';
   import KeyboardCoach from './KeyboardCoach.svelte';
   import CookPot from './CookPot.svelte';
+  import CookStyle from './CookStyle.svelte';
   import PalTour from './PalTour.svelte';
   import FieldNotes from './FieldNotes.svelte';
   import FirstRun from './FirstRun.svelte';
@@ -282,6 +283,7 @@
     <RoundBanner place="form" />
     <DraftNote />
     <div class="ideabox">
+      <CookStyle />
       <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>

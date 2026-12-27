@@ -110,7 +110,13 @@ textarea#thoughts { resize: none; }
 /* #129 follow-up: a short screen rests the empty box at whole lines that fit over the dock (lib/grow.js). */
 .ideabox #thoughts[data-short] { min-height: var(--short); }
 #thoughts[data-short] ~ .ideas.gone { transition: none; }
-.ideas { position: absolute; inset: 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease), visibility 0s; }
+/* The top strip (CookStyle.svelte) and the box share one frame, so the box starts where the strip ends and the frame wears the focus
+   ring. The idea notes cover the words part only. Big mode and Walk with Pal have no strip. */
+html:not(.simple) .ideabox { --strip: 36px; border-radius: 10px; }
+html:not(.simple) .ideabox > #thoughts { border-top: 0; border-radius: 0 0 10px 10px; }
+html:not(.simple) .ideabox:has(> #thoughts:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+html:not(.simple) .ideabox > #thoughts:focus-visible { outline: none; }
+.ideas { position: absolute; inset: var(--strip, 0px) 0 0; padding: 9px; pointer-events: none; border-radius: 10px; overflow: hidden; transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease), visibility 0s; }
 .ideas.gone { opacity: 0; transform: translateY(-4px); visibility: hidden; transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), visibility 0s var(--dur-fast); }
 .ideas .blob { position: absolute; border-radius: 50%; }
 .ideas .b1 { width: 150px; height: 150px; right: -30px; top: -40px; background: color-mix(in srgb, var(--record) 30%, transparent); }

@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.203",
+      "date": "2026-12-27",
+      "title": "🍲 Pick your pot (#129 follow-up, 2 of 3)",
+      "items": [
+        "A little chip on the top edge of the words box picks what you see while your prompt cooks: 🍳 Cooking show (what you have now) or 🍲 Simple pot, the calm pot in a progress ring from before Chef Pal.",
+        "One tap flips it and it's remembered. Your words, your cursor and a finished prompt stay just as they are.",
+        "Simple pot has no crumple and no acts, and goes to your prompt half a second after it's done.",
+        "The cooking screen has the same switch beside Explore, and it works while your prompt is cooking."
+      ],
+      "checks": [
+        {
+          "say": "Copy the note into the words box, then tap 🍳 Cooking show on the top left of the box",
+          "see": "It flips to 🍲 Simple pot, and your words and cursor stay put",
+          "paste": "ok so my cousin is moving saturday and i said id help but now theres like 5 of us and one truck, she has a cat thats scared of everything, the couch might not fit the new door, and i need to be done by 4. can you make me a plan for the day and like a text i can send everybody friday night"
+        },
+        {
+          "say": "Tap Write my prompt",
+          "see": "A ring fills around a pot with the timer inside. No flying paper, no acts"
+        },
+        {
+          "say": "While it cooks, tap 🍳 Cooking show under Explore",
+          "see": "Chef Pal is back and the timer keeps counting"
+        },
+        {
+          "say": "Close the app and open it again",
+          "see": "The chip still shows the last one you picked"
+        }
+      ]
+    },
+    {
       "version": "2.1.202",
       "date": "2026-12-27",
       "title": "📝 The words box clears the dock (#129 follow-up, 1 of 3)",

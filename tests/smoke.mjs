@@ -53,7 +53,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 5)',
   'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)',
-  'clear the dock (#129)'
+  'clear the dock (#129)', 'pick your pot (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -5383,6 +5383,7 @@ await check('crumple pal: the Snap plays once per visit, never with Reduce Motio
 
 await check('crumple pal notes: cream notes with Pal\'s pick, each idea keeps its emoji, a new note makes title Pal peek with that emoji, Try this one sends Pal to the box', async () => {
   const p = await page();
+  await p.setViewportSize({ width: 390, height: 932 }); await p.reload();   /* staging's own bar plus the chip row fill an 844 screen, so there the notes wait behind Show ideas */
   await p.waitForSelector('#ideas:not(.gone)');
   expect(/Pal's pick/.test(await p.textContent('#ideasPanel .palpick')) && await p.isVisible('#ideasPanel .palpick svg use[href="#pal-wink"]'), 'Pal\'s pick sticker with a winking Pal');
   expect(/Swipe for ideas, or tap to type/.test(await p.textContent('.ideas-top')), 'the hint keeps its words');
@@ -5870,6 +5871,7 @@ await check('thumb targets: the small buttons are at least 44px to tap at 390 an
     const flat = async (where) => { if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) bad.push(w + ' sideways scroll ' + where); };
     const oneLine = async (name, sel) => { const tops = await p.$$eval(sel, (l) => l.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; })); if (tops.length && Math.max(...tops) - Math.min(...tops) > 6) bad.push(w + ' ' + name + ' wrapped'); };
     await tap('Latest pill', '#versionPill');
+    if (await p.isVisible('#ideasShow')) await p.click('#ideasShow');   /* no room for the full box over the dock: the notes wait behind it (#129) */
     await tap('Ideas Pause', '#ideasPause');
     await tap('Try this one', '#ideasTry');
     /* the longest category label used to squeeze Try this one onto 2 lines at 360 */
@@ -12038,8 +12040,8 @@ await check('clear the dock (#129): Paste sits beside Talk it out, the tagline i
   await f.focus('#thoughts'); await f.waitForTimeout(200); expect(await f.isVisible('.lede'), 'it stays for the visit, so nothing jumps');
   await f.reload(); expect(!(await f.isVisible('.lede')), 'the next visit skips it');
   const s = await page({ calm: true }); await s.setViewportSize({ width: 390, height: 600 }); await s.reload(); await s.waitForTimeout(500);
-  const h = await s.$eval('#thoughts', (b) => b.offsetHeight);
-  expect(h < 240 && h >= 4 * 32 + 26 && (h - 26) % 32 === 0, 'whole lines, 4 at least: ' + h);
+  const [h, edge] = await s.$eval('#thoughts', (b) => { const c = getComputedStyle(b); return [b.offsetHeight, ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((n, k) => n + parseFloat(c[k]), 0)]; });
+  expect(h < 240 && h >= 4 * 32 + edge && (h - edge) % 32 === 0, 'whole lines, 4 at least: ' + h);
   expect(!(await s.isVisible('#ideas:not(.gone)')) && await s.isVisible('#ideasShow'), 'the notes wait behind Show ideas');
   await s.focus('#thoughts'); await s.keyboard.type('hi'); expect(await s.$eval('#thoughts', (b) => b.offsetHeight) === h, 'typing keeps that height');
   await s.fill('#thoughts', ''); await s.evaluate(() => document.activeElement.blur()); await s.waitForTimeout(1700);
@@ -12047,6 +12049,75 @@ await check('clear the dock (#129): Paste sits beside Talk it out, the tagline i
   await s.click('#ideasShow'); await s.waitForTimeout(300);
   expect(await s.isVisible('#ideas .ideas-track') && await s.$eval('#thoughts', (b) => b.offsetHeight) >= 240, 'Show ideas gives them their full room');
   for (const x of [p, f, s]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+
+/* #129 follow-up, build 2 (12/27): pick your pot. */
+await check('pick your pot (#129): the chip sits on the box top row clear of the words and Pal, one tap flips and saves it, and the keyboard, cursor, page and a finished prompt are left alone', async () => {
+  await Promise.all([[320, 568], [390, 664], [390, 844]].map(async ([width, height]) => {
+    const p = await page({ calm: true }), at = width + 'x' + height + ' '; await p.setViewportSize({ width, height }); await p.reload(); await p.waitForTimeout(400);
+    expect(/Cooking show/.test(await p.textContent('#cookStyle')) && await p.getAttribute('#cookStyle', 'aria-label') === 'While it cooks: Cooking show', at + 'Cooking show is the default');
+    const spot = () => p.evaluate(() => {
+      const r = (e) => e && e.getClientRects().length ? e.getBoundingClientRect() : null, hit = (a, b) => !!a && !!b && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const chip = r(document.getElementById('cookStyle')), box = r(document.getElementById('thoughts')), notes = r(document.querySelector('#ideas:not(.gone) .ideas-track'));
+      const pals = [...document.querySelectorAll('.pal, #palSeat .pal')].map(r);
+      return { words: hit(chip, box), notes: hit(chip, notes), pal: pals.some((x) => hit(chip, x)), left: chip.left - box.left, over: box.top - chip.bottom };
+    });
+    const empty = await spot(); expect(!empty.words && !empty.notes && !empty.pal && empty.left >= 0 && empty.left < 24 && empty.over >= 0 && empty.over < 16, at + 'empty: ' + JSON.stringify(empty));
+    await p.fill('#thoughts', 'help me plan the move on saturday'); await p.focus('#thoughts'); await p.evaluate(() => document.getElementById('thoughts').setSelectionRange(5, 9)); await p.waitForTimeout(700);
+    const full = await spot(); expect(!full.words && !full.pal, at + 'with words: ' + JSON.stringify(full));
+    const now = () => p.evaluate(() => { const t = document.getElementById('thoughts'); return JSON.stringify([document.activeElement === t, t.selectionStart, t.selectionEnd, t.value, Math.round(scrollY), t.offsetHeight]); });
+    const before = await now(); await p.click('#cookStyle'); await p.waitForTimeout(350);
+    expect(await now() === before, at + 'the tap moved something: ' + before + ' then ' + await now());
+    expect(/Simple pot/.test(await p.textContent('#cookStyle')) && await lsRead(p, 'stp-cook-style') === 'pot' && /While it cooks: Simple pot/.test(await p.textContent('#boxStrip [role=status]')), at + 'it flips, saves and says so');
+    await p.reload(); expect(/Simple pot/.test(await p.textContent('#cookStyle')), at + 'remembered next time');
+    expect(await p.evaluate(() => { const c = document.getElementById('cookStyle').getBoundingClientRect(), e = document.elementFromPoint(c.left + c.width / 2, c.top - 7); return !!e?.closest('#cookStyle') && c.height + 16 >= 44; }), at + 'the tap area is 44px tall');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+  const q = await page({ intake: { ...COOK_INTAKE, questions: [] }, write: 'You are a planner. Plan the week.' });
+  await withKey(q); await q.fill('#thoughts', 'plan my roast week'); await q.click('#build'); await served(q); await q.waitForTimeout(500);
+  const dock = () => q.evaluate(() => document.getElementById('nextDock').innerText.replace(/\s+/g, ' ').trim() + '|' + document.getElementById('output').textContent), was = await dock();
+  await q.evaluate(() => document.getElementById('cookStyle').click()); await q.waitForTimeout(400);
+  expect(await dock() === was, 'a finished prompt stays finished: ' + was + ' then ' + await dock());
+  expect(!q.errors.length, 'page errors: ' + q.errors.join('; '));
+});
+await check('pick your pot (#129): Simple pot shows the ring, pot and timer with no paper and no acts, the questions still ask, the page moves once, and it never counts as a show', async () => {
+  const p = await page({ intake: ASK_INTAKE, intakeDelay: 1500, write: 'You are a party planner. Plan a dinner for friends.' });
+  await withKey(p); await p.click('#cookStyle'); await p.fill('#thoughts', 'dinner party saturday');
+  await p.evaluate(() => { window.__saw = new Set(); const f = () => { for (const s of ['#cookSheet', '#cookBall', '#cookLid', '#cookAct', '#cookTiles', '#cookSteam', '#cookUnfold', '#cookPot']) if (document.querySelector(s)) window.__saw.add(s); requestAnimationFrame(f); }; f(); });
+  await p.click('#build'); await p.waitForSelector('#cookScreen #cookPot'); await scrollLog(p);
+  expect(await p.isVisible('#cookPot .ring') && /^\d+:\d\d$/.test(await p.textContent('#cookClock')) && await p.$$eval('#cookCap, #cookClock', (l) => l.length) === 2, 'one ring, one clock, one caption');
+  await p.waitForSelector('#cookScreen.asking', { timeout: 8000 }); expect(/Quick question/.test(await p.textContent('#cookCap')), 'the questions look the same');
+  await p.waitForTimeout(700); await p.click('#qaList .chips button'); await writeNow(p); await done(p);
+  await p.waitForFunction(() => /Plated/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 4000 }); const t0 = Date.now();
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 3000 }); expect(Date.now() - t0 < 1300, 'Plated is a beat, not a show: ' + (Date.now() - t0));
+  await p.waitForTimeout(400);
+  const saw = await p.evaluate(() => [...window.__saw]); expect(saw.join() === '#cookPot', 'no paper, no acts, no unfold: ' + saw);
+  expect(!(await lsRead(p, 'stp-shows')), 'a pot build is not a show');
+  expect(await inView(p, '#output').catch(() => false) || await p.evaluate(() => { const r = document.getElementById('output').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 200; }), 'it lands on the prompt');
+  const moves = await p.evaluate(() => window.__scrolls); expect(moves.length >= 1 && moves.length <= 2 && moves[0].cover, 'one landing (plus at most one square-up as the screen leaves, like the show): ' + JSON.stringify(moves));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('pick your pot (#129): switching while it cooks keeps the same run and clock, cuts a crumple off cleanly, and Cooking show is what everyone still gets', async () => {
+  const p = await page({ intake: { ...COOK_INTAKE, questions: [] }, slow: SLOW });
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookSheet'); expect(!(await p.$('#cookPot')), 'the show is the default');
+  await p.click('#cookSwitch'); await p.waitForSelector('#cookPot');
+  expect(!(await p.$('#cookSheet, #cookLid, #cookToss')) && !(await p.$('#cookScreen.intro')), 'the crumple is gone at once');
+  const secs = async () => { const [m, s] = (await p.textContent('#cookClock')).split(':').map(Number); return m * 60 + s; };
+  await p.waitForTimeout(2200); const a = await secs(), calls = p.calls.length; expect(a >= 2, 'the clock kept counting: ' + a);
+  await p.click('#cookSwitch'); await p.waitForSelector('#cookScreen .stage'); expect(!(await p.$('#cookPot')) && await secs() >= a && p.calls.length === calls, 'back to the show, same run');
+  expect(!(await p.$('#cookSheet')), 'the crumple does not replay'); expect(await lsRead(p, 'stp-cook-style') === 'show', 'the last pick is saved');
+  await p.click('#cookSwitch'); p.releaseSlow(); await done(p); await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  const r = await page({ intake: ASK_INTAKE, intakeDelay: 1500, reduced: true }); await withKey(r); await r.click('#cookStyle'); await r.fill('#thoughts', 'plan my roast week'); await r.click('#build'); await r.waitForSelector('#cookPot');
+  expect(await r.evaluate(() => document.getElementById('cookPot').getAnimations({ subtree: true }).filter((x) => x.playState === 'running').length) === 0, 'Reduce Motion: nothing moves');
+  const b = await page(); await b.click('#simpleDoor'); await b.click('#simplePreviewBtn'); await b.waitForFunction(() => document.documentElement.classList.contains('simple')); expect(!(await b.isVisible('#boxStrip')), 'big mode has no chip');
+  if (process.env.APP_CHANNEL === 'staging') {
+    const d = await page(); await d.click('#cookStyle'); await d.setViewportSize({ width: 320, height: 568 }); await d.evaluate(() => { location.hash = 'cookdemo'; }); await d.waitForSelector('#cookPot');
+    await d.waitForFunction(() => /Boiled over!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 13000 });
+    const fit = await d.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { top: r('.ringbox').top - r('#trail').bottom, foot: r('#cookExplore').top - r('#cookPot').bottom }; });
+    expect(fit.top >= -2 && fit.foot >= -1, 'on a small phone nothing overlaps: ' + JSON.stringify(fit));
+  }
 });
 
 /* #129 build 2 (12/26) */
