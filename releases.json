@@ -2,6 +2,39 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.199",
+      "date": "2026-12-27",
+      "title": "🚶 Walk with Pal, every time if you like (AGT-297)",
+      "items": [
+        "Walk with Pal can be the way JumblePal opens, every time. Turn on Open this way every time on its first screen.",
+        "It has its own card in More options, on the Look tab, right by Big and simple mode: try it, turn it on, or copy the link to share.",
+        "Exit takes you to the normal page for now. The next visit opens in the walk again until you turn the switch off.",
+        "Links still open what they're for, and if you keep Big and simple mode on later, that one takes over."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, 🚶 Walk with Pal, then Open this way every time",
+          "see": "A check mark next to it"
+        },
+        {
+          "say": "Close the tab and open JumblePal again",
+          "see": "Walk with Pal, right away"
+        },
+        {
+          "say": "Tap Exit, then reload",
+          "see": "The normal page both times"
+        },
+        {
+          "say": "Open More options, Look",
+          "see": "A 🚶 Walk with Pal card under Big and simple mode, with Open this way every time checked"
+        },
+        {
+          "say": "Uncheck it, then open JumblePal in a new tab",
+          "see": "The normal page"
+        }
+      ]
+    },
+    {
       "version": "2.1.198",
       "date": "2026-12-27",
       "title": "🔎 Find something understands a ramble (AGT-297)",

@@ -97,6 +97,8 @@
           <button type="button" class="big go" id="walkStart" onclick={() => walk.start()}>Start something new</button>
           <!-- Only with something in Pal's Pocket. Off or empty, the walk never brings the Pocket up. -->
           {#if walk.cards.length}<button type="button" class="big" id="walkPickUp" onclick={() => walk.pickUp()}>Pick up where I left off</button>{/if}
+          <!-- Every visit opens here while it's on, like Big and simple mode's Keep it on. The same switch is in More options > Look. -->
+          <button type="button" class="every" id="walkEvery" role="switch" aria-checked={walk.kept} onclick={() => walk.keepOn(!walk.kept)}><span class="tick" aria-hidden="true">{walk.kept ? '✓' : ''}</span> Open this way every time</button>
         {:else if walk.step === 'pocket'}
           <div class="picks" id="walkCards" role="group" aria-labelledby="walkTitle">
             {#each walk.cards as c (c.id)}
@@ -184,6 +186,9 @@
   .ways :global(.micnote) { font-size: 18px; line-height: 1.4; }
   .ways :global(.kbbtn) { min-height: 64px; font-size: 20px; }
   .skip { justify-self: center; min-height: 64px; padding: 8px 20px; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 20px; text-decoration: underline; text-underline-offset: 4px; }
+  .every { justify-self: center; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 16px; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 20px; text-align: left; }
+  .tick { flex: none; display: grid; place-items: center; width: 30px; height: 30px; box-sizing: border-box; border: 2.5px solid var(--ink); border-radius: 8px; font-size: 20px; font-weight: 800; line-height: 1; }
+  .every[aria-checked='true'] .tick { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
   .heard { display: grid; gap: 10px; padding: 18px; border: 2px solid var(--coral); border-radius: var(--radius-card); background: var(--card); font-size: 22px; line-height: 1.4; }
   .heard p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
   .heard .kind { font-weight: 700; }

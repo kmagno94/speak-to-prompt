@@ -74,6 +74,7 @@
   import Walk from './Walk.svelte';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
+  import WalkPick from './WalkPick.svelte';
   import HearSpeed from './HearSpeed.svelte';
   import KeyNudge from './KeyNudge.svelte';
   import KeyCatcher from './KeyCatcher.svelte';
@@ -136,13 +137,13 @@
   /* The page markup renders once; app.js wires up the behavior after it mounts. */
   /* Big and simple mode (AGT-36): #simple, this tab already chose it, or Keep it on (v2.1.76, this phone). */
   const syncSimple = () => { ui.simple = fromHash() || ui.simple && document.documentElement.classList.contains('simple'); ui.simpleKept = ui.simple && isKept(); };
-  /* 🚶 Walk with Pal (AGT-297): the #walk link, or this tab was in it before a reload. Exit brings back the page as it was
+  /* 🚶 Walk with Pal (AGT-297): the #walk link, this tab was in it before a reload, or every visit if that's on. Exit brings back the page as it was
      (Big and simple mode too, if that was kept on). Opening another link leaves the walk first. */
   function leaveWalk() { walk.exit(); ui.bigTyping = false; syncSimple(); window.scrollTo({ top: 0 }); }
   walk.onleave = leaveWalk;
-  function syncWalk() {
+  function syncWalk(load) {
     const other = location.hash && location.hash !== '#walk';
-    if (walk.wanted()) walk.enter();
+    if (walk.wanted(load === true)) walk.enter();
     else if (other && (walk.phase === 'steps' || location.hash === '#simple')) walk.exit();
   }
   /* Big mode, one step per screen (v2.1.127): Type it opens the box; Start over is the dock's New prompt. */
@@ -163,7 +164,7 @@
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   onMount(() => {
-    syncWalk();   /* before syncSimple and startApp, which read and clear other links */
+    syncWalk(true);   /* before syncSimple and startApp, which read and clear other links */
     syncSimple();
     window.addEventListener('hashchange', syncWalk);
     startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
@@ -541,6 +542,7 @@
       </div>
       <div class="morepanel" role="tabpanel" id="morePanelLook" aria-labelledby="moreTabLook" hidden={moreTabNow !== 'look'}>
         <SimplePick />
+        <WalkPick />
         <ThemePicker />
         <div class="stats">
           <label class="check"><input type="checkbox" id="beltHintsToggle" bind:checked={ui.beltHints} onchange={() => { try { localStorage.setItem('stp-belt-hints', ui.beltHints ? '1' : '0'); } catch (e) {} }}> Show tool hints</label>

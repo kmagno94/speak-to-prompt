@@ -9,13 +9,15 @@
    Find: 'which' when your words fit none of the five, its questions on 'ask', then 'found' with the search to open.
    After Build (phase 'build') the questions, the pot and the prompt wear Big and simple mode's look: this adds the
    same "simple" class, but never its saved flags, so Big and simple mode itself is untouched.
-   Ways in: the #walk link, and the door in 🧭 Start. Saved: one on flag for this tab, never any words. */
+   Ways in: the #walk link, and the door in 🧭 Start. Saved: one on flag for this tab,
+   and one for every visit if you turn on Open this way every time (lib/walkkeep.js). Never any words. */
 import { ui } from './ui.svelte.js';
 import { chat } from './chat.svelte.js';
 import { firstRun } from './firstrun.svelte.js';
 import { pocket } from './pocket.svelte.js';
 import { finds } from './finds.svelte.js';
 import { findOf } from './finds.js';
+import { isWalkKept, keepWalk, stepOut, opensInWalk } from './walkkeep.js';
 import { kindOf, guessKind, asksFor, compose, findFor, findAsks, findTaps, findSearch, savedCards } from './walk.js';
 
 const KEY = 'stp-walk';   // this tab (sessionStorage)
@@ -24,6 +26,7 @@ const big = () => document.documentElement.dataset.big || '';
 
 class Walk {
   on = $state(false);
+  kept = $state(isWalkKept());   // opens in the walk on every visit
   phase = $state('steps');   // 'steps' (the walk's own screens) | 'build' (the normal Build, big)
   step = $state('home');
   at = $state(0);            // which follow-up
@@ -70,18 +73,21 @@ class Walk {
     this.on = true;
     window.scrollTo({ top: 0 });
   }
-  /* The link (#walk), or a reload while it was on. Any other link wins over a reload. */
-  wanted() {
+  keepOn(yes) { this.kept = yes; keepWalk(yes); }
+  /* The link (#walk), a reload while it was on, or every visit if you chose that (only as the page loads). Any other link
+     wins, and a reload after it stays on the page it opened. */
+  wanted(load = false) {
     if (location.hash === '#walk') {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       return true;
     }
-    if (location.hash) return false;
+    if (location.hash) { if (load && this.kept) stepOut(); return false; }
+    if (load && opensInWalk()) return true;
     try { return sessionStorage.getItem(KEY) === '1'; } catch (e) { return false; }
   }
   exit() {
-    try { sessionStorage.removeItem(KEY); } catch (e) {}
     if (!this.on) return;
+    stepOut();
     this.hush();
     this.keepBox?.();
     /* Leaving partway: what you said so far goes in the normal box, never over words of your own. */

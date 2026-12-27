@@ -8,10 +8,11 @@
   import { ms, SPEED } from './lib/motion.js';
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { keepSimple, exitSimple } from './lib/simple.js';
+  import { walk } from './lib/walk.svelte.js';
   let hidden = $state(false), saved = $state(false);
   /* v2.1.127: the Saved note is a small toast that fades on its own (copy-check: words can be shorter). */
   let toastTm;
-  function keep() { keepSimple(); ui.simpleKept = true; saved = true; clearTimeout(toastTm); toastTm = setTimeout(() => (saved = false), 3200); }
+  function keep() { keepSimple(); if (walk.kept) walk.keepOn(false); /* one way in every time: the last one you picked */ ui.simpleKept = true; saved = true; clearTimeout(toastTm); toastTm = setTimeout(() => (saved = false), 3200); }
   async function back() {
     exitSimple();
     ui.simple = false; ui.simplePreview = false; ui.simpleKept = false;

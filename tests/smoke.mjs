@@ -49,6 +49,7 @@ const CORE = [
   'walk with pal (AGT-297)',
   'walk with pal (AGT-297 slice 2)',
   'walk with pal (AGT-297 slice 3)',
+  'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -12885,6 +12886,58 @@ await check('walk with pal (AGT-297): the phone\'s Back is the walk\'s Back, Exi
   const s = await page({ calm: true, hash: '#simple' }); await s.waitForSelector('#simpleExit');
   expect(!(await s.$('#walk')) && !(await s.$('#walkBar')) && !(await s.evaluate(() => document.documentElement.classList.contains('walk'))) && await s.isVisible('#micBtn') && await s.isVisible('#bigType'), '#simple is just Big and simple mode');
   expect(!s.errors.length, 'simple page errors: ' + s.errors.join('; '));
+});
+
+await check('walk with pal every time (AGT-297): a switch on the first screen and in More options by Big and simple mode; new visits open in the walk, Exit is for this visit, links and Big mode still win, and no tour', async () => {
+  const kept = (p) => p.evaluate(() => localStorage.getItem('stp-walk-keep') === '1');
+  const visit = async (from, hash = '') => { const q = await from.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort()); await q.goto(BASE + hash); await q.waitForSelector('#build', { state: 'attached' }); await q.waitForTimeout(300); return q; };
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await moreTab(p, 'look');
+  expect(await p.isVisible('#walkPick') && await p.isVisible('#simplePick') && !(await p.isChecked('#walkKeepToggle')) && await p.evaluate(() => document.documentElement.scrollWidth <= 320), 'the card sits with Big and simple mode, off, no sideways scroll');
+  await p.click('#walkLinkBtn'); await p.waitForSelector('#walkLinkMsg');
+  expect(/#walk$/.test(await p.evaluate(() => navigator.clipboard.readText())), 'Copy link shares #walk');
+  await p.click('#walkTryBtn'); await walkStep(p, 'home'); await walkOk(p, 'home');
+  expect(!(await kept(p)) && await p.getAttribute('#walkEvery', 'aria-checked') === 'false', 'trying it keeps nothing');
+  const small = await walkSmall(p, '#walk'); expect(!small.length, 'under 64px: ' + small.join(', '));
+  await p.click('#walkEvery');
+  expect(await kept(p) && await p.getAttribute('#walkEvery', 'aria-checked') === 'true', 'one tap keeps it');
+  /* a new visit */
+  const q = await visit(p);
+  await walkStep(q, 'home');
+  expect(await q.getAttribute('#walkEvery', 'aria-checked') === 'true', 'a new visit opens in the walk, with the switch on');
+  await q.click('#walkExit');
+  expect(await q.isVisible('.lede') && await kept(q), 'Exit: the normal page, and the choice is kept');
+  await q.reload(); await q.waitForSelector('#build');
+  expect(!(await q.$('#walk')) && await q.isVisible('.lede'), 'a reload right after Exit stays on the normal page');
+  await q.evaluate(() => sessionStorage.setItem('stp-walk', 'out:' + (Date.now() - 31 * 60000)));
+  await q.reload(); await walkStep(q, 'home');
+  /* links win, and a page anchor closing never drops you into the walk */
+  const l = await visit(p, '#start=letter');
+  expect(!(await l.$('#walk')), 'a starter link opens its own page');
+  await l.evaluate(() => { location.hash = '#x'; }); await l.evaluate(() => { location.hash = ''; }); await l.waitForTimeout(200);
+  expect(!(await l.$('#walk')), 'a link closing does not start the walk');
+  /* no tour for a brand new person whose phone opens this way */
+  await l.evaluate(() => { localStorage.removeItem('stp-firstrun'); localStorage.removeItem('stp-started'); });
+  const n = await visit(p); await walkStep(n, 'home'); await n.waitForTimeout(600);
+  expect(!(await n.$('dialog[open]')) && !(await n.$('#tourCard')), 'never starts the tour');
+  await n.click('#walkExit'); await n.waitForTimeout(600);
+  expect(!(await n.$('dialog[open]')), 'nor after Exit');
+  /* Big and simple mode kept after it: the last one picked opens */
+  const b = await visit(p, '#simple');
+  expect(!(await b.$('#walk')) && await b.isVisible('#simpleKeep'), 'the #simple link still opens Big and simple mode');
+  await b.reload(); await b.waitForSelector('#simpleExit');
+  expect(!(await b.$('#walk')), 'and a reload stays there');
+  await b.click('#simpleKeep');
+  expect(!(await kept(b)), 'Keep it on for Big and simple mode takes over');
+  const c = await visit(p); expect(!(await c.$('#walk')) && await c.isVisible('#simpleExit'), 'the next visit is Big and simple mode');
+  await c.click('#simpleExit');
+  /* off from the card */
+  await moreTab(c, 'look'); await c.check('#walkKeepToggle'); expect(await kept(c), 'the card turns it on');
+  await c.uncheck('#walkKeepToggle'); expect(!(await kept(c)), 'and off');
+  const d = await visit(p); expect(!(await d.$('#walk')) && await d.isVisible('.lede'), 'off: the normal page again');
+  for (const x of [p, q, l, n, b, c, d]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+  await p.context().close();
 });
 
 await check('walk with pal (AGT-297 slice 2): after Copy, four AIs 2 by 2 with Pal\'s pick first and why, in the walk only; the ⋯ list matches; links stay plain; the normal page keeps last used first', async () => {
