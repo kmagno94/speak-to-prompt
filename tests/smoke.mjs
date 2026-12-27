@@ -51,6 +51,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 3)',
   'walk with pal (AGT-297 slice 4)',
   'walk with pal (AGT-297 slice 5)',
+  'walk with pal (AGT-297 slice 6)',
   'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
@@ -12980,10 +12981,10 @@ await check('walk with pal (AGT-297): #walk with no key at 320: one question a s
   await steps('home');
   await p.click('#walkStart'); await walkStep(p, 'kind'); await steps('kind');
   expect((await p.$$('#walkKinds button')).length === 6 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'six picks, plus talk and type');
-  await p.click('[data-kind=write]'); await walkStep(p, 'tell'); await steps('tell');
-  expect(await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType') && !(await p.isVisible('#walkNext')), 'talk and type, and no Next until there are words');
   await p.click('#walkType');
   expect(await p.evaluate(() => document.activeElement.id === 'walkBox'), 'Type it puts the cursor in the box');
+  await p.click('[data-kind=write]'); await walkStep(p, 'tell'); await steps('tell');
+  expect((await p.$$('#walkStarts button')).length === 6 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkBox') && !(await p.isVisible('#walkNext')), 'six answers to tap, talk, an open box, and no Next until there are words');
   await p.fill('#walkBox', 'a thing'); await p.click('#walkNext');
   await walkStep(p, 'ask'); await steps('ask 1');
   expect(/Who's it for/.test(await p.textContent('#walkTitle')) && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkBox') && /a thing/.test(await p.textContent('#walkNotes')), 'follow-up 1 is a starter question with talk and type');
@@ -13067,7 +13068,7 @@ await check('walk with pal (AGT-297 slice 4): leading questions follow what you 
   const title = (re) => p.waitForFunction((s) => new RegExp(s).test(document.getElementById('walkTitle').textContent), re.source, { timeout: 4000 });
   await p.click('#walkStart'); await walkStep(p, 'kind');
   expect((await p.$$('#walkMoments button')).length === 6, 'six real-life tiles');
-  await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'something'); await p.click('#walkNext');
+  await p.click('[data-kind=plan]'); await p.fill('#walkBox', 'something'); await p.click('#walkNext');
   await title(/What are you planning/); expect(await p.isVisible('#walkBox'), 'the answer box is open right away');
   await p.fill('#walkBox', 'a little graduation party'); await p.click('#walkNext');
   await title(/How many people/); await walkOk(p, 'a branch');
@@ -13080,14 +13081,100 @@ await check('walk with pal (AGT-297 slice 4): leading questions follow what you 
   await p.click('#walkChoices button:has-text("Just me")'); await walkStep(p, 'heard');
   const heard = await p.textContent('#walkHeard'); expect(/A trip/.test(heard) && /Just me/.test(heard) && !/graduation/.test(heard), 'only the new path is kept: ' + heard);
   for (let i = 0; i < 4 && !(await p.$('#walk[data-step="kind"]')); i++) await p.click('#walkBack');
-  await walkStep(p, 'kind'); await p.click('[data-moment=scam]'); await walkStep(p, 'tell');
-  expect(/Don't tap its links/.test(await p.textContent('#walkSub')), 'the tile asks for the message, safely');
-  await p.fill('#walkBox', 'you won a prize'); await p.click('#walkNext'); await title(/from/);
+  await walkStep(p, 'kind'); await p.click('[data-moment=scam]'); await title(/from/);
   await p.click('#walkChoices button:has-text("Not sure")'); await title(/click or reply/); await p.click('#walkChoices button:has-text("I gave info")');
-  await walkStep(p, 'heard'); await walkOk(p, 'heard, scam');
+  await walkStep(p, 'more'); expect(/Don't tap its links/.test(await p.textContent('#walkSub')), 'then the message, safely');
+  await p.fill('#walkBox', 'you won a prize'); await p.click('#walkNext');
+  await walkStep(p, 'heard'); await walkOk(p, 'heard, scam'); expect(/you won a prize/.test(await p.textContent('#walkHeard')) && !(await p.$('#walkLaterNote')), 'the message is in');
   expect(!p.calls.length, 'no AI calls in the walk');
   await p.click('#walkBuild'); await served(p);
   expect(/urgent steps first/.test(await p.inputValue('#thoughts')) && /red flags/.test(await p.inputValue('#thoughts')), 'the starter\'s safety line and ask come along');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* Slice 6 (v2.1.205), taps first */
+async function tapWalk() {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 568 }); await p.addInitScript(FAKE_SPEECH);
+  await p.goto('about:blank'); await p.goto(BASE + '#walk'); await walkStep(p, 'home');
+  await p.click('#walkStart'); await walkStep(p, 'kind');
+  const at = () => p.evaluate(() => document.getElementById('walk').dataset.step + '|' + document.getElementById('walkTitle').textContent);
+  const tap = async (sel) => { const was = await at(); await p.click(sel); await p.waitForFunction((w) => document.getElementById('walk').dataset.step + '|' + document.getElementById('walkTitle').textContent !== w, was, { timeout: 4000 }); };
+  const ways = async (where) => {
+    const v = await p.evaluate(() => { const up = (e) => !!e && e.getClientRects().length > 0; return { picks: [...document.querySelectorAll('#walk .picks button')].filter(up).length, box: up(document.getElementById('walkBox')), mic: up(document.getElementById('walkMicBtn')), pass: up(document.getElementById('walkPass')) || up(document.getElementById('walkSkip')) }; });
+    const s = await walkSmall(p, '#walk'); await walkOk(p, where); expect(!s.length, where + ' under 64px: ' + s.join(', '));
+    expect(v.box && v.mic && (v.picks || v.pass), where + ': no box, talk or tap: ' + JSON.stringify(v));
+  };
+  const toEnd = async (where) => {   /* taps the first answer each time */
+    let taps = 0;
+    while (!/^(heard|found)\|/.test(await at())) {
+      expect(taps++ < 5, where + ': too many screens: ' + await at());
+      await ways(where + ', ' + await at());
+      await tap(/^more/.test(await at()) ? '#walkPass' : '#walkChoices button >> nth=0');
+    }
+    await walkOk(p, where + ', the end');
+    return p.textContent('#walk');
+  };
+  const home = async () => { for (let i = 0; i < 9 && !/^kind/.test(await at()); i++) await tap('#walkBack'); };
+  return { p, at, tap, ways, toEnd, home };
+}
+await check('walk with pal (AGT-297 slice 6): every real-life tile starts with a question to tap and gets to Build my prompt with taps alone; your own words count at any point; a letter or message can wait for your AI', async () => {
+  const { p, at, tap, toEnd, home } = await tapWalk();
+  for (const id of await p.$$eval('#walkMoments [data-moment]', (l) => l.map((b) => b.dataset.moment))) {
+    await tap(`[data-moment=${id}]`); expect(/^ask/.test(await at()), id + ' starts with a question to tap: ' + await at());
+    await toEnd(id); await home();
+  }
+  /* Nothing pasted: the prompt has the AI ask for it. Your own words at any point still count. */
+  await tap('[data-moment=scam]'); await tap('#walkChoices button >> nth=0'); await tap('#walkChoices button >> nth=0');
+  expect(/show my AI instead/.test(await p.textContent('#walkPass')), 'the message can wait'); await p.click('#walkPass'); await walkStep(p, 'heard');
+  expect(/Your AI will ask you for the message/.test(await p.textContent('#walkLaterNote')), 'and Pal says so'); await walkOk(p, 'later');
+  await p.click('#walkBack'); await walkStep(p, 'more'); await home();
+  await tap('[data-kind=write]'); await p.fill('#walkBox', 'for Dana next door'); await tap('[data-start="A thank you note"]');
+  await p.fill('#walkBox', 'my neighbor'); await tap('#walkNext'); await tap('#walkChoices button >> nth=1');
+  await walkStep(p, 'more'); expect(await p.inputValue('#walkBox') === 'for Dana next door', 'words typed before a tap come along');
+  await p.click('#walkNext'); await walkStep(p, 'heard');
+  const heard = await p.textContent('#walkHeard'); expect(/A thank you note/.test(heard) && /my neighbor/.test(heard) && /Their help/.test(heard) && /for Dana next door/.test(heard), 'taps and own words together: ' + heard);
+  expect(!p.calls.length, 'no AI calls');
+  await p.click('#walkBuild'); await served(p);
+  expect(/What it is: A thank you note\.\nfor Dana next door\nWho it's for: my neighbor\./.test(await p.inputValue('#thoughts')), 'the words box: ' + await p.inputValue('#thoughts'));
+  await p.click('#walkExit');
+  /* Exit partway through taps keeps them */
+  await p.goto('about:blank'); await p.goto(BASE + '#walk'); await walkStep(p, 'home'); await p.click('#walkStart'); await p.click('[data-kind=fix]'); await p.click('[data-start="The TV"]'); await walkStep(p, 'ask');
+  await p.click('#walkExit'); expect(/The TV/.test(await p.inputValue('#thoughts')), 'Exit keeps your taps: ' + await p.inputValue('#thoughts'));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 6): Write, Understand and Fix get to Build my prompt with taps alone, whatever you tap, with the box and Talk it out on every question', async () => {
+  const { p, at, tap, ways, toEnd, home } = await tapWalk();
+  for (const kind of ['write', 'understand', 'fix']) {
+    await tap(`[data-kind=${kind}]`); await ways(kind);
+    const n = (await p.$$('#walkStarts button')).length; expect(n >= 5, kind + ' has answers to tap: ' + n);
+    for (let i = 0; i < n; i++) {
+      const name = (await p.textContent(`#walkStarts button >> nth=${i}`)).trim();
+      await tap(`#walkStarts button >> nth=${i}`);
+      const end = await toEnd(kind + ' > ' + name); expect(kind === 'find' || end.includes(name), 'Pal heard ' + name + ': ' + end);
+      for (let j = 0; j < 6 && !/^tell/.test(await at()); j++) await tap('#walkBack');
+      expect(await p.$eval(`#walkStarts button >> nth=${i}`, (b) => b.classList.contains('chosen')), 'Back keeps the tapped answer marked: ' + name);
+    }
+    await home();
+  }
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 6): Plan, Find and Something else get to Build my prompt with taps alone, whatever you tap, with the box and Talk it out on every question', async () => {
+  const { p, at, tap, ways, toEnd, home } = await tapWalk();
+  for (const kind of ['plan', 'find', 'else']) {
+    await tap(`[data-kind=${kind}]`); await ways(kind);
+    const n = (await p.$$('#walkStarts button')).length; expect(n >= 5, kind + ' has answers to tap: ' + n);
+    for (let i = 0; i < n; i++) {
+      const name = (await p.textContent(`#walkStarts button >> nth=${i}`)).trim();
+      await tap(`#walkStarts button >> nth=${i}`);
+      const end = await toEnd(kind + ' > ' + name); expect(kind === 'find' || end.includes(name), 'Pal heard ' + name + ': ' + end);
+      for (let j = 0; j < 6 && !/^tell/.test(await at()); j++) await tap('#walkBack');
+      expect(await p.$eval(`#walkStarts button >> nth=${i}`, (b) => b.classList.contains('chosen')), 'Back keeps the tapped answer marked: ' + name);
+    }
+    await home();
+  }
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -13103,7 +13190,7 @@ await check('walk with pal (AGT-297): the phone\'s Back is the walk\'s Back, Exi
   await p.goBack(); await p.waitForSelector('#walk', { state: 'detached' });
   expect(await p.isVisible('.herolabel'), 'Back on the first screen: the normal page');
   if (!(await p.isVisible('#startWalk'))) await p.click('#startTool');
-  await p.click('#startWalk'); await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'a picnic');
+  await p.click('#startWalk'); await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.fill('#walkBox', 'a picnic');
   await p.click('#walkExit');
   expect(/a picnic/.test(await p.inputValue('#thoughts')), 'Exit partway: your words are in the normal box: ' + await p.inputValue('#thoughts'));
   await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
@@ -13173,7 +13260,7 @@ await check('walk with pal every time (AGT-297): a switch on the first screen an
 await check('walk with pal (AGT-297 slice 2): after Copy, four AIs 2 by 2 with Pal\'s pick first and why, in the walk only; the ⋯ list matches; links stay plain; the normal page keeps last used first', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 });
-  const toPrompt = async (kind, words) => { await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.click('#walkType'); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); };
+  const toPrompt = async (kind, words) => { await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); };
   const list = (sel) => p.$$eval(sel, (l) => l.map((a) => a.dataset.ai + (/Pal's pick/.test(a.textContent) ? '*' : '')).join(','));
   await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
   await toPrompt('write', 'a letter to my landlord about the broken heater');
@@ -13209,7 +13296,7 @@ await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows onl
   const home = async () => { await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home'); };
   await home();
   expect(!(await p.isVisible('#walkPickUp')) && !(await p.evaluate(() => /pocket/i.test(document.body.innerText))), 'Pocket off: no Pick up, no word of the Pocket');
-  await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.click('#walkType'); await p.fill('#walkBox', 'a picnic for six people on Saturday'); await p.click('#walkNext'); await walkStep(p, 'heard');
+  await p.click('#walkStart'); await p.click('[data-kind=plan]'); await p.fill('#walkBox', 'a picnic for six people on Saturday'); await p.click('#walkNext'); await walkStep(p, 'heard');
   await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(!(await p.evaluate(() => /pocket/i.test(document.body.innerText))), 'Pocket off: the finished prompt doesn\'t push it either');
   await p.click('#walkExit');
@@ -13250,7 +13337,7 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   await withKey(p); p.calls.length = 0;
   await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
   await p.click('#walkStart'); await p.click('[data-kind=find]'); await walkStep(p, 'tell');
-  await p.click('#walkType'); await p.fill('#walkBox', 'spicy ramen'); await p.click('#walkNext'); await walkStep(p, 'ask');
+   await p.fill('#walkBox', 'spicy ramen'); await p.click('#walkNext'); await walkStep(p, 'ask');
   expect(/Where\?/.test(await p.textContent('#walkTitle')) && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkBox'), 'the craving is known, so it asks where, with talk and type');
   await p.fill('#walkBox', 'in Austin'); await p.click('#walkNext');
   await p.waitForFunction(() => /budget/.test(document.getElementById('walkTitle').textContent));
@@ -13367,7 +13454,7 @@ await check('walk with pal (AGT-297 slice 5): #walk=key opens setup with no key 
   await p.click('#walkSetup'); await walkStep(p, 'key'); await p.click('#walkBack'); await walkStep(p, 'home');
   await p.click('#walkSetup'); await walkStep(p, 'key'); await p.waitForTimeout(300);
   await p.goBack(); await walkStep(p, 'home');
-  await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.click('#walkType'); await p.fill('#walkBox', 'a thank you card to my neighbor Dana for watching the cat'); await p.click('#walkNext');
+  await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.fill('#walkBox', 'a thank you card to my neighbor Dana for watching the cat'); await p.click('#walkNext');
   await walkStep(p, 'heard'); await p.click('#walkBuild'); await served(p);
   expect(/watching the cat/.test(await p.inputValue('#output')), 'no key: the walk still builds');
   /* the link while the walk is already open, then with a key */
@@ -13415,7 +13502,7 @@ await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with 
   await p.click('#setupDone'); await walkStep(p, 'home'); expect(await used() === 'ChatGPT,Gemini,Perplexity', 'saved: ' + await used());
   /* no key for the rest, so the prompt is instant */
   await p.evaluate(() => document.getElementById('removeKey').click());
-  await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.click('#walkType'); await p.fill('#walkBox', 'a letter to my landlord about the broken heater'); await p.click('#walkNext');
+  await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.fill('#walkBox', 'a letter to my landlord about the broken heater'); await p.click('#walkNext');
   while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); }
   await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   await p.click('#copy'); await p.waitForSelector('#afterCopy');

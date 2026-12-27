@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.205",
+      "date": "2026-12-27",
+      "title": "🚶 Walk with Pal: tap your way there (AGT-297, slice 6)",
+      "items": [
+        "Every choice in Walk with Pal now opens with answers to tap, not an empty box. The six real-life cards, like Is this a scam?, go straight to their first question.",
+        "You can get all the way to Build my prompt with taps alone, whatever you pick.",
+        "The text box and Talk it out are on every question, for saying it your own way.",
+        "The last screen asks if there's anything else. One tap passes it. For a letter or a message, I'll show my AI instead has your AI ask for it, by paste or photo."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Walk with Pal, Try it. Tap Start something new, then Is this a scam?",
+          "see": "A question with answers to tap, plus a box and Talk it out"
+        },
+        {
+          "say": "Answer both questions, then tap I'll show my AI instead",
+          "see": "Here's what I heard says your AI will ask you for the message"
+        },
+        {
+          "say": "Tap Back to What do you need?, tap Write something, then keep tapping answers",
+          "see": "You reach Build my prompt without typing a word"
+        },
+        {
+          "say": "On any question, use Talk it out or type your own answer, then tap Next",
+          "see": "Your words show up in Here's what I heard"
+        }
+      ]
+    },
+    {
       "version": "2.1.204",
       "date": "2026-12-27",
       "title": "🍽️ Tap to serve (#129 follow-up, 3 of 3)",

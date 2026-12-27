@@ -9,14 +9,14 @@ const LOTS = 9;   // this many words is already a detailed request
 const count = (t) => (String(t || '').match(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu) || []).length;
 export const starterOf = (id) => CATEGORIES.find((c) => c.id === id) || null;
 
-/* The real-life starters, as tiles under the six picks. tell: what Pal asks for once you tap one. */
+/* The real-life starters, as tiles under the six picks. Their questions come first, then one last screen (lib/walkstart.js). */
 export const MOMENTS = [
-  { id: 'letter', tell: 'Paste the letter, or tell Pal what it says. Leave out account numbers.' },
-  { id: 'scam', tell: 'Paste the message, or tell Pal what it says. Don\'t tap its links.' },
-  { id: 'call', tell: 'Tell Pal who you need to call and why.' },
-  { id: 'practice', tell: 'Tell Pal what the talk is about.' },
-  { id: 'appointment', tell: 'Tell Pal what the appointment is for.' },
-  { id: 'homework', tell: 'Tell Pal what the homework is.' }
+  { id: 'letter' },
+  { id: 'scam' },
+  { id: 'call' },
+  { id: 'practice' },
+  { id: 'appointment' },
+  { id: 'homework' }
 ];
 
 /* Topics your words can point to, best first. kinds: the picks each one fits. */
@@ -89,12 +89,13 @@ const topicAsks = (id, words) => (starterOf(id)?.questions || [])
   .map((q) => ({ key: id + ':' + q.say, q: q.q, say: q.say, choices: q.choices.slice(0, 6), also: q.also, typed: q.typed }));
 
 /* The next leading question, or null when Pal has enough.
-   pool: the pick's own follow-ups (lib/walk.js), used when no topic fits. asked: the ones already on the walk, in order. */
-export function nextAsk({ kind, topic = '', words, answers = {}, asked = [], pool = [] }) {
-  const own = String(words || ''), max = count(own) >= LOTS && !topic ? 1 : MAX_ASKS;
+   pool: the pick's own follow-ups (lib/walk.js), used when no topic fits. start: you tapped what it is, so only its own
+   questions (the pool) and what they lead to count. asked: the ones already on the walk, in order. */
+export function nextAsk({ kind, topic = '', start = '', words, answers = {}, asked = [], pool = [] }) {
+  const own = String(words || ''), max = count(own) >= LOTS && !topic && !start ? 1 : MAX_ASKS;
   if (asked.length >= max) return null;
-  const id = topic || topicFor(kind, own), used = new Set(asked.map((a) => a.key)), names = new Set(asked.map((a) => a.say));
-  const all = [own, ...asked.map((a) => answers[a.key] || '')].join('\n');
+  const id = topic || (start ? '' : topicFor(kind, own)), used = new Set(asked.map((a) => a.key)), names = new Set(asked.map((a) => a.say));
+  const all = [start, own, ...asked.map((a) => answers[a.key] || '')].join('\n');
   const list = (id ? topicAsks(id, own) : pool).filter((a) => !used.has(a.key) && !names.has(a.say));
   /* First comes the topic's own question. After that, or when your words covered them all, what you said decides. */
   const b = (asked.length || !list.length) && BRANCHES.find((x) => x.on.includes(id || kind) && x.when.test(all) && !x.hit.test(all) && !used.has('b:' + x.id));

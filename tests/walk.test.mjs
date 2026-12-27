@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 globalThis.__DEV_OK__ = false;   // vite fills this in for the real build
 const { KINDS, MAX_ASKS, allAsks, askAfter, compose, guessKind, findFor, findAsks, findTaps, findSearch, savedCards } = await import('../app/lib/walk.js');
 const { MOMENTS, allBranches, starterOf } = await import('../app/lib/walkroute.js');
+const { STARTS, startAsks, moreFor, laterLine } = await import('../app/lib/walkstart.js');
 
 test('the six picks, in order', () => {
   assert.deepEqual(KINDS.map((k) => k.label), ['Write something', 'Understand something', 'Fix or set up something', 'Plan something', 'Find something', 'Something else']);
@@ -44,7 +45,7 @@ test('your words pick the topic, and each answer, tapped or typed, picks the nex
 });
 test('every branch can be reached and stays clean', () => {
   for (const b of allBranches()) { assert.ok(b.q && b.say && b.why && b.choices.length >= 3 && b.on.length, b.id); assert.ok(!/\u2014|context/i.test(JSON.stringify([b.q, b.say, b.why, b.choices])), b.id); }
-  for (const m of MOMENTS) assert.ok(starterOf(m.id) && m.tell && !/\u2014|context/i.test(m.tell), m.id);
+  for (const m of MOMENTS) assert.ok(starterOf(m.id)?.questions.length >= 2, m.id);
 });
 test('a tapped starter asks its own questions and brings its own ask and safety lines', () => {
   const w = walkOf({ kind: 'else', topic: 'scam', words: 'you won a prize' }, ['Not sure', 'I gave info or money']);
@@ -111,4 +112,35 @@ test('Find something, talked out: a long ramble comes down to the thing itself',
   assert.equal(seek('i want a video that shows me how to fix the leaky faucet in the upstairs bathroom, its been dripping all week').search, 'how to fix the leaky faucet');
   assert.deepEqual(seek('so my remote died and i need some batteries today, the little skinny ones, triple a i think'), { id: 'nearby', asks: 'where', search: 'batteries in stock near me' });
   assert.equal(seek('the grandkids are coming saturday and i want to take them bowling or something like that', { where: 'Denver' }).search, 'bowling in Denver');
+});
+
+/* Slice 6: taps first */
+test('every tapped start asks 1 or 2 questions with answers to tap, whatever is tapped, in plain words', () => {
+  assert.ok(!/\u2014|context/i.test(JSON.stringify(STARTS)));
+  for (const [kind, st] of Object.entries(STARTS)) {
+    assert.ok(st.q && KINDS.some((k) => k.id === kind), kind);
+    for (const { label, asks } of st.picks) {
+      const all = startAsks(kind, label); assert.equal(all.length, asks.length);
+      for (const a of all) assert.ok(a.q && a.say && a.choices.length >= 3 && !/\u2014|context/i.test(JSON.stringify(a)), label);
+      for (const first of [...all[0].choices, '']) {
+        const w = walkOf({ kind, start: label, words: '' }, [first]);
+        assert.ok(w.qs.length >= 1 && w.qs.length <= MAX_ASKS && new Set(w.qs).size === w.qs.length, `${label} > ${first}: ${w.qs}`);
+        assert.ok(w.asks.every((a) => a.choices.length >= 3), label);
+      }
+    }
+  }
+});
+test('a tapped start still follows what you say', () => {
+  assert.equal(walkOf({ kind: 'plan', start: 'A trip', words: '' }, ['The beach']).qs[1], 'Who\'s going?');
+  assert.equal(walkOf({ kind: 'plan', start: 'A birthday or party', words: '' }, ['This month']).qs[1], 'How many people?');
+  assert.equal(walkOf({ kind: 'write', start: 'A complaint', words: '' }, ['A company']).qs[1], 'How should it sound?');
+});
+test('what tapped answers become, and what the AI is told when the letter comes later', () => {
+  const w = walkOf({ kind: 'write', start: 'A thank you note', words: '' }, ['A neighbor', 'Their help']);
+  assert.equal(compose({ kind: 'write', start: 'A thank you note', words: '', asks: w.asks, answers: w.answers }), 'I need help with writing something.\nWhat it is: A thank you note.\nWho it\'s for: A neighbor.\nThanking them for: Their help.');
+  const scam = compose({ topic: 'scam', kind: 'else', words: '', later: true });
+  assert.ok(scam.endsWith(laterLine('message')) && /send a photo/.test(scam), scam);
+  assert.ok(!compose({ topic: 'scam', kind: 'else', words: 'you won', later: true }).includes('yet'), 'their words win');
+  assert.ok(!compose({ topic: 'call', kind: 'else', words: '', later: true }).includes('yet'), 'a call script needs nothing pasted');
+  for (const m of MOMENTS) { const l = moreFor({ topic: m.id }); assert.ok(l.q && l.sub && !/\u2014|context/i.test(l.q + l.sub), m.id); }
 });
