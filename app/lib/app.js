@@ -1426,7 +1426,7 @@ export function startApp() {
   }
   /* #129: the cooking screen covers the page, or its pill is up while you explore. Either way the page stays put
      until CookPot.svelte lands it on the prompt once. */
-  function cookHasPage() { return ui.cookScreen || ui.cookPill; }
+  function cookHasPage() { return ui.cookScreen || ui.cookPill || ui.cookServed; }
   /* Snap to the cooking (Build 4): Build closes the keyboard and brings the tracker with the
      cooking ring to the middle of the screen. The keyboard needs a moment to get out of
      the way first, or the scroll lands short. */

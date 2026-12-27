@@ -68,8 +68,12 @@
         const card = last.closest('#qa');
         if (!card) return;
         if (walk.on) { card.scrollTo({ top: 0, behavior }); return; }   /* 🚶 the walk starts each question at the question, even on a small phone */
+        /* AGT-288: the card comes up at its top, so the first question's intro isn't cut off. It then moves just enough for
+           the answers, and on a very small phone (iPhone SE) for the answer box too. Once you've answered one, it follows along. */
+        const first = !thread.querySelector('.msg.me');
+        if (first) card.scrollTop = 0;
         const c = card.getBoundingClientRect(), r = last.getBoundingClientRect();
-        const own = card.querySelector('.composer')?.getBoundingClientRect();   /* the Your answer box comes along when it fits */
+        const own = first && innerHeight > 620 ? null : card.querySelector('.composer')?.getBoundingClientRect();   /* the Your answer box comes along when it fits */
         const bottom = Math.max(r.bottom, own && own.height ? own.bottom : 0);
         const by = bottom > c.bottom ? Math.min(bottom - c.bottom, r.top - c.top) : r.top < c.top ? r.top - c.top : 0;
         if (by) card.scrollBy({ top: by, behavior });

@@ -43,7 +43,9 @@
      #129 follow-up (SPEC LOCKED 12/27): 🍲 Simple pot (OldPot.svelte) is the other look, picked on the words box or with the quiet
      link beside Explore (lib/cookstyle.svelte.js). No crumple, no flying paper, no acts on screen, a 0.5s Plated and no
      unfold; the screen, the questions, the dock, Explore, the pill and the one landing are the same. The link works
-     mid-cook and never touches the run. Pot builds aren't counted in stp-shows. The sous-chef act keeps the show. */
+     mid-cook and never touches the run. Pot builds aren't counted in stp-shows. The sous-chef act keeps the show.
+     #129 follow-up: Tap to serve. Once the prompt is done, a tap anywhere here (or Enter or Space) goes straight to it: the
+     same landing, early. Before that a tap does nothing new, and buttons and links always keep their own jobs. */
   import { onMount, tick, untrack } from 'svelte';
   import { cook } from './lib/cook.svelte.js';
   import { ui } from './lib/ui.svelte.js';
@@ -293,6 +295,33 @@
     }, pot ? POT_PLATED_MS : quick ? QUICK_PLATED_MS : PLATED_MS);
     return () => clearTimeout(plateT);
   });
+  /* Tap to serve: done means done, wherever the show is. Same way out as Plated!, so the page still moves once. */
+  const canServe = $derived(screen && cook.done && !askShow);
+  async function serve() {
+    if (!canServe) return;
+    clearTimeout(plateT); introT.forEach(clearTimeout); introT = [];
+    const from = plate();
+    ui.cookServed = true; setTimeout(() => { ui.cookServed = false; }, 1000);   /* a tap this quick can beat app.js's own scroll to the result */
+    if (from) document.documentElement.classList.add('sheet-landing');
+    land('auto'); intro = ''; paper = null; act = 5; ended = cook.run;
+    cookStyle.served();
+    await toResult();
+    unfoldFrom(from);
+  }
+  /* The pot stirs while it cooks; once it's done it's part of the tap. Every other button and link keeps its job. */
+  const ownJob = (t) => !!t?.closest?.('button, a, input, textarea, select, summary') && !t.closest('#cookStir');
+  function tapServe(e) { if (canServe && !ownJob(e.target)) serve(); }
+  $effect(() => {
+    if (!canServe) return;
+    const key = (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+      /* Something on top of the screen has the focus: that's its key. Focus left on the page underneath isn't. */
+      if (ownJob(e.target) && e.target.closest('#cookScreen, #nextDock, #trail, #walkBar, #guide')) return;
+      e.preventDefault(); serve();
+    };
+    addEventListener('keydown', key, true);
+    return () => removeEventListener('keydown', key, true);
+  });
   /* v2.1.152: right before Plated! steps aside, put the page on the prompt while the screen still covers it, so
      the prompt is already in view when the screen goes (no jump, nothing left for a later glide). Since the C2
      trail's scroll padding, the result's top alone left only a sliver of the prompt above the dock on a phone. */
@@ -365,7 +394,8 @@
 {/snippet}
 
 {#if screen}
-  <div class="cook cookscreen" class:done={ready && !intro} class:boil={moment === 'boil'} class:asking={askShow} class:intro={!!intro} class:big={ui.simple} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt">
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Enter and Space are on the window, above) -->
+  <div class="cook cookscreen" class:done={ready && !intro} class:boil={moment === 'boil'} class:asking={askShow} class:intro={!!intro} class:big={ui.simple} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt" onclick={tapServe}>
     {#if ui.simple}
       <div class="bigdots" aria-hidden="true">{#each [0, 1, 2] as i}<i class:on={i === (ready ? 2 : 1)} class:past={i < (ready ? 2 : 1)}></i>{/each}</div>
     {/if}
@@ -452,6 +482,8 @@
         <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
         {#if !cook.sous}<button type="button" class="explore stylelink" id="cookSwitch" aria-label="Switch to {COOK_NAMES[cookStyle.other].replace(/^\S+ /, '')}" onclick={() => cookStyle.flip()}>{COOK_NAMES[cookStyle.other]}</button>{/if}
       </div>
+      <!-- Its room is always there, so nothing moves when it shows. -->
+      <p class="serve" id="cookServe" role="status">{canServe ? 'Ready. Tap to serve.' : ''}</p>
     {/if}
   </div>
 {/if}
@@ -487,7 +519,7 @@
 {/if}
 
 <style>
-  .cookscreen { position: fixed; inset: 0; z-index: 65; background: var(--bg); display: grid; grid-template-rows: 1fr auto auto 1fr auto;
+  .cookscreen { position: fixed; inset: 0; z-index: 65; background: var(--bg); display: grid; grid-template-rows: 1fr auto auto 1fr auto auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     justify-items: center; align-items: end; padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom)); text-align: center; overscroll-behavior: contain; }
   .stage { grid-row: 1; position: relative; width: min(230px, 62vw); aspect-ratio: 1; margin-bottom: 18px; }
   .pot { position: absolute; left: 12%; right: 0; bottom: 0; width: 88%; overflow: visible; }
@@ -589,6 +621,8 @@
   .lid path, .lid rect { fill: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
   .links { grid-row: 5; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
   .stylelink { white-space: nowrap; }
+  .serve { grid-row: 6; margin: 0; min-height: 24px; font-size: 16px; font-weight: 700; line-height: 24px; color: var(--ink); }
+  .big .serve { font-size: 20px; }
   .explore { min-height: 44px; padding: 8px 6px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
 
   .cookpill { position: fixed; z-index: 64; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto;

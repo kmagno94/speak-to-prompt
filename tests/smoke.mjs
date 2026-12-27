@@ -53,7 +53,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 5)',
   'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)',
-  'clear the dock (#129)', 'pick your pot (#129)'
+  'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
 /* Package B2: First time? lives in the belt's 🧭 Start pouch, so the tour opens with two taps. */
@@ -2006,6 +2006,7 @@ await check('first screen is simple; plain words; copy and open', async () => {
 
 await check('idea strip: fits the box, clears on tap, fills on Try, returns when empty', async () => {
   const p = await page();
+  await p.setViewportSize({ width: 390, height: 932 }); await p.reload();   /* staging's own bar fills an 844 screen, so there the notes wait behind Show ideas (#129) */
   await p.waitForTimeout(300);
   expect(await p.isVisible('#ideas .ideas-track'), 'ideas not showing on an empty box');
   const fit = await p.evaluate(() => {
@@ -2242,6 +2243,7 @@ await check('R2 feel (#31): the result card slides up, then Copy prompt pulses o
 
 await check('R2 feel (#32): the words box never gets shorter than it was empty (#129), grows with what you type up to about 40% of the screen, then scrolls inside', async () => {
   const p = await page();
+  await p.setViewportSize({ width: 390, height: 932 }); await p.reload();   /* staging's own bar fills an 844 screen, so there the notes wait behind Show ideas (#129) */
   await p.waitForTimeout(300);
   const h = () => p.$eval('#thoughts', el => Math.round(el.getBoundingClientRect().height));
   const empty = await h();
@@ -2254,7 +2256,7 @@ await check('R2 feel (#32): the words box never gets shorter than it was empty (
   expect(some > one && some < 400, 'nine lines should grow the box, got ' + some);
   await p.fill('#thoughts', Array.from({ length: 60 }, (_, i) => 'paragraph ' + i + ' of a very long ramble about the weekend plan').join('\n'));
   const cap = await h();
-  expect(cap > some && cap <= Math.round(844 * 0.4) + 2, 'a long ramble stops growing near 40% of the screen (about 338px), got ' + cap);
+  expect(cap > some && cap <= Math.round(932 * 0.4) + 2, 'a long ramble stops growing near 40% of the screen (about 373px), got ' + cap);
   expect(await p.$eval('#thoughts', el => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto'), 'past the cap the box should scroll inside');
   await p.fill('#thoughts', '');
   expect(await h() === empty, 'an empty box goes back to its tall height, got ' + await h());
@@ -2262,7 +2264,7 @@ await check('R2 feel (#32): the words box never gets shorter than it was empty (
   const under = () => p.$eval('#thoughts', el => Math.round(el.getBoundingClientRect().bottom + scrollY));
   const u0 = await under(); await p.focus('#thoughts'); await p.keyboard.type('hi'); const u1 = await under();
   expect(u0 === u1, 'the first letters must not move what is under the box: ' + u0 + ' -> ' + u1);
-  await p.setViewportSize({ width: 700, height: 844 }); await p.waitForTimeout(80);
+  await p.setViewportSize({ width: 700, height: 932 }); await p.waitForTimeout(80);
   const turned = await h(); await p.fill('#thoughts', '');
   expect(turned === await h(), 'after a turn a short note still matches the empty box: ' + turned + ' vs ' + await h());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -3253,6 +3255,7 @@ await check('not sure where to start: pick a category, tap and type answers, get
 
 await check('idea strip: a swipe never counts as a tap; a clean tap still starts typing', async () => {
   const p = await page();
+  await p.setViewportSize({ width: 390, height: 932 }); await p.reload();   /* staging's own bar fills an 844 screen, so there the notes wait behind Show ideas (#129) */
   await p.waitForTimeout(300);
   /* B3: Write my prompt is pinned at the bottom now; on the staging build (badge on top) the strip can start under it, so bring it into view first. */
   await p.$eval('#ideasTrack', (t) => t.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
@@ -10755,7 +10758,7 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
   /* Package E1 (12/08): the cooking show adds one act line under the timer (props like spotted tiles sit by the pot). */
-  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait$/.test(t), 'only the title, the timer, the act line and the link: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Simple pot$/.test(t), 'only the title, the timer, the act line, Explore and the pot switch: ' + t);
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
@@ -10821,7 +10824,7 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
-  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait$/.test(t), 'the same screen: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Simple pot$/.test(t), 'the same screen: ' + t);
   const hidden = await p.evaluate(() => ['#simpleExit', '#bigOver', '#bigGuide'].every((s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(843, r.top + r.height / 2)); return !hit || !!hit.closest('#cookScreen'); }));
   expect(hidden, 'Exit big mode, Start over and the dots are not on it');
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
@@ -12118,6 +12121,57 @@ await check('pick your pot (#129): switching while it cooks keeps the same run a
     const fit = await d.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { top: r('.ringbox').top - r('#trail').bottom, foot: r('#cookExplore').top - r('#cookPot').bottom }; });
     expect(fit.top >= -2 && fit.foot >= -1, 'on a small phone nothing overlaps: ' + JSON.stringify(fit));
   }
+});
+
+/* #129 follow-up, build 3 (12/27): Tap to serve. */
+await check('tap to serve (#129): once it is done a tap, Enter or Space goes straight to the prompt with the one landing; before that a tap skips nothing, and buttons keep their jobs', async () => {
+  await Promise.all([['tap', 'show'], ['tap', 'pot'], ['Enter', 'show'], [' ', 'pot'], ['tap', 'reduced']].map(async ([how, style]) => {
+    const at = how + ' ' + style + ': ', p = await page({ intake: COOK_INTAKE, slow: SLOW, reduced: style === 'reduced' });
+    await withKey(p); if (style === 'pot') await p.click('#cookStyle'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+    await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 6000 }); await p.waitForTimeout(300);
+    await p.mouse.click(30, 420); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+    expect(await p.isVisible('#cookScreen') && (await p.textContent('#cookServe')) === '', at + 'nothing to serve yet');
+    if (style !== 'pot') { await p.click('#cookStir'); await p.waitForSelector('#cookScreen .stirline', { timeout: 2000 }).catch(() => {}); expect(await p.$('#cookScreen .stirline'), at + 'the pot still stirs while it cooks'); }
+    expect(await p.$eval('#cookScreen', (e) => getComputedStyle(e).userSelect) === 'none', at + 'no text selection (AGT-289)');
+    const roomy = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r('#cookServe').top >= r('#cookSwitch').bottom - 1 && r('#cookServe').bottom <= innerHeight; });
+    expect(roomy, at + 'the line has its own room under the links');
+    await scrollLog(p);
+    /* The instant it says Ready, from inside the page, so the beat it holds Plated never wins the race. */
+    await p.evaluate((how) => { window.__served = 0; const iv = setInterval(() => { if (!/Tap to serve/.test(document.getElementById('cookServe')?.textContent || '')) return; clearInterval(iv); const t0 = performance.now();
+      if (how === 'tap') document.elementFromPoint(30, 420).click(); else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: how, bubbles: true, cancelable: true }));
+      const f = () => { if (document.getElementById('cookScreen')) requestAnimationFrame(f); else window.__served = Math.max(1, performance.now() - t0); }; f(); }, 10); }, how);
+    p.releaseSlow(); await p.waitForFunction(() => window.__served, null, { timeout: 15000 }); await p.waitForTimeout(900);
+    const r = await p.evaluate(() => ({ ms: window.__served, log: window.__scrolls, out: document.getElementById('output').getBoundingClientRect().top, dock: document.getElementById('nextDock').getBoundingClientRect().top, y: scrollY }));
+    expect(r.ms < 400, at + 'straight there: ' + r.ms); expect(r.out >= 0 && r.out < r.dock - 80, at + 'it lands on the prompt: ' + JSON.stringify(r));
+    expect(r.log.length >= 1 && r.log.length <= 2 && r.log[0].cover, at + 'one landing: ' + JSON.stringify(r.log));
+    await p.waitForTimeout(1200); expect(Math.abs(await p.evaluate(() => scrollY) - r.y) <= 2, at + 'and it holds still');
+    expect(await lsRead(p, 'stp-serves') === '1', at + 'counted once');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+  const q = await page({ intake: COOK_INTAKE, slow: SLOW }); await withKey(q); await q.fill('#thoughts', 'plan my roast week'); await q.click('#build'); await q.waitForSelector('#cookScreen:not(.intro)', { timeout: 6000 });
+  await q.evaluate(() => { const iv = setInterval(() => { if (/Tap to serve/.test(document.getElementById('cookServe')?.textContent || '')) { clearInterval(iv); document.getElementById('cookSwitch').click(); window.__still = !!document.getElementById('cookScreen'); } }, 10); });
+  q.releaseSlow(); await q.waitForFunction(() => window.__still !== undefined, null, { timeout: 15000 });
+  expect(await q.evaluate(() => window.__still) && !(await lsRead(q, 'stp-serves')) && await lsRead(q, 'stp-cook-style') === 'pot', 'the switch only switches'); await served(q);
+});
+await check('tap to serve (#129): after 3 of them the box chip glows once, only with Cooking show on, and never again; the question card always opens at its top (AGT-288)', async () => {
+  const seed = (p, n) => p.evaluate((n) => localStorage.setItem('stp-serves', n), n);
+  const glowed = async (p) => { await p.evaluate(() => { window.__glow = 0; let was = false; setInterval(() => { const on = !!document.querySelector('#cookStyle.glow'); if (on && !was) window.__glow++; was = on; }, 30); }); await p.waitForTimeout(3200); return p.evaluate(() => window.__glow); };
+  const a = await page({ calm: true }), b = await page({ calm: true }), c = await page({ calm: true, reduced: true }), d = await page({ intake: ASK_INTAKE, intakeDelay: 300, reduced: true });
+  await Promise.all([
+    (async () => { await seed(a, '2'); await a.reload(); expect(await glowed(a) === 0, 'not after 2'); await seed(a, '3'); await a.reload(); expect(await glowed(a) === 1 && await lsRead(a, 'stp-serves') === 'done', 'once after 3'); await a.reload(); expect(await glowed(a) === 0, 'never again'); })(),
+    (async () => { await seed(b, '3'); await b.evaluate(() => localStorage.setItem('stp-cook-style', 'pot')); await b.reload(); expect(await glowed(b) === 0 && await lsRead(b, 'stp-serves') === '3', 'Simple pot already: no glow, nothing spent'); })(),
+    (async () => { await seed(c, '3'); await c.reload(); await c.waitForSelector('#cookStyle.glow', { timeout: 4000 }); const s = await c.$eval('#cookStyle', (e) => [e.getAnimations().length, getComputedStyle(e).outlineStyle]); expect(s[0] === 0 && s[1] === 'solid', 'Reduce Motion: a still outline: ' + s); await c.waitForSelector('#cookStyle:not(.glow)', { timeout: 3000 }); })(),
+    (async () => {
+      await withKey(d); await d.fill('#thoughts', 'dinner party saturday'); await d.click('#build'); await d.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await d.waitForSelector('#qaList .chips button'); await d.waitForTimeout(700);
+      const look = () => d.evaluate(() => { const c = document.getElementById('qa'), f = [...c.querySelectorAll('#qaList .msg.ai')].find((m) => m.getClientRects().length); return { top: c.scrollTop, cut: Math.round(f.getBoundingClientRect().top - c.getBoundingClientRect().top) }; });
+      const t = await look(); expect(t.top === 0 && t.cut >= 0, 'the first question shows from its top: ' + JSON.stringify(t));
+      /* A small phone scrolls just enough for the answers, and the question's first line still shows. */
+      const e = await page({ intake: ASK_INTAKE, intakeDelay: 300, reduced: true }); await e.setViewportSize({ width: 375, height: 667 }); await withKey(e); await e.fill('#thoughts', 'dinner party saturday'); await e.click('#build'); await e.waitForSelector('#cookScreen.asking', { timeout: 8000 }); await e.waitForSelector('#qaList .chips button'); await e.waitForTimeout(700);
+      const cut = await e.evaluate(() => { const c = document.getElementById('qa'), f = [...c.querySelectorAll('#qaList .msg.ai')].find((m) => m.getClientRects().length); return Math.round(f.getBoundingClientRect().top - c.getBoundingClientRect().top); });
+      expect(cut >= 0, 'small phone: the question is cut by ' + cut);
+    })(),
+  ]);
+  for (const x of [a, b, c, d]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
 /* #129 build 2 (12/26) */

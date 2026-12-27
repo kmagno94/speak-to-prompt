@@ -329,6 +329,8 @@ button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-
 .tracker > ol, .tracker > .progress, .tracker > .nums, .tracker > .detail { display: none !important; }
 /* While the cooking screen covers the page, the page underneath doesn't scroll. */
 html.cooking-screen, html.cooking-screen body { overflow: hidden; }
+/* AGT-289: a long press or a double tap up there never selects text (the question card's own box still types). */
+html.cooking-screen #trail, html.cooking-screen #nextDock { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Explore while it cooks: room at the bottom so the sticky cooking pill never covers what you tap. */
 /* 12/08: the questions stay inside the cooking screen (CookPot.svelte puts the pot and "Quick question!" on
    top and sets --ask-top under them). The card keeps its own look and scrolls on its own. */

@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.204",
+      "date": "2026-12-27",
+      "title": "🍽️ Tap to serve (#129 follow-up, 3 of 3)",
+      "items": [
+        "When your prompt is done, the cooking screen says Ready. Tap to serve. One tap anywhere, or Enter or Space, goes straight to it. Leave it alone and it still goes there by itself.",
+        "Before it's done a tap skips nothing. The pot still stirs, and the buttons do what they always did.",
+        "After you've tapped to serve 3 times, the chip on the words box glows once to point out the calmer pot. Once ever.",
+        "Fixed: a long press on the cooking screen doesn't select text anymore, and the first question always starts at its top."
+      ],
+      "checks": [
+        {
+          "say": "Copy the note into the words box and tap Write my prompt. Tap an empty part of the screen while it cooks",
+          "see": "Nothing is skipped",
+          "paste": "ok so my cousin is moving saturday and i said id help but now theres like 5 of us and one truck, she has a cat thats scared of everything, the couch might not fit the new door, and i need to be done by 4. can you make me a plan for the day and like a text i can send everybody friday night"
+        },
+        {
+          "say": "When it says Ready. Tap to serve. tap anywhere",
+          "see": "Straight to your prompt, one move"
+        },
+        {
+          "say": "Long press on the cooking screen",
+          "see": "No text gets selected"
+        },
+        {
+          "say": "Do 3 of those taps with 🍳 Cooking show on, then go back up to the words box",
+          "see": "The 🍳 Cooking show chip glows once, and never again"
+        }
+      ]
+    },
+    {
       "version": "2.1.203",
       "date": "2026-12-27",
       "title": "🍲 Pick your pot (#129 follow-up, 2 of 3)",
