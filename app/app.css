@@ -906,7 +906,7 @@ html.simple[data-big='done'] #output { border: 2px solid var(--coral); border-ra
    Big and simple mode on its own never changes. data-walk: steps (its own screens) or build (the normal Build, big). ---- */
 html.walk { scroll-padding-top: 76px; }   /* jumps land under the Back and Exit bar, not behind it */
 html.walk .wrap { padding-top: 72px; }   /* room for the Back and Exit bar */
-html.walk[data-walk='steps'] .wrap > :not(#walk):not(#walkBar):not(#undoToast):not(dialog) { display: none !important; }
+html.walk[data-walk='steps'] .wrap > :not(#walk):not(#walkBar):not(#modeTabs):not(#undoToast):not(dialog) { display: none !important; }
 html.walk[data-walk='steps'] body.dock-on { padding-bottom: 48px; }
 html.walk #simpleBar, html.walk #simpleExit, html.walk #bigOver, html.walk .wrap > header, html.walk .stg-badge,
 html.walk #homeCard, html.walk .ctxnudge, html.walk .grp:has(#dockSaveCtx), html.walk #cookExplore, html.walk #ideaTab, html.walk #labTab { display: none !important; }
@@ -945,3 +945,12 @@ html.walk #qa .qatalk .mic { width: 100%; min-height: 64px; justify-content: cen
 @media (min-width: 740px) {
   html:not(.simple) .wrap { margin-left: max(160px, calc(50% - 320px)); margin-right: auto; }
 }
+
+/* ---- 🎮 Pick your path (AGT-298, ModeTabs.svelte). Notebook tabs on the words box in Regular; bigger ones on top in Big and Pal asks. ---- */
+#modeTabs { position: relative; z-index: 1; margin-bottom: calc(-1px - var(--sp-5)); }
+#modeTabs + .hero > .herolabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the tabs take its spot; screen readers still get it */
+html.simple #modeTabs { order: -1; padding: 0; margin: 0 0 8px; gap: 8px; }
+html.simple #modeTabs button { min-height: 56px; font-size: 17px; border: 1px solid var(--card-edge); border-radius: 16px; }
+html.simple #modeTabs button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--coral); }
+html.walk[data-walk='steps']:has(#modeTabs) .wrap { padding-top: 16px; }   /* no Back and Exit bar on that screen */
+@media (max-width: 359px) { #modeTabs { padding: 0 6px; } #modeTabs button, html.simple #modeTabs button { font-size: 14px; } }

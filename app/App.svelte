@@ -74,6 +74,7 @@
   import { walk } from './lib/walk.svelte.js';
   import { KEY_HASH } from './lib/walkkeep.js';
   import Walk from './Walk.svelte';
+  import ModeTabs from './ModeTabs.svelte';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
   import WalkPick from './WalkPick.svelte';
@@ -260,6 +261,8 @@
   <div class="sx"><JourneyStrip /></div>
   <BigGuide />
 
+  <!-- 🎮 Pick your path (AGT-298): Pal asks, Big, Regular. Right on top of the words box, and gone once a build starts. -->
+  <ModeTabs />
   <form id="form" class="field hero" novalidate>
     <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
     <div class="sx"><FirstTime onopen={() => firstRun.start(true)} /></div>
@@ -284,7 +287,7 @@
     <DraftNote />
     <div class="ideabox">
       <CookStyle />
-      <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
+      <textarea id="thoughts" autocomplete="off" placeholder="What's on your mind? Messy is fine."></textarea>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
@@ -523,7 +526,7 @@
         <!-- 🧭 Launchpad recents (#109): Clear recents. -->
         <div class="stats">
           <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
-          <p class="hint">The tiles in 🧭 Start and ⭐ Your usuals in Walk with Pal: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
+          <p class="hint">The tiles in 🧭 Start and ⭐ Your usuals in Pal asks: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
         </div>
         <div class="stats">
           <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>

@@ -53,6 +53,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 5)',
   'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
+  'pick your path (AGT-298)',
   'grab starting fresh (AGT-69)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
@@ -13333,7 +13334,7 @@ await check('walk with pal every time (AGT-297): a switch on the first screen an
   const q = await visit(p);
   await walkStep(q, 'home');
   expect(await q.getAttribute('#walkEvery', 'aria-checked') === 'true', 'a new visit opens in the walk, with the switch on');
-  await q.click('#walkExit');
+  await q.click('#walkStart'); await q.click('#walkExit');
   expect(await q.isVisible('.herolabel') && await kept(q), 'Exit: the normal page, and the choice is kept');
   await q.reload(); await q.waitForSelector('#build');
   expect(!(await q.$('#walk')) && await q.isVisible('.herolabel'), 'a reload right after Exit stays on the normal page');
@@ -13348,7 +13349,7 @@ await check('walk with pal every time (AGT-297): a switch on the first screen an
   await l.evaluate(() => { localStorage.removeItem('stp-firstrun'); localStorage.removeItem('stp-started'); });
   const n = await visit(p); await walkStep(n, 'home'); await n.waitForTimeout(600);
   expect(!(await n.$('dialog[open]')) && !(await n.$('#tourCard')), 'never starts the tour');
-  await n.click('#walkExit'); await n.waitForTimeout(600);
+  await n.click('#walkStart'); await n.click('#walkExit'); await n.waitForTimeout(600);
   expect(!(await n.$('dialog[open]')), 'nor after Exit');
   /* Big and simple mode kept after it: the last one picked opens */
   const b = await visit(p, '#simple');
@@ -13412,7 +13413,7 @@ await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows onl
   await p.click('#walkExit');
   await pocketSeed(p, { on: true, thoughts: [], prompts: [] }); await p.reload(); await home();
   expect(!(await p.isVisible('#walkPickUp')), 'an empty Pocket: no Pick up');
-  await p.click('#walkExit');
+  await pathTap(p, 'regular');
   const now = Date.now(), day = 86400000;
   await pocketSeed(p, { on: true, thoughts: [{ id: 't1', at: now - 9 * day, parts: [{ text: 'herb garden on the balcony, lots of sun', at: now - 9 * day }] }, { id: 't2', at: now - day, parts: [{ text: 'ask the vet about Biscuit', at: now - day }] }],
     prompts: [{ id: 'p1', title: 'Book club night', prompt: 'Help me plan a book club night.', made: now - 3 * day, at: now - 3 * day, note: { words: 'book club thursday' } }] });
@@ -13480,6 +13481,57 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
 });
 
 /* 📱 QR codes for the two easy modes (v2.1.206), read back from a screenshot the way a camera would. */
+/* 🎮 Pick your path (AGT-298): the tabs on the words box. */
+async function pathOn(p) { return p.evaluate(() => { const l = [...document.querySelectorAll('#modeTabs [aria-pressed=true]')].filter((b) => b.getClientRects().length); return l.map((b) => b.dataset.path).join(); }); }
+async function pathTap(p, id) { await p.click(`#modeTabs [data-path=${id}]`); await p.waitForFunction((id) => document.querySelector('#modeTabs [aria-pressed=true]')?.dataset.path === id, id); }
+await check('pick your path (AGT-298): the lit tab is right in every path, words survive every switch, the mic stops, a reload opens the last pick, and only on or off flags are saved', async () => {
+  for (const width of [390, 320]) {
+    const p = await page({ calm: true }); await p.setViewportSize({ width, height: width === 390 ? 664 : 568 });
+    await p.addInitScript(FAKE_SPEECH); await p.reload(); await p.waitForTimeout(500);
+    expect(await pathOn(p) === 'regular' && (await boxDock(p)).y === 0, 'a normal visit is Regular');
+    const rest = await boxDock(p);
+    if (width === 390 && process.env.APP_CHANNEL !== 'staging') expect(rest.gap >= 11.5, 'the empty box still ends over the dock: ' + rest.gap);   /* staging's banner and bar push the page down about 110px */
+    await pathTap(p, 'big'); await p.waitForTimeout(400); await pathTap(p, 'regular'); await p.waitForTimeout(500);
+    expect((await boxDock(p)).h === rest.h, 'back from Big the box is as tall as before: ' + JSON.stringify([rest, await boxDock(p)]));
+    await p.click('#micBtn'); await p.waitForFunction(() => window.__recs.length === 1 && window.__recs[0].started);
+    await p.evaluate(() => window.__say(['plan a picnic for six', true]));
+    for (const id of ['pal', 'big', 'regular', 'big', 'pal', 'regular']) {
+      await pathTap(p, id);
+      expect(await p.evaluate(() => window.__recs[0].aborted === true), 'the mic stops on the first switch');
+      expect(await p.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth), id + ': top of the page, no sideways scroll');
+      expect(await p.evaluate((id) => document.activeElement?.dataset.path === id, id), id + ': the cursor stays on the tab');
+      if (id === 'pal') { expect(!(await p.isVisible('#walkExit')) && await p.isVisible('#walkStart'), 'Pal asks: its first screen, no Exit'); await walkOk(p, 'pal'); }
+      else expect(await p.inputValue('#thoughts') === 'plan a picnic for six', id + ' kept the words: ' + await p.inputValue('#thoughts'));
+    }
+    for (const id of ['pal', 'big', 'pal', 'regular']) { await pathTap(p, id); await p.waitForTimeout(150); await p.reload(); await p.waitForTimeout(400); expect(await pathOn(p) === id, 'a reload opens in ' + id + ', got ' + await pathOn(p)); }
+    const saved = await p.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).filter(([k, v]) => /picnic/.test(v) || /(simple|walk)-keep/.test(k))));
+    expect(saved === '[]', 'Regular leaves no flags, and no words are saved: ' + saved);
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+await check('pick your path (AGT-298): gone while it asks, cooks and shows a prompt, back after New, in Regular and Big; no tabs past the first question in Pal asks; the old name is nowhere', async () => {
+  for (const path of ['regular', 'big']) {
+    const p = await page({ calm: true, auto: true, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] } });
+    await withKey(p); if (path === 'big') await pathTap(p, 'big');
+    if (path === 'big') await p.click('#bigType');
+    expect(await p.isVisible('#modeTabs'), path + ': tabs while you type');
+    await p.fill('#thoughts', 'plan a picnic for six'); await p.click('#build');
+    await p.waitForFunction(() => !document.getElementById('modeTabs'));
+    await p.waitForSelector('#qaList .chips button', { timeout: 15000 }); expect(!(await p.$('#modeTabs')), path + ': none with a question up');
+    await writeNow(p); await served(p); expect(!(await p.$('#modeTabs')), path + ': none with a prompt up');
+    if (path === 'regular') expect(await p.evaluate(() => document.querySelector('.herolabel').getBoundingClientRect().height > 10), 'the heading is back while they are gone');
+    await p.click('#reset'); await p.waitForSelector('#modeTabs'); expect(await pathOn(p) === path, 'back after New, still ' + path);
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+  const p = await page({ calm: true });
+  await pathTap(p, 'pal'); await p.click('#walkStart'); await walkStep(p, 'kind');
+  expect(!(await p.$('#modeTabs')) && await p.isVisible('#walkBack') && await p.isVisible('#walkExit'), 'past the first screen it is Back and Exit');
+  await p.click('#walkExit'); expect(await pathOn(p) === 'regular', 'Exit is Regular');
+  await moreTab(p, 'look'); await p.click('#startTool');
+  expect(!(await p.evaluate(() => /walk with pal/i.test(document.getElementById('walkPick').innerText + document.getElementById('startWalk').innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join()))), 'Walk with Pal is nowhere to read');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('mode QR codes (AGT-297): the Big and simple and Walk with Pal cards each show a QR code that scans to their own link, the walk one switches to key setup, it fits at 320 in the dark, and opening what it scanned lands in that mode', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 }); await p.emulateMedia({ colorScheme: 'dark' });

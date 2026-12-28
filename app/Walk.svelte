@@ -119,11 +119,10 @@
   <button type="button" class="big tile" class:chosen={!walk.usual && walk.topic === c.id} data-moment={c.id} onclick={() => { walk.hush(); walk.pickMoment(c.id); }}><span aria-hidden="true">{c.emoji}</span>{c.label}</button>
 {/snippet}
 
-{#if walk.on}
-  <nav class="walkbar" id="walkBar" aria-label="Walk with Pal">
-    {#if walk.phase === 'build' || walk.step !== 'home'}
-      <button type="button" id="walkBack" onclick={() => walk.back()}><span aria-hidden="true">←</span> Back</button>
-    {/if}
+<!-- Not on the first screen: the path tabs are there, and Regular is the way out (AGT-298). -->
+{#if walk.on && !(steps && walk.step === 'home')}
+  <nav class="walkbar" id="walkBar" aria-label="Pal asks">
+    <button type="button" id="walkBack" onclick={() => walk.back()}><span aria-hidden="true">←</span> Back</button>
     <button type="button" class="exit" id="walkExit" onclick={() => walk.onleave?.()}>Exit</button>
   </nav>
 {/if}

@@ -2,6 +2,39 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.209",
+      "date": "2026-12-28",
+      "title": "🎮 Pick your path: Pal asks, Big and Regular as tabs (AGT-298, slice 1)",
+      "items": [
+        "Three tabs sit on top of the words box: 🙋 Pal asks, 🔍 Big and 🧰 Regular. One tap switches, and your words come along.",
+        "This browser opens the way you picked last. Only which path is saved, never your words.",
+        "The tabs step aside once a build starts, and ↻ New brings them back.",
+        "Walk with Pal is now called Pal asks. Its links and QR codes still work. On its first screen, Regular is the way out, so there's no Exit there."
+      ],
+      "checks": [
+        {
+          "say": "Open staging, type something in the box, then tap Pal asks, Big and Regular, one after the other",
+          "see": "Each path opens with its own tab lit, and your words are back in the box when you land on Regular"
+        },
+        {
+          "say": "Tap Big, then reload the page. Tap Pal asks and reload again",
+          "see": "It opens the way you left it, both times"
+        },
+        {
+          "say": "Tap Regular, tap Talk it out, say a few words, then tap Pal asks",
+          "see": "The mic stops by itself"
+        },
+        {
+          "say": "In Regular, build a prompt, look at the page, then tap ↻ New",
+          "see": "No tabs while it asks, cooks or shows the prompt. They're back after New"
+        },
+        {
+          "say": "More options, Look, find Pal asks, then Copy link to share and open it in a new tab",
+          "see": "It opens Pal asks, and nothing on the page says Walk with Pal"
+        }
+      ]
+    },
+    {
       "version": "2.1.208",
       "date": "2026-12-28",
       "title": "⭐ Walk with Pal: all starters and Your usuals (AGT-297, slice 7)",
@@ -13,19 +46,19 @@
       ],
       "checks": [
         {
-          "say": "More options, Look, Walk with Pal, Try it. Tap Start something new, then Show all starters, then Health and fitness. Tap answers to the end, then tap Back to What do you need?",
+          "say": "More options, Look, Pal asks, Try it. Tap Start something new, then Show all starters, then Health and fitness. Tap answers to the end, then tap Back to What do you need?",
           "see": "You reach Here's what I heard with taps only, and the full list is still open when you come back"
         },
         {
-          "say": "Tap Is this a scam?, tap through, then Build my prompt. Open Walk with Pal again and tap Start something new",
+          "say": "Tap Is this a scam?, tap through, then Build my prompt. Open Pal asks again and tap Start something new",
           "see": "Is this a scam? is under Your usuals, on top"
         },
         {
           "say": "Tap Write something, A text or email, tap through, then turn on Keep this one handy. Reload and open Start",
-          "see": "A text or email is pinned there, and tapping it opens Walk with Pal at its first question"
+          "see": "A text or email is pinned there, and tapping it opens Pal asks at its first question"
         },
         {
-          "say": "In Walk with Pal, type your own request on What do you need? and build it",
+          "say": "In Pal asks, type your own request on What do you need? and build it",
           "see": "Nothing new shows up in Your usuals"
         }
       ]
