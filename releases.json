@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.208",
+      "date": "2026-12-28",
+      "title": "⭐ Walk with Pal: all starters and Your usuals (AGT-297, slice 7)",
+      "items": [
+        "What do you need? has Show all starters, which opens 10 more, like Health and fitness or Money and budgeting. Each one gets to Build my prompt with taps alone.",
+        "Your usuals shows up on top once you've built something: your favorites first, then what you picked last. Tap one and it opens fresh at its first question.",
+        "Keep this one handy, on Here's what I heard and on the search screen, makes a pick a favorite. You can keep 4, and a 5th asks which one to swap.",
+        "It's the same list as the tiles in Start, so a favorite here is pinned there. Only the name of what you tapped is saved, never what you say or type."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Walk with Pal, Try it. Tap Start something new, then Show all starters, then Health and fitness. Tap answers to the end, then tap Back to What do you need?",
+          "see": "You reach Here's what I heard with taps only, and the full list is still open when you come back"
+        },
+        {
+          "say": "Tap Is this a scam?, tap through, then Build my prompt. Open Walk with Pal again and tap Start something new",
+          "see": "Is this a scam? is under Your usuals, on top"
+        },
+        {
+          "say": "Tap Write something, A text or email, tap through, then turn on Keep this one handy. Reload and open Start",
+          "see": "A text or email is pinned there, and tapping it opens Walk with Pal at its first question"
+        },
+        {
+          "say": "In Walk with Pal, type your own request on What do you need? and build it",
+          "see": "Nothing new shows up in Your usuals"
+        }
+      ]
+    },
+    {
       "version": "2.1.207",
       "date": "2026-12-27",
       "title": "📊 Run stats: Embedding shows up, unused Flash folds away",

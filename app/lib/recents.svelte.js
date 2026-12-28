@@ -2,7 +2,7 @@
    Every read and write is in try/catch, so a full or blocked storage just means no recents. Known limit:
    Safari can wipe site storage after about 7 days of Safari use without a visit unless the app is on the
    Home Screen (the fix is #87, slice 4). */
-import { RECENTS_KEY, tidy, add, setPin, remove, tiles, pinCount, MAX_PINS } from './recents.js';
+import { RECENTS_KEY, tidy, add, setPin, keep, remove, tiles, pinCount, MAX_PINS } from './recents.js';
 
 function load() { try { return tidy(JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]')); } catch (e) { return []; } }
 
@@ -18,11 +18,16 @@ class Recents {
       else localStorage.removeItem(RECENTS_KEY);
     } catch (e) {}
   }
-  /* A guided pick: a starter ('starter:<id>') or a Quick Find ('find:<id>'). Never free talk. */
+  /* A guided pick: a starter ('starter:<id>'), a Quick Find ('find:<id>') or a tapped start in the walk ('walk:<pick>-<id>'). Never free talk. */
   add(item) { this.list = add(this.list, item); this.#save(); }
   /* false when a 5th pin needs a swap first. */
   pin(id, on, swap = '') {
     const next = setPin(this.list, id, on, swap);
+    if (!next) return false;
+    this.list = next; this.#save(); return true;
+  }
+  keep(item, swap = '') {
+    const next = keep(this.list, item, swap);
     if (!next) return false;
     this.list = next; this.#save(); return true;
   }

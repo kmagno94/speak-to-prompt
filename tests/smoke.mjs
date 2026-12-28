@@ -51,6 +51,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 3)',
   'walk with pal (AGT-297 slice 4)',
   'walk with pal (AGT-297 slice 5)',
+  'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
   'grab starting fresh (AGT-69)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
@@ -13207,6 +13208,83 @@ await check('walk with pal (AGT-297 slice 6): Plan, Find and Something else get 
     }
     await home();
   }
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 7): Your usuals: nothing on a first visit; a tapped starter and a tapped start land there at Build, not before, and open fresh; Keep this one handy survives a reload as a pin in the Launchpad; talking or typing saves nothing', async () => {
+  const { p, at, tap, toEnd, home } = await tapWalk();
+  const list = async () => JSON.parse(await lsRead(p, 'jp.recents.v1') || '[]');
+  const shown = () => p.$$eval('#walkUsuals [data-usual]', (l) => l.map((b) => b.dataset.usual).join());
+  const again = async () => { await p.goto('about:blank'); await p.goto(BASE + '#walk'); await walkStep(p, 'home'); await p.click('#walkStart'); await walkStep(p, 'kind'); };
+  expect(!(await p.$('#walkUsuals')) && !(await p.$('#walkUsualsLbl')), 'first visit: no Your usuals');
+  expect(!(await p.isVisible('#walkAllList')) && await p.isVisible('#walkAll'), 'the other starters are folded away');
+  /* your own words, matched to a Quick Find or not, save nothing */
+  await tap('[data-kind=find]'); await p.fill('#walkBox', 'pizza near me'); await tap('#walkNext'); await tap('#walkSkip'); await walkStep(p, 'found');
+  expect(!(await p.$('#walkHandy')), 'no switch for your own words');
+  await p.evaluate(() => { document.getElementById('walkLink').addEventListener('click', (e) => e.preventDefault()); }); await p.click('#walkLink');
+  await p.click('#walkDeeper'); await served(p);
+  expect(!(await list()).length, 'typing saves nothing: ' + JSON.stringify(await list()));
+  /* a starter: saved at Build, not on the tap */
+  await again(); await tap('[data-moment=scam]'); expect(!(await list()).length, 'a tap alone saves nothing');
+  await toEnd('scam'); expect(!(await list()).length, 'still nothing before Build');
+  await p.click('#walkHandy'); expect((await list()).length === 1 && (await list())[0].pin, 'the switch saves right away');
+  await p.click('#walkHandy'); expect(!(await list()).length, 'and off again leaves nothing behind');
+  await p.click('#walkBuild'); await served(p);
+  expect((await list()).map((r) => r.id).join() === 'starter:scam', 'saved at Build: ' + JSON.stringify(await list()));
+  /* a tapped start */
+  await again(); expect(await shown() === 'starter:scam', 'Is this a scam? is a usual now: ' + await shown()); await walkOk(p, 'kind with a usual'); const tiny = await walkSmall(p, '#walk'); expect(!tiny.length, 'usuals under 64px: ' + tiny.join(', '));
+  await tap('[data-kind=write]'); await tap('[data-start="A text or email"]'); await toEnd('text or email');
+  await p.click('#walkHandy'); expect(await p.getAttribute('#walkHandy', 'aria-checked') === 'true', 'kept handy');
+  const small = await walkSmall(p, '#walk'); expect(!small.length, 'heard under 64px: ' + small.join(', ')); await walkOk(p, 'heard with the switch');
+  await p.click('#walkBuild'); await served(p);
+  expect((await list()).every((r) => Object.keys(r).sort().join() === 'emoji,id,label,pin,t'), 'only id, emoji, label, time and pin');
+  await again(); expect(await shown() === 'walk:write-message,starter:scam', 'the favorite goes first, after a reload too: ' + await shown());
+  await tap('[data-usual="walk:write-message"]'); expect(/^ask\|Who's it for/.test(await at()), 'opens on its own first question: ' + await at());
+  await tap('#walkChoices button >> nth=1'); await home();
+  await tap('[data-usual="walk:write-message"]');
+  expect(!(await p.$('#walkChoices .chosen')), 'old answers never come back');
+  await tap('#walkBack'); expect(/^kind/.test(await at()), 'Back goes to the list it came from: ' + await at());
+  /* the same list in the Launchpad: pinned there, and its tile opens the walk at that choice */
+  await p.click('#walkExit'); await p.setViewportSize({ width: 390, height: 844 });
+  if (!(await p.isVisible('#launchpad'))) await p.click('#startTool'); await p.waitForSelector('#lpRecents');
+  expect(await p.$eval('#lpRecents [data-recent="walk:write-message"]', (b) => b.classList.contains('pinned')), 'a pin in the Launchpad');
+  await p.click('#lpRecents [data-recent="walk:write-message"]'); await walkStep(p, 'ask');
+  expect(/Who's it for/.test(await p.textContent('#walkTitle')), 'the Launchpad tile opens the walk there');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 7): Show all starters opens the other 10 in place, each gets to Build my prompt with taps alone, and Back finds the list still open', async () => {
+  const { p, at, tap, toEnd, home } = await tapWalk();
+  await p.click('#walkAll'); await walkOk(p, 'all starters');
+  const s = await walkSmall(p, '#walk'); expect(!s.length, 'under 64px: ' + s.join(', '));
+  const ids = await p.$$eval('#walkAllList [data-moment]', (l) => l.map((b) => b.dataset.moment)); expect(ids.length === 10, '10 more: ' + ids);
+  for (const id of ids) {
+    await tap(`[data-moment=${id}]`); expect(/^ask/.test(await at()), id + ' starts with a question to tap');
+    await toEnd(id); expect(await p.isVisible('#walkBuild'), id + ' gets to Build'); await home();
+    expect(await p.isVisible(`#walkAllList [data-moment=${id}]`), 'Back: the list is still open');
+  }
+  await p.click('#walkAll'); expect(!(await p.isVisible('#walkAllList')), 'and it folds away');
+  expect(!p.calls.length && !p.errors.length, 'no AI calls or errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal (AGT-297 slice 7): a 5th favorite asks which one to swap, a tapped Quick Find is a usual once its search opens, and #simple has none of it', async () => {
+  const { p, at, tap, toEnd } = await tapWalk();
+  const list = async () => JSON.parse(await lsRead(p, 'jp.recents.v1') || '[]');
+  await p.evaluate(() => localStorage.setItem('jp.recents.v1', JSON.stringify(['work', 'money', 'letter', 'call'].map((id, i) => ({ id: 'starter:' + id, emoji: '✨', label: id, t: 100 + i, pin: true })))));
+  await p.goto('about:blank'); await p.goto(BASE + '#walk'); await walkStep(p, 'home'); await p.click('#walkStart'); await walkStep(p, 'kind');
+  expect((await p.$$('#walkUsuals [data-usual]')).length === 4, 'all 4 favorites show');
+  await tap('[data-kind=find]'); await tap('[data-find=youtube]'); await toEnd('youtube');
+  await p.click('#walkHandy'); await p.waitForSelector('#walkSwap');
+  expect((await p.$$('#walkSwap [data-swap]')).length === 4 && await p.getAttribute('#walkHandy', 'aria-checked') === 'false', 'asks which of the 4');
+  const s = await walkSmall(p, '#walk'); expect(!s.length, 'swap under 64px: ' + s.join(', ')); await walkOk(p, 'swap');
+  await p.click('#walkSwapNo'); expect(!(await p.$('#walkSwap')) && (await list()).length === 4, 'Never mind changes nothing');
+  await p.evaluate(() => { document.getElementById('walkLink').addEventListener('click', (e) => e.preventDefault()); });
+  await p.click('#walkLink'); expect((await list()).some((r) => r.id === 'find:youtube' && !r.pin), 'opening the search saves the find');
+  await p.click('#walkHandy'); await p.click('#walkSwap [data-swap="starter:work"]');
+  const after = await list(); expect(after.filter((r) => r.pin).length === 4 && after.find((r) => r.id === 'find:youtube').pin && !after.find((r) => r.id === 'starter:work').pin, 'swapped: ' + JSON.stringify(after));
+  expect(await p.getAttribute('#walkHandy', 'aria-checked') === 'true' && !(await p.$('#walkSwap')), 'and the switch is on');
+  await p.click('#walkExit'); await p.goto('about:blank'); await p.goto(BASE + '#simple'); await p.waitForSelector('html.simple');
+  expect(!(await p.$('#walkUsuals')) && !(await p.$('#walk')), 'Big and simple mode is unchanged');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

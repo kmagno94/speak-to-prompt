@@ -172,7 +172,7 @@
   <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(SPEED.reveal) }}>
     <!-- 🧭 Start Launchpad (#109, slice 2 of the 12/10 package): the pouch is the Launchpad. -->
     <Launchpad starterOpen={starter.open || starter.ideas} onstarter={openStarter} onopenstarter={openRecentStarter} onfind={startFind}
-               ontalk={justTalk} ontour={openTour} onguide={openGuide} onpaltour={palTour} onwalk={() => { startOpen = false; walk.enter(true); }} />
+               ontalk={justTalk} ontour={openTour} onguide={openGuide} onpaltour={palTour} onwalk={(id) => { startOpen = false; walk.enter(true); if (id) walk.openUsual(id); }} />
   </div>
 {/if}
 

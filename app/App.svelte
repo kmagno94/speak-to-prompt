@@ -523,7 +523,7 @@
         <!-- 🧭 Launchpad recents (#109): Clear recents. -->
         <div class="stats">
           <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
-          <p class="hint">The tiles in 🧭 Start: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
+          <p class="hint">The tiles in 🧭 Start and ⭐ Your usuals in Walk with Pal: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
         </div>
         <div class="stats">
           <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>

@@ -6,8 +6,10 @@
   import { fly } from 'svelte/transition';
   import { ui } from './lib/ui.svelte.js';
   import { walk } from './lib/walk.svelte.js';
+  import { recents } from './lib/recents.svelte.js';
+  import { MAX_PINS } from './lib/recents.js';
   import { KINDS } from './lib/walk.js';
-  import { MOMENTS, starterOf } from './lib/walkroute.js';
+  import { MOMENTS, MORE_STARTERS, starterOf } from './lib/walkroute.js';
   import { FINDS } from './lib/finds.js';
   import { BUDGET } from './lib/food.js';
   import { ago } from './lib/pocket.js';
@@ -19,6 +21,7 @@
   const OPEN = /^(ask|tell|more)$/;   // the box is open from the start here
   let text = $state('');       // this question's box
   let typing = $state(false);  // the box is open
+  let swapping = $state(false); // a 5th favorite: which one to swap
   let box = $state(), head = $state();
 
   const steps = $derived(walk.on && walk.phase === 'steps');
@@ -38,7 +41,7 @@
   $effect.pre(() => {
     const now = steps ? here : '';
     if (now === was) return;
-    was = now;
+    was = now; swapping = false;
     const own = walk.step === 'more' || (walk.step === 'tell' && !walk.start) ? walk.words : walk.step === 'ask' && walk.ask && !walk.ask.choices.includes(mine) ? mine : '';
     text = own; typing = !!own || OPEN.test(walk.step);
     if (!now) return;
@@ -51,6 +54,12 @@
     const t = text.trim();
     if (!t) return;
     if (walk.step === 'kind') walk.say(t); else if (walk.step === 'tell' || walk.step === 'which') walk.tell(t); else if (walk.step === 'more') walk.finish(t); else walk.answer(t);
+  }
+  /* ⭐ Keep this one handy, on both last screens. A 5th asks which one to swap, like 📌 in the Launchpad. */
+  async function handy(on, swap = '') {
+    swapping = !walk.keepHandy(on, swap);
+    await tick();
+    document.getElementById(swapping ? 'walkSwapNote' : 'walkHandy')?.focus();
   }
   function choose(c) { walk.hush(); walk.answer(c); }
 
@@ -90,6 +99,24 @@
     {#if own && walk.words}<li>{walk.words}</li>{/if}
     {#each asks as a (a.key)}{#if walk.answers[a.key]}<li><b>{a.say}:</b> {walk.answers[a.key]}</li>{/if}{/each}
   </ul>
+{/snippet}
+
+{#snippet keepIt()}
+  {#if walk.choice}
+    <button type="button" class="every" id="walkHandy" role="switch" aria-checked={walk.handy} onclick={() => handy(!walk.handy)}><span class="tick" aria-hidden="true">{walk.handy ? '✓' : ''}</span> <span><span aria-hidden="true">⭐</span> Keep this one handy</span></button>
+    {#if swapping}
+      <div class="picks" id="walkSwap" role="group" aria-labelledby="walkSwapNote">
+        <p class="sub" id="walkSwapNote" tabindex="-1">You can keep {MAX_PINS} handy. Which one should it replace?</p>
+        {#each recents.tiles.filter((t) => t.pin) as old (old.id)}
+          <button type="button" class="big pick" data-swap={old.id} onclick={() => handy(true, old.id)}><span aria-hidden="true">{old.emoji}</span> {old.label}</button>
+        {/each}
+        <button type="button" class="skip" id="walkSwapNo" onclick={() => { swapping = false; document.getElementById('walkHandy')?.focus(); }}>Never mind</button>
+      </div>
+    {/if}
+  {/if}
+{/snippet}
+{#snippet starterTile(c)}
+  <button type="button" class="big tile" class:chosen={!walk.usual && walk.topic === c.id} data-moment={c.id} onclick={() => { walk.hush(); walk.pickMoment(c.id); }}><span aria-hidden="true">{c.emoji}</span>{c.label}</button>
 {/snippet}
 
 {#if walk.on}
@@ -140,10 +167,20 @@
           {/each}
           <button type="button" class="big" id="walkDeeper" onclick={() => walk.build()}><span aria-hidden="true">✨</span> Make it a prompt for my AI</button>
           <button type="button" class="skip" id="walkElsewhere" onclick={() => walk.elsewhere()}>Look somewhere else</button>
+          {@render keepIt()}
         {:else if walk.step === 'kind'}
+          <!-- ⭐ The same list as 🧭 Start's tiles. Nothing here until there's at least one. -->
+          {#if walk.usuals.length}
+            <p class="sub" id="walkUsualsLbl"><span aria-hidden="true">⭐</span> Your usuals</p>
+            <div class="tiles" id="walkUsuals" role="group" aria-labelledby="walkUsualsLbl">
+              {#each walk.usuals as u (u.id)}
+                <button type="button" class="big tile" class:chosen={walk.usual && walk.choice?.id === u.id} data-usual={u.id} onclick={() => { walk.hush(); walk.openUsual(u.id); }}><span aria-hidden="true">{u.emoji}</span>{u.label}</button>
+              {/each}
+            </div>
+          {/if}
           <div class="picks" id="walkKinds" role="group" aria-labelledby="walkTitle">
             {#each KINDS as k (k.id)}
-              <button type="button" class="big pick" class:chosen={walk.picked && !walk.topic && walk.kind === k.id} data-kind={k.id} onclick={() => { walk.hush(); walk.pick(k.id); }}><span aria-hidden="true">{k.emoji}</span> {k.label}</button>
+              <button type="button" class="big pick" class:chosen={walk.picked && !walk.topic && !walk.usual && walk.kind === k.id} data-kind={k.id} onclick={() => { walk.hush(); walk.pick(k.id); }}><span aria-hidden="true">{k.emoji}</span> {k.label}</button>
             {/each}
           </div>
         {:else if walk.step === 'tell'}
@@ -177,6 +214,7 @@
           </div>
           <button type="button" class="big go" id="walkBuild" onclick={() => walk.build()}>Build my prompt</button>
           <button type="button" class="big" id="walkFix" onclick={() => walk.fix()}><span aria-hidden="true">✏️</span> Fix it</button>
+          {@render keepIt()}
         {/if}
       </div>
     {/key}
@@ -198,9 +236,11 @@
     {#if walk.step === 'kind'}
       <p class="sub more" id="walkMomentsLbl">Or start from one of these</p>
       <div class="tiles" id="walkMoments" role="group" aria-labelledby="walkMomentsLbl">
-        {#each MOMENTS as m (m.id)}
-          <button type="button" class="big tile" class:chosen={walk.topic === m.id} data-moment={m.id} onclick={() => { walk.hush(); walk.pickMoment(m.id); }}><span aria-hidden="true">{starterOf(m.id).emoji}</span>{starterOf(m.id).label}</button>
-        {/each}
+        {#each MOMENTS as m (m.id)}{@render starterTile(starterOf(m.id))}{/each}
+      </div>
+      <button type="button" class="big" id="walkAll" aria-expanded={walk.all} aria-controls="walkAllList" onclick={() => (walk.all = !walk.all)}>{walk.all ? 'Show fewer starters' : 'Show all starters'}</button>
+      <div class="tiles" id="walkAllList" role="group" aria-label="All the other starters" hidden={!walk.all}>
+        {#each MORE_STARTERS as c (c.id)}{@render starterTile(c)}{/each}
       </div>
     {/if}
   </section>
@@ -213,6 +253,8 @@
   .walkbar .exit { margin-left: auto; text-decoration: underline; text-underline-offset: 4px; font-weight: 600; }
   .walk { display: grid; justify-items: stretch; gap: 14px; min-width: 0; max-width: 560px; width: 100%; margin: 0 auto; }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tiles[hidden] { display: none; }
+  #walkSwapNote { outline: none; }
   .big.tile { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 96px; padding: 10px 8px; border-radius: var(--radius-card); font-size: 19px; overflow-wrap: anywhere; }
   .big.tile span { font-size: 26px; }
   .big.tile.chosen { border-color: var(--coral); background: color-mix(in srgb, var(--coral) 12%, var(--card)); }
