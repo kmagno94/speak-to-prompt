@@ -13569,6 +13569,8 @@ await check('road trip (AGT-300) part 1: the sign questions build the search wor
   if (!(await w.isVisible('#walkBox'))) await w.click('#walkType');
   await w.fill('#walkBox', 'I-80 East, Blakeslee PA'); await w.click('#walkNext'); await walkStep(w, 'found');
   expect(await w.textContent('#walkSearch') === 'I-80 East rest area near Blakeslee PA', 'the walk builds the same search: ' + await w.textContent('#walkSearch'));
+  /* answering twice puts Need: in the box twice: those lines are yours, not a group chat */
+  await w.close(); const t = await page({ calm: true }); await t.fill('#thoughts', 'Need: Food.\nDirection: East.\nNeed: Gas.\nNext town: Blakeslee PA.'); await t.waitForTimeout(400); expect(!(await t.$('#threadCard')), 'no group chat card for your own answers');
   expect(!p.errors.length && !w.errors.length, 'page errors: ' + p.errors.concat(w.errors).join('; '));
 });
 
@@ -13665,11 +13667,14 @@ await check('road trip (AGT-300) part 3: the compass asks for motion only on its
   await p.click('#findCompass'); expect((await state(p)).asked === 1, 'the tap asks'); await p.waitForFunction(() => window.__compass.live === 1);
   expect(/Hold your phone flat/.test(await p.textContent('#findNeedle')), 'how to hold it');
   await p.evaluate(() => window.__compass.point(80)); await p.waitForSelector('#findCard [data-tap="East"].lit');
+  const dial = () => p.evaluate(() => { const at = (e) => { const r = e.getBoundingClientRect(), d = document.getElementById('findDial').getBoundingClientRect(); return [Math.round(r.x + r.width / 2 - d.x - d.width / 2), Math.round(r.y + r.height / 2 - d.y - d.height / 2)]; }; return { says: document.querySelector('#findDial .read').textContent, n: at(document.querySelector('#findDial .north')), front: at(document.querySelector('#findDial .front')) }; });
+  await p.waitForTimeout(200); let d = await dial(); expect(d.says === 'East80°' && d.n[0] < -40 && Math.abs(d.n[1]) < 25 && d.front[1] < -70, 'facing east: north is on the left, the arrow stays on top: ' + JSON.stringify(d));
   await p.waitForTimeout(200); await p.evaluate(() => window.__compass.point(190)); await p.waitForSelector('#findCard [data-tap="South"].lit');
+  await p.waitForTimeout(200); d = await dial(); expect(d.says === 'South190°' && d.n[1] > 40 && d.front[1] < -70, 'facing south: north is at the bottom: ' + JSON.stringify(d));
   expect((await p.$$('#findCard .lit')).length === 1 && !(await p.$('#findCard [data-tap="South"] >> xpath=self::*[@disabled]')) && /direction/.test(await p.textContent('#findCard .q')), 'one lit, live, and nothing picked for them');
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !/\u2014/.test(await p.textContent('#findCard')) && !(await p.$$eval('#findCard button', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length)), '320 wide, 44px, no em dashes');
   await p.waitForTimeout(200); await p.evaluate(() => window.__compass.point(190, 60)); await p.waitForFunction(() => /jumpy/.test(document.getElementById('findNeedle').textContent));
-  expect(!(await p.$('#findCard .lit')), 'jumpy: nothing lit');
+  expect(!(await p.$('#findCard .lit')) && await p.$eval('#findDial', (d) => d.classList.contains('off')), 'jumpy: nothing lit, and the dial fades');
   await p.click('#findCard [data-tap="West"]'); await p.waitForFunction(() => window.__compass.live === 0); expect(/town/.test(await p.textContent('#findCard .q')), 'a pick stops it');
   await p.click('#findBack'); await p.click('#findCompass'); await p.waitForFunction(() => window.__compass.live === 1); await p.click('#findClose'); await p.waitForFunction(() => window.__compass.live === 0);
   /* two good readings win: the compass isn't even offered */

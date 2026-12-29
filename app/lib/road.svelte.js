@@ -2,7 +2,7 @@
    start(), which only that button calls. The readings stay in memory, are dropped as soon as there's an
    answer, and never go in the words box, a prompt, the Pocket, recents, a report or a count. The only thing
    that leaves is a rounded spot down the road, in the Google Maps link you tap. The math is in road.js. */
-import { Track, compassWord, headingOf, jumpy } from './road.js';
+import { Track, compassWord, headingOf, jumpy, nearestTurn } from './road.js';
 
 const NOTE = {
   denied: 'No problem, no location needed. A few quick questions will do it.',
@@ -77,7 +77,7 @@ class Here {
 }
 export const here = new Here();
 
-/* 🧭 Not sure? Use my compass (Part 3). Asks for motion only on that tap, lights a direction, and stops when the
+/* 🧭 Not sure? Use my compass (Part 3). Asks for motion only on that tap, turns the live dial, lights a direction, and stops when the
    direction step goes away (FindCard.svelte). Nothing is saved or sent. */
 const EVENTS = ['deviceorientationabsolute', 'deviceorientation'];
 class Compass {
@@ -85,13 +85,20 @@ class Compass {
   on = $state(false);
   word = $state('');      // the direction to light up
   jumpy = $state(false);
+  deg = $state(null);     // the live dial's reading, 0 to 359
+  spin = $state(0);       // the same, unwrapped, so the dial never spins the long way around
   #run = 0;               // which start() is current, so a late permission answer can't restart it
   #last = [];             // { t, deg }, about 2 seconds
   #wait = 0;
+  #drawn = 0;
   #read = (e) => {
     const r = headingOf(e), now = Date.now();
     if (!r) return;
     clearTimeout(this.#wait);
+    if (this.deg === null || now - this.#drawn >= 50) {   /* the dial moves about 20 times a second */
+      this.spin = this.deg === null ? r.deg : nearestTurn(this.spin, r.deg);
+      this.deg = Math.round(r.deg) % 360; this.#drawn = now;
+    }
     const prev = this.#last[this.#last.length - 1];
     if (prev && now - prev.t < 150) return;
     this.#last = [...this.#last.filter((x) => now - x.t < 2000), { t: now, deg: r.deg }];
@@ -116,7 +123,7 @@ class Compass {
     this.#run++;
     clearTimeout(this.#wait);
     EVENTS.forEach((n) => removeEventListener(n, this.#read));
-    this.on = false; this.word = ''; this.jumpy = false; this.#last = [];
+    this.on = false; this.word = ''; this.jumpy = false; this.deg = null; this.#last = [];
   }
 }
 export const compass = new Compass();

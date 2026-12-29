@@ -12,6 +12,15 @@ const LINE = /^([^:\n]{1,32}):\s+(\S.*)$/;
 /* Lines like "Monday: gym" or "Price: $40" are lists and forms, not people. */
 const NOT_NAMES = new RegExp('^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|day|week|step|option|plan|item|note|notes|name|date|time|place|where|when|who|what|why|how|price|cost|total|budget|qty|amount|size|color|subject|from|to|cc|re|q|a|question|answer|pro|pros|con|cons|goal|task|todo|to do|tip|example|input|output|error|warning|title|summary|breakfast|lunch|dinner|snack|ingredients|directions|address|phone|email|status|type|idea|problem|fix|part|chapter|section|ps|update)(?: ?\\d+| [a-z])?$', 'i');
 
+/* The lines Guide me, Quick Find and Walk with Pal write ("Need: Food.", "Direction: East.") are your answers,
+   not people talking (AGT-300). tests/thread.test.mjs reads every label in the app and fails if one is missing. */
+const OUR_LINES = new RegExp('^(?:' + [
+  'also|limits|devices|appointment|grade|how|craving|vibe|change|detail|tone|ideas|looking for|must have|for|who with|energy|setting|how soon|topic|length|level|need|highway|direction|next town|on the road|ideas for|by when|test date|go easy on',
+  "what i (?:want|need)|what(?:'s going on| happened| it is|'s it about)|what it's (?:about|for)|what i'm (?:writing|planning)|what worries me|what matters most|what needs fixing|what sounds fun",
+  "who (?:it's for|sent it|i'm calling|is going)|where i am|when it started|how many people|how far",
+  'my (?:goal|level|phone|computer|best reason)|the (?:letter|message)|class or topic|time i have|tried (?:so far|to cancel)|which account|after i clicked|thanking them for|kind of (?:trip|project|debt)'
+].join('|') + ')$', 'i');
+
 function speakerLine(raw) {
   const clean = raw.replace(/[‎‏﻿]/g, '').trim();
   const stamped = STAMP.test(clean);
@@ -22,7 +31,7 @@ function speakerLine(raw) {
   const words = name.split(/\s+/);
   /* "Milk: 2" or "Rent: $900" is a list amount, not something a person said */
   if (!stamped && !/\p{L}/u.test(m[2])) return { stamped, rest };
-  const ok = PHONE.test(name) || (words.length <= 3 && !NOT_NAMES.test(name) && !/\.$|[!?,;()"\/\\]/.test(name)
+  const ok = PHONE.test(name) || (words.length <= 3 && !NOT_NAMES.test(name) && (stamped || !OUR_LINES.test(name.replace(/’/g, "'"))) && !/\.$|[!?,;()"\/\\]/.test(name)
     /* without a timestamp, a name has to look like one: a capital or an emoji */
     && (stamped || /^[\p{Lu}\p{Lo}~\p{Extended_Pictographic}]/u.test(name)));
   return ok ? { stamped, rest, name, msg: m[2] } : { stamped, rest };

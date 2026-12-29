@@ -129,6 +129,12 @@ test('the compass names the closest direction, on iPhone and Android', () => {
   assert.equal(R.headingOf({ type: 'deviceorientation', alpha: 280, absolute: false }), null, 'a heading with no north in it is no compass');
   assert.equal(R.headingOf({ type: 'deviceorientationabsolute', alpha: null }), null);
 });
+test('the live dial takes the short way around', () => {
+  assert.equal(R.nearestTurn(359, 1), 361);
+  assert.equal(R.nearestTurn(361, 350), 350);
+  assert.equal(R.nearestTurn(-5, 90), 90);
+  assert.equal(R.nearestTurn(720, 10), 730);
+});
 test('swinging is jumpy, a steady turn or a small wobble is not', () => {
   assert.equal(R.jumpy([10, 80, 5, 90, 20]), true);
   assert.equal(R.jumpy([350, 20, 60, 100, 170]), false);

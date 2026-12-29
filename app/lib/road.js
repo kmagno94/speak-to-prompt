@@ -198,6 +198,8 @@ export function headingOf(e) {
   if ((e.type === 'deviceorientationabsolute' || e.absolute) && Number.isFinite(e.alpha)) return { deg: (360 - e.alpha) % 360, poor: false };   /* Android */
   return null;
 }
+/* 🧭 The dial's next angle, never wrapped back to 0: going from 359 to 1 turns 2 degrees, not all the way around. */
+export const nearestTurn = (from, deg) => from + ((deg - from) % 360 + 540) % 360 - 180;
 /* Swinging back and forth (car metal, a magnetic mount). Turning the phone one way is fine. */
 export function jumpy(list) {
   let total = 0, net = 0;

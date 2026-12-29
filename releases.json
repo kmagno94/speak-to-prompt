@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.218",
+      "date": "2026-12-29",
+      "title": "🧭 A live compass in Road trip",
+      "items": [
+        "Road trip's compass is now a real dial. It turns as you turn, with your direction and degrees in the middle. You still tap the button to confirm.",
+        "Fixed: your own Guide me and Quick Find answers no longer set off the \"Looks like a group chat\" card."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, 🛣️ Road trip, 📍 Use my location, 🍔 Food. While parked, tap 🧭 Not sure? Use my compass and turn around slowly",
+          "see": "The dial turns with you, N keeps pointing north, and the matching button lights up. Nothing is picked until you tap"
+        },
+        {
+          "say": "Go through Road trip's questions, then go back and answer them again",
+          "see": "No Looks like a group chat card shows up"
+        }
+      ]
+    },
+    {
       "version": "2.1.217",
       "date": "2026-12-29",
       "title": "🛣️ Road trip stops",

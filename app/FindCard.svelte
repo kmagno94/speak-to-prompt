@@ -12,6 +12,7 @@
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
   import FindChips from './FindChips.svelte';
+  import CompassDial from './CompassDial.svelte';
   import { matchFind } from './lib/finds.js';
   import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
   import { compass, here } from './lib/road.svelte.js';
@@ -174,8 +175,7 @@
     {#if !compass.on}
       <button type="button" class="else" id="findCompass" onclick={() => compass.start()}>🧭 Not sure? Use my compass</button>
     {:else}
-      <p class="needle" id="findNeedle" role="status">{compass.jumpy ? 'Your compass looks jumpy. Move the phone off the mount, or tap a direction.'
-        : 'Hold your phone flat and point the top the way you\'ll be driving.' + (compass.word ? ` That's ${compass.word.toLowerCase()}. Tap ${compass.word} if it looks right.` : '')}</p>
+      <CompassDial />
     {/if}
   {/if}
 {/snippet}
@@ -352,8 +352,7 @@
   .ways .yes { grid-column: 1 / -1; }
   .way { min-height: 56px; border-radius: 14px; font-size: 18px; font-weight: 700; }
   .lit, .chips .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
-  .needle { margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--bg); font-size: 15px; line-height: 1.4; }
-  .chips + .else, .chips + .needle { margin-top: 10px; }
+  .chips + .else { margin-top: 10px; }
   .confirm, .exits { display: grid; gap: 8px; }
   .confirm { margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
   .confirm p { margin: 0; font-weight: 700; line-height: 1.4; }
