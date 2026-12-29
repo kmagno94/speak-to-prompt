@@ -58,7 +58,7 @@
     return clear;
   });
 
-  /* Skip, I've got this, Back, Escape: done for good, Start here's halo plays as it would have. */
+  /* Skip, I've got this, Back, Escape: done for good, straight to the words box (AGT-299: no halo after). */
   function skip() { clear(); if (dlg?.open) dlg.close(); firstRun.end('skip'); }
   function onClose() { if (firstRun.open && !handedOff) skip(); }
   function onCancel(e) { e.preventDefault(); skip(); }
