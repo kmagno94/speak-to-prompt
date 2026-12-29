@@ -58,6 +58,7 @@ const CORE = [
   'grab starting fresh (AGT-69)',
   'feel pass (AGT-299)',
   'first load (AGT-149)',
+  'road trip (AGT-300)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -10484,7 +10485,7 @@ await check('food wizard 12/08 (v2.1.128): the box fills in as you tap and keeps
 
 await check('quick find (#103, 12/10 slice 1): one engine, five finds; each builds its own search and links on the phone, Amazon holds Go deeper to 500 characters, and the last used find goes first', async () => {
   const q = await import('../app/lib/finds.js');
-  expect(q.FINDS.map((f) => f.emoji + ' ' + f.label).join(' | ') === '🍜 Food | 🛒 Amazon | 🎯 Activity | 🏪 Find it nearby | ▶️ YouTube', 'the five finds in order');
+  expect(q.FINDS.map((f) => f.emoji + ' ' + f.label).join(' | ') === '🍜 Food | 🛒 Amazon | 🎯 Activity | 🏪 Find it nearby | ▶️ YouTube | 🛣️ Road trip', 'the six finds in order');
   const A = q.findOf('amazon'), Y = q.findOf('youtube'), N = q.findOf('nearby'), T = q.findOf('activity');
   expect(q.phoneSearch(A, { what: 'Headphones', budget: 'Under $50', musts: 'Highly rated', who: 'Me' }) === 'headphones top rated under $50', 'Amazon taps: ' + q.phoneSearch(A, { what: 'Headphones', budget: 'Under $50', musts: 'Highly rated' }));
   expect(A.links('wireless earbuds').map((l) => l.label + ' ' + l.url).join(' | ') === '🛒 Open in Amazon https://www.amazon.com/s?k=wireless%20earbuds | 🔍 Compare on Google Shopping https://www.google.com/search?tbm=shop&q=wireless%20earbuds', 'Amazon finishes with Open in Amazon plus Compare on Google Shopping');
@@ -10496,16 +10497,16 @@ await check('quick find (#103, 12/10 slice 1): one engine, five finds; each buil
   const long = 'I want three great picks. '.repeat(40);
   expect(q.capText(A, long).length <= 500 && /\.$/.test(q.capText(A, long)) && q.capText(Y, long) === long, 'Amazon only: cut at the last full sentence under 500');
   expect(q.compactPrompt(A, 'I need help with finding the right thing to buy on Amazon.\nLooking for: Headphones.\nBudget: Under $50.\nWhat I want back: 3 products.').length <= 500, 'no key, Amazon: the short request fits');
-  expect(q.ordered('youtube').map((f) => f.id).join() === 'youtube,food,amazon,activity,nearby' && q.ordered('').map((f) => f.id).join() === 'food,amazon,activity,nearby,youtube', 'last used first, the rest keep their order');
+  expect(q.ordered('youtube').map((f) => f.id).join() === 'youtube,food,amazon,activity,nearby,road' && q.ordered('').map((f) => f.id).join() === 'food,amazon,activity,nearby,youtube,road', 'last used first, the rest keep their order');
   expect(q.FINDS.every((f) => f.steps.every((st) => st.where || st.type)), 'Type your own on every step');
   expect(!/—/.test(JSON.stringify(q.FINDS.map((f) => [f.title, f.sub, f.ask, f.heard, f.fine, f.steps]))), 'no em dashes');
 });
 
-await check('quick find (#103, 12/10 slice 1): the ⚡ Find tool opens five chips; Amazon Guide me with your own words fills the box and ends on Open in Amazon plus Compare; 🧭 Start shows the same chips; the last used goes first and is remembered', async () => {
+await check('quick find (#103, 12/10 slice 1): the ⚡ Find tool opens six chips; Amazon Guide me with your own words fills the box and ends on Open in Amazon plus Compare; 🧭 Start shows the same chips; the last used goes first and is remembered', async () => {
   const p = await page({ calm: true });
   await p.click('#findBtn'); await p.waitForSelector('#findSheet');
   const chips = await p.$$eval('#findSheet [data-find]', (l) => l.map((b) => b.dataset.find + ':' + Math.round(b.getBoundingClientRect().height)));
-  expect(chips.map((c) => c.split(':')[0]).join() === 'food,amazon,activity,nearby,youtube' && chips.every((c) => Number(c.split(':')[1]) >= 44), 'five chips, 44px taps: ' + chips);
+  expect(chips.map((c) => c.split(':')[0]).join() === 'food,amazon,activity,nearby,youtube,road' && chips.every((c) => Number(c.split(':')[1]) >= 44), 'six chips, 44px taps: ' + chips);
   expect(/Quick Find/.test(await p.textContent('#findSheet')) && await p.getAttribute('#findBtn', 'aria-label') === 'Quick Find', 'named ⚡ Quick Find');
   await p.click('#findSheet [data-find="amazon"]'); await p.waitForSelector('#findCard[data-find="amazon"]');
   expect(/Shop Amazon/.test(await p.textContent('#findCard')) && await p.isVisible('#findTalk') && await p.isVisible('#findGuide'), 'Amazon keeps the Talk it out or Guide me pattern');
@@ -10531,11 +10532,11 @@ await check('quick find (#103, 12/10 slice 1): the ⚡ Find tool opens five chip
   await menuTap(p, '#reset');
   /* Last used goes first, and stays first after a reload */
   await p.click('#findBtn'); await p.waitForSelector('#findSheet');
-  expect((await p.$$eval('#findSheet [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube', 'Amazon moved to the front');
+  expect((await p.$$eval('#findSheet [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube,road', 'Amazon moved to the front');
   expect(await lsRead(p, 'jp.quickfind.last') === 'amazon', 'only the find\'s id is saved');
   await p.reload();
   await p.click('#startTool'); await p.waitForSelector('#startFinds');
-  expect((await p.$$eval('#startFinds [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube', '🧭 Start shows the same chips, last used first');
+  expect((await p.$$eval('#startFinds [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube,road', '🧭 Start shows the same chips, last used first');
   await p.click('#startFinds [data-find="youtube"]'); await p.waitForSelector('#findCard[data-find="youtube"]');
   expect(!(await p.isVisible('#startPouch')), 'a Start chip opens the find straight away');
   expect(!/—/.test(await p.textContent('#findCard')), 'no em dashes');
@@ -13499,7 +13500,7 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   /* no match: pick one by hand, or make it a prompt */
   await p.click('#walkBack'); await walkStep(p, 'tell'); expect(await p.inputValue('#walkBox') === 'spicy ramen', 'and your words');
   await p.fill('#walkBox', 'a good book for my mom'); await p.click('#walkNext'); await walkStep(p, 'which'); await walkOk(p, 'which one');
-  expect((await p.$$('#walkFinds [data-find]')).length === 5 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the five finds, with talk and type');
+  expect((await p.$$('#walkFinds [data-find]')).length === 6 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the six finds, with talk and type');
   await p.click('#walkFinds [data-find=amazon]'); await walkStep(p, 'ask'); await p.click('#walkSkip'); await p.waitForFunction(() => /must-haves/.test(document.getElementById('walkTitle').textContent)); await p.click('#walkSkip'); await walkStep(p, 'found');
   expect(await p.textContent('#walkSearch') === 'good book for my mom' && /amazon\.com/.test(await p.getAttribute('#walkLink', 'href')) && await p.isVisible('#walkLink2'), 'Amazon with your words, and Compare: ' + await p.textContent('#walkSearch'));
   await p.click('#walkElsewhere'); await walkStep(p, 'which'); await p.click('#walkNotFind'); while (await p.$('#walk[data-step="ask"]')) await p.click('#walkSkip'); await walkStep(p, 'heard');
@@ -13513,6 +13514,62 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(!/What I want back|somewhere to eat/.test(await p.inputValue('#thoughts')) && !(await p.$('#findMode')), 'a plain prompt after a find is plain: ' + await p.inputValue('#thoughts'));
   await p.click('#walkExit'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🛣️ Road trip (AGT-300). The rules themselves are in tests/road.test.mjs. */
+async function roadDoor(p) { await p.click('#findBtn'); await p.click('#findSheet [data-find="road"]'); await p.waitForSelector('#findCard[data-find="road"]'); }
+await check('road trip (AGT-300) part 1: the sign questions build the search word for word, the exits only suggest a direction, Bathroom has two links, Find anything opens it, and no AI is called before Go deeper', async () => {
+  const p = await page({ calm: true, intake: noQ, mapsSearch: 'something else entirely' });
+  await withKey(p); p.calls.length = 0;
+  await p.setViewportSize({ width: 320, height: 700 });
+  const wide = async (at) => {
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + ': no sideways scroll at 320');
+    const small = await p.$$eval('#findCard button, #findCard a, #findCard input', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.textContent)); expect(!small.length, at + ': under 44px: ' + small);
+    expect(!/\u2014/.test(await p.textContent('#findCard')), at + ': no em dashes');
+  };
+  await roadDoor(p);
+  expect(await p.textContent('#findSafety') === 'For passengers, or when you\'re parked.', 'the safety line is on top');
+  await wide('start'); await p.click('#findGuide');
+  expect((await p.$$eval('#findCard [data-tap]', (l) => l.map((b) => b.dataset.tap))).join() === '🚻 Bathroom,🍔 Food,⛽ Gas,🅿️ Rest area', 'the four needs');
+  await wide('need'); await p.click('#findCard [data-tap="🅿️ Rest area"]');
+  await p.fill('#findSaid', '80'); await wide('highway'); await p.click('#findSend');
+  await p.waitForSelector('#findExits'); await wide('direction');
+  await p.click('[data-exits=up]'); await p.waitForSelector('#findGuess');
+  expect((await p.textContent('#findGuess p')) === 'Going up on I-80 usually means East. Does the sign say East?', 'the guess is a question: ' + await p.textContent('#findGuess p'));
+  await wide('guess'); await p.click('#findGuessNo');
+  await p.fill('#findSaid', 'Blakeslee PA'); await p.click('#findSend'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'I-80 West rest area near Blakeslee PA', 'It says West flips the search: ' + await p.textContent('#findSearch'));
+  await p.click('#findBack'); await p.waitForSelector('#findSaid'); await p.click('#findBack'); await p.waitForSelector('#findExits');
+  await p.click('[data-exits=up]'); await p.click('#findGuessYes'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'I-80 East rest area near Blakeslee PA' && await p.getAttribute('#findGo', 'href') === 'https://www.google.com/maps/search/?api=1&query=I-80%20East%20rest%20area%20near%20Blakeslee%20PA', 'the rest area search, word for word: ' + await p.getAttribute('#findGo', 'href'));
+  expect(!(await p.$('#findGo2')) && /still ahead of you/.test(await p.textContent('#findAfter')), 'one link, and the check line');
+  await wide('finish'); await p.waitForTimeout(1500);
+  expect(!p.calls.length && !(p.maps || []).length && await p.textContent('#findSearch') === 'I-80 East rest area near Blakeslee PA', 'no AI call, even with a key, and the words stay');
+  const box = await p.inputValue('#thoughts');
+  expect(/Need: Rest area\./.test(box) && /Highway: I-80\./.test(box) && /Direction: East\./.test(box) && /Next town: Blakeslee PA\./.test(box) && /3 stops ahead of me/.test(box) && /Never make up a stop/.test(box), 'the box: ' + box);
+  await p.click('#findDeeper'); await done(p); await p.waitForSelector('#findLinks[data-find="road"]');
+  expect(p.calls.length > 0 && await p.textContent('#findLinksQuery') === 'I-80 East rest area near Blakeslee PA', 'Go deeper builds, and keeps the search');
+  await menuTap(p, '#reset');
+  /* Find anything, the highway remembered, a road with no rule, and Bathroom's two links */
+  await p.click('#findBtn'); await p.fill('#findAny', 'bathroom off the highway'); await p.press('#findAny', 'Enter');
+  await p.waitForSelector('#findCard[data-find="road"] #findStill');
+  expect(/Still on I-80\?/.test(await p.textContent('#findCard .q')), 'the highway is remembered'); await wide('still');
+  await p.fill('#findSaid', 'Garden State Parkway'); await p.click('#findSend'); await p.waitForSelector('#findCard [data-tap="North"]');
+  expect(!(await p.$('#findExits')), 'no guess for a parkway');
+  await p.click('#findCard [data-tap="North"]'); await p.fill('#findSaid', 'Toms River NJ'); await p.click('#findSend'); await p.waitForSelector('#findGo2');
+  expect(/Garden%20State%20Parkway%20North%20rest%20area%20near%20Toms%20River%20NJ$/.test(await p.getAttribute('#findGo', 'href')) && /gas%20station%20near%20Toms%20River%20NJ$/.test(await p.getAttribute('#findGo2', 'href')), 'Bathroom: rest areas, then gas stations');
+  await wide('bathroom'); await p.click('#findClose');
+  await p.click('#findBtn'); await p.fill('#findAny', 'ramen near me'); await p.press('#findAny', 'Enter'); await p.waitForSelector('#findCard[data-find="food"]');
+  expect(!(await p.$('#findSafety')), 'ramen is still Food'); await p.click('#findClose');
+  /* 🚶 Walk with Pal: the same find, in its two questions */
+  const w = await page({ calm: true }); await w.goto('about:blank'); await w.goto(BASE + '#walk'); await walkStep(w, 'home');
+  await w.click('#walkStart'); await w.click('[data-kind=find]'); await walkStep(w, 'tell'); await w.click('#walkStarts [data-find=road]'); await walkStep(w, 'ask');
+  expect(/For passengers/.test(await w.textContent('#walkSafety')), 'the safety line in the walk too');
+  await w.click('#walkChoices button >> nth=3'); await w.waitForFunction(() => /highway/.test(document.getElementById('walkTitle').textContent));
+  if (!(await w.isVisible('#walkBox'))) await w.click('#walkType');
+  await w.fill('#walkBox', 'I-80 East, Blakeslee PA'); await w.click('#walkNext'); await walkStep(w, 'found');
+  expect(await w.textContent('#walkSearch') === 'I-80 East rest area near Blakeslee PA', 'the walk builds the same search: ' + await w.textContent('#walkSearch'));
+  expect(!p.errors.length && !w.errors.length, 'page errors: ' + p.errors.concat(w.errors).join('; '));
 });
 
 /* 📱 QR codes for the two easy modes (v2.1.206), read back from a screenshot the way a camera would. */

@@ -7,7 +7,7 @@
      more   one last screen after a tapped tile or start: anything else, or the letter or message itself. One tap to pass
      heard  Here's what I heard: Fix it, Build my prompt
    Slice 3: 'pocket' (Pick up where I left off, only with something in Pal's Pocket), and Find something goes to ⚡ Quick
-   Find: 'which' when your words fit none of the five, its questions on 'ask', then 'found' with the search to open.
+   Find: 'which' when your words fit none of the six, its questions on 'ask', then 'found' with the search to open.
    Slice 5: 'key' (Set it up for them, WalkKey.svelte) talks to whoever is setting up the phone, never to the person who'll
    use it. Opens from the first screen when there's no key, or from the #walk=key link. Nothing is saved until Hand it over.
    Slice 7: ⭐ Your usuals on 'kind' is the 🧭 Start Launchpad's list (lib/recents.js), and Show all starters is under the tiles.
@@ -219,7 +219,7 @@ class Walk {
   }
   which(id) { this.chose = true; this.#startFind(findFor(this.words, id), true); }
   elsewhere() { this.step = 'which'; }
-  notFind() { this.#dropFind(); this.#ask(); }   /* none of the five: a normal prompt */
+  notFind() { this.#dropFind(); this.#ask(); }   /* none of the six: a normal prompt */
   opened() { finds.remember(this.find, false); this.#remember(); }
   #afterTell() {
     if (this.kind === 'find' && this.picked) {

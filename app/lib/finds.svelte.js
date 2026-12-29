@@ -1,7 +1,8 @@
 /* ⚡ Quick Find (#103, 12/10): the card's state, and find mode for the build it starts. One session
-   for all five finds (lib/finds.js), grown out of the 🍜 Find food session: same steps, same box fill,
+   for all six finds (lib/finds.js), grown out of the 🍜 Find food session: same steps, same box fill,
    same link-first finish. Held in memory only, except the last used find's id (so it goes first). */
 import { FINDS, findOf, answersFor, catFor, coveredBy, phoneSearch, clean, capLine, capText, compactPrompt, ordered, LAST_KEY } from './finds.js';
+import { directionFrom, spotRoad } from './road.js';
 import { starter } from './starter.svelte.js';
 import { CATEGORIES } from './starters.js';
 import { recents } from './recents.svelte.js';
@@ -9,7 +10,7 @@ import { recents } from './recents.svelte.js';
 function readLast() { try { return localStorage.getItem(LAST_KEY) || ''; } catch (e) { return ''; } }
 
 class FindSession {
-  sheet = $state(false);     // the ⚡ Quick Find sheet (the five chips) is showing
+  sheet = $state(false);     // the ⚡ Quick Find sheet (the six chips) is showing
   open = $state(false);      // a find's card is showing
   kind = $state('food');     // which find
   last = $state(readLast()); // last used find's id: it goes first
@@ -24,6 +25,9 @@ class FindSession {
   search = $state('');       // the search on the finish (on-phone first, then the request's)
   writing = $state(false);   // the search request is out
   aiSearch = $state(false);  // the search showing came from the request
+  guess = $state('');        // Road trip: the direction the exit numbers point to, until the sign confirms it
+  lastHighway = $state('');  // Road trip: asked once, then "Still on I-80?". This open page only, never saved
+  words = $state('');        // the words the finish's search was built from
   searcher = null;           // set by app.js: (text, find) => Promise of a search, '' when it can't
   #base = '';                // your own words in the box when Guide me started
   #put = '';                 // what the taps last put in the box (so an edit is never overwritten)
@@ -35,7 +39,7 @@ class FindSession {
   done = $derived(this.step >= this.steps.length);
   chips = $derived(ordered(this.last));
 
-  /* ⚡ Quick Find: the sheet with the five chips. */
+  /* ⚡ Quick Find: the sheet with the six chips. */
   openSheet() { starter.close(); starter.ideas = false; this.open = false; this.sheet = true; }
   closeSheet() { this.sheet = false; }
 
@@ -44,7 +48,7 @@ class FindSession {
     starter.close(); starter.ideas = false;
     if (findOf(kind)) this.kind = kind;
     this.remember(this.kind, guided);
-    this.sheet = false; this.open = true; this.path = ''; this.step = 0; this.taps = {}; this.townOpen = false;
+    this.sheet = false; this.open = true; this.path = ''; this.step = 0; this.taps = {}; this.townOpen = false; this.guess = '';
   }
   /* guided: false when your own words found it (Walk with Pal), so it stays out of recents. */
   remember(id, guided = true) {
@@ -63,7 +67,7 @@ class FindSession {
     this.search = ''; this.aiSearch = false; this.#put = '';
   }
   guide() {
-    this.path = 'guide'; this.step = 0; this.taps = {}; this.townOpen = false;
+    this.path = 'guide'; this.step = 0; this.taps = {}; this.townOpen = false; this.guess = '';
     const box = typeof document !== 'undefined' && document.getElementById('thoughts');
     this.#base = box ? box.value.trim() : ''; this.#put = ''; this.#edited = false;
     this.search = ''; this.aiSearch = false;
@@ -95,12 +99,16 @@ class FindSession {
   tap(answer) {
     const s = this.current;
     if (!s) return;
-    this.taps = { ...this.taps, [s.key]: answer };
+    this.taps = { ...this.taps, ...(this.find.read ? this.find.read(s, answer) : { [s.key]: answer }) };
+    if (s.key === 'highway') this.lastHighway = this.taps.highway;
+    this.guess = '';
     this.townOpen = false;
     this.step = this.#next();
     this.#fill(s.key);
   }
-  skip() { if (this.current?.optional) { this.taps = { ...this.taps, [this.current.key]: '' }; this.step = this.#next(); } }
+  /* 🛣️ They only know if the exits go up or down: a guess the sign has to confirm. */
+  exits(way) { this.guess = directionFrom(this.taps.highway, way); }
+  skip() { this.guess = ''; if (this.current?.optional) { this.taps = { ...this.taps, [this.current.key]: '' }; this.step = this.#next(); } }
   /* The next step not answered yet (Find anything can answer one ahead of time). */
   #next() { const i = this.steps.findIndex((st) => !(st.key in this.taps)); return i === -1 ? this.steps.length : i; }
 
@@ -108,29 +116,32 @@ class FindSession {
      step (Food: the craving). A find with no such step (Activity) gets your words in the box instead. */
   prefill(m) {
     const box = typeof document !== 'undefined' && document.getElementById('thoughts');
-    if (box && (!m.key || !m.term)) {
+    const taps = m.taps || (m.key && m.term ? { [m.key]: m.term } : {});
+    const last = Object.keys(taps).pop();
+    if (box && !last) {
       const had = box.value.trim();
       box.value = had ? had + '\n' + m.words : m.words;
       box.dispatchEvent(new Event('input', { bubbles: true }));
     }
     this.begin(m.id);
     this.guide();
-    if (m.key && m.term) {
-      this.taps = { [m.key]: m.term };
+    if (last) {
+      this.taps = taps;
+      if (taps.highway) this.lastHighway = taps.highway;
       this.step = this.#next();
-      this.#fill(m.key);
+      this.#fill(last);
     }
   }
-  back() { if (this.step > 0) { this.step--; this.townOpen = false; this.search = ''; } else this.path = ''; }
+  back() { if (this.guess) { this.guess = ''; return; } if (this.step > 0) { this.step--; this.townOpen = false; this.search = ''; } else this.path = ''; }
 
   /* The link-first finish: the on-phone search right away, so the main button always works, then the
      request's search on your own key when it comes back. */
   #ask = 0;
-  local(text) { this.search = phoneSearch(this.find, this.talked ? {} : this.taps, text); this.aiSearch = false; }
+  local(text) { this.words = text; this.search = phoneSearch(this.find, this.talked ? {} : this.taps, text); this.aiSearch = false; }
   refresh(text) {
     const mine = ++this.#ask;
     this.local(text);
-    if (!this.searcher || !String(text || '').trim()) { this.writing = false; return; }
+    if (this.find.exact || !this.searcher || !String(text || '').trim()) { this.writing = false; return; }
     this.writing = true;
     this.searcher(text, this.find).then((q) => {
       if (mine !== this.#ask) return;
@@ -167,12 +178,15 @@ class FindSession {
   compact(raw) { return this.active && this.find.cap ? compactPrompt(this.find, raw) : ''; }
 
   newBuild() { this.readMaps = ''; }
-  setRead(q) { if (this.active) this.readMaps = clean(q); }
+  setRead(q) { if (this.active && !this.find.exact) this.readMaps = clean(q); }
 
   /* The search for the result: the taps, else what Read sent, else the on-phone word list. */
   query(raw) { return this.tapped || this.readMaps || (this.talked && this.aiSearch ? this.search : '') || phoneSearch(this.find, {}, raw); }
 
-  clear() { this.active = false; this.talked = false; this.tapped = ''; this.readMaps = ''; this.open = false; this.sheet = false; this.search = ''; this.aiSearch = false; this.#put = ''; this.stopRefresh(); }
+  /* The buttons for a search. Road trip needs the taps too (or what your own words said): Bathroom has two. */
+  links(q, raw) { return this.find.links(q, this.find.id === 'road' && this.talked ? spotRoad(raw ?? this.words) : this.taps); }
+
+  clear() { this.guess = ''; this.active = false; this.talked = false; this.tapped = ''; this.readMaps = ''; this.open = false; this.sheet = false; this.search = ''; this.aiSearch = false; this.#put = ''; this.stopRefresh(); }
 }
 
 export const finds = new FindSession();

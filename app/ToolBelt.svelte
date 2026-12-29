@@ -4,7 +4,7 @@
      belt; one pouch open at a time. Tools say their state while closed (⚙️ Auto, 📎 Context · 2).
      The pieces inside are the same ones as before (My context, Mode and the sliders), so every id and
      behavior carries over. B2 moves the rest of the first screen into Start and Boost.
-     ⚡ Quick Find (#103, 12/10) replaces the 🍜 Food tool: ⚡ Find opens the five-chip sheet, and the same
+     ⚡ Quick Find (#103, 12/10) replaces the 🍜 Food tool: ⚡ Find opens the six-chip sheet, and the same
      chips show in 🧭 Start (two doors). */
   import { tick, untrack } from 'svelte';
   import { fly } from 'svelte/transition';

@@ -171,9 +171,10 @@
             <p class="kind"><span aria-hidden="true">⚡</span> Quick Find: {walk.findInfo.label}</p>
             <p id="walkSearch">{walk.search}</p>
           </div>
-          {#each walk.findInfo.links(walk.search) as l, i (l.id)}
+          {#each walk.findInfo.links(walk.search, walk.taps) as l, i (l.id)}
             <a class="big" class:go={!i} id={i ? 'walkLink' + (i + 1) : 'walkLink'} href={l.url} target="_blank" rel="noopener noreferrer" onclick={() => walk.opened()}>{l.label}</a>
           {/each}
+          {#if walk.findInfo.after}<p class="sub" id="walkAfter">{walk.findInfo.after}</p>{/if}
           <button type="button" class="big" id="walkDeeper" onclick={() => walk.build()}><span aria-hidden="true">✨</span> Make it a prompt for my AI</button>
           <button type="button" class="skip" id="walkElsewhere" onclick={() => walk.elsewhere()}>Look somewhere else</button>
           {@render keepIt()}
@@ -207,6 +208,7 @@
         {:else if walk.step === 'more'}
           {@render soFar(walk.asks)}
         {:else if walk.step === 'ask' && walk.ask}
+          {#if walk.findInfo?.safety}<p class="sub" id="walkSafety">{walk.findInfo.safety}</p>{/if}
           {@render soFar(walk.asks.slice(0, walk.at), true)}
           <div class="picks" id="walkChoices" role="group" aria-labelledby="walkTitle">
             {#each walk.ask.choices as c (c)}

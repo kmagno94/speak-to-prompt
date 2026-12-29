@@ -1,6 +1,6 @@
 <script>
   /* ⚡ Quick Find (#103, SPEC LOCKED 12/10), grown out of 🍜 Find food. The ⚡ Find tool on the belt
-     opens a sheet with five chips (🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby, ▶️ YouTube), last
+     opens a sheet with six chips (🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby, ▶️ YouTube, 🛣️ Road trip), last
      used first. Each opens the same card: 🎤 Talk it out (find mode on, straight to the box and the
      mic) or 👆 Guide me (a few taps, each with ✏️ Type your own). The words box fills in as you tap
      and stays yours to edit. The link is the default finish: one request on your own key writes the
@@ -12,6 +12,7 @@
   import { food } from './lib/food.svelte.js';
   import FindChips from './FindChips.svelte';
   import { matchFind } from './lib/finds.js';
+  import { otherWay, runs } from './lib/road.js';
   import { isFoodLink } from './lib/startlink.js';
   import { ms, SPEED } from './lib/motion.js';
 
@@ -20,8 +21,11 @@
   let town = $state('');
   let heard = $state('');   // the line under the box after Talk it out
 
-  const shown = (s, a) => s.key === 'where' ? (a === 'near' ? '📍 Near me' : a) : a === '' ? 'Skip' : a;
-  const links = $derived(food.find.links(food.search || food.find.fallback));
+  const shown = (s, a) => s.key === 'where' ? (a === 'near' ? '📍 Near me' : a) : a === '' ? s.skip || 'Skip' : a;
+  const links = $derived(food.links(food.search || food.find.fallback));
+
+  /* 🛣️ The highway is asked once, then it's a one-tap yes. */
+  const still = $derived(food.current?.key === 'highway' && !!food.lastHighway);
 
   /* 🎤 Talk it out: the box, with the mic on where the browser has one. */
   async function talk() {
@@ -153,6 +157,7 @@
     {#each links as l, i (l.id)}
       <a class={i ? 'also' : 'primary go'} id={i ? 'findGo' + (i + 1) : 'findGo'} data-link={l.id} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>
     {/each}
+    {#if food.find.after}<p class="fine" id="findAfter">{food.find.after}</p>{/if}
     <button type="button" class="deeper" id="findDeeper" onclick={deeper}>✨ Go deeper with AI</button>
     <p class="fine">{food.find.fine} Go deeper asks a few quick questions and writes a full prompt for your AI. You can change the words in the box anytime.</p>
   </div>
@@ -196,6 +201,7 @@
       <b>{food.find.emoji} {food.find.title}</b>
       <button type="button" class="x" id="findClose" aria-label="Close" onclick={() => food.close()}>✕</button>
     </div>
+    {#if food.find.safety}<p class="safety" id="findSafety">{food.find.safety}</p>{/if}
     {#if !food.path}
       <p class="sub">{food.find.sub}</p>
       <div class="two" role="group" aria-label="How do you want to start?">
@@ -211,18 +217,38 @@
         {/each}
         {#if food.current}
           {#key food.step}
-            <div class="msg ai" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}><p class="q">{food.current.q}</p></div>
+            <div class="msg ai" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}><p class="q">{still ? `Still on ${food.lastHighway}?` : food.current.q}</p></div>
           {/key}
         {/if}
       </div>
       {#if food.current && !food.current.where}
         {#key food.step}
+          {#if food.guess}
+            <!-- 🛣️ The exit numbers only give a guess, so the sign has the last word. -->
+            <div class="confirm" id="findGuess" role="status">
+              <p>Going {food.guess === 'East' || food.guess === 'North' ? 'up' : 'down'} on {food.taps.highway} usually means {food.guess}. Does the sign say {food.guess}?</p>
+              <div class="chips">
+                <button type="button" id="findGuessYes" onclick={() => food.tap(food.guess)}>Yes, {food.guess}</button>
+                <button type="button" id="findGuessNo" onclick={() => food.tap(otherWay(food.guess))}>It says {otherWay(food.guess)}</button>
+              </div>
+            </div>
+          {/if}
           <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
+            {#if still}<button type="button" id="findStill" onclick={() => food.tap(food.lastHighway)}>Yes, {food.lastHighway}</button>{/if}
             {#each food.current.choices as c (c)}
               <button type="button" data-tap={c} onclick={() => food.tap(c)}>{c}</button>
             {/each}
-            {#if food.current.optional}<button type="button" class="skip" id="findSkip" onclick={() => food.skip()}>Skip</button>{/if}
+            {#if food.current.optional}<button type="button" class="skip" id="findSkip" onclick={() => food.skip()}>{food.current.skip || 'Skip'}</button>{/if}
           </div>
+          {#if food.current.key === 'direction' && runs(food.taps.highway) && !food.guess}
+            <div class="exits" id="findExits">
+              <p class="fine">Can't see it? Are the exit numbers going up or down?</p>
+              <div class="chips">
+                <button type="button" data-exits="up" onclick={() => food.exits('up')}>⬆️ Going up</button>
+                <button type="button" data-exits="down" onclick={() => food.exits('down')}>⬇️ Going down</button>
+              </div>
+            </div>
+          {/if}
           {#if food.current.type}
             <form class="reply" id="findReply" onsubmit={(e) => { e.preventDefault(); sendSaid(); }} in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
               <input id="findSaid" bind:this={saidBox} bind:value={said} onkeydown={onSaidKey} autocomplete="off" maxlength="60" enterkeyhint="send"
@@ -284,6 +310,11 @@
   .msg.me p { border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .chips button { min-height: 44px; }
   .chips button:active { transform: scale(0.97); }
+  .safety { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--tip-note); color: var(--note-ink); font-size: 15px; font-weight: 700; }
+  .confirm, .exits { display: grid; gap: 8px; }
+  .confirm { margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
+  .confirm p { margin: 0; font-weight: 700; line-height: 1.4; }
+  .exits { margin-top: 10px; }
   .where { display: grid; gap: 10px; }
   .near { min-height: 56px; border-radius: 14px; font-size: 18px; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .else { justify-self: start; min-height: 44px; padding: 6px 14px; border-radius: 999px; font-size: 15px; background: var(--surface); border: 1.5px solid var(--line); }
