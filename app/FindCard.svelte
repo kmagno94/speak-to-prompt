@@ -289,7 +289,7 @@
   .else { justify-self: start; min-height: 44px; padding: 6px 14px; border-radius: 999px; font-size: 15px; background: var(--surface); border: 1.5px solid var(--line); }
   .reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
   .reply input { min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 16px; font-size: 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
-  .reply .send { min-height: 44px; padding: 6px 18px; border-radius: 999px; font-weight: 700; background: var(--coral, var(--accent)); color: #fff; border: 0; }
+  .reply .send { min-height: 44px; padding: 6px 18px; border-radius: 999px; font-weight: 700; background: var(--coral, var(--accent)); color: var(--on-coral); border: 0; }
   .reply .send:disabled { opacity: 0.45; }
   .town { display: grid; gap: 6px; }
   .town label { font-weight: 700; font-size: 15px; }

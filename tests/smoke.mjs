@@ -11089,7 +11089,7 @@ await check('pal tour (D3): in big and simple mode 🛂 Tour opens the tour and 
 });
 
 await check('pal tour (D3): a question mid-tour shows inside the tour card (Quick one so I can keep cooking), no screen takeover; answering it keeps the tour going and the prompt cooking', async () => {
-  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 6000, slow: SLOW, calm: true });   /* long enough to open the tour first, even on a busy machine */
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
@@ -12908,6 +12908,23 @@ await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+/* Night desk and Classic, 12/29: the cream heads-up note had the theme's light words on it. Every pairing here has to stay readable. */
+await check("pal's pocket: the cream heads-up note and the coral count are readable in Paper, Night desk and Classic", async () => {
+  await Promise.all(['paper', 'night', 'classic'].map(async (theme) => {
+    const p = await page(); await p.evaluate((t) => localStorage.setItem('jp-theme', t), theme); await p.reload();
+    const ratio = (sel) => p.$eval(sel, (e) => {
+      const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const s = getComputedStyle(e), a = lum(s.color), b = lum(s.backgroundColor); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    await p.click('#pocketChip'); await p.waitForSelector('#pocketHeadsOn');
+    const off = await ratio('#pocketHeadsOn'); expect(off >= 4.5, theme + ', Pocket off: ' + off.toFixed(2));
+    await p.click('#pocketOn'); await p.waitForSelector('#pocketHeads');
+    const on = await ratio('#pocketHeads'); expect(on >= 4.5, theme + ', Pocket on: ' + on.toFixed(2));
+    const n = await ratio('#pocketCount'); expect(theme === 'paper' || n >= 4.5, theme + ', the count: ' + n.toFixed(2));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+});
+
 await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets, never the key)", async () => {
   const a = await page(), c = await page();
   const none = (route) => route.fulfill({ status: 404, body: '{}' });
@@ -14021,7 +14038,7 @@ await check('feel pass (AGT-299): taps have no gray flash and no double-tap wait
 });
 
 const HOOD_WORDS = "um so plan Zelda's birthday on Friday for 12 people, like, under $60 lol, with lemon cake and the garden tables, and remind me to call the bakery before noon on Thursday so nothing gets missed at all";
-for (const [phones, sizes] of [['short screens', [[320, 568, false], [375, 667, false], [393, 660, false]]], ['tall screens', [[390, 844, true], [402, 874, false], [430, 932, false]]]]) await check('feel pass (AGT-299): 🔧 Under the hood is closed by default in the cooking show; opening it never moves the pot, from 320 to 430 wide; each line is a real step, its model and its time, never your words or key; the finished list is on the recipe card ('+phones+')', async () => {
+for (const [phones, sizes] of [['short screens', [[320, 568, false], [375, 667, false], [393, 660, false], [393, 760, false]]], ['tall screens', [[390, 844, true], [402, 874, false], [430, 932, false]]]]) await check('feel pass (AGT-299): 🔧 Under the hood is closed by default in the cooking show; opening it never moves the pot, from 320 to 430 wide; each line is a real step, its model and its time, never your words or key; the finished list is on the recipe card ('+phones+')', async () => {
   for (const [width, height, reduced] of sizes) {
     const p = await page({ intake: COOK_INTAKE, slow: SLOW, reduced }); await p.setViewportSize({ width, height });
     await withKey(p); await p.fill('#thoughts', HOOD_WORDS);
@@ -14039,22 +14056,25 @@ for (const [phones, sizes] of [['short screens', [[320, 568, false], [375, 667, 
     for (let go = 0; go < 4 && !calm; go++) {   /* a pair counts only when no boil-over landed in the middle of it */
       if (await p.$eval('#cookHood', (d) => d.open)) await p.click('#cookHood summary');
       await simmer(); before = await spots();
-      if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}-closed.png` });
+      if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}x${height}-closed.png` });
       await p.click('#cookHood summary'); await p.waitForSelector('#cookHoodPanel', { state: 'visible' }); await p.waitForTimeout(300);
       after = await spots(); calm = /Simmering/.test(await cap()) && !(await p.$('.cookscreen.boil'));
     }
     expect(calm, width + ': no quiet moment to measure');
     expect(before === after, width + ': nothing moves: ' + before + ' then ' + after);
-    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}-open.png` });
-    const box = await p.evaluate(() => { const st = document.querySelector('.cookscreen .stage').getBoundingClientRect(), row = document.querySelector('#cookHood summary'), q = row.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); const r = document.getElementById('cookHoodPanel').getBoundingClientRect(), s = document.querySelector('#cookHood summary').getBoundingClientRect(), d = document.getElementById('nextDock')?.getBoundingClientRect(); return { links: ['#cookExplore', '#cookSwitch'].every((s) => { const l = document.querySelector(s).getBoundingClientRect(); return l.bottom <= q.top + 1 || l.top >= q.bottom - 1 || l.right <= q.left + 1 || l.left >= q.right - 1; }), clear: r.top >= st.bottom - 1, reach: row.contains(hit), h: Math.round(r.height), bottom: r.bottom, floor: d && d.height ? d.top : innerHeight, left: r.left, right: r.right, tap: s.height }; });
-    expect(box.links && box.clear && box.reach && box.h >= 60 && box.bottom <= box.floor + 1 && box.left >= 0 && box.right <= width && box.tap >= 44, width + ': the list fits, clear of the dock: ' + JSON.stringify(box));
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}x${height}-open.png` });
+    const box = await p.evaluate(() => { const st = document.querySelector('.cookscreen .stage').getBoundingClientRect(), row = document.querySelector('#cookHood summary'), q = row.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); const r = document.getElementById('cookHoodPanel').getBoundingClientRect(), s = document.querySelector('#cookHood summary').getBoundingClientRect(), d = document.getElementById('nextDock')?.getBoundingClientRect(); return { links: ['#cookExplore', '#cookSwitch'].every((s) => { const l = document.querySelector(s).getBoundingClientRect(); return l.bottom <= q.top + 1 || l.top >= q.bottom - 1 || l.right <= q.left + 1 || l.left >= q.right - 1; }), clear: r.top >= st.bottom - 1, said: ['#cookCap', '#cookClock', '#cookAct'].every((s) => { const w = document.createRange(); w.selectNodeContents(document.querySelector(s)); return w.getBoundingClientRect().bottom <= r.top + 1; }), reach: row.contains(hit), h: Math.round(r.height), bottom: r.bottom, floor: d && d.height ? d.top : innerHeight, left: r.left, right: r.right, tap: s.height }; });
+    expect(box.links && box.clear && box.said && box.reach && box.h >= (height < 600 ? 50 : 80) && box.bottom <= box.floor + 1 && box.left >= 0 && box.right <= width && box.tap >= 44, width + ': the list fits, clear of the dock, the title, the clock and the act line: ' + JSON.stringify(box));
+    const long = await p.evaluate(async () => { const n = document.getElementById('cookAct').lastChild, was = n.textContent; n.textContent = ' · Role, Task, Context, Format take shape'; await new Promise((ok) => setTimeout(ok, 700));
+      const w = document.createRange(); w.selectNodeContents(document.getElementById('cookAct')); const out = { words: Math.round(w.getBoundingClientRect().bottom), list: Math.round(document.getElementById('cookHoodPanel').getBoundingClientRect().top) }; n.textContent = was; return out; });
+    expect(height >= 860 || long.words <= long.list + 1, width + ': a longer act line gets its room back: ' + JSON.stringify(long));
     const lines = await p.$$eval('#cookHoodPanel li', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
     expect(lines.some((t) => /^Read your words · Gemini 3\.5 Flash-Lite · (under 1s|\d+s)$/.test(t)) && lines.some((t) => /^Clean up the filler · Gemini .+ · /.test(t)) && lines.some((t) => /^List the must-keep facts · Gemini .+ · /.test(t)) && lines.some((t) => /^Write your prompt · Gemini 3\.8 Flash · \d+s$/.test(t)), 'real steps, models, times: ' + lines.join(' / '));
     expect(!/zelda|birthday|friday|lemon|bakery|garden|FAKE/i.test(lines.join(' ')), 'none of your words, no key: ' + lines.join(' / '));
     await p.click('#cookHood summary');   /* past a minute a tip joins a long act line: the closed row must still be in reach */
     const late = await p.evaluate(() => { const a = document.getElementById('cookAct'), t = document.createElement('p'); t.className = a.className.replace('act', 'tip'); t.textContent = "Tip: say who it's for and the AI aims better."; a.parentNode.append(t); a.lastChild.textContent = ' · Role, Task, Context, Format take shape';
       const box = (e) => e.getBoundingClientRect(), row = document.querySelector('#cookHood summary'), q = box(row), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2), out = { reach: row.contains(hit), tip: Math.round(box(t).bottom), explore: Math.round(box(document.getElementById('cookExplore')).top), row: Math.round(q.bottom), dock: Math.round(box(document.getElementById('nextDock')).top) }; return out; });
-    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}-late.png` });
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}x${height}-late.png` });
     expect(late.reach && (height < 600 || height >= 860 || late.tip <= late.explore + 10) && late.row <= late.dock + 12, width + ': a tip past a minute leaves the row in reach: ' + JSON.stringify(late));
     await p.evaluate(() => { document.querySelector('#cookScreen .show > p:last-child')?.remove(); }); await p.click('#cookHood summary');
     const t0 = Date.now(); p.releaseSlow();

@@ -189,7 +189,7 @@
   section { display: grid; gap: 10px; }
   .x { min-height: var(--tap); min-width: var(--tap); padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); flex: none; }
   .line { font-size: 14px; font-weight: 700; color: var(--ok); }
-  .heads { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--spark-soft, var(--bg)); color: var(--ink); }
+  .heads { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--spark-soft, var(--bg)); color: var(--note-ink); }   /* the note is cream in every theme, so its words stay dark */
   .how { font-size: 14px; font-weight: 600; }
   .hint, .empty, .meta { font-size: 13px; color: var(--muted); }
   .note { font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--bg); }

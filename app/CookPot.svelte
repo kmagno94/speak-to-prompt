@@ -311,19 +311,28 @@
   }
   /* 🔧 Under the hood, live (AGT-299): opt-in, closed with every new build. The open list floats, so nothing else ever moves,
      and scrolls inside when it's long. There's room under the act line on a tall screen, and it opens down. On a short one
-     (most iPhones, and any inside Safari) there isn't, so the row sits with the links and opens up, never over the pot. */
-  let hoodOpen = $state(false), hoodEl = $state(), linksEl = $state(), hoodMax = $state(160), tall = $state(800);
+     (most iPhones, and any inside Safari) there isn't, so the row sits with the links and the list opens above it, in the gap under
+     the act line. Never over the title, the clock or that line (Kevin, 12/29). When the gap is small it borrows the Explore link's spot. */
+  let hoodOpen = $state(false), hoodEl = $state(), linksEl = $state(), hoodMax = $state(160), hoodLift = $state(0), tall = $state(800);
   const tight = $derived(tall < 860);
   const hoodOn = $derived(ui.hasKey && !ui.simple && !cook.sous && cook.log.length > 0);
   $effect(() => { cook.run; untrack(() => { if (cook.place === 'build') hoodOpen = false; }); });
   $effect(() => {
     if (!hoodOpen || !hoodEl) return;
+    actLine; rescue; tipOn;   /* a longer line needs its room back right away */
     const up = tight, fit = () => {
       const dock = byId('nextDock')?.getBoundingClientRect(), floor = dock?.height ? Math.min(innerHeight, dock.top) : innerHeight;
-      const room = up ? (linksEl?.getBoundingClientRect().top || 0) - (document.querySelector('#cookScreen .stage')?.getBoundingClientRect().bottom || 0) - 8 : floor - hoodEl.getBoundingClientRect().bottom - 12;
-      hoodMax = Math.max(88, Math.min(up ? 200 : 260, room));
+      if (!up) { hoodMax = Math.max(88, Math.min(260, floor - hoodEl.getBoundingClientRect().bottom - 12)); return; }
+      /* Where the words really end: the act line keeps room for three lines and mostly uses one. */
+      const words = document.createRange(), last = document.querySelector('#cookScreen .show')?.lastElementChild;
+      if (last) words.selectNodeContents(last);
+      const said = (last ? Math.min(last.getBoundingClientRect().bottom, words.getBoundingClientRect().bottom) : 0) + 12, links = linksEl?.getBoundingClientRect(), row = hoodEl.querySelector('summary').getBoundingClientRect();
+      if (!links) return;
+      const gap = links.top - said, over = gap < 104;   /* 104: about three steps */
+      hoodLift = over ? links.bottom - row.top : links.height;
+      hoodMax = Math.max(50, Math.min(220, over ? row.top - said : gap));
     };
-    fit();
+    fit(); tick().then(fit);
     const t = setInterval(fit, 500);   /* the dock comes and goes */
     return () => clearInterval(t);
   });
@@ -418,7 +427,7 @@
   <details class="hood" class:up={tight} id={intro ? undefined : 'cookHood'} bind:open={hoodOpen} bind:this={hoodEl}>
     <summary><span aria-hidden="true">🔧</span> Under the hood</summary>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (a list that scrolls has to be reachable by keyboard) -->
-    <div class="hoodpanel" id={intro ? undefined : 'cookHoodPanel'} role="region" aria-label="What's running" tabindex="0" style="max-height:{hoodMax}px"><HoodList log={cook.log} /></div>
+    <div class="hoodpanel" id={intro ? undefined : 'cookHoodPanel'} role="region" aria-label="What's running" tabindex="0" style="max-height:{hoodMax}px{tight ? `;bottom:${hoodLift}px` : ''}"><HoodList log={cook.log} /></div>
   </details>
 {/snippet}
 
@@ -663,7 +672,7 @@
   .lid svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .lidbtn { position: absolute; inset: 0; border-radius: 999px; background: var(--cta); opacity: 0; }
   .lid path, .lid rect { fill: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
-  .hood.up .hoodpanel { top: auto; bottom: 100%; }
+  .hood.up .hoodpanel { top: auto; }
   .links { grid-row: 5; position: relative; width: calc(100% + 24px); max-width: 420px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
   .links.pair #cookExplore + #cookSwitch { order: 2; } .links.pair::before { content: ''; order: 1; flex: 0 0 100%; height: 0; } .links.pair :global(.hood) { order: 3; }   /* Explore gets a row of its own, so the row for 🔧 is there from the first frame */
   .cookscreen:has(.links.pair) .act:not(:last-child) { min-height: 0; -webkit-line-clamp: 2; line-clamp: 2; }   /* a tip past a minute takes the act line's spare room, not the links' */
@@ -672,7 +681,7 @@
   .cookscreen:not(.big, .done) .cap { min-height: 2.3em; }
   @media (max-height: 740px) { .cookscreen:not(.big):has(.links.pair) .stage { width: 176px; } }
   /* The shortest phones (AGT-299): the links used to sit behind the dock, so the pot and the title give them the room. */
-  @media (max-height: 600px) { .cookscreen:not(.big) .stage, .cookscreen:not(.big):has(.links.pair) .stage { width: 150px; } .cookscreen:not(.big, .done) .cap { min-height: 0; } .cookscreen:not(.big) .cap { font-size: 24px; max-width: none; }  .cookscreen:has(.links.pair) .tip { display: none; } }
+  @media (max-height: 600px) { .cookscreen:not(.big) .stage, .cookscreen:not(.big):has(.links.pair) .stage { width: 150px; } .cookscreen:not(.big, .done) .cap { min-height: 0; } .cookscreen:not(.big) .cap { font-size: 24px; max-width: none; }  .cookscreen:has(.links.pair) .tip { display: none; } .cookscreen:has(.links.pair) .show { margin-top: 4px; } .cookscreen:has(.links.pair) .act { min-height: 2.7em; -webkit-line-clamp: 2; line-clamp: 2; } }
   .serve { grid-row: 6; margin: 0; min-height: 24px; font-size: 16px; font-weight: 700; line-height: 24px; color: var(--ink); }
   .big .serve { font-size: 20px; }
   .explore { min-height: 44px; padding: 8px 6px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
@@ -684,7 +693,7 @@
   .ptext { display: grid; gap: 1px; min-width: 0; font-family: var(--font-head); font-size: 16px; line-height: 1.15; text-align: left; }
   .ptext small { font: 500 12px var(--font-body); opacity: 0.8; font-variant-numeric: tabular-nums; }
   .pbtn { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 0; font: 600 15px var(--font-body); background: color-mix(in srgb, var(--bg) 14%, var(--ink)); color: var(--bg); white-space: nowrap; }
-  .cookpill.ready { background: var(--coral); color: #fff; box-shadow: 0 6px 0 var(--coral-shadow); }
+  .cookpill.ready { background: var(--coral); color: var(--on-coral); box-shadow: 0 6px 0 var(--coral-shadow); }
   .cookpill.ready .ptext { font-size: 18px; color: #fff; }
   .cookpill.ready .pbtn { background: #fff; color: var(--coral); font-weight: 700; }
 

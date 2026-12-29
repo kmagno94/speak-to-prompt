@@ -418,7 +418,7 @@
   .bar button.pocketbtn { position: relative; flex: none; display: grid; justify-items: center; align-content: center; gap: 1px; width: 60px; min-height: 56px; padding: 4px 0; border-radius: var(--radius-row, 16px); background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); box-shadow: 0 4px 0 var(--line); font-family: var(--display); font-weight: 700; font-size: 12px; line-height: 1.1; }
   .bar button.pocketbtn.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); }
   .bar button.pocketbtn .pi { font-size: 22px; line-height: 1; }
-  .bar button.pocketbtn .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 20px; color: #fff; background: var(--coral, var(--accent)); }
+  .bar button.pocketbtn .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 20px; color: var(--on-coral); background: var(--coral, var(--accent)); }
   @media (prefers-reduced-motion: no-preference) { .bar button.pocketbtn .badge { animation: pbump var(--dur-reveal) var(--ease); } }
   @keyframes pbump { 50% { transform: scale(1.25); } }
   .bar button.savebtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 12px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }

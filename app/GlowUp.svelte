@@ -253,7 +253,7 @@
   .glowstats { margin: 0; font-size: 15px; }
   .actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
   /* Mockup 10: a coral Save as image pill and an outlined Done pill. */
-  #glowSave { min-height: 52px; border-radius: 999px; border: 0; background: var(--coral); color: #fff; font-size: 18px; font-weight: 700; box-shadow: none; }
+  #glowSave { min-height: 52px; border-radius: 999px; border: 0; background: var(--coral); color: var(--on-coral); font-size: 18px; font-weight: 700; box-shadow: none; }
   #glowDone { min-height: 52px; padding: 0 22px; border-radius: 999px; background: transparent; color: var(--ink); border: 1.5px solid var(--card-edge); font-size: 17px; }
   .status { margin: 0; min-height: 1.2em; font-size: 14px; color: var(--ok); }
 </style>

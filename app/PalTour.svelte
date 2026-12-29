@@ -285,7 +285,7 @@
   .acts { display: flex; justify-content: flex-end; gap: 8px; }
   .acts button { min-height: 44px; padding: 8px 18px; border-radius: var(--r-pill); font: 600 15px var(--font-body); }
   .ghost { background: none; border: 1.5px solid var(--card-edge); color: var(--ink); }
-  .go { background: var(--coral); border: 0; color: #fff; }
+  .go { background: var(--coral); border: 0; color: var(--on-coral); }
   /* D3: the question stop. */
   .tourcard.ask { max-height: calc(100vh - 120px); overflow-y: auto; }
   .q { font-weight: 600; font-size: var(--fs-md); }

@@ -216,7 +216,7 @@
   /* State badge on the symbol's corner: 📎 Context · 2, ⚡ Find · on. */
   .dot {
     position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
-    border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: #fff; background: var(--coral, var(--accent));
+    border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: var(--on-coral); background: var(--coral, var(--accent));
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (max-width: 359px) { .belt { gap: 3px; } .tool { padding: 6px 0; font-size: 11px; letter-spacing: -0.3px; } }

@@ -223,7 +223,7 @@
   .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   .acts button, .copyrow button { min-height: 44px; white-space: nowrap; flex: none; padding: 8px 18px; border-radius: var(--r-pill); font: 600 15px var(--font-body); cursor: pointer; }
   .ghost { background: none; border: 1.5px solid var(--card-edge); color: var(--ink); }
-  .go { background: var(--coral); border: 0; color: #fff; }
+  .go { background: var(--coral); border: 0; color: var(--on-coral); }
   .go.wide { flex: 1; min-height: 50px; font-size: 17px; }
   .cook { justify-items: center; text-align: center; min-height: 250px; align-content: center; }
   .potwrap { position: relative; width: 170px; height: 150px; }
