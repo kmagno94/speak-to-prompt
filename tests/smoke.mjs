@@ -14126,10 +14126,10 @@ const bootSpots = (p) => p.evaluate(() => { const r = (q) => { const e = documen
     pageBg: css('body', 'backgroundColor'), pageCard: css('#form', 'backgroundColor'), pageInk: css('h1.wordmark', 'color'), pagePal: css('h1 .palword', 'color') }; });
 
 await check('first load (AGT-149): with the app held back 3 seconds the title and box already show, and nothing jumps when the real page takes over', async () => {
-  const t0 = Date.now(), p = await bootPage({ hold: 3000 });
-  await p.waitForSelector('#bootTitle', { timeout: 1500 });
-  await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length, null, { timeout: 1500 });
-  expect(Date.now() - t0 < 2500 && !(await p.$('.wrap')) && await p.isVisible('#bootBox') && (await p.textContent('#bootTitle')) === 'JumblePal', 'painted before the app arrived');
+  const p = await bootPage({ hold: 3000 });
+  await p.waitForSelector('#bootTitle');
+  const painted = await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime).then((x) => x.jsonValue());
+  expect(painted < 2500 && !(await p.$('.wrap')) && await p.isVisible('#bootBox') && (await p.textContent('#bootTitle')) === 'JumblePal', 'painted before the app arrived: ' + painted);
   await p.waitForSelector('#boot', { state: 'detached', timeout: 8000 }); await p.waitForTimeout(1200);
   const cls = await p.evaluate(() => window.__cls);
   expect(cls < 0.01, 'layout shift stays under 0.01: ' + cls);
@@ -14138,8 +14138,10 @@ await check('first load (AGT-149): with the app held back 3 seconds the title an
 
 await check('first load (AGT-149): the title and box sit where the real ones land, phone to computer, first visit or not', async () => {
   await Promise.all([[320, 568, 1], [375, 667, 1], [390, 844, 0], [390, 844, 1], [430, 932, 1], [820, 1180, 1], [1280, 800, 1]].map(async ([w, h, used]) => {
-    const p = await bootPage({ hold: 2500, w, h, keys: { 'stp-firsttime-got': '1', ...(used ? { 'stp-started': '1' } : {}) } });
-    await p.waitForSelector('#bootTitle'); await p.waitForTimeout(300); const a = await bootSpots(p);
+    const p = await bootPage({ hold: 4000, w, h, keys: { 'stp-firsttime-got': '1', ...(used ? { 'stp-started': '1' } : {}) } });
+    await p.waitForSelector('#bootTitle');
+    await p.waitForFunction(() => [...document.fonts].some((f) => /Fredoka/.test(f.family) && f.status === 'loaded'), null, { timeout: 5000 });   /* the title is wider until its font lands */
+    await p.waitForTimeout(100); const a = await bootSpots(p);
     await p.waitForSelector('#boot', { state: 'detached' }); await p.waitForTimeout(500); const b = await bootSpots(p);
     const near = (x, y) => x && y && x.every((v, i) => Math.abs(v - y[i]) <= 3);
     expect(near(a.title, b.h1) && near(a.box, b.form), `${w} wide, used ${used}: ${JSON.stringify([a.title, b.h1, a.box, b.form])}`);

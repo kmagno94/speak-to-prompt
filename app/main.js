@@ -32,8 +32,8 @@ const boot = document.getElementById('boot');
 if (boot) boot.style.pointerEvents = 'none';
 const show = () => { document.documentElement.classList.add('booted'); boot?.remove(); };
 const settle = () => { requestAnimationFrame(() => requestAnimationFrame(show)); setTimeout(show, 300); };
-/* Staging's buttons load late and push the page down, so staging waits for them, 1.5 seconds at most. */
-if (__CHANNEL__ === 'staging') { const t0 = Date.now(), wait = () => (document.getElementById('stageBar') || Date.now() - t0 > 1500 ? settle() : setTimeout(wait, 30)); wait(); }
+/* Staging's buttons load late and push the page down, so staging waits for them, 4 seconds at most. */
+if (__CHANNEL__ === 'staging') { const t0 = Date.now(), wait = () => (document.getElementById('stageBar') || Date.now() - t0 > 4000 ? settle() : setTimeout(wait, 30)); wait(); }
 else settle();
 /* Pal's Pulse (AGT-252, 12/15): one anonymous visit per browser session, live only (lib/count.js). */
 visit();
