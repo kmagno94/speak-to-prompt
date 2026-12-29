@@ -33,7 +33,7 @@
   const sub = $derived({ home: 'Pal goes first, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: 'Tap one, or use your own words below.', more: walk.last.sub, ask: walk.ask?.where ? 'Tap it, or say the town.' : walk.ask?.why || 'Tap one, or use your own words below.', heard: 'Does this look right?',
     key: walk.checked ? 'Google said yes. Everything here starts on. Tap to change it.' : 'This part is for you, the helper, on their phone.',
     pocket: 'Newest first. Tap one.', which: 'Tap the closest one, or say it another way.', found: 'Tap the big button to open it.' }[walk.step]);
-  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (!OPEN.test(walk.step) || said) ? 'pal-listen' : walk.step === 'more' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : 'pal-ask');
+  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (!OPEN.test(walk.step) || said) ? 'pal-listen' : walk.step === 'more' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : walk.step === 'kind' ? 'pal-idle' : 'pal-ask');
   const mine = $derived(walk.step === 'ask' && walk.ask ? walk.answers[walk.ask.key] || '' : '');   // the answer already given here
 
   /* A new screen: its own words come back into the box, and the reader lands on the question. */
@@ -76,13 +76,23 @@
     setTimeout(look, 0);
   }
 
+  /* Pal reacts to a tap (AGT-299): the pick's own emoji pops over him once the next screen is up, or a plain 👍. Which
+     favorite to swap is housekeeping, so that one stays quiet. */
+  function react(e) {
+    const b = e.target.closest?.('#walk .picks button, #walk .tiles button');
+    if (!b || b.closest('#walkSwap')) return;
+    const own = [...b.querySelectorAll('[aria-hidden="true"]')].map((s) => s.textContent.trim()).find((t) => /\p{Extended_Pictographic}/u.test(t));
+    tick().then(() => window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: own || '👍', walk: true } })));
+  }
+
   onMount(() => {
+    document.addEventListener('click', react, true);   /* on the way down, while the tapped button is still there to read */
     const reset = document.getElementById('reset');
     const cleared = () => walk.cleared(), undone = () => walk.undone();
     reset?.addEventListener('click', cleared);
     window.addEventListener('stp-undo', undone); window.addEventListener('stp-ready', land);
     walk.keepBox = () => { if (steps) walk.keep(text.trim()); };   /* the phone's own Back (lib/back.svelte.js) and Exit */
-    return () => { walk.keepBox = null; reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); window.removeEventListener('stp-ready', land); };
+    return () => { document.removeEventListener('click', react, true); walk.keepBox = null; reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); window.removeEventListener('stp-ready', land); };
   });
   $effect(() => {
     const root = document.documentElement;

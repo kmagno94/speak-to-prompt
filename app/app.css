@@ -912,6 +912,7 @@ html.walk.walk-quiet #undoToast { display: none; }
 html.walk[data-walk='build'][data-big='cook'] #walkBack, html.walk[data-walk='build'][data-big='explore'] #walkBack, html.walk[data-walk='build'][data-big='start'] #walkBack { visibility: hidden; }
 html.walk.cooking-screen #cookScreen { padding-top: calc(max(4px, env(safe-area-inset-top, 0px)) + 72px); }
 .walkpal > .pal.perched { top: 0; right: auto; left: 0; width: 100%; height: 100%; }
+#walkPal .palbubble { left: 92%; bottom: 52%; min-width: 56px; padding: 4px 10px; font-size: 32px; line-height: 1.3; }   /* AGT-299: his size here, and beside him so the Back bar never covers it */
 :root[data-theme='classic'] .walkpal { display: none; }
 html.walk #walkMicBtn, html.walk #qaMicBtn { min-height: 68px; }
 :root[data-theme='classic'].walk #walkMicBtn, :root[data-theme='classic'].walk #qaMicBtn { font-size: 20px; }
