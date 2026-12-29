@@ -6434,7 +6434,7 @@ await check('my context: only picked pieces reach the prompt and the writer, not
   /* No key: the picked piece goes inside the quick prompt, before the thoughts, never tacked on after it. */
   expect(!/MY CONTEXT/.test(out) && /Tuesday and Friday/.test(out) && !/D522/.test(out), 'only the picked context should be used: ' + out.slice(-300));
   expect(out.indexOf('Tuesday and Friday') < out.indexOf('MY RAW THOUGHTS:') && out.trim().endsWith('"'.repeat(3)), 'the copied prompt should end with the prompt itself: ' + out.slice(-200));
-  await p.click('#xrayBtn');
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
   expect(await p.$('#xray [aria-label^="Added to help: Your context"]'), 'X-ray should label the context part as Your context');
   expect(!/SECRET-NOTE/.test(await p.evaluate(() => localStorage.getItem('stp-context'))), 'the thoughts box must never be saved');
   const q = await page();
@@ -6989,7 +6989,7 @@ await check('next step dock: one main button per moment, the ⋯ menu, back to B
   await p.check('#quickMode'); await p.waitForTimeout(100);
   expect(await p.isVisible('#build'), 'changing Quick or Normal after a build should bring back Build my prompt too');
   await p.check('#normalMode'); await p.click('#build'); await p.waitForSelector('#qaList .chips button'); await writeNow(p); await done(p);
-  await p.click('#xrayBtn');
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
   expect(await p.evaluate(() => document.getElementById('nextDock').classList.contains('away')) && !(await p.evaluate(() => document.body.classList.contains('dock-on'))), 'the dock should tuck away while X-ray is open');
   await p.click('#xrayBtn'); await p.waitForTimeout(100);
   expect(!(await p.evaluate(() => document.getElementById('nextDock').classList.contains('away'))), 'the dock should come back after X-ray Done');
