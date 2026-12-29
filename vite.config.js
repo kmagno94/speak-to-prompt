@@ -116,11 +116,16 @@ function firstPaint() {
     },
     transformIndexHtml: { order: 'post', handler(html) {
       const css = [];
+      if (CHANNEL === 'staging') html = html.replace('</head>', () => STG_BOOT + '</head>');
       html = html.replace(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g, (tag) => { css.push(tag.trim()); return ''; });
       return html.replace('</body>', () => css.map((c) => c + '\n').join('') + '</body>').replace(/(<script src="[^"]*boot\.js")/, `$1 data-k="${CHANNEL === 'staging' ? 'stg:' : ''}"`);
     } }
   };
 }
+
+/* Staging's badge and buttons push its page down, so its first picture starts lower: the badge is one line or two, and the buttons
+   take a second row on a narrow phone with dev tools on (boot.js adds .bootdev). Never in the live page. */
+const STG_BOOT = '<style>#boot > div { top: 97.5px; } @media (max-width: 555px) { #boot > div { top: 115px; } } @media (max-width: 402px) { .bootdev #boot > div { top: 167px; } }</style>\n';
 
 /* "Speak to Prompt stack": the framework and build tool this repo is built with,
    read from the installed packages, so the suggested answer stays right if the

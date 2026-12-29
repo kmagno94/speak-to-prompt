@@ -8,6 +8,7 @@
   var L = 'localStorage', S = 'sessionStorage', theme = read(L, 'jp-theme');
   if (/^(paper|night|classic)$/.test(theme)) html.setAttribute('data-theme', theme);
   if (read(L, 'stp-started') === '1') html.classList.add('used');
+  if (k && read(L, 'stp-dev') === '1') html.classList.add('bootdev');
   if (location.hash.length > 1 || read(L, 'stp-simple-keep') === '1' || read(L, 'stp-walk-keep') === '1' || read(L, 'stp-play-keep') === '1' ||
     read(S, 'stp-simple') === '1' || read(S, 'stp-walk') === '1' || read(S, 'stp-play') === '1') html.classList.add('boot-bare');
   /* The app's own script or styles never arrived: say so instead of showing an empty box forever. */
