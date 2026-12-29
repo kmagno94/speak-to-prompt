@@ -57,6 +57,7 @@ const CORE = [
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
   'feel pass (AGT-299)',
+  'first load (AGT-149)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -14094,6 +14095,116 @@ await check('feel pass (AGT-299): Under the hood never counts as Tap to serve, a
   const none = await page(); await none.fill('#thoughts', 'plan my roast week'); await none.click('#build'); await none.waitForSelector('#recipeCard', { timeout: 8000 });
   expect(!(await none.$('#cookHood')) && !(await none.$('#recipeSteps')), 'no key: nothing ran, so no list');
   for (const x of [p, big, pot, none]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+
+/* AGT-149, first load. bootPage opens the app the way a phone does, with nothing set for tests, and can hold the app's script back.
+   Layout shift is counted from the first paint until a bit after the real page took over. */
+async function bootPage({ keys = { 'stp-started': '1', 'stp-firsttime-got': '1' }, hash = '', hold = 0, w = 390, h = 844, dark = false, setup } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: dark ? 'dark' : 'light' });
+  await ctx.addInitScript(([keys, stg]) => {
+    try { for (const [k, v] of Object.entries({ 'stp-firstrun': '1', 'jp.homecard.v1': '1', ...keys })) localStorage.setItem((stg ? 'stg:' : '') + k, v); } catch (e) {}
+    window.__cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+  }, [keys, process.env.APP_CHANNEL === 'staging']);
+  const p = await ctx.newPage(); p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message));
+  await p.route((u) => !u.href.startsWith(new URL(BASE).origin), (r) => r.abort());
+  if (setup) await setup(p);
+  if (hold) await p.route(/\/assets\/index-[^/]*\.js/, async (r) => { await new Promise((ok) => setTimeout(ok, hold)); return r.continue().catch(() => {}); });
+  await p.goto(BASE + hash, { waitUntil: 'commit' });
+  return p;
+}
+const bootSpots = (p) => p.evaluate(() => { const r = (q) => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return [b.x, b.y, b.width].map(Math.round); };
+  const css = (q, k) => { const e = document.querySelector(q); return e ? getComputedStyle(e)[k] : ''; };
+  return { title: r('#bootTitle'), box: r('#bootBox'), h1: r('h1.wordmark'), form: r('#form'), bg: css('#boot', 'backgroundColor'), card: css('#bootBox', 'backgroundColor'), ink: css('#bootTitle', 'color'), pal: css('#bootTitle span', 'color'),
+    pageBg: css('body', 'backgroundColor'), pageCard: css('#form', 'backgroundColor'), pageInk: css('h1.wordmark', 'color'), pagePal: css('h1 .palword', 'color') }; });
+
+await check('first load (AGT-149): with the app held back 3 seconds the title and box already show, and nothing jumps when the real page takes over', async () => {
+  const t0 = Date.now(), p = await bootPage({ hold: 3000 });
+  await p.waitForSelector('#bootTitle', { timeout: 1500 });
+  await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length, null, { timeout: 1500 });
+  expect(Date.now() - t0 < 2500 && !(await p.$('.wrap')) && await p.isVisible('#bootBox') && (await p.textContent('#bootTitle')) === 'JumblePal', 'painted before the app arrived');
+  await p.waitForSelector('#boot', { state: 'detached', timeout: 8000 }); await p.waitForTimeout(1200);
+  const cls = await p.evaluate(() => window.__cls);
+  expect(cls < 0.01, 'layout shift stays under 0.01: ' + cls);
+  expect(await p.isVisible('#thoughts') && !p.errors.length, 'the real page is up: ' + p.errors.join('; '));
+});
+
+await check('first load (AGT-149): the title and box sit where the real ones land, phone to computer, first visit or not', async () => {
+  await Promise.all([[320, 568, 1], [375, 667, 1], [390, 844, 0], [390, 844, 1], [430, 932, 1], [820, 1180, 1], [1280, 800, 1]].map(async ([w, h, used]) => {
+    const p = await bootPage({ hold: 2500, w, h, keys: { 'stp-firsttime-got': '1', ...(used ? { 'stp-started': '1' } : {}) } });
+    await p.waitForSelector('#bootTitle'); await p.waitForTimeout(300); const a = await bootSpots(p);
+    await p.waitForSelector('#boot', { state: 'detached' }); await p.waitForTimeout(500); const b = await bootSpots(p);
+    const near = (x, y) => x && y && x.every((v, i) => Math.abs(v - y[i]) <= 3);
+    expect(near(a.title, b.h1) && near(a.box, b.form), `${w} wide, used ${used}: ${JSON.stringify([a.title, b.h1, a.box, b.form])}`);
+  }));
+});
+
+await check('first load (AGT-149): no flash of the wrong colors in Paper, Night desk or Classic, saved or following the phone', async () => {
+  await Promise.all([['paper', true], ['night', false], ['classic', false], ['', false], ['', true]].map(async ([theme, dark]) => {
+    const p = await bootPage({ hold: 2500, dark, keys: { 'stp-started': '1', 'stp-firsttime-got': '1', ...(theme ? { 'jp-theme': theme } : {}) } });
+    await p.waitForSelector('#bootTitle'); const a = await bootSpots(p);
+    await p.waitForSelector('#boot', { state: 'detached' }); await p.waitForTimeout(400); const b = await bootSpots(p), at = (theme || 'phone') + (dark ? ', dark phone' : ', light phone') + ': ';
+    for (const [x, y] of [['bg', 'pageBg'], ['card', 'pageCard'], ['ink', 'pageInk'], ['pal', 'pagePal']]) expect(a[x] === b[y], at + x + ' ' + a[x] + ' then ' + b[y]);
+  }));
+});
+
+await check('first load (AGT-149): a link or saved mode that opens another screen shows only the title first, never an empty words box', async () => {
+  await Promise.all([['#walk'], ['#simple'], ['#play'], ['#start=hi'], ['', { 'stp-simple-keep': '1' }], ['', { 'stp-walk-keep': '1' }], ['', { 'stp-play-keep': '1' }]].map(async ([hash, more]) => {
+    const p = await bootPage({ hold: 2500, hash, keys: { 'stp-started': '1', 'stp-firsttime-got': '1', ...more } });
+    await p.waitForSelector('#bootTitle'); const a = await bootSpots(p), at = hash || JSON.stringify(more);
+    expect(a.title && !a.box, at + ': only the title');
+    await p.waitForSelector('#boot', { state: 'detached' }); await p.waitForTimeout(200);
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
+await check('first load (AGT-149): when the app can\'t load at all, the page says so and offers try again', async () => {
+  const p = await bootPage({ setup: (p) => p.route(/\/assets\/index-[^/]*\.js/, (r) => r.abort()) });
+  await p.waitForSelector('#bootLate:not([hidden])', { timeout: 4000 });
+  expect(/didn't load/.test(await p.textContent('#bootLate')) && await p.isVisible('#bootLate a'), 'says so, with a way to retry');
+});
+
+/* Data saver on: the quiet fetch is off, so each tap has to bring its own screen in. */
+const noWarm = () => { Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }); };
+const MOVED = /\/assets\/(PalPocket|FieldNotes|MoveDevice|SaveContext|PromptXray|PalTour|Tutorial)-[^/]*\.js/;
+await check('first load (AGT-149): the moved screens stay out of the first load and each opens on the first tap', async () => {
+  const got = [], p = await page({ intake: COOK_INTAKE, hooks: {} }); await p.context().addInitScript(noWarm);
+  p.on('request', (r) => { const m = MOVED.exec(r.url()); if (m) got.push(m[1]); });
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(2500);
+  expect(!got.length, 'nothing extra at first: ' + got.join());
+  await p.click('#pocketChip'); await p.waitForSelector('#pocketSheet[open]', { timeout: 4000 }); await p.click('#pocketClose');
+  await p.evaluate(() => document.getElementById('moveDeviceBtn').click()); await p.waitForSelector('#moveDevice[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('moveDevice').close());
+  await p.evaluate(() => document.getElementById('notesFooter').click()); await p.waitForSelector('#fieldNotes[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('fieldNotes').close());
+  await p.click('#startTool'); await p.click('#startGuide'); await p.waitForSelector('#tutorial[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('tutorial').close());
+  await p.evaluate(() => document.getElementById('contextEdit').click()); await p.waitForSelector('#contextGuided'); await p.evaluate(() => document.getElementById('contextGuided').click());
+  await p.waitForSelector('#saveCtx[open]', { timeout: 4000 });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await p.evaluate(() => document.getElementById('tourFooter').click()); await p.waitForSelector('#tourCard', { timeout: 4000 });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build'); await p.waitForSelector('#recipeCard', { timeout: 15000 });
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray', { timeout: 4000 }); await p.click('#xrayBtn'); await p.waitForSelector('#xrayBar');
+  expect(['PalPocket', 'MoveDevice', 'FieldNotes', 'Tutorial', 'SaveContext', 'PalTour', 'PromptXray'].every((n) => got.includes(n)), 'each came in on its tap: ' + got.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('first load (AGT-149): a moved screen that can\'t load says so, ✕ clears it, and Try again opens it', async () => {
+  const p = await page(); await p.context().addInitScript(noWarm);
+  let down = true; await p.route(MOVED, (r) => (down ? r.abort() : r.continue()));
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await p.click('#pocketChip'); await p.waitForSelector('[data-part=failed]', { timeout: 6000 });
+  expect(/Couldn't open Pocket/.test(await p.textContent('[data-part=failed]')), 'it names the screen');
+  await p.click('[data-partclose]'); await p.waitForSelector('[data-part]', { state: 'detached' });
+  await p.click('#pocketChip'); await p.waitForSelector('[data-part=failed]', { timeout: 6000 });
+  expect(/copy your words, then reload/.test(await p.textContent('[data-part=failed]')), 'a second miss points to a reload (a new version may have replaced the file)');
+  down = false; await p.click('[data-partretry]'); await p.waitForSelector('#pocketSheet[open]', { timeout: 6000 });
+  expect(!(await p.$('[data-part]')), 'the message goes away');
+});
+
+await check('first load (AGT-149): once the page is quiet the moved screens come in by themselves', async () => {
+  const got = new Set(), p = await bootPage({ setup: (p) => p.on('requestfinished', (r) => { const m = MOVED.exec(r.url()); if (m) got.add(m[1]); }) });
+  await p.waitForSelector('#thoughts');
+  for (let i = 0; i < 60 && got.size < 7; i++) await p.waitForTimeout(250);
+  expect(got.size === 7, 'all seven: ' + [...got].join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 await within(browser.close(), 20000);

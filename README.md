@@ -288,6 +288,8 @@ JumblePal's mascot is **Crumple Pal**, a crumpled paper ball with a face. The sp
 
 **Tap to serve (#129 follow-up, v2.1.204).** Once `cook.done`, a click anywhere on `#cookScreen` that isn't on a button or link, or Enter or Space, runs `serve()` in `CookPot.svelte`: the same landing as Plated!, right away. `#cookServe` says "Ready. Tap to serve." in a row that always keeps its room. `stp-serves` counts 1, 2, 3, then holds `done` once the words box chip has glowed (`CookStyle.svelte`: only with Cooking show on, only while the chip is really in view, never in Simple or Walk with Pal). The cooking screen selects no text, and the question card opens at its top until the first answer.
 
+**First load (AGT-149, v2.1.215).** The title and an empty words box are on screen in under half a second on a slow phone (it was about 3 seconds). `#boot` in `app/index.html` is that first picture: inline styles, over the page, at the same spots as the real title and box. `app/public/boot.js` runs before it paints and reads the saved theme and mode, so there's no flash of the wrong colors, and a link or mode that opens another screen shows only the title. `app/main.js` takes `#boot` away two frames after the app is up, so nothing jumps (layout shift under 0.01). `vite.config.js` puts the style sheet at the end of the body so it can't hold that first paint back. If you change the header or the box, the `first load (AGT-149)` checks say whether `#boot` still lines up. The app itself got lighter too: Move, Pocket, Field Notes, Pal's tour, Save as context, X-ray and the guide load through `app/LazyPart.svelte`, quietly once the page is idle (`app/lib/warm.js`) or on the tap, and the benches moved to `app/lib/bench.js` (staging only). The first load on live went from 318.7 KB to 291 KB zipped, and `tests/livebuild.test.mjs` fails past 296 KB.
+
 **Feel pass (AGT-299, v2.1.214).** Five small fixes to how the page feels. Ideas change in place: no spin, and a swipe is a plain slide. In Guide me, `Walk.svelte` sends each picked emoji to Pal (`jp:idea` with `walk: true`), so he pops it (👍 when the choice has none) and then goes back to his asking face. Skip and I've got this in the tutorial mark Start here as used, so nothing dims or scrolls afterwards. Links and buttons have no gray tap flash or double-tap wait, dock hovers only run where there's a real pointer, and every text box is 16px or more so an iPhone never zooms in (`tests/motion.test.mjs` checks both). And **🔧 Under the hood** in the cooking show (`#cookHood`, closed with every build) lists each real step, its model and its time, with a line when a slow or busy model gets a backup. The list floats, so the pot never moves; on a screen under 860px tall the row sits with the links and opens up. It stays out of Simple, the quiet pot and builds with no key, makes no AI calls, and holds step names, models and times only, never your words. The finished list moves to the recipe card (`#recipeSteps`). Steps are written by `cookLine()` in `app/lib/cook.svelte.js`.
 
 **One clock, one hop, three speeds (#129 build 2, v2.1.192).** `clockFrom()` in `app.js` starts the round's clock at the first Write tap, so it counts the cleanup wait, model switches and time away, and Ready in shows that same wait (the run log and estimates keep each step's own time). Pal finishes a hop before the next one (`check()` in `pal.js`) and pops in when the spot he left is gone. Taps are 150 ms, reveals 250 ms, scrolls 400 ms, all from the motion kit; `tests/motion.test.mjs` fails on a new hard-coded speed and lists what keeps its own (loops, bars, Pal, the paper).
@@ -407,7 +409,7 @@ Voice Memos transcripts are made on the phone and need iOS 18 or later on an iPh
 
 ## How it's built
 
-- **Svelte 5 + Vite.** It builds to plain static files (about 30 KB of script, gzipped) and is tuned for Safari on iPhone, iPad, and Mac.
+- **Svelte 5 + Vite.** It builds to plain static files (about 291 KB of script for the first load, gzipped) and is tuned for Safari on iPhone, iPad, and Mac.
 - **Hosted free on GitHub Pages**, published by GitHub Actions. Every push to `main` or `staging` runs the smoke tests for both versions first, so neither site gets a build that failed. See How releases work below.
 - **Where things live:**
 
@@ -415,6 +417,8 @@ Voice Memos transcripts are made on the phone and need iOS 18 or later on an iPh
   |---|---|
   | `app/App.svelte` | The page markup |
   | `app/Lazy.svelte` | Loads the Test lab and the Mic log only when first shown (offers a reload if that fetch fails) |
+  | `app/LazyPart.svelte`, `app/lib/warm.js` | Loads a whole screen (Pocket, Move, X-ray...) after the first load or on its first tap, and says so if it can't |
+  | `app/lib/bench.js` | The dev tools benches, staging only, loaded when dev tools are on |
   | `app/Message.svelte`, `app/Notice.svelte` | The one look for empty, error, warning, and success messages, and where each shows |
   | `app/JourneyStrip.svelte`, `app/QualityCheck.svelte`, `app/OutputMore.svelte` | Speak › Answer › Copy, the glanceable Quality check, and Show the whole prompt |
   | `app/ModePicker.svelte` | The Quick and Normal picker, the first part rebuilt as a Svelte component |

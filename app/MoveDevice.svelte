@@ -194,10 +194,7 @@
     const d = dropFrom(location.hash);
     if (location.hash.indexOf('#sendto=') === 0) history.replaceState(null, '', location.pathname + location.search);
     if (d) { open('pick'); drop = d; step = 'confirmSend'; if (!hasStuff(store())) note = nothingNote; }
-    /* The My context editor's 📲 Move to another device row (v2.1.124) opens this same sheet. */
-    const fromContext = () => open('pick');
-    addEventListener('stp-move-open', fromContext);
-    return () => { removeEventListener('stp-move-open', fromContext); reset(); };
+    return () => reset();
   });
 </script>
 

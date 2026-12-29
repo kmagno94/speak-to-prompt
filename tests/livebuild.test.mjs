@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +22,12 @@ function build(env) {
   const walk = (d) => { for (const f of readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/\.(js|html|css)$/.test(f.name)) files.push(p); } };
   walk(out);
   const text = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+  /* What a first visit has to download before the app can start (AGT-149): the main script and every script it pulls in by name. */
+  const first = new Map(), add = (f) => { if (first.has(f)) return; const b = readFileSync(path.join(out, 'assets', f)); first.set(f, gzipSync(b, { level: 9 }).length); for (const m of b.toString().matchAll(/(?:from|import)\s*["'`]\.\/([\w.-]+\.js)["'`]/g)) add(m[1]); };
+  add(/assets\/(index-[^"]+\.js)/.exec(readFileSync(path.join(out, 'index.html'), 'utf8'))[1]);
+  const html = readFileSync(path.join(out, 'index.html'), 'utf8');
   rmSync(out, { recursive: true, force: true });
-  return { text, names: files.map((f) => path.basename(f)) };
+  return { text, html, first, names: files.map((f) => path.basename(f)) };
 }
 
 /* Words only dev tools use: their switches, the benches, the Test lab, the Mic log, the grader tools. */
@@ -36,8 +41,15 @@ const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run
   /* 12/16: the staging bar and 👀 View as (AGT-292) are staging only too */
   'stageBar', 'Tap to go back to Dev', 'what a normal user sees', 'viewas-user', 'stp-viewas'];
 
+/* AGT-149: the first load on live was 318.7 KB zipped at v2.1.214 and 291 KB after the trim. If this fails, load the new screen when it's
+   first opened (app/LazyPart.svelte) before raising the number. */
+const FIRST_LOAD_KB = 296;
+
 test('the live build carries no dev tools code', () => {
   const live = build({});
+  const kb = [...live.first.values()].reduce((a, b) => a + b, 0) / 1000;
+  assert.ok(kb > 100 && kb <= FIRST_LOAD_KB, `the first load is ${kb.toFixed(1)} KB zipped, the limit is ${FIRST_LOAD_KB}: ` + [...live.first].map(([f, n]) => f + ' ' + n).join(', '));
+  assert.ok(live.html.indexOf('rel="stylesheet"') > live.html.indexOf('id="app"'), 'the style sheet comes after the first paint (AGT-149)');
   const found = DEV_MARKERS.filter((m) => live.text.includes(m));
   assert.deepEqual(found, [], 'dev tools code in the live build: ' + found.join(', '));
   assert.ok(!live.names.some((n) => /^(TestLab|MicLog|Pulse|StageBar)-/.test(n)), 'no Test lab, Mic log, Pulse, or staging bar files in live: ' + live.names.join(', '));

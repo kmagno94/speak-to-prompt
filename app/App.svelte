@@ -18,8 +18,6 @@
   import KeyboardCoach from './KeyboardCoach.svelte';
   import CookPot from './CookPot.svelte';
   import CookStyle from './CookStyle.svelte';
-  import PalTour from './PalTour.svelte';
-  import FieldNotes from './FieldNotes.svelte';
   import FirstRun from './FirstRun.svelte';
   import { firstRun } from './lib/firstrun.svelte.js';
   /* D3: 🛂 Tour in the footer, next to 🛟 Help, opens Pal's tour (Door 1) any time, with its stamps until 7/7 (8/8 since #117). */
@@ -34,8 +32,6 @@
   import { watchKeyboard, kb } from './lib/keyboard.svelte.js';
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
-  import PromptXray from './PromptXray.svelte';
-  import Tutorial from './Tutorial.svelte';
   import HomeCard from './HomeCard.svelte';
   import { recents } from './lib/recents.svelte.js';
   import PrivacyCard from './PrivacyCard.svelte';
@@ -46,6 +42,10 @@
   import MemorySuggest from './MemorySuggest.svelte';
   import TipBanner from './TipBanner.svelte';
   import Lazy from './Lazy.svelte';
+  import LazyPart from './LazyPart.svelte';
+  import { warm } from './lib/warm.js';
+  import { savectx } from './lib/savectx.svelte.js';
+  import { xray } from './lib/xray.svelte.js';
   import { lab } from './lib/testlab.svelte.js';
   import Notice from './Notice.svelte';
   import JourneyStrip from './JourneyStrip.svelte';
@@ -68,7 +68,6 @@
   import QuickSwitch from './QuickSwitch.svelte';
   import ContextNudge from './ContextNudge.svelte';
   import UsedFacts from './UsedFacts.svelte';
-  import SaveContext from './SaveContext.svelte';
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { fromHash, exitSimple, isKept } from './lib/simple.js';
   import { walk } from './lib/walk.svelte.js';
@@ -86,13 +85,11 @@
   import KeyCatcher from './KeyCatcher.svelte';
   import MicButton from './MicButton.svelte';
   import FirstTime from './FirstTime.svelte';
-  import MoveDevice from './MoveDevice.svelte';
   import NoteCard from './NoteCard.svelte';
   import PocketKeep from './PocketKeep.svelte';
   import CopyBoth from './CopyBoth.svelte';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
-  import PalPocket from './PalPocket.svelte';
   import PocketSave from './PocketSave.svelte';
   import { pocket, watchPocket } from './lib/pocket.svelte.js';
   import { watchDraft } from './lib/draft.svelte.js';
@@ -105,8 +102,17 @@
   import { startPal, palState } from './lib/pal.js';
   let privacy, share, moveDev, fieldNotes, pocketUi;
   /* 📖 User's guide (v2.1.160): the written guide, mounted the first time it's asked for. */
-  let guideOn = $state(false), tutorial = $state();
-  async function openGuide() { guideOn = true; await tick(); tutorial?.open(); }
+  let tutorial = $state();
+  const openGuide = () => tutorial?.open();
+  /* Screens most visits never open (AGT-149): not in the first load, see LazyPart.svelte. */
+  const tourPart = () => import('./PalTour.svelte');
+  const notesPart = () => import('./FieldNotes.svelte');
+  const xrayPart = () => import('./PromptXray.svelte');
+  const guidePart = () => import('./Tutorial.svelte');
+  const savePart = () => import('./SaveContext.svelte');
+  const movePart = () => import('./MoveDevice.svelte');
+  const pocketPart = () => import('./PalPocket.svelte');
+  const sentHere = location.hash.startsWith('#sendto=');   /* a scanned Move code: that screen reads the link itself */
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
@@ -186,6 +192,14 @@
     more.open = true;
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
+  /* 🧪 The benches (lib/bench.js, dev tools only) come in the first time dev tools are on. */
+  let benches = $state.raw(null), benchLate = false;
+  if (DEV) $effect(() => {
+    if (!core.dev) { benchLate = false; return; }
+    if (!benches || benchLate) return;
+    const go = benches; benches = null;
+    go().catch(() => { benchLate = true; benches = go; const i = document.getElementById('benchInfo'); if (i) i.textContent = "The benches didn't load. Check your connection, then turn Show my dev tools off and on."; });
+  });
   onMount(() => {
     syncWalk(true);   /* before syncSimple and startApp, which read and clear other links */
     syncSimple();
@@ -194,7 +208,12 @@
     startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
     window.addEventListener('hashchange', syncSimple);
     window.addEventListener('hashchange', syncPlay);
-    startApp();
+    const app = startApp();
+    if (DEV) benches = app.bench;
+    const stopWarm = warm([pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart]);
+    /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
+    const moveOpen = () => moveDev?.open('pick');
+    window.addEventListener('stp-move-open', moveOpen);
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
     const stopBack = watchBack();   /* C3 Back means back: Back closes a pouch, then steps back a stage (lib/back.svelte.js) */
     const stopPal = startPal();   /* Crumple Pal (v2.1.125): hops to the active step */
@@ -215,15 +234,15 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
+    return () => { stopWarm(); window.removeEventListener('stp-move-open', moveOpen); stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
   });
 </script>
 
 <PalSprite />
 <CookPot />
-<PalTour />
+<LazyPart load={tourPart} name="the tour" want={tour.active} drop={() => tour.end()} />
 <!-- F2: 📓 Pal's Field Notes, one page per tour stop, opened next to 🛂 Tour in the footer. -->
-<FieldNotes bind:this={fieldNotes} />
+<LazyPart bind:this={fieldNotes} load={notesPart} name="Field Notes" />
 <!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. F1 (12/10): it's the only front door now,
      so First time? Start here and 👋 First time? Take the tour in 🧭 Start open it too (the old scroll-and-read sheet retired). -->
 <FirstRun />
@@ -438,7 +457,7 @@
         <button type="button" id="rememberOn" onclick={() => memory.setOn(true)}>Turn on Remember</button>
       {/if}
     </div>
-    <div class="sx"><PromptXray /></div>
+    <div class="sx"><LazyPart load={xrayPart} name="X-ray" want={xray.show} drop={() => { xray.show = false; }} /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
     <div class="sx"><OutputMore /></div>
     <!-- 🗂️ Pocket row (v2.1.179): 🗂️ Pocket · N and 📌 Keep in Pocket on every finished prompt; kept only on a tap (v2.1.176). -->
@@ -672,11 +691,11 @@
   </details>
   {/if}
 
-  {#if guideOn}<Tutorial bind:this={tutorial} />{/if}
-  <MoveDevice bind:this={moveDev} />
+  <LazyPart bind:this={tutorial} load={guidePart} name="the guide" />
+  <LazyPart bind:this={moveDev} load={movePart} name="Move to another device" want={sentHere} />
   <PrivacyCard bind:this={privacy} />
   <ShareCard bind:this={share} />
-  <SaveContext />
+  <LazyPart load={savePart} name="Save as context" want={savectx.open} drop={() => savectx.close()} />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
   {#if __CHANNEL__ === 'staging' && pulseWanted}<Lazy load={pulsePart} waiting="Taking Pal's pulse…" />{/if}
@@ -684,7 +703,7 @@
   <HomeCard />
   <KeyboardCoach />
   <!-- 🗂️ Pocket (#121): the sheet and its toast. Its door is in the bottom dock since v2.1.178 (NextDock.svelte). -->
-  <PalPocket bind:this={pocketUi} />
+  <LazyPart bind:this={pocketUi} load={pocketPart} name="Pocket" want={pocket.open || !!pocket.toast} drop={() => { pocket.open = false; }} />
   <NextDock />
 
   {#if ui.simple}<button type="button" class="getlink" id="bigOver" onclick={bigOver}>Start over</button>{/if}

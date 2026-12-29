@@ -2,6 +2,41 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.215",
+      "date": "2026-12-29",
+      "title": "⚡ First load (AGT-149)",
+      "items": [
+        "The JumblePal title and words box show up almost right away, even on slow signal. On a slow phone it went from about 3 seconds of blank page to under half a second.",
+        "Nothing jumps when the rest of the page arrives, and your theme's colors are there from the first moment.",
+        "The app is lighter to open: Pocket, Move, Field Notes, Pal's tour, Save as context, X-ray and the guide load after the page does.",
+        "If one of those can't load, it says so and gives you Try again.",
+        "The title still does its jumble when you open the page, but now the letters start in place, hop apart, then snap back.",
+        "If JumblePal itself can't load, the page says so instead of staying blank."
+      ],
+      "checks": [
+        {
+          "say": "Close the tab, then open staging fresh on your phone",
+          "see": "The title and box are there almost right away, and nothing jumps when the rest shows up"
+        },
+        {
+          "say": "Switch to Night desk, close the tab and open it again",
+          "see": "Dark from the first moment, no light flash. Same for Classic"
+        },
+        {
+          "say": "Open the page with #walk on the end",
+          "see": "The title in the middle for a moment, then Guide me. Never an empty box first"
+        },
+        {
+          "say": "Right after opening, tap 🗂️ Pocket, then 📲 Move, then 📓 Field Notes",
+          "see": "Each opens on the first tap"
+        },
+        {
+          "say": "Open a page, turn on Airplane mode right away, then tap 📓 Field Notes",
+          "see": "It opens if it was already fetched. If not, it says it couldn't open, with Try again"
+        }
+      ]
+    },
+    {
       "version": "2.1.214",
       "date": "2026-12-29",
       "title": "👆 Feel pass (AGT-299)",
