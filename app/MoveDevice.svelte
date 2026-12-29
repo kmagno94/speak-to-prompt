@@ -307,7 +307,7 @@
   .alt summary { cursor: pointer; font-weight: 700; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
   .alt label { font-family: inherit; font-size: 14px; font-weight: 700; }
   textarea, input { font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-  .mycode { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+  .mycode { font-family: ui-monospace, monospace; font-size: 16px; word-break: break-all; }
   #movePin { letter-spacing: 0.3em; font-size: 20px; max-width: 12ch; }
   .pin { font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: 0.08em; text-align: center; }
   .cam { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 1; object-fit: cover; }

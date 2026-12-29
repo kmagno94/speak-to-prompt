@@ -53,5 +53,5 @@
   .simprev .box { display: flex; flex-direction: column; gap: 9px; padding: 10px 8px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); }
   .simprev .box i { display: block; height: 2px; background: var(--rule); }
   .simprev .go { padding: 9px; border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 14px; text-align: center; }
-  .byhand { width: 100%; box-sizing: border-box; font-size: 15px; padding: 8px; }
+  .byhand { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; }
 </style>

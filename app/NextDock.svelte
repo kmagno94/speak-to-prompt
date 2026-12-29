@@ -408,7 +408,7 @@
   .bar button.alt { flex: 0 1 auto; background: transparent; color: var(--accent); border: 1.5px solid var(--accent); box-shadow: none; padding: 8px 14px; }
   .bar button.alt + button.main { padding: 8px 14px; }
   .bar button.newbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
-  .bar button.newbtn:hover { background: var(--accent-soft); }
+  @media (hover: hover) { .bar button.newbtn:hover { background: var(--accent-soft); } }
   .bar button.newbtn.compact { width: 48px; padding: 0; }
   .bar button.newbtn.compact .w { display: none; }
   /* Under 360 (iPhone SE and smaller): tighter buttons so Copy prompt fits beside ↻ New and ⋯ instead of cutting to Copy pro... (C1 screenshot check). */
@@ -422,7 +422,7 @@
   @media (prefers-reduced-motion: no-preference) { .bar button.pocketbtn .badge { animation: pbump var(--dur-reveal) var(--ease); } }
   @keyframes pbump { 50% { transform: scale(1.25); } }
   .bar button.savebtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 12px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
-  .bar button.savebtn:hover { background: var(--accent-soft); }
+  @media (hover: hover) { .bar button.savebtn:hover { background: var(--accent-soft); } }
   .bar button.savebtn:global(.landed) { background: var(--accent-soft); border-color: var(--accent); }
   /* With Save beside it, ↻ New and Save give up a little padding so Copy prompt keeps its words. */
   .bar button.newbtn:not(.compact):has(+ .savebtn:not([hidden])) { padding: 8px 12px; }
@@ -433,7 +433,7 @@
   @media (max-width: 359px) { .bar button.savebtn:not([hidden]) + button.main { padding: 8px 6px; } }
   /* B3 questions: Skip all is the quiet button left of Next (Next is the main, orange one). */
   .bar button.skipq { flex: none; padding: 8px 16px; background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); line-height: 1.2; white-space: nowrap; }
-  .bar button.skipq:hover:not(:disabled) { background: var(--accent-soft); }
+  @media (hover: hover) { .bar button.skipq:hover:not(:disabled) { background: var(--accent-soft); } }
   /* B3: on the cooking screen (questions or the cook) the dock rides above it. */
   :global(html.cooking-screen) .dock { z-index: 67; }
   /* Riding on the keyboard: no slide, it follows the keyboard's edge. */
@@ -460,7 +460,7 @@
     display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 12px;
     border: 0; background: transparent; color: var(--ink); font-weight: 700; font-size: var(--fs-md); text-align: left; text-decoration: none;
   }
-  .sheet a:hover, .sheet button:hover:not(:disabled) { background: var(--accent-soft); }
+  @media (hover: hover) { .sheet a:hover, .sheet button:hover:not(:disabled) { background: var(--accent-soft); } }
   .sheet small { font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
 
   /* AGT-255 + #114: the after-copy strip, just above the pill (same spot as the Undo), centered up to 480px.
@@ -477,7 +477,7 @@
   .aftercopy .ais { display: flex; gap: 6px; align-items: center; }
   .aftercopy .stripai { flex: 1 1 0; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; border-radius: 999px;
     border: 1.5px solid var(--accent); color: var(--accent); background: transparent; font-weight: 700; font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
-  .aftercopy .stripai:hover { background: var(--accent-soft); }
+  @media (hover: hover) { .aftercopy .stripai:hover { background: var(--accent-soft); } }
   .aftercopy .ax { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 18px; }
   /* Phones, and Walk with Pal everywhere: four buttons 2 by 2, with ✕ up in the corner by the words. */
   @media (max-width: 479px) {
@@ -494,7 +494,8 @@
   :global(html.walk) .aftercopy .why { margin: 0; font-size: 18px; line-height: 1.35; }
   :global(html.walk) .aftercopy .stripai { flex-direction: column; min-height: 64px; font-size: 20px; line-height: 1.15; }
   .stripai small { font-size: 15px; font-weight: 700; }
-  .aftercopy .stripai.pick, .aftercopy .stripai.pick:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+  .aftercopy .stripai.pick { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+  @media (hover: hover) { .aftercopy .stripai.pick:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); } }
   @media (prefers-reduced-motion: no-preference) {
     .aftercopy { animation: stripin var(--dur-reveal) var(--ease); }
     @keyframes stripin { from { opacity: 0; translate: 0 12px; } }
@@ -518,7 +519,7 @@
     transition: bottom var(--dur-reveal) var(--ease);
   }
   .undo button { min-height: 44px; padding: 6px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--accent-soft); font-weight: 800; }
-  .undo button:hover { background: color-mix(in srgb, var(--surface) 15%, transparent); }
+  @media (hover: hover) { .undo button:hover { background: color-mix(in srgb, var(--surface) 15%, transparent); } }
   .undo .tick { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent-soft); transform-origin: left; opacity: 0.7; }
   @media (prefers-reduced-motion: no-preference) {
     .undo { animation: undoin var(--dur-reveal) var(--ease); }

@@ -56,7 +56,7 @@
   .lasthead .x { flex: none; min-width: 36px; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
   .lastbtns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .lastbtns .link { min-height: 36px; }
-  .lastnote textarea { font-size: 14px; padding: 8px 10px; background: var(--surface); }
+  .lastnote textarea { font-size: 16px; padding: 8px 10px; background: var(--surface); }
   .lastmsg { margin: 0; color: var(--accent); font-weight: 600; }
   .lastnote small { color: var(--muted); font-size: 12px; }
 </style>

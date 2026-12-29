@@ -39,5 +39,5 @@
 </div>
 
 <style>
-  .byhand { width: 100%; box-sizing: border-box; font-size: 15px; padding: 8px; }
+  .byhand { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; }
 </style>
