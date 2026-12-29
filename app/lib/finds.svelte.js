@@ -40,16 +40,17 @@ class FindSession {
   closeSheet() { this.sheet = false; }
 
   /* Open a find's card (a chip, a Launchpad tile, or #start=eat for Food). */
-  begin(kind = 'food') {
+  begin(kind = 'food', guided = true) {
     starter.close(); starter.ideas = false;
     if (findOf(kind)) this.kind = kind;
-    this.remember(this.kind);
+    this.remember(this.kind, guided);
     this.sheet = false; this.open = true; this.path = ''; this.step = 0; this.taps = {}; this.townOpen = false;
   }
-  remember(id) {
+  /* guided: false when your own words found it (Walk with Pal), so it stays out of recents. */
+  remember(id, guided = true) {
     this.last = id; try { localStorage.setItem(LAST_KEY, id); } catch (e) {}
     const f = findOf(id);   /* 🧭 Launchpad (#109): a Quick Find is a guided pick, so it lands in recents */
-    if (f) recents.add({ id: 'find:' + f.id, emoji: f.emoji, label: f.label });
+    if (f && guided) recents.add({ id: 'find:' + f.id, emoji: f.emoji, label: f.label });
   }
   close() { this.open = false; }
   /* Back from a find's card to the sheet. */

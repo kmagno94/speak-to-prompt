@@ -28,10 +28,10 @@
 </script>
 
 {#if ui.simple && saved}
-  <div class="simtoast" id="simpleBar" role="status" out:fade={{ duration: ms(SPEED.reveal) }}>Saved. Big mode opens every time in this browser.</div>
+  <div class="simtoast" id="simpleBar" role="status" out:fade={{ duration: ms(SPEED.reveal) }}>Saved. Simple opens every time in this browser.</div>
 {:else if ui.simple && !ui.simpleKept && !hidden}
-  <div class="simbar" id="simpleBar" role="region" aria-label="Big and simple mode">
-    <p>{ui.simplePreview ? '👀 This is big and simple mode. Like it?' : 'Big and simple mode is on for this tab.'}</p>
+  <div class="simbar" id="simpleBar" role="region" aria-label="Simple">
+    <p>{ui.simplePreview ? '👀 This is Simple. Like it?' : 'Simple is on for this tab.'}</p>
     <div class="row">
       <button type="button" class="primary" id="simpleKeep" onclick={keep}>Keep it on</button>
       {#if ui.simplePreview}

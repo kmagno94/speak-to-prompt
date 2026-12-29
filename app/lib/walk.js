@@ -6,6 +6,7 @@ import { SIGNALS, clean, findOf, keywords, matchFind, noPlace, phoneSearch, spot
 import { FOODS } from './food.js';
 import { thoughtText } from './pocket.js';
 import { MAX_ASKS, nextAsk, momentLines, starterOf } from './walkroute.js';
+import { tiles } from './recents.js';
 import { STARTS, startAsks, moreFor, laterLine } from './walkstart.js';
 
 export { MAX_ASKS };
@@ -187,4 +188,29 @@ export function savedCards(data) {
   if (!data) return [];
   return [...data.thoughts.map((t) => ({ kind: 'thought', id: t.id, at: t.at, title: short(t.parts.map((p) => p.text).join(' ')), words: thoughtText(t) })),
     ...data.prompts.map((p) => ({ kind: 'prompt', id: p.id, at: p.at, title: short(p.title || p.prompt) }))].sort((a, b) => b.at - a.at);
+}
+
+/* ---- Slice 7: ⭐ Your usuals. The 🧭 Start Launchpad's own list (lib/recents.js), as this screen shows it. ----
+   A saved id back to what it opens, with today's label, or null when it's gone. */
+export function usualOf(id) {
+  const [type, rest = ''] = String(id || '').split(':');
+  if (type === 'find') { const f = findOf(rest); return f ? { id, type, pick: rest, emoji: f.emoji, label: f.label } : null; }
+  if (type === 'starter') { const c = starterOf(rest); return c && !c.door && !c.dev ? { id, type, pick: rest, emoji: c.emoji, label: c.label } : null; }
+  if (type !== 'walk') return null;
+  const at = rest.indexOf('-'), kind = rest.slice(0, at), s = STARTS[kind]?.picks.find((p) => p.id === rest.slice(at + 1));
+  return s ? { id, type, kind, pick: s.label, emoji: kindOf(kind).emoji, label: s.label } : null;
+}
+/* What you tapped, as a usual. Free talk (no tapped starter, start or find) is null, so it's never saved. */
+export function choiceOf({ kind, topic, start, find, byTap }) {
+  if (find) return byTap ? usualOf('find:' + find) : null;
+  if (topic) return usualOf('starter:' + topic);
+  const s = start && STARTS[kind]?.picks.find((p) => p.label === start);
+  return s ? usualOf('walk:' + kind + '-' + s.id) : null;
+}
+/* Every favorite (4 at most). Recents only fill in up to 2 tiles, so the six picks stay near the top. */
+export function usuals(list) {
+  const all = tiles(list).map((r) => ({ ...usualOf(r.id), pin: r.pin })).filter((u) => u.id)
+    .map((u) => (u.type === 'find' ? { ...u, label: findOf(u.pick).title } : u));   /* the words they tapped: Find food, not Food */
+  const favs = all.filter((u) => u.pin);
+  return [...favs, ...all.filter((u) => !u.pin).slice(0, Math.max(0, 2 - favs.length))];
 }

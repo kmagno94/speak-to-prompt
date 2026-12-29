@@ -33,7 +33,7 @@ import { tidyPocket, mergePocket, count as pocketCount } from './pocket.js';
 export const CARRY_KEYS = [
   'stp-context', 'stp-context-keep', 'stp-core', 'stp-writer', 'stp-memory',
   'stp-ideas', 'stp-ideas-on', 'stp-ideas-name',
-  'stp-mode', 'stp-cook-style', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-walk-ais', 'stp-myshortcuts', 'stp-mine',
+  'stp-mode', 'stp-cook-style', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-play-keep', 'stp-play-ai', 'stp-walk-ais', 'stp-myshortcuts', 'stp-mine',
   'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip',
   'stp-pocket'
 ];
@@ -87,7 +87,8 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const SHORT = /^[\w.:-]{1,40}$/;
 const IDEA_STRINGS = ['kind', 'area', 'where', 'topic', 'topicLabel', 'soon', 'status', 'date', 'version', 'at', 'sentAt', 'from'];
 export function tidy(k, v) {
-  if (['stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-walk-keep', 'stp-dev', 'stp-mine', 'stp-myshortcuts'].includes(k)) return v === '1' ? '1' : null;
+  if (['stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-walk-keep', 'stp-play-keep', 'stp-dev', 'stp-mine', 'stp-myshortcuts'].includes(k)) return v === '1' ? '1' : null;
+  if (k === 'stp-play-ai') return v === '1' || v === '0' ? v : null;   /* off is a pick too */
   if (k === 'stp-runs') return /^\d{1,6}$/.test(v) ? v : null;
   if (k === 'stp-cook-style') return v === 'pot' || v === 'show' ? v : null;
   if (k === 'stp-hear-rate') return /^\d(\.\d{1,2})?$/.test(v) ? v : null;
@@ -258,7 +259,7 @@ export function putIn(items, setItem, removeItem, staging = false) {
 }
 
 /* ---- merge: keep both ---- */
-const FLAG_KEYS = ['stp-started', 'stp-firsttime-got', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-walk-keep', 'stp-dev'];
+const FLAG_KEYS = ['stp-started', 'stp-firsttime-got', 'stp-pro', 'stp-ideas-on', 'stp-context-keep', 'stp-simple-keep', 'stp-walk-keep', 'stp-play-keep', 'stp-dev'];
 const json = (v, fallback) => { try { const x = JSON.parse(v); return x == null ? fallback : x; } catch (e) { return fallback; } };
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 

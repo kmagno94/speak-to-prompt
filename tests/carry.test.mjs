@@ -17,6 +17,7 @@ test('collect: your stuff only, never the key or the run log pass', () => {
 
 test('accept: unknown names are dropped, so a crafted drop can never write the key', () => {
   assert.deepEqual(accept({ 'stp-mode': 'auto', 'stp-gemini-key': 'EVIL', 'stp-run-pass': 'x', __proto__: { a: 1 } }), { 'stp-mode': 'auto' });
+  assert.deepEqual([accept({ 'stp-play-ai': '0' }), accept({ 'stp-play-ai': '1' }), accept({ 'stp-play-ai': 'x' })], [{ 'stp-play-ai': '0' }, { 'stp-play-ai': '1' }, {}], 'the Cards switch moves, off too');
   assert.equal(accept({ 'stp-mode': 5 }), null);
   assert.equal(accept(['stp-mode']), null);
   assert.equal(accept({ 'stp-ideas': 'x'.repeat(2000001) }), null);

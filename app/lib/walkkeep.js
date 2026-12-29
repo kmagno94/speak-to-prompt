@@ -3,6 +3,7 @@
    While it's on, every visit opens in the walk. Exit is only for this visit: a reload within 30 minutes stays on the normal
    page (as long as the words box draft lasts), and the next visit opens in the walk again. */
 import { AI_NAMES } from './palpick.js';
+import { dropPlay } from './playkeep.js';
 
 const KEEP = 'stp-walk-keep';   // this phone (localStorage)
 const TAB = 'stp-walk';         // this tab (sessionStorage): '1' in the walk, 'out:<time>' after Exit
@@ -10,6 +11,7 @@ const VISIT_MS = 30 * 60000;
 
 export function isWalkKept() { try { return localStorage.getItem(KEEP) === '1'; } catch (e) { return false; } }
 export function keepWalk(on) {
+  if (on) dropPlay();   /* one way in every time: the last one you picked */
   try { if (on) localStorage.setItem(KEEP, '1'); else localStorage.removeItem(KEEP); } catch (e) {}
   try { if (/^out:/.test(sessionStorage.getItem(TAB) || '')) sessionStorage.removeItem(TAB); } catch (e) {}
 }

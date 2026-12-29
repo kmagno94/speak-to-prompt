@@ -28,6 +28,7 @@ import { myNote } from './note.svelte.js';   /* Your note, on screen under the p
 import { starter } from './starter.svelte.js';
 import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
+import { duel } from './duel.svelte.js';
 import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
 import { noteTitle, beltNote } from './notetitle.js';
@@ -131,7 +132,7 @@ export function startApp() {
       if (!u || u.day !== pacificDay()) u = { day: pacificDay(), models: {} };
       return u;
     }
-    var COLS = ["when", "mode", "complexity", "depth", "est_s", "intake_model", "intake_s", "intake_tokens", "write_model", "thinking", "write_s", "write_tokens", "thinking_tokens", "detours", "words_in", "questions", "answered", "words_out", "context", "context_tok", "outcome"];
+    var COLS = ["when", "mode", "complexity", "depth", "est_s", "intake_model", "intake_s", "intake_tokens", "write_model", "thinking", "write_s", "write_tokens", "thinking_tokens", "detours", "words_in", "questions", "answered", "words_out", "context", "context_tok", "outcome", "cards"];
     function n(x) { return x == null ? "?" : Number(x).toLocaleString(); }
     function fmt(r) {
       return r.when + "  " + r.mode + (r.complexity ? " (" + r.complexity + ")" : "") + "\n" +
@@ -140,6 +141,7 @@ export function startApp() {
         "  " + r.words_in + " words in, " + (r.words_out || 0) + " out, " + r.answered + "/" + r.questions + " answered" +
         (r.context ? "\n  context: " + r.context + " picked, about " + n(r.context_tok) + " tokens added" + (r.context_raw_tok ? " (squeezed from " + n(r.context_raw_tok) + ")" : r.squeeze ? " (squeeze " + r.squeeze + ")" : "") : "") +
         (r.ctx_nudge ? "\n  save as context offer: " + r.ctx_nudge : "") + (r.worked ? "\n  \ud83d\udc4d worked great" : "") +
+        (r.cards ? "\n  cards: " + r.cards : "") +
         (r.inapp ? "\n  in-app browser card: " + r.inapp : "") +
         (r.detours ? "\n  detours: " + r.detours : "") + (r.outcome !== "ok" ? "\n  " + r.outcome : "");
     }
@@ -332,6 +334,7 @@ export function startApp() {
   /* One log entry per run, built from what the session already knows. */
   function logRun(extra) {
     if (!testLog.on() || !session) return;
+    if (duel.played) session.cards = duel.played;   /* for Copy full result: labels and numbers only */
     var r = {
       mode: (session.mode || "Quick version (no key)") + (session.switchedQuick ? " (switched to Quick " + session.switchedQuick + ")" : ""),
       complexity: session.complexity || "",
@@ -346,8 +349,10 @@ export function startApp() {
       ledger: session.ledger ? session.ledger.status : null, ledger_items: session.ledger && session.ledger.items ? session.ledger.items.length : null, ledger_model: session.ledger && session.ledger.model || null,
       shape: session.shape ? !!(session.shape.success || session.shape.format) : null,
       ctx_nudge: savectx.stat || null,   /* Save as context (#50): a fixed label only (shown, tapped, saved, not now, manual, manual saved) */
+      cards: duel.played || null,   /* AGT-159 slice 3: how the cards in Cards were made, a label and numbers only. Stays in this browser. */
       inapp: inApp.stat || null   /* AGT-147: a fixed label only (shown, continued here). Stays in this browser. */
     };
+    duel.played = "";
     for (var k in extra) r[k] = extra[k];
     testLog.add(r);
     sendRun(r);
@@ -623,6 +628,7 @@ export function startApp() {
   function fullResult() {
     var s = session || {}, raw = s.raw || thoughts.value, ans = s.answers || [], out = ["SPEAK TO PROMPT RESULT"];
     report.collect().forEach(function (r) { if (r[1] !== "" && r[1] != null) out.push(r[0] + ": " + r[1]); });
+    if (s.cards) out.push("Cards: " + s.cards);
     out.push("", "MY NOTE", raw);
     if (ans.length) { out.push("", "MY ANSWERS"); ans.forEach(function (a) { out.push("Q: " + a.question, "A: " + a.answer + (a.tapped ? " (tapped)" : "")); }); }
     var shown = ["madeBy", "chatName", "categoryLine", "repairNote", "numWarn", "gradeNote"].map(function (id) { var el = document.getElementById(id); return el && !el.hidden ? el.textContent.trim() : ""; }).filter(Boolean);
@@ -3275,6 +3281,19 @@ export function startApp() {
     };
   };
 
+  /* ✨ Cards about your own ask (AGT-159 slice 3): Flash-Lite only, one quick call per deal. handle.off: the deal is over, so don't send. */
+  duel.asker = function () {
+    var key = gemini.key || gkey.value.trim();
+    if (!key) return null;
+    return function (text, handle) {
+      return ensureModel(key).then(function () {
+        var lites = liteCrew(0);
+        if (handle.off || !lites.length) throw new Error("No cards call.");
+        return askGemini(text, true, lites, "low", null, 6000, 0, handle);
+      });
+    };
+  };
+
   /* #125 What Pal used (UsedFacts.svelte): the facts about you in this prompt, and the picked context it
      left out. Follows the prompt on screen (rounds, Undo). Facts show once a prompt is written. */
   function usedSync(note) {
@@ -4921,7 +4940,7 @@ export function startApp() {
     var ans = (session && session.answers) || [];
     var run = { app: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev", device: deviceLine(),
       tapped: ans.filter(function (a) { return a.tapped; }).length, num_flags: session ? session.numFlags : null, xray_opened: false };
-    for (var k in r) if (k !== "when" && k !== "inapp") run[k] = r[k];   /* the relay has no inapp field yet */
+    for (var k in r) if (k !== "when" && k !== "inapp" && k !== "cards") run[k] = r[k];   /* the relay has no inapp or cards field yet */
     pendingRun = run;
     pendingTimer = setTimeout(function () { flushRun("none in 10 min"); }, 600000);   // long prompts take a while to read
   }

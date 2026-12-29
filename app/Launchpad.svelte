@@ -28,6 +28,7 @@
   function open(r) {
     if (pressed) { pressed = false; return; }
     const [kind, id] = r.id.split(':');
+    if (kind === 'walk') { onwalk(r.id); return; }   /* 🚶 a start tapped in Walk with Pal opens there */
     if (kind === 'find') { if (findOf(id)) onfind(id); return; }
     const cat = CATEGORIES.find((c) => c.id === id);
     if (cat) onopenstarter(cat);
@@ -115,7 +116,7 @@
   </div>
 
   <!-- 🚶 Walk with Pal (AGT-297): one question per screen, for anyone who would rather be walked through it. -->
-  <button type="button" class="door" id="startWalk" onclick={onwalk}><span aria-hidden="true">🚶</span> Walk with Pal<small class="stamps">&nbsp;· one question at a time</small></button>
+  <button type="button" class="door" id="startWalk" onclick={() => onwalk()}><span aria-hidden="true">🙋</span> Guide me<small class="stamps">&nbsp;· one question at a time</small></button>
 
   <!-- v2.1.160 (Kevin 12/11): First time? is a dual button. Bigger for first-timers, smaller after the first recent. -->
   <div class="first" class:big={newbie} id="lpFirst">

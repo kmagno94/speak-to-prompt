@@ -3,7 +3,8 @@
    What each of the six picks offers to tap, the questions each tap leads to (2 at most), and the last screen, which is
    one tap to pass. Every screen still has the box and Talk it out. Plain data, no AI call.
    q: the question. say: how the answer is written into the words box. asks: this tap's own questions, best first
-   (lib/walkroute.js can still swap the second one for what you said). need: the thing itself has to come from them. */
+   (lib/walkroute.js can still swap the second one for what you said). need: the thing itself has to come from them.
+   id: fixed for good, since ⭐ Your usuals saves it (walk:write-thanks). Change a label any time, never an id. */
 const Q = {
   who: { q: 'Who\'s it for?', say: 'Who it\'s for', choices: ['Family', 'A friend', 'A neighbor', 'Someone who helped me', 'My church or group'] },
   office: { q: 'Who\'s it for?', say: 'Who it\'s for', choices: ['A company', 'My landlord', 'My doctor\'s office', 'A school', 'The city or government'] },
@@ -43,41 +44,41 @@ const LETTER = { q: 'What does it say?', sub: 'Paste it, or tell Pal. Leave out 
 
 export const STARTS = {
   write: { q: 'What do you want to write?', say: 'What it is', picks: [
-    { label: 'A thank you note', asks: ['who', 'thanks'] },
-    { label: 'A text or email', asks: ['who', 'purpose'] },
-    { label: 'A birthday or holiday card', asks: ['who', 'feel'] },
-    { label: 'A letter', asks: ['office', 'purpose'] },
-    { label: 'A complaint', asks: ['office'] },
-    { label: 'A Facebook post', asks: ['post', 'feel'] } ] },
+    { id: 'thanks', label: 'A thank you note', asks: ['who', 'thanks'] },
+    { id: 'message', label: 'A text or email', asks: ['who', 'purpose'] },
+    { id: 'card', label: 'A birthday or holiday card', asks: ['who', 'feel'] },
+    { id: 'letter', label: 'A letter', asks: ['office', 'purpose'] },
+    { id: 'complaint', label: 'A complaint', asks: ['office'] },
+    { id: 'post', label: 'A Facebook post', asks: ['post', 'feel'] } ] },
   understand: { q: 'What do you want to understand?', say: 'What it is', picks: [
-    { label: 'A letter or bill', asks: ['sender', 'todo'], more: LETTER },
-    { label: 'A message I got', asks: ['todo'], more: { ...LETTER, sub: 'Paste it, or tell Pal. Don\'t tap its links.', need: 'message' } },
-    { label: 'Something my doctor said', asks: ['medical', 'explain'], more: { q: 'What did they say?', sub: 'Paste it, or say what you remember.', need: 'details' } },
-    { label: 'Something in the news', asks: ['explain'], more: { q: 'What\'s the story?', sub: 'A few words is plenty.', need: 'story' } },
-    { label: 'A word or saying', asks: ['explain'], more: { q: 'Which word or saying?', sub: 'Say it or type it.', need: 'word or saying' } },
-    { label: 'How something works', asks: ['works', 'explain'], more: { q: 'How what works?', sub: 'A few words is plenty.', need: 'question' } } ] },
+    { id: 'letter', label: 'A letter or bill', asks: ['sender', 'todo'], more: LETTER },
+    { id: 'message', label: 'A message I got', asks: ['todo'], more: { ...LETTER, sub: 'Paste it, or tell Pal. Don\'t tap its links.', need: 'message' } },
+    { id: 'doctor', label: 'Something my doctor said', asks: ['medical', 'explain'], more: { q: 'What did they say?', sub: 'Paste it, or say what you remember.', need: 'details' } },
+    { id: 'news', label: 'Something in the news', asks: ['explain'], more: { q: 'What\'s the story?', sub: 'A few words is plenty.', need: 'story' } },
+    { id: 'word', label: 'A word or saying', asks: ['explain'], more: { q: 'Which word or saying?', sub: 'Say it or type it.', need: 'word or saying' } },
+    { id: 'how', label: 'How something works', asks: ['works', 'explain'], more: { q: 'How what works?', sub: 'A few words is plenty.', need: 'question' } } ] },
   fix: { q: 'What needs fixing or setting up?', say: 'What it is', picks: [
-    { label: 'My phone', asks: ['phone', 'phoneWrong'] },
-    { label: 'My computer', asks: ['computer', 'computerWrong'] },
-    { label: 'Wi-Fi or internet', asks: ['wifiWrong', 'tried'] },
-    { label: 'The TV', asks: ['tvWrong', 'tried'] },
-    { label: 'A password or account', asks: ['account', 'accountWrong'], more: { sub: 'Never put the password itself here. Or tap That\'s it.' } },
-    { label: 'Something at home', asks: ['house', 'tried'] } ] },
+    { id: 'phone', label: 'My phone', asks: ['phone', 'phoneWrong'] },
+    { id: 'computer', label: 'My computer', asks: ['computer', 'computerWrong'] },
+    { id: 'wifi', label: 'Wi-Fi or internet', asks: ['wifiWrong', 'tried'] },
+    { id: 'tv', label: 'The TV', asks: ['tvWrong', 'tried'] },
+    { id: 'account', label: 'A password or account', asks: ['account', 'accountWrong'], more: { sub: 'Never put the password itself here. Or tap That\'s it.' } },
+    { id: 'home', label: 'Something at home', asks: ['house', 'tried'] } ] },
   plan: { q: 'What are you planning?', say: 'What it is', picks: [
-    { label: 'A trip', asks: ['trip', 'when'] },
-    { label: 'A birthday or party', asks: ['when'] },
-    { label: 'Meals for the week', asks: ['meals'] },
-    { label: 'My week', asks: ['week'] },
-    { label: 'A project at home', asks: ['project', 'when'] },
-    { label: 'A move', asks: ['when'] } ] },
+    { id: 'trip', label: 'A trip', asks: ['trip', 'when'] },
+    { id: 'party', label: 'A birthday or party', asks: ['when'] },
+    { id: 'meals', label: 'Meals for the week', asks: ['meals'] },
+    { id: 'week', label: 'My week', asks: ['week'] },
+    { id: 'project', label: 'A project at home', asks: ['project', 'when'] },
+    { id: 'move', label: 'A move', asks: ['when'] } ] },
   find: { q: 'What do you want to find?', say: '', picks: [] },   /* the five Quick Finds (lib/finds.js) */
   else: { q: 'What\'s on your mind?', say: 'What I want', picks: [
-    { label: 'Help me decide', asks: ['decide', 'hard'] },
-    { label: 'Give me ideas', asks: ['ideas'] },
-    { label: 'Money or bills', asks: ['money'] },
-    { label: 'My health', asks: ['health'] },
-    { label: 'Learn something new', asks: ['learn', 'explain'] },
-    { label: 'Something fun', asks: ['fun'] } ] }
+    { id: 'decide', label: 'Help me decide', asks: ['decide', 'hard'] },
+    { id: 'ideas', label: 'Give me ideas', asks: ['ideas'] },
+    { id: 'money', label: 'Money or bills', asks: ['money'] },
+    { id: 'health', label: 'My health', asks: ['health'] },
+    { id: 'learn', label: 'Learn something new', asks: ['learn', 'explain'] },
+    { id: 'fun', label: 'Something fun', asks: ['fun'] } ] }
 };
 const pickOf = (kind, label) => (label && STARTS[kind]?.picks.find((p) => p.label === label)) || null;
 export const startAsks = (kind, label) => (pickOf(kind, label)?.asks || []).map((id) => ({ key: 's:' + id, ...Q[id] }));

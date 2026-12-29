@@ -19,6 +19,12 @@ export const MOMENTS = [
   { id: 'homework' }
 ];
 
+/* 📚 Show all starters (slice 7): every other starter, in this order, then any new one in starters.js by itself.
+   Left out: Not sure yet (Something else covers it), Find food (Find something does), and the dev-only one. */
+const ORDER = ['health', 'money', 'home', 'food', 'tech', 'writing', 'plans', 'creative', 'work', 'school'];
+const rank = (c) => (ORDER.indexOf(c.id) + 1) || ORDER.length + 1;
+export const MORE_STARTERS = CATEGORIES.filter((c) => c.id !== 'general' && !c.door && !c.dev && !MOMENTS.some((m) => m.id === c.id)).sort((a, b) => rank(a) - rank(b));
+
 /* Topics your words can point to, best first. kinds: the picks each one fits. */
 const ROUTES = [
   { id: 'scam', kinds: ['understand', 'else'], re: /\b(scam\w*|phishing|suspicious (?:text|email|message|call))\b/i },

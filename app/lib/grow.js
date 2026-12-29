@@ -102,6 +102,9 @@ export function growBox(box) {
   /* 💡 Show ideas on a short screen (or the notes were measured again): the empty box takes its full height. */
   const onRoom = () => { if (!touched) planned = false; if (!box.value) atRest(); };   /* still loading (the fonts, staging's bar): decide again */
 
+  /* 🎮 A path tab (ModeTabs.svelte) brought another layout: decide the short-screen height again, like a fresh page. */
+  const onPath = () => { rest = 0; planned = false; fit(); };
+
   function fit() {
     if (!box.value) return atRest();
     if (!rest || restBig !== isBig()) atRest();   /* words were already there (a restored draft), the screen turned, or big mode changed */
@@ -168,6 +171,7 @@ export function growBox(box) {
   box.addEventListener('stp:changed', onCode);
   box.addEventListener('stp:pasted', onPasted);
   box.addEventListener('stp:room', onRoom);
+  box.addEventListener('stp:path', onPath);
   box.addEventListener('focus', onTap);
   box.addEventListener('click', onTap);
   window.addEventListener('pointerdown', touch, true);
@@ -180,7 +184,7 @@ export function growBox(box) {
   fit();
   return () => {
     clearTimeout(waitT);
-    box.removeEventListener('input', onInput); box.removeEventListener('change', fit); box.removeEventListener('stp:changed', onCode); box.removeEventListener('stp:pasted', onPasted); box.removeEventListener('stp:room', onRoom);
+    box.removeEventListener('input', onInput); box.removeEventListener('change', fit); box.removeEventListener('stp:changed', onCode); box.removeEventListener('stp:pasted', onPasted); box.removeEventListener('stp:room', onRoom); box.removeEventListener('stp:path', onPath);
     box.removeEventListener('focus', onTap); box.removeEventListener('click', onTap);
     window.removeEventListener('pointerdown', touch, true); window.removeEventListener('keydown', touch, true);
     window.removeEventListener('touchmove', letGo); window.removeEventListener('wheel', letGo); window.removeEventListener('stp-dock-moved', onDock);

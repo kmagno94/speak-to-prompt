@@ -1,10 +1,10 @@
-/* While it cooks (#129 follow-up, SPEC LOCKED 12/27): 🍳 Cooking show (the default) or 🍲 Simple pot, the calm pot in a
+/* While it cooks (#129 follow-up, SPEC LOCKED 12/27): 🍳 Cooking show (the default) or 🍲 Quiet pot (Simple pot until v2.1.211), the calm pot in a
    progress ring from before Chef Pal. Picked on the words box's top strip (CookStyle.svelte) or on the cooking
    screen itself (CookPot.svelte); both are this one choice. One word saved on this device, nothing else.
    Three Tap to serves say someone would rather not wait for the show, so the chip glows once to point out the other pot (R5).
    stp-serves is 1, 2, 3, then 'done' for good. */
 export const COOK_KEY = 'stp-cook-style';
-export const COOK_NAMES = { show: '🍳 Cooking show', pot: '🍲 Simple pot' };
+export const COOK_NAMES = { show: '🍳 Cooking show', pot: '🍲 Quiet pot' };
 const SERVES_KEY = 'stp-serves', SERVES = 3;
 export const cookStyleOf = (v) => (v === 'pot' ? 'pot' : 'show');
 

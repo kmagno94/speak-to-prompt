@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.__DEV_OK__ = false;   // vite fills this in for the real build
-const { KINDS, MAX_ASKS, allAsks, askAfter, compose, guessKind, findFor, findAsks, findTaps, findSearch, savedCards } = await import('../app/lib/walk.js');
-const { MOMENTS, allBranches, starterOf } = await import('../app/lib/walkroute.js');
+const { KINDS, MAX_ASKS, allAsks, askAfter, compose, guessKind, findFor, findAsks, findTaps, findSearch, savedCards, usualOf, choiceOf, usuals } = await import('../app/lib/walk.js');
+const { MOMENTS, MORE_STARTERS, allBranches, starterOf } = await import('../app/lib/walkroute.js');
 const { STARTS, startAsks, moreFor, laterLine } = await import('../app/lib/walkstart.js');
 
 test('the six picks, in order', () => {
@@ -143,4 +143,55 @@ test('what tapped answers become, and what the AI is told when the letter comes 
   assert.ok(!compose({ topic: 'scam', kind: 'else', words: 'you won', later: true }).includes('yet'), 'their words win');
   assert.ok(!compose({ topic: 'call', kind: 'else', words: '', later: true }).includes('yet'), 'a call script needs nothing pasted');
   for (const m of MOMENTS) { const l = moreFor({ topic: m.id }); assert.ok(l.q && l.sub && !/\u2014|context/i.test(l.q + l.sub), m.id); }
+});
+
+/* Slice 7: all starters and Your usuals */
+test('Show all starters has the other 10 in order, and each one has questions to tap', () => {
+  assert.deepEqual(MORE_STARTERS.map((c) => c.id), ['health', 'money', 'home', 'food', 'tech', 'writing', 'plans', 'creative', 'work', 'school']);
+  for (const c of MORE_STARTERS) {
+    const w = walkOf({ kind: 'else', topic: c.id, words: '' }, [c.questions[0].choices[0]]);
+    assert.ok(w.asks.length >= 1 && w.asks.length <= MAX_ASKS && w.asks.every((a) => a.choices.length >= 3), c.id);
+    assert.ok(!/context/i.test(JSON.stringify(w.asks.map((a) => [a.q, a.say, a.choices, a.why]))), c.id);
+  }
+});
+test('every tapped start has its own fixed id, and a saved one opens that same start', async () => {
+  const { tidy } = await import('../app/lib/recents.js');
+  /* Saved on people's phones. A new start gets a new id; an old one is never renamed or reused. */
+  assert.deepEqual(Object.fromEntries(Object.entries(STARTS).map(([k, s]) => [k, s.picks.map((p) => p.id).join()])), {
+    write: 'thanks,message,card,letter,complaint,post', understand: 'letter,message,doctor,news,word,how', fix: 'phone,computer,wifi,tv,account,home',
+    plan: 'trip,party,meals,week,project,move', find: '', else: 'decide,ideas,money,health,learn,fun' });
+  for (const [kind, s] of Object.entries(STARTS)) for (const p of s.picks) {
+    const c = choiceOf({ kind, topic: '', start: p.label, find: '' });
+    assert.equal(c.id, `walk:${kind}-${p.id}`); assert.ok(c.emoji && c.label === p.label);
+    assert.equal(tidy([c]).length, 1, c.id);
+    assert.equal(usualOf(c.id).pick, p.label);
+  }
+});
+test('only taps are ever a usual, never your own words', () => {
+  assert.equal(choiceOf({ kind: 'write', topic: '', start: '', find: '' }), null);
+  assert.equal(choiceOf({ kind: 'find', topic: '', start: '', find: 'food', byTap: false }), null, 'a find your words matched');
+  assert.equal(choiceOf({ kind: 'find', topic: '', start: '', find: 'food', byTap: true }).id, 'find:food');
+  assert.equal(choiceOf({ kind: 'else', topic: 'scam', start: '', find: '' }).id, 'starter:scam');
+});
+test('Your usuals: favorites first, recents only fill up to 2, and what no longer exists is left out', () => {
+  const r = (id, t, pin = false) => ({ id, emoji: 'x', label: 'x', t, pin });
+  const ids = (l) => usuals(l).map((u) => u.id);
+  assert.deepEqual(ids([]), []);
+  assert.deepEqual(ids([r('starter:scam', 1), r('walk:write-message', 3), r('find:food', 2)]), ['walk:write-message', 'find:food']);
+  assert.deepEqual(ids([r('starter:scam', 1, true), r('walk:write-message', 3), r('find:food', 2)]), ['starter:scam', 'walk:write-message']);
+  assert.deepEqual(ids([r('starter:scam', 1, true), r('starter:call', 2, true), r('starter:money', 3, true), r('find:food', 9)]), ['starter:money', 'starter:call', 'starter:scam']);
+  assert.deepEqual(ids([r('starter:gone', 9), r('walk:write-gone', 8), r('walk:nope', 7), r('find:gone', 6), r('starter:letter', 1)]), ['starter:letter']);
+  assert.equal(usuals([r('find:food', 1)])[0].label, 'Find food');
+});
+test('Keep this one handy: pins what isn\'t on the list yet, a 5th needs a swap, and a full list keeps every pin', async () => {
+  const R = await import('../app/lib/recents.js');
+  const it = (n) => ({ id: 'starter:s' + n, emoji: 'x', label: 'S' + n });
+  let l = [];
+  for (let i = 0; i < 8; i++) l = R.add(l, it(i), i + 1);
+  for (let i = 0; i < 4; i++) l = R.keep(l, it(i));
+  assert.equal(R.pinCount(l), 4);
+  assert.equal(R.keep(l, it(9)), null);
+  assert.equal(R.pinCount(R.keep(l, it(0))), 4, 'already a favorite');
+  l = R.keep(l, it(9), 'starter:s0', 99);
+  assert.ok(l.length === 8 && R.pinCount(l) === 4 && l.find((x) => x.id === 'starter:s9').pin && !l.find((x) => x.id === 'starter:s0').pin);
 });

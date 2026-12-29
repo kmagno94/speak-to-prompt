@@ -74,6 +74,10 @@
   import { walk } from './lib/walk.svelte.js';
   import { KEY_HASH } from './lib/walkkeep.js';
   import Walk from './Walk.svelte';
+  import ModeTabs from './ModeTabs.svelte';
+  import ThisThat from './ThisThat.svelte';
+  import { duel } from './lib/duel.svelte.js';
+  import { opensInPlay, playOut } from './lib/playkeep.js';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
   import WalkPick from './WalkPick.svelte';
@@ -151,6 +155,20 @@
     if (walk.wanted(load === true)) walk.enter();
     else if (other && (walk.phase === 'steps' || location.hash === '#simple')) walk.exit();
   }
+  /* 🃏 This or That (AGT-159): the #play link, this tab was in it before a reload, or every visit if the Play tab was the last pick.
+     Runs after syncWalk and syncSimple, so their links win. */
+  function syncPlay(load) {
+    const link = location.hash === '#play', busy = ui.buildLabel || ui.cookScreen || ui.cookPill;
+    if (link) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      if (busy) return;
+      if (walk.on) walk.exit();
+      if (ui.simple) { document.documentElement.classList.remove('simple'); try { sessionStorage.removeItem('stp-simple'); } catch (e) {} ui.simple = ui.simpleKept = ui.simplePreview = ui.bigTyping = false; }   /* for this visit: Keep it on stays */
+      duel.enter();
+    } else if (duel.on && (walk.on || ui.simple || location.hash)) duel.exit();
+    else if (load === true && location.hash) { if (opensInPlay()) playOut(); }
+    else if (load === true && !walk.on && !ui.simple && opensInPlay()) duel.enter();
+  }
   /* Big mode, one step per screen (v2.1.127): Type it opens the box; Start over is the dock's New prompt. */
   function bigType() { ui.bigTyping = true; setTimeout(() => document.getElementById('thoughts')?.focus(), 0); }
   function bigOver() { document.getElementById('reset')?.click(); ui.bigTyping = false; document.getElementById('thoughts')?.blur(); }
@@ -171,9 +189,11 @@
   onMount(() => {
     syncWalk(true);   /* before syncSimple and startApp, which read and clear other links */
     syncSimple();
+    syncPlay(true);
     window.addEventListener('hashchange', syncWalk);
     startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
     window.addEventListener('hashchange', syncSimple);
+    window.addEventListener('hashchange', syncPlay);
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
     const stopBack = watchBack();   /* C3 Back means back: Back closes a pouch, then steps back a stage (lib/back.svelte.js) */
@@ -183,6 +203,7 @@
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
+    duel.catchUp();   /* 🃏 a reload mid-game: those words show in its box */
     const stopPocket = watchPocket();   /* #121 Pal's Pocket: opt-in, this phone only; keeps finished prompts while on, reads #pocket= links */
     /* Package B2: the floating 💡 / 🧪 buttons tuck away while the quiet footer row is on screen, so they
        never sit on top of 🆘 Report (Something went wrong?) or the other holsters there. */
@@ -194,7 +215,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncWalk); };
+    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
   });
 </script>
 
@@ -210,6 +231,7 @@
 <div class="wrap">
   <SimpleBar />
   <Walk />
+  <ThisThat />
   <InAppCard />
   <header>
     <div class="toprow">
@@ -260,6 +282,8 @@
   <div class="sx"><JourneyStrip /></div>
   <BigGuide />
 
+  <!-- 🎮 Pick your path (AGT-298): Guide me, Cards, Simple, Regular. Right on top of the words box, and gone once a build starts. -->
+  <ModeTabs />
   <form id="form" class="field hero" novalidate>
     <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
     <div class="sx"><FirstTime onopen={() => firstRun.start(true)} /></div>
@@ -284,7 +308,7 @@
     <DraftNote />
     <div class="ideabox">
       <CookStyle />
-      <textarea id="thoughts" autocomplete="off" placeholder="Type or paste your thoughts. Messy is fine."></textarea>
+      <textarea id="thoughts" autocomplete="off" placeholder="What's on your mind? Messy is fine."></textarea>
       <div class="ideas gone sxh" id="ideas">
         <i class="blob b1"></i><i class="blob b2"></i>
         <div class="panel" id="ideasPanel">
@@ -321,7 +345,7 @@
       <!-- 🧰 Quiet footer row (Package B2, #29): Big, Move, Privacy, Share and Something went wrong? as one row of
            symbol + one word. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
       <div class="quietlinks" id="quietRow" role="group" aria-label="More on this page">
-        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Big and simple mode" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Big</b></button>
+        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Simple" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Simple</b></button>
         <button type="button" class="getlink qtool" id="moveDeviceBtn" aria-label="Move to another device" onclick={() => moveDev.open()}><span aria-hidden="true">📲</span><b>Move</b></button>
         <button type="button" class="getlink qtool" id="privacyLink" aria-label="Your privacy" onclick={() => privacy.open()}><span aria-hidden="true">🛡️</span><b>Privacy</b></button>
         <button type="button" class="getlink qtool" id="shareLinkBtn" aria-label="Share JumblePal" onclick={() => share.open()}><span aria-hidden="true">📤</span><b>Share</b></button>
@@ -523,7 +547,7 @@
         <!-- 🧭 Launchpad recents (#109): Clear recents. -->
         <div class="stats">
           <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
-          <p class="hint">The tiles in 🧭 Start: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
+          <p class="hint">The tiles in 🧭 Start and ⭐ Your usuals in Guide me: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
         </div>
         <div class="stats">
           <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
@@ -664,7 +688,7 @@
   <NextDock />
 
   {#if ui.simple}<button type="button" class="getlink" id="bigOver" onclick={bigOver}>Start over</button>{/if}
-  {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
+  {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit Simple</button>{/if}
 
   <TipBanner place="foot" />
   <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in ⚙️ Options, Facts about you.</span>{/if}{#if core.has || core.old.length}{' '}<span id="footerStyle">Your style is saved on this browser only.</span>{/if}</footer>

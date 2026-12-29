@@ -2,6 +2,210 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.213",
+      "date": "2026-12-28",
+      "title": "✨ Cards about your own ask, on by default (AGT-159)",
+      "items": [
+        "Write cards about this is now on by default everywhere, live too, for anyone with a key. If you turned it off before, it stays off.",
+        "No key, a slow answer or a failed one: the built-in cards play, with no error.",
+        "Fixed good cards being thrown out. A new sentence, or a word after a colon, no longer counts as a made-up name.",
+        "Cards can run a little longer, and still fit a small phone.",
+        "For testing: the cards line in Run stats says why cards were dropped, and it's now in Copy log and Copy full result. Labels only, never words."
+      ],
+      "checks": [
+        {
+          "say": "With your key in, tap Cards",
+          "see": "Write cards about this is ticked, unless you turned it off before"
+        },
+        {
+          "say": "Tap None of these, type plan a picnic, then Deal the cards. Look at card 1 for a few seconds, then pick one",
+          "see": "Card 2 fits a picnic and that first pick"
+        },
+        {
+          "say": "Finish and build with run stats on, then tap Copy full result and paste it",
+          "see": "A Cards line saying how many were written about the ask"
+        },
+        {
+          "say": "Turn the switch off, then deal a new line",
+          "see": "The built-in cards, and the switch is still off after a reload"
+        }
+      ]
+    },
+    {
+      "version": "2.1.212",
+      "date": "2026-12-28",
+      "title": "✨ Cards about your own ask (AGT-159, slice 3)",
+      "items": [
+        "With a key, cards 2 and 3 in Cards are written about your own ask, so they fit what you said instead of coming from a fixed deck.",
+        "Card 1 is still built in, so it shows right away. One quick Flash-Lite call writes the rest while you look at it.",
+        "Slow, failed or odd answers never show an error. After 1.2 seconds the built-in cards play.",
+        "Write cards about this is a switch under Shuffle and on the box screen, only with a key. It says what's sent: the card you tap, or your own line, to Google with your key. On for staging, off for live, and your choice is kept on this phone.",
+        "Nothing is sent when your line looks like it has a password or key in it. Your words are never saved.",
+        "A card is thrown out if it's a yes or no question, runs too long, or adds a name, number or link you never wrote."
+      ],
+      "checks": [
+        {
+          "say": "With your key in, tap Cards",
+          "see": "Write cards about this is ticked under Shuffle, with a line saying what goes to Google"
+        },
+        {
+          "say": "Tap None of these, type plan a picnic, then Deal the cards. Look at card 1 for a few seconds, then pick one",
+          "see": "Card 1 shows at once. Cards 2 and 3 fit a picnic and that first pick"
+        },
+        {
+          "say": "Tap Back to card 1 and pick the other side",
+          "see": "Different cards for that side, with no wait"
+        },
+        {
+          "say": "Deal a new line and tap card 1 right away",
+          "see": "Shuffling... for about a second at most, then a card"
+        },
+        {
+          "say": "Turn the switch off, then deal a new line",
+          "see": "The built-in cards, and the switch is still off after a reload"
+        }
+      ]
+    },
+    {
+      "version": "2.1.211",
+      "date": "2026-12-28",
+      "title": "🃏 Cards opens with moments, plus new tab names (AGT-159, slice 1b)",
+      "items": [
+        "Cards now opens with Which one's you today? Three moments you might be in, like My landlord still hasn't fixed it. Tap one and you're on its first pair, no typing.",
+        "Not it? Shuffle deals 3 new ones, and None of these is the box for your own words.",
+        "The moments follow you: one near something you've used before, one that fits the time of day or year, and a wild card. A first visit gets easy ones.",
+        "The last screen after a moment is Make it yours. Change the line, answer one short question, or skip it and your prompt tells the AI to ask you.",
+        "New names on the tabs: Guide me (was Pal asks), Cards (was Play), Simple (was Big) and Regular. Simple pot is now Quiet pot. Old links and QR codes still work.",
+        "No AI call. The only thing remembered is the starter a moment belongs to, in the same recents list as Guide me."
+      ],
+      "checks": [
+        {
+          "say": "Tap Cards, tap a moment, then tap the card you like 3 times",
+          "see": "You're on Make it yours with no typing, and your 3 picks are there"
+        },
+        {
+          "say": "Skip the last box and tap Write my prompt. Then try again with the box filled in",
+          "see": "Skipped, the words box ends with Ask me for anything you need to know first. Filled in, it says Get this right with your words"
+        },
+        {
+          "say": "Tap Shuffle a few times",
+          "see": "3 new moments each time, no repeats until it runs low"
+        },
+        {
+          "say": "Tap a moment, pick a card, then Back twice. Tap the same moment again",
+          "see": "The same 3 moments are waiting, and your pick is still marked"
+        },
+        {
+          "say": "Tap None of these, type plan a picnic, then go to Regular and back to Cards",
+          "see": "Your line comes along both ways"
+        },
+        {
+          "say": "Look at the tabs, More options, Look, and the pot chip under the tabs",
+          "see": "Guide me, Cards, Simple, Regular and Quiet pot. No Pal asks, Play, Big or Simple pot"
+        }
+      ]
+    },
+    {
+      "version": "2.1.210",
+      "date": "2026-12-28",
+      "title": "🃏 This or That: the Play tab (AGT-159, slice 1)",
+      "items": [
+        "A 4th tab, Play. Say it in one messy line, then tap the better of two cards, up to 3 times, and write your prompt.",
+        "It adapts: your words pick the first card, and each tap picks the next one. If Pal can't tell what you need yet, the first card is a broad one: Make something, or Figure something out.",
+        "No words yet? Deal first and say it after.",
+        "The last screen shows your line and your picks. Tap a pick to swap it, add anything Pal can't get wrong, or roll the wild card for one bonus idea.",
+        "No key needed and no AI call. The cards are built in, so nothing you say leaves your phone while you play. Only which path you're on is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap Cards, None of these, type plan a birthday for my sister, tap Deal the cards, pick A timeline",
+          "see": "The next card asks about your speed. Go Back, pick A checklist, and it asks about the vibe instead"
+        },
+        {
+          "say": "Tap Cards, None of these, type help with my sister, then Deal the cards",
+          "see": "The first card is What are we up to? Pal couldn't tell from your words, so it asks something broad"
+        },
+        {
+          "say": "On Look what you made, tap a pick, tap Wild card, fill the last box, then Write my prompt",
+          "see": "The pick swaps, one bonus idea shows, and the normal build runs with your line first and your picks under it"
+        },
+        {
+          "say": "With your key in, play a game and build",
+          "see": "Note how many questions Gemini still asks after the cards, so we know if it should skip more"
+        },
+        {
+          "say": "After a prompt from Cards, tap ↻ New. Then reload",
+          "see": "Both times you're back on Which one's you today?"
+        },
+        {
+          "say": "Tap None of these, deal cards for your own line, pick one, go Back to the box, then tap Regular",
+          "see": "Your line and your pick are in the words box"
+        }
+      ]
+    },
+    {
+      "version": "2.1.209",
+      "date": "2026-12-28",
+      "title": "🎮 Pick your path: Pal asks, Big and Regular as tabs (AGT-298, slice 1)",
+      "items": [
+        "Three tabs sit on top of the words box: 🙋 Pal asks, 🔍 Big and 🧰 Regular. One tap switches, and your words come along.",
+        "This browser opens the way you picked last. Only which path is saved, never your words.",
+        "The tabs step aside once a build starts, and ↻ New brings them back.",
+        "Walk with Pal is now called Pal asks. Its links and QR codes still work. On its first screen, Regular is the way out, so there's no Exit there."
+      ],
+      "checks": [
+        {
+          "say": "Open staging, type something in the box, then tap Guide me, Simple and Regular, one after the other",
+          "see": "Each path opens with its own tab lit, and your words are back in the box when you land on Regular"
+        },
+        {
+          "say": "Tap Simple, then reload the page. Tap Guide me and reload again",
+          "see": "It opens the way you left it, both times"
+        },
+        {
+          "say": "Tap Regular, tap Talk it out, say a few words, then tap Guide me",
+          "see": "The mic stops by itself"
+        },
+        {
+          "say": "In Regular, build a prompt, look at the page, then tap ↻ New",
+          "see": "No tabs while it asks, cooks or shows the prompt. They're back after New"
+        },
+        {
+          "say": "More options, Look, find Guide me, then Copy link to share and open it in a new tab",
+          "see": "It opens Guide me, and nothing on the page says Walk with Pal"
+        }
+      ]
+    },
+    {
+      "version": "2.1.208",
+      "date": "2026-12-28",
+      "title": "⭐ Walk with Pal: all starters and Your usuals (AGT-297, slice 7)",
+      "items": [
+        "What do you need? has Show all starters, which opens 10 more, like Health and fitness or Money and budgeting. Each one gets to Build my prompt with taps alone.",
+        "Your usuals shows up on top once you've built something: your favorites first, then what you picked last. Tap one and it opens fresh at its first question.",
+        "Keep this one handy, on Here's what I heard and on the search screen, makes a pick a favorite. You can keep 4, and a 5th asks which one to swap.",
+        "It's the same list as the tiles in Start, so a favorite here is pinned there. Only the name of what you tapped is saved, never what you say or type."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Guide me, Try it. Tap Start something new, then Show all starters, then Health and fitness. Tap answers to the end, then tap Back to What do you need?",
+          "see": "You reach Here's what I heard with taps only, and the full list is still open when you come back"
+        },
+        {
+          "say": "Tap Is this a scam?, tap through, then Build my prompt. Open Guide me again and tap Start something new",
+          "see": "Is this a scam? is under Your usuals, on top"
+        },
+        {
+          "say": "Tap Write something, A text or email, tap through, then turn on Keep this one handy. Reload and open Start",
+          "see": "A text or email is pinned there, and tapping it opens Guide me at its first question"
+        },
+        {
+          "say": "In Guide me, type your own request on What do you need? and build it",
+          "see": "Nothing new shows up in Your usuals"
+        }
+      ]
+    },
+    {
       "version": "2.1.207",
       "date": "2026-12-27",
       "title": "📊 Run stats: Embedding shows up, unused Flash folds away",
