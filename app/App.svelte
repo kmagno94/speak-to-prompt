@@ -282,7 +282,7 @@
   <div class="sx"><JourneyStrip /></div>
   <BigGuide />
 
-  <!-- 🎮 Pick your path (AGT-298): Pal asks, Play, Big, Regular. Right on top of the words box, and gone once a build starts. -->
+  <!-- 🎮 Pick your path (AGT-298): Guide me, Cards, Simple, Regular. Right on top of the words box, and gone once a build starts. -->
   <ModeTabs />
   <form id="form" class="field hero" novalidate>
     <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
@@ -345,7 +345,7 @@
       <!-- 🧰 Quiet footer row (Package B2, #29): Big, Move, Privacy, Share and Something went wrong? as one row of
            symbol + one word. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
       <div class="quietlinks" id="quietRow" role="group" aria-label="More on this page">
-        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Big and simple mode" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Big</b></button>
+        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Simple" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Simple</b></button>
         <button type="button" class="getlink qtool" id="moveDeviceBtn" aria-label="Move to another device" onclick={() => moveDev.open()}><span aria-hidden="true">📲</span><b>Move</b></button>
         <button type="button" class="getlink qtool" id="privacyLink" aria-label="Your privacy" onclick={() => privacy.open()}><span aria-hidden="true">🛡️</span><b>Privacy</b></button>
         <button type="button" class="getlink qtool" id="shareLinkBtn" aria-label="Share JumblePal" onclick={() => share.open()}><span aria-hidden="true">📤</span><b>Share</b></button>
@@ -547,7 +547,7 @@
         <!-- 🧭 Launchpad recents (#109): Clear recents. -->
         <div class="stats">
           <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
-          <p class="hint">The tiles in 🧭 Start and ⭐ Your usuals in Pal asks: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
+          <p class="hint">The tiles in 🧭 Start and ⭐ Your usuals in Guide me: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
         </div>
         <div class="stats">
           <label class="check"><input type="checkbox" id="ideasToggle" bind:checked={ideas.on} onchange={() => ideas.saveOn()}> Show my Ideas tab</label>
@@ -688,7 +688,7 @@
   <NextDock />
 
   {#if ui.simple}<button type="button" class="getlink" id="bigOver" onclick={bigOver}>Start over</button>{/if}
-  {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit big mode</button>{/if}
+  {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit Simple</button>{/if}
 
   <TipBanner place="foot" />
   <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in ⚙️ Options, Facts about you.</span>{/if}{#if core.has || core.old.length}{' '}<span id="footerStyle">Your style is saved on this browser only.</span>{/if}</footer>

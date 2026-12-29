@@ -2,6 +2,45 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.211",
+      "date": "2026-12-28",
+      "title": "🃏 Cards opens with moments, plus new tab names (AGT-159, slice 1b)",
+      "items": [
+        "Cards now opens with Which one's you today? Three moments you might be in, like My landlord still hasn't fixed it. Tap one and you're on its first pair, no typing.",
+        "Not it? Shuffle deals 3 new ones, and None of these is the box for your own words.",
+        "The moments follow you: one near something you've used before, one that fits the time of day or year, and a wild card. A first visit gets easy ones.",
+        "The last screen after a moment is Make it yours. Change the line, answer one short question, or skip it and your prompt tells the AI to ask you.",
+        "New names on the tabs: Guide me (was Pal asks), Cards (was Play), Simple (was Big) and Regular. Simple pot is now Quiet pot. Old links and QR codes still work.",
+        "No AI call. The only thing remembered is the starter a moment belongs to, in the same recents list as Guide me."
+      ],
+      "checks": [
+        {
+          "say": "Tap Cards, tap a moment, then tap the card you like 3 times",
+          "see": "You're on Make it yours with no typing, and your 3 picks are there"
+        },
+        {
+          "say": "Skip the last box and tap Write my prompt. Then try again with the box filled in",
+          "see": "Skipped, the words box ends with Ask me for anything you need to know first. Filled in, it says Get this right with your words"
+        },
+        {
+          "say": "Tap Shuffle a few times",
+          "see": "3 new moments each time, no repeats until it runs low"
+        },
+        {
+          "say": "Tap a moment, pick a card, then Back twice. Tap the same moment again",
+          "see": "The same 3 moments are waiting, and your pick is still marked"
+        },
+        {
+          "say": "Tap None of these, type plan a picnic, then go to Regular and back to Cards",
+          "see": "Your line comes along both ways"
+        },
+        {
+          "say": "Look at the tabs, More options, Look, and the pot chip under the tabs",
+          "see": "Guide me, Cards, Simple, Regular and Quiet pot. No Pal asks, Play, Big or Simple pot"
+        }
+      ]
+    },
+    {
       "version": "2.1.210",
       "date": "2026-12-28",
       "title": "🃏 This or That: the Play tab (AGT-159, slice 1)",
@@ -14,12 +53,12 @@
       ],
       "checks": [
         {
-          "say": "Tap Play, type plan a birthday for my sister, tap Deal the cards, pick A timeline",
+          "say": "Tap Cards, None of these, type plan a birthday for my sister, tap Deal the cards, pick A timeline",
           "see": "The next card asks about your speed. Go Back, pick A checklist, and it asks about the vibe instead"
         },
         {
-          "say": "Tap Play with nothing typed, then Deal first, say it after",
-          "see": "The first card is What are we up to? After 3 cards it asks what it's about, and Write my prompt wakes up once you type"
+          "say": "Tap Cards, None of these, type help with my sister, then Deal the cards",
+          "see": "The first card is What are we up to? Pal couldn't tell from your words, so it asks something broad"
         },
         {
           "say": "On Look what you made, tap a pick, tap Wild card, fill the last box, then Write my prompt",
@@ -30,11 +69,11 @@
           "see": "Note how many questions Gemini still asks after the cards, so we know if it should skip more"
         },
         {
-          "say": "After a prompt from Play, tap ↻ New. Then reload",
-          "see": "Both times you're back on This or That"
+          "say": "After a prompt from Cards, tap ↻ New. Then reload",
+          "see": "Both times you're back on Which one's you today?"
         },
         {
-          "say": "Deal cards, pick one, go Back to the first screen, then tap Regular",
+          "say": "Tap None of these, deal cards for your own line, pick one, go Back to the box, then tap Regular",
           "see": "Your line and your pick are in the words box"
         }
       ]
@@ -51,15 +90,15 @@
       ],
       "checks": [
         {
-          "say": "Open staging, type something in the box, then tap Pal asks, Big and Regular, one after the other",
+          "say": "Open staging, type something in the box, then tap Guide me, Simple and Regular, one after the other",
           "see": "Each path opens with its own tab lit, and your words are back in the box when you land on Regular"
         },
         {
-          "say": "Tap Big, then reload the page. Tap Pal asks and reload again",
+          "say": "Tap Simple, then reload the page. Tap Guide me and reload again",
           "see": "It opens the way you left it, both times"
         },
         {
-          "say": "Tap Regular, tap Talk it out, say a few words, then tap Pal asks",
+          "say": "Tap Regular, tap Talk it out, say a few words, then tap Guide me",
           "see": "The mic stops by itself"
         },
         {
@@ -67,8 +106,8 @@
           "see": "No tabs while it asks, cooks or shows the prompt. They're back after New"
         },
         {
-          "say": "More options, Look, find Pal asks, then Copy link to share and open it in a new tab",
-          "see": "It opens Pal asks, and nothing on the page says Walk with Pal"
+          "say": "More options, Look, find Guide me, then Copy link to share and open it in a new tab",
+          "see": "It opens Guide me, and nothing on the page says Walk with Pal"
         }
       ]
     },
@@ -84,19 +123,19 @@
       ],
       "checks": [
         {
-          "say": "More options, Look, Pal asks, Try it. Tap Start something new, then Show all starters, then Health and fitness. Tap answers to the end, then tap Back to What do you need?",
+          "say": "More options, Look, Guide me, Try it. Tap Start something new, then Show all starters, then Health and fitness. Tap answers to the end, then tap Back to What do you need?",
           "see": "You reach Here's what I heard with taps only, and the full list is still open when you come back"
         },
         {
-          "say": "Tap Is this a scam?, tap through, then Build my prompt. Open Pal asks again and tap Start something new",
+          "say": "Tap Is this a scam?, tap through, then Build my prompt. Open Guide me again and tap Start something new",
           "see": "Is this a scam? is under Your usuals, on top"
         },
         {
           "say": "Tap Write something, A text or email, tap through, then turn on Keep this one handy. Reload and open Start",
-          "see": "A text or email is pinned there, and tapping it opens Pal asks at its first question"
+          "see": "A text or email is pinned there, and tapping it opens Guide me at its first question"
         },
         {
-          "say": "In Pal asks, type your own request on What do you need? and build it",
+          "say": "In Guide me, type your own request on What do you need? and build it",
           "see": "Nothing new shows up in Your usuals"
         }
       ]

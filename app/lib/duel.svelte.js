@@ -1,38 +1,56 @@
-/* 🃏 This or That (AGT-159, v2.1.210): where you are in the game. In memory only: the one thing saved is the on or off flag
-   in lib/playkeep.js. The cards and their rules are in lib/duels.js.
-     start   one messy line (or none yet), then Deal the cards
-     play    up to 3 pairs, each picked from what you said and tapped so far
-     sheet   Look what you made: your line, your picks, one last box, Write my prompt
+/* 🃏 Cards (AGT-159, called This or That until v2.1.211): where you are in the game. In memory only: the one thing saved is the
+   on or off flag in lib/playkeep.js, plus a tapped moment's starter in your recents at Write my prompt. The pairs and their rules
+   are in lib/duels.js, the opening moments in lib/moments.js.
+     hand    Which one's you today? 3 moments, Shuffle, or None of these
+     start   None of these: one messy line of your own, then Deal the cards
+     play    up to 3 pairs, each picked from the moment (or what you said) and what you tapped so far
+     sheet   Look what you made (Make it yours, after a moment): your line, your picks, one last box, Write my prompt
    Write my prompt fills the normal words box and runs the normal Build, in the normal page. */
 import { nextDuel, cardCount, notesOf, compose, duelOf, WILD } from './duels.js';
+import { hand, momentOf } from './moments.js';
+import { recents } from './recents.svelte.js';
+import { CATEGORIES } from './starters.js';
 import { ui } from './ui.svelte.js';
 import { firstRun } from './firstrun.svelte.js';
 import { keepPlay, dropPlay, playTab, playOut, opensInPlay } from './playkeep.js';
 const byId = (id) => document.getElementById(id);
 const hidden = (id) => byId(id)?.hidden !== false;
+/* One game: a moment's, or the one for your own line. Each is kept until ↻ New, so trying another card loses nothing. */
+const fresh = (line = '') => ({ line, words: '', run: [], must: '', wild: '' });
 
 class Duel {
   on = $state(false);
-  step = $state('start');    // start | play | sheet
-  line = $state('');         // what's in the box now
-  words = $state('');        // the line the cards were dealt for
-  run = $state([]);          // [{ id, side, first }], first: which card sits on the left, so neither side always wins
-  at = $state(0);
-  must = $state(''); wild = $state('');
-  late = $state(false);      // dealt with no words, so the sheet asks for them
+  step = $state('hand');     // hand | start | play | sheet
+  dealt = $state([]);        // the moments in the hand, by id
+  key = $state('');          // whose game this is: a moment's id, or '' for your own line
+  games = $state({ '': fresh() });   // { line: what's in the box now, words: the line the cards were dealt for, run: [{ id, side, first }], must, wild }
+  at = $state(0);            // first (in run): which card sits on the left, so neither side always wins
+  #seen = [];                // moments already dealt on this page, so Shuffle and ↻ New bring new ones
   #carried = '';             // what the normal box had when the game opened
   #left = null;              // the game as you left it for another tab
 
-  here = $derived(this.run[this.at] || null);
+  game = $derived(this.games[this.key]);
+  moment = $derived(momentOf(this.key));
+  hand = $derived(this.dealt.map(momentOf));
+  here = $derived(this.game.run[this.at] || null);
   now = $derived(this.here ? duelOf(this.here.id) : null);
-  total = $derived(cardCount(this.words, this.run));
-  notes = $derived(notesOf(this.run));
-  text = $derived(compose({ words: this.line, run: this.run, must: this.must, wild: this.wild }));
+  total = $derived(cardCount(this.game.words, this.game.run, this.moment));
+  notes = $derived(notesOf(this.game.run));
 
-  #clear() { this.step = 'start'; this.line = ''; this.words = ''; this.run = []; this.at = 0; this.must = ''; this.wild = ''; this.late = false; }
+  #text(key = this.key, ask = false) { const g = this.games[key]; return compose({ words: g.line, run: g.run, must: g.must, wild: g.wild, ask }); }
+  /* What another tab gets. A moment you only peeked at, then backed out of, isn't yours. */
+  #carry() { const g = this.game; return this.key && this.step === 'hand' && !this.notes.length && !g.must.trim() && !g.wild && g.line === this.moment.line ? this.#text('') : this.#text(); }
+  #clear() { this.step = 'hand'; this.key = ''; this.games = { '': fresh() }; this.at = 0; this.dealt = []; }
   hush() { document.dispatchEvent(new Event('stp:held')); }   /* the mic stops when a screen changes */
 
-  /* keep: the Play tab was tapped, so this browser opens this way next time. The #play link keeps nothing. */
+  /* A new hand, from what you've used before and the time of day. */
+  shuffle() {
+    const tried = [...recents.list].sort((a, b) => b.t - a.t).filter((r) => r.id.startsWith('starter:')).map((r) => r.id.slice(8));
+    const ids = hand({ tried, seen: this.#seen }).map((m) => m.id);
+    this.#seen = ids.some((id) => this.#seen.includes(id)) ? ids : [...this.#seen, ...ids];
+    this.dealt = ids;
+  }
+  /* keep: the Cards tab was tapped, so this browser opens this way next time. The #play link keeps nothing. */
   enter(keep = false) {
     if (keep) keepPlay();
     playTab(true);
@@ -40,8 +58,9 @@ class Duel {
     const box = byId('thoughts');
     this.#carried = box && hidden('result') && hidden('qa') ? box.value.trim() : '';
     this.#clear();
-    if (this.#left && this.#left.text === this.#carried) { const { text, ...was } = this.#left; Object.assign(this, was, { step: 'start', at: 0 }); }   /* back from another tab: the same words and picks */
-    else this.line = this.#carried;
+    if (this.#left && this.#left.text === this.#carried) { const { text, ...was } = this.#left; Object.assign(this, was); }   /* back from another tab: the same hand, words and picks */
+    else if (this.#carried) { this.game.line = this.#carried; this.step = 'start'; }
+    if (!this.dealt.length) this.shuffle();
     this.#left = null;
     firstRun.pending = false; firstRun.open = false;   /* never starts Pal's tour */
     this.on = true;
@@ -49,7 +68,10 @@ class Duel {
     window.scrollTo({ top: 0 });
   }
   /* Words a reload brought back into the normal box after the game had opened (lib/draft.svelte.js). */
-  catchUp() { const t = byId('thoughts')?.value.trim() || ''; if (this.on && t && !this.line && !this.run.length) this.line = this.#carried = t; }
+  catchUp() {
+    const t = byId('thoughts')?.value.trim() || '';
+    if (this.on && t && this.step === 'hand' && !this.key && !this.game.line) { this.game.line = this.#carried = t; this.step = 'start'; }
+  }
   #fill(text) {
     const box = byId('thoughts');
     if (!box) return;
@@ -63,47 +85,61 @@ class Duel {
     if (!this.on) return;
     if (drop) dropPlay();
     playOut();
-    if (this.text !== this.#carried) this.#fill(this.text);
-    this.#left = this.run.length ? { text: this.text, line: this.line, words: this.words, run: $state.snapshot(this.run), must: this.must, wild: this.wild, late: this.late } : null;
+    const text = this.#carry();
+    if (text !== this.#carried) this.#fill(text);
+    this.#left = { text, step: this.key || !this.game.line.trim() ? 'hand' : 'start', key: this.key, dealt: $state.snapshot(this.dealt), games: $state.snapshot(this.games) };
     this.#off();
   }
+  /* A tapped moment goes straight to its first pair. Tapped again, it's the same game with your picks still marked. */
+  open(id) {
+    this.hush();
+    if (!this.games[id]) { const { line } = momentOf(id); this.games[id] = { ...fresh(line), words: line }; }
+    this.key = id; this.at = 0;
+    if (this.game.run.length) this.step = 'play'; else this.#deal();
+  }
+  /* None of these: your own line. */
+  mine() { this.key = ''; this.at = 0; this.step = 'start'; }
   #deal() {
-    const id = nextDuel(this.words, this.run);
-    if (id) { this.run.push({ id, side: undefined, first: Math.random() < 0.5 ? 'a' : 'b' }); this.at = this.run.length - 1; this.step = 'play'; } else this.step = 'sheet';
+    const { words, run } = this.game, id = nextDuel(words, run, this.moment);
+    if (id) { run.push({ id, side: undefined, first: Math.random() < 0.5 ? 'a' : 'b' }); this.at = run.length - 1; this.step = 'play'; } else this.step = 'sheet';
   }
   start() {
+    const g = this.game, w = g.line.trim();
+    if (!w) return;
     this.hush();
-    const w = this.line.trim();
-    if (this.run.length && w === this.words) { this.at = 0; this.step = 'play'; return; }   /* the same line: the same cards, your picks still marked */
-    this.words = w; this.late = !w; this.run = []; this.at = 0;
+    this.at = 0;
+    if (g.run.length && w === g.words) { this.step = 'play'; return; }   /* the same line: the same cards, your picks still marked */
+    g.words = w; g.run = [];
     this.#deal();
   }
   /* side: 'a', 'b', or null for Neither. A changed pick deals new cards after it. */
   pick(side) {
-    const r = this.run[this.at];
+    const { run } = this.game, r = run[this.at];
     if (!r) return;
-    if (r.side !== side) { this.run.length = this.at + 1; r.side = side; }
-    if (this.at + 1 < this.run.length) this.at++; else this.#deal();
+    if (r.side !== side) { run.length = this.at + 1; r.side = side; }
+    if (this.at + 1 < run.length) this.at++; else this.#deal();
   }
-  enough() { if (this.here && this.here.side === undefined) this.run.length = this.at; this.step = 'sheet'; }
+  enough() { if (this.here && this.here.side === undefined) this.game.run.length = this.at; this.step = 'sheet'; }
   back() {
     this.hush();
-    if (this.step === 'sheet' && this.run.length) { this.at = this.run.length - 1; this.step = 'play'; }
+    const n = this.game.run.length;
+    if (this.step === 'sheet' && n) { this.at = n - 1; this.step = 'play'; }
     else if (this.step === 'play' && this.at) this.at--;
-    else this.step = 'start';
+    else this.step = this.step === 'start' || this.key ? 'hand' : 'start';
   }
-  swap(i) { const r = this.run[i]; r.side = r.side === 'a' ? 'b' : 'a'; }
-  roll() { const left = WILD.filter((w) => w !== this.wild); this.wild = left[Math.floor(Math.random() * left.length)]; }
+  swap(i) { const r = this.game.run[i]; r.side = r.side === 'a' ? 'b' : 'a'; }
+  roll() { const g = this.game, left = WILD.filter((w) => w !== g.wild); g.wild = left[Math.floor(Math.random() * left.length)]; }
   build() {
-    if (!this.line.trim()) return;
-    const text = this.text;
+    if (!this.game.line.trim()) return;
+    const text = this.#text(this.key, !!this.key), s = this.moment && CATEGORIES.find((c) => c.id === this.moment.from);
+    if (s) recents.add({ id: 'starter:' + s.id, emoji: s.emoji, label: s.label });   /* the starter's name, like any guided pick, never your words */
     this.#left = null;
     this.#off();
     this.#fill(text);
     byId('form')?.requestSubmit();
   }
-  /* ↻ New prompt: a fresh game, if this is the path you're on. Its Undo goes back to the prompt. */
-  cleared() { if (!this.on && !ui.simple && opensInPlay()) { this.enter(); this.#clear(); this.#carried = ''; } }
+  /* ↻ New prompt: a fresh game and a new hand, if this is the path you're on. Its Undo goes back to the prompt. */
+  cleared() { if (!this.on && !ui.simple && opensInPlay()) { this.#left = null; this.enter(); this.game.line = this.#carried = ''; this.step = 'hand'; } }
   undone() { if (this.on) { this.#clear(); this.#off(); } }
 }
 export const duel = new Duel();

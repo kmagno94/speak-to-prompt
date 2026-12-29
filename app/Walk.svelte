@@ -30,7 +30,7 @@
   const title = $derived({ home: 'Hi! Let\'s take this one step at a time.', kind: 'What do you need?', tell: walk.begins.q, more: walk.last.q, ask: walk.ask?.q || '', heard: 'Here\'s what I heard',
     key: walk.checked ? 'All set!' : 'Set it up for them',
     pocket: 'Pick up where you left off', which: 'What kind of thing is it?', found: 'Here\'s your search' }[walk.step]);
-  const sub = $derived({ home: 'Pal asks, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: 'Tap one, or use your own words below.', more: walk.last.sub, ask: walk.ask?.where ? 'Tap it, or say the town.' : walk.ask?.why || 'Tap one, or use your own words below.', heard: 'Does this look right?',
+  const sub = $derived({ home: 'Pal goes first, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: 'Tap one, or use your own words below.', more: walk.last.sub, ask: walk.ask?.where ? 'Tap it, or say the town.' : walk.ask?.why || 'Tap one, or use your own words below.', heard: 'Does this look right?',
     key: walk.checked ? 'Google said yes. Everything here starts on. Tap to change it.' : 'This part is for you, the helper, on their phone.',
     pocket: 'Newest first. Tap one.', which: 'Tap the closest one, or say it another way.', found: 'Tap the big button to open it.' }[walk.step]);
   const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (!OPEN.test(walk.step) || said) ? 'pal-listen' : walk.step === 'more' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : 'pal-ask');
@@ -121,7 +121,7 @@
 
 <!-- Not on the first screen: the path tabs are there, and Regular is the way out (AGT-298). -->
 {#if walk.on && !(steps && walk.step === 'home')}
-  <nav class="walkbar" id="walkBar" aria-label="Pal asks">
+  <nav class="walkbar" id="walkBar" aria-label="Guide me">
     <button type="button" id="walkBack" onclick={() => walk.back()}><span aria-hidden="true">←</span> Back</button>
     <button type="button" class="exit" id="walkExit" onclick={() => walk.onleave?.()}>Exit</button>
   </nav>

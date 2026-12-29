@@ -19,7 +19,7 @@
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
       /* iPhone Safari can leave a write hanging: count that as a no after 1.5 seconds. */
       await Promise.race([navigator.clipboard.writeText(link), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 1500))]);
-      msg = 'Copied. Text it to anyone: the link opens big and simple mode for them.';
+      msg = 'Copied. Text it to anyone: the link opens Simple for them.';
     } catch (e) {
       byHand = link;
       msg = 'Copy this link by hand:';
@@ -28,7 +28,7 @@
 </script>
 
 <div class="stats" id="simplePick">
-  <p class="srchead">🔍 Big and simple mode</p>
+  <p class="srchead">🔍 Simple</p>
   <div class="simprev" aria-hidden="true">
     <span class="t">JumblePal</span>
     <span class="mic">🎙️ Talk it out</span>
@@ -40,7 +40,7 @@
     <button type="button" class="primary" id="simplePreviewBtn" onclick={preview}>👀 Preview it</button>
     <button type="button" id="simpleLinkBtn" onclick={copyLink}>🔗 Copy link to share</button>
   </div>
-  <ModeQR id="simpleQr" name="Big and simple mode" links={[{ id: 'simple', url: simpleLink(), say: 'Point their phone\'s camera at this. It opens big and simple mode. Then tap Keep it on.' }]} />
+  <ModeQR id="simpleQr" name="Simple" links={[{ id: 'simple', url: simpleLink(), say: 'Point their phone\'s camera at this. It opens Simple. Then tap Keep it on.' }]} />
   {#if msg}<p class="hint" id="simpleLinkMsg" role="status">{msg}</p>{/if}
   {#if byHand}<input class="byhand" id="simpleLinkText" readonly value={byHand} onfocus={(e) => e.currentTarget.select()}>{/if}
 </div>

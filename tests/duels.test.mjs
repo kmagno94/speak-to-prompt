@@ -1,9 +1,9 @@
-// 🃏 This or That (AGT-159): the deck and its rules, app/lib/duels.js. Run: node --test tests/duels.test.mjs
+// 🃏 Cards (AGT-159): the deck and its rules, app/lib/duels.js, and the opening moments, app/lib/moments.js. Run: node --test tests/duels.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.__DEV_OK__ = false;   // vite fills this in for the real build
-const { DUELS, BASE, MAX, WILD, duelOf, nextDuel, cardCount, kindFor, notesOf, compose } = await import('../app/lib/duels.js');
+const { DUELS, BASE, SKIP, ASK_ME, MAX, WILD, duelOf, nextDuel, cardCount, kindFor, notesOf, compose } = await import('../app/lib/duels.js');
 
 /* Plays a whole game, giving each side in turn (the last one repeats). */
 const game = (words, sides = [null]) => { const run = []; for (let id; (id = nextDuel(words, run));) run.push({ id, side: sides[Math.min(run.length, sides.length - 1)] }); return run; };
@@ -56,4 +56,48 @@ test('the broad pick steps aside once a narrower one says it better', () => {
   const run = [{ id: 'broad', side: 'a' }, { id: 'make', side: 'b' }];
   assert.deepEqual(notesOf(run).map((n) => n.id), ['make']); assert.equal(kindFor('', run), 'plan');
   assert.deepEqual(notesOf([{ id: 'broad', side: 'a' }, { id: 'make', side: null }]).map((n) => n.id), ['broad']);
+});
+
+const { MOMENTS, HAND, hand, fits, momentOf } = await import('../app/lib/moments.js');
+const { CATEGORIES } = await import('../app/lib/starters.js');
+/* Every way to tap through a moment: a, b or Neither, three times. */
+function ways(m) {
+  let runs = [[]];
+  for (let i = 0; i < MAX; i++) runs = runs.flatMap((run) => { const id = nextDuel(m.line, run, m); return id ? ['a', 'b', null].map((side) => [...run, { id, side }]) : [run]; });
+  return runs;
+}
+test('moments: every one is whole, its starter is real, and it deals exactly 3 pairs whichever way you tap, never a silly one', () => {
+  assert.equal(new Set(MOMENTS.map((m) => m.id)).size, MOMENTS.length);
+  for (const m of MOMENTS) {
+    assert.ok(CATEGORIES.some((c) => c.id === m.from && !c.dev), m.id + ' starter ' + m.from);
+    assert.ok(BASE[m.kind] && duelOf(m.first), m.id);
+    assert.ok(m.card.length <= 44 && m.line && /[?.]$/.test(m.ask) && !/[\u2013\u2014]/.test(m.card + m.line + m.ask), m.id);
+    const no = [...(SKIP[m.kind] || []), ...(m.skip || [])];
+    for (const run of ways(m)) {
+      assert.equal(run.length, MAX, m.id + ': ' + run.map((r) => r.id)); assert.equal(run[0].id, m.first);
+      assert.equal(new Set(run.map((r) => r.id)).size, MAX);
+      assert.ok(!run.some((r) => no.includes(r.id) || duelOf(r.id).steer), m.id + ': ' + run.map((r) => r.id));
+    }
+    assert.equal(cardCount(m.line, [], m), MAX);
+  }
+});
+test('the hand: 3 cards from 3 starters, easy ones on a first visit, then recents, the hour or month, and a wild card', () => {
+  const starters = [...new Set(MOMENTS.map((m) => m.from))];
+  for (let i = 0; i < 3000; i++) {
+    const now = new Date(2026, i % 12, 1 + i % 28, i % 24), tried = starters.filter(() => Math.random() < 0.2), seen = MOMENTS.filter(() => Math.random() < (i % 11) / 10).map((m) => m.id);
+    const h = hand({ tried, seen, now }); assert.equal(h.length, HAND); assert.equal(new Set(h.map((m) => m.from)).size, HAND);
+    if (!tried.length && !seen.length) assert.ok(h.every((m) => m.easy));
+    const left = MOMENTS.filter((m) => !seen.includes(m.id));
+    if (new Set(left.map((m) => m.from)).size >= HAND) assert.ok(!h.some((m) => seen.includes(m.id)), 'no repeats while there are enough');
+    else assert.ok(!h.some((m) => seen.slice(-HAND).includes(m.id)), 'never the hand on screen');
+  }
+  const noon = new Date(2026, 6, 4, 12);
+  assert.equal(hand({ tried: ['tech', 'food'], now: noon })[0].from, 'tech', 'newest first');
+  assert.equal(hand({ tried: ['general', 'food'], now: noon })[0].from, 'food', 'a starter with no moment is passed over');
+  assert.ok(fits(hand({ tried: ['tech'], now: noon })[1], noon), 'the second fits right now');
+  assert.ok(fits(momentOf('dinner'), new Date(2026, 6, 4, 17)) && !fits(momentOf('dinner'), noon) && !fits(momentOf('heat'), noon));
+});
+test('compose after a moment: an empty last box asks the AI to ask, a filled one does not', () => {
+  assert.equal(compose({ words: 'Help me fix my wifi.', ask: true }), 'Help me fix my wifi.\n' + ASK_ME);
+  assert.equal(compose({ words: 'Help me fix my wifi.', must: 'since Monday', ask: true }), 'Help me fix my wifi.\nGet this right: since Monday.');
 });

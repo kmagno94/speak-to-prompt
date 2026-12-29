@@ -1,8 +1,9 @@
 /* 🃏 This or That (AGT-159, v2.1.210): the deck and its rules. Plain data, no AI call, nothing saved.
    Each duel shows two tiny samples of a result, so people react to something instead of describing it.
    Kevin 12/28: adaptive, "maybe 3 feeler questions, and then go into the building", and the first card "like a broad one".
+     0. A tapped moment (lib/moments.js) already knows its first pair and its kind.
      1. Your words say what kind of ask it is (lib/walk.js guessKind): straight to that kind's cards.
-        They don't, or there are none yet: a broad card first (BROAD), then one that narrows it (NARROW).
+        They don't: a broad card first (BROAD), then one that narrows it (NARROW).
      2. Every pick brings its own follow-up (next), so two people with the same line can get different cards.
      3. MAX cards, then the sheet.
    said: your own words already settled it, so it's skipped. say: the line a pick adds to the words box. */
@@ -74,7 +75,18 @@ export const DUELS = [
     b: { t: 'Teach me', peek: '"Here\'s how to tell for yourself next time."', say: 'Teach me enough to do it myself next time' } },
   { id: 'nerve', q: 'How brave are we feeling?', said: /\b(creative|unusual|bold|traditional|classic|safe)\b/i,
     a: { t: 'Tried and true', peek: '"The classic. Nobody ever hated it."', say: 'Stick with what usually works' },
-    b: { t: 'Surprise me', peek: '"Okay, hear me out..."', say: 'Be bold and surprise me' } }
+    b: { t: 'Surprise me', peek: '"Okay, hear me out..."', say: 'Be bold and surprise me' } },
+
+  /* For the opening moments (lib/moments.js, slice 1b). */
+  { id: 'cook', q: 'What sounds doable?', said: /\b(leftovers?|recipe|takeout|store)\b/i,
+    a: { t: 'Use what\'s here', peek: '"Eggs, rice, that half onion. Done."', say: 'Use what I already have, no store run', next: ['answer'] },
+    b: { t: 'Quick store run', peek: '"Five things. In and out."', say: 'A quick store run is fine, keep the list short', next: ['spend'] } },
+  { id: 'proof', q: 'What do you want first?', said: /\b(red flags?|signs)\b/i,
+    a: { t: 'Real or fake?', peek: '"Looks fake. Don\'t tap it."', say: 'Tell me first if it looks real or fake, and how sure you are' },
+    b: { t: 'Show me the signs', peek: '"See the web address? That\'s one."', say: 'Show me the warning signs so I can spot the next one' } },
+  { id: 'lead', q: 'What would help you most?', said: /\b(script|checklist)\b/i,
+    a: { t: 'The exact words', peek: '"Hi, I\'m calling about my bill."', say: 'Give me the exact words to say' },
+    b: { t: 'A short list', list: ['☐ What to ask', '☐ What to bring', '☐ What to write down'], say: 'Give me a short list to keep in front of me' } }
 ];
 export const duelOf = (id) => DUELS.find((d) => d.id === id) || null;
 /* What each kind asks, best first. A pick's own next comes before these. */
@@ -83,8 +95,13 @@ export const BASE = {
   plan: ['plan', 'spend', 'who', 'answer'],
   fix: ['steps', 'fixhow', 'depth', 'answer'],
   understand: ['explain', 'stick', 'depth', 'answer'],
-  else: ['answer', 'depth', 'nerve']
+  else: ['answer', 'depth', 'nerve'],
+  /* Only a moment names these two. ready: you're about to talk to someone. todo: a pile to get through. */
+  ready: ['lead', 'push', 'answer', 'length'],
+  todo: ['plan', 'pace', 'answer', 'depth']
 };
+/* Pairs that would be silly for a kind, even when a pick leads to one: nobody wants a doctor's visit to be cheap or special. */
+export const SKIP = { ready: ['spend', 'nerve', 'plan', 'who', 'pace'], todo: ['spend', 'nerve', 'who'] };
 /* 🎲 The wild card: one odd rule that shakes loose a fresh idea. It asks for an extra, never changes the real answer. */
 export const WILD = ['costs nothing', 'takes 10 minutes', 'would make a 10 year old laugh', 'uses only what\'s already in the house', 'does the exact opposite of what most people do', 'your grandma would approve of'];
 /* guessKind misses these, and "How brave are we feeling?" is a silly thing to ask about dead wifi. */
@@ -99,18 +116,20 @@ export function kindFor(words, run = []) {
   const kind = guessKind(words);
   return kind !== 'else' ? kind : TELL.test(words) ? 'write' : BROKEN.test(words) ? 'fix' : kind;
 }
-/* The next card, from your words and every pick so far, or null when it's time for the sheet. */
-export function nextDuel(words, run = []) {
+/* The next card, from your words and every pick so far, or null when it's time for the sheet.
+   moment: the opening card you tapped (lib/moments.js). It names the first pair and the kind, and pairs to leave out. */
+export function nextDuel(words, run = [], moment = null) {
   if (run.length >= MAX) return null;
-  const kind = kindFor(words, run), last = run.length ? pickOf(run[run.length - 1]) : null;
+  if (!run.length && moment) return moment.first;
+  const kind = moment ? moment.kind : kindFor(words, run), last = run.length ? pickOf(run[run.length - 1]) : null;
   if (!run.length && kind === 'else') return 'broad';
-  const ids = [...(last?.next || []), ...(BASE[kind] || BASE.else)];
-  return ids.find((id) => !run.some((r) => r.id === id) && !duelOf(id).said?.test(words)) || null;
+  const ids = [...(last?.next || []), ...(BASE[kind] || BASE.else)], skip = moment ? [...(SKIP[kind] || []), ...(moment.skip || [])] : [];
+  return ids.find((id) => !skip.includes(id) && !run.some((r) => r.id === id) && !duelOf(id).said?.test(words)) || null;
 }
 /* How many cards this game looks like having, for the dots. */
-export function cardCount(words, run = []) {
+export function cardCount(words, run = [], moment = null) {
   const all = run.map((r) => ({ ...r }));
-  for (let id; (id = nextDuel(words, all));) all.push({ id, side: null });
+  for (let id; (id = nextDuel(words, all, moment));) all.push({ id, side: null });
   return all.length;
 }
 /* The picks that count: a broad one steps aside once a narrower one says it better. */
@@ -118,8 +137,10 @@ export function notesOf(run) {
   const narrowed = run.some((r) => pickOf(r)?.kind);
   return run.map((r, i) => ({ i, id: r.id, steer: !!duelOf(r.id).steer, pick: pickOf(r) })).filter((n) => n.pick && !(narrowed && n.id === 'broad'));
 }
-/* What goes into the normal words box: your own words first and untouched, then a line for each pick. */
-export function compose({ words = '', run = [], must = '', wild = '' }) {
+/* What goes into the normal words box: your own words first and untouched, then a line for each pick.
+   ask: a moment with the last box left empty, so the AI asks for what's missing. */
+export const ASK_ME = 'Ask me for anything you need to know first.';
+export function compose({ words = '', run = [], must = '', wild = '', ask = false }) {
   const end = (s) => s.trim().replace(/[.\s]+$/, '') + '.';
-  return [words.trim(), ...notesOf(run).map((n) => end(n.pick.say)), must.trim() && 'Get this right: ' + end(must), wild && 'As a bonus, add one extra idea that ' + end(wild)].filter(Boolean).join('\n');
+  return [words.trim(), ...notesOf(run).map((n) => end(n.pick.say)), must.trim() ? 'Get this right: ' + end(must) : ask && ASK_ME, wild && 'As a bonus, add one extra idea that ' + end(wild)].filter(Boolean).join('\n');
 }

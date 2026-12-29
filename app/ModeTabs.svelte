@@ -8,15 +8,15 @@
   import { duel } from './lib/duel.svelte.js';
   import { keepSimple, exitSimple } from './lib/simple.js';
   const PATHS = [
-    { id: 'pal', emoji: '🙋', label: 'Pal asks', say: 'Pal asks, one question at a time' },
-    { id: 'play', emoji: '🃏', label: 'Play', say: 'Play This or That' },
-    { id: 'big', emoji: '🔍', label: 'Big', say: 'Big and simple' },
+    { id: 'pal', emoji: '🙋', label: 'Guide me', say: 'Guide me, one question at a time' },
+    { id: 'play', emoji: '🃏', label: 'Cards', say: 'Cards, tap the ones that fit you' },
+    { id: 'big', emoji: '🔍', label: 'Simple', say: 'Simple, big and easy to read' },
     { id: 'regular', emoji: '🧰', label: 'Regular', say: 'Regular, with all the tools' }
   ];
   const now = $derived(duel.on ? 'play' : walk.on ? 'pal' : ui.simple ? 'big' : 'regular');
-  /* Only before a build (Pal asks and Play: only on their first screen): gone while it runs, asks, or shows a prompt. Read from the page, like JourneyStrip. ↻ New brings them back. */
+  /* Only before a build (Guide me and Cards: only on their first screens): gone while it runs, asks, or shows a prompt. Read from the page, like JourneyStrip. ↻ New brings them back. */
   let busy = $state(false);
-  const show = $derived(duel.on ? duel.step === 'start' : walk.on ? walk.phase === 'steps' && walk.step === 'home' : !busy && !ui.buildLabel && !ui.cookScreen && !ui.cookPill);
+  const show = $derived(duel.on ? duel.step === 'hand' || duel.step === 'start' : walk.on ? walk.phase === 'steps' && walk.step === 'home' : !busy && !ui.buildLabel && !ui.cookScreen && !ui.cookPill);
   onMount(() => {
     const parts = ['qa', 'result', 'buildTrack'].map((id) => document.getElementById(id)).filter(Boolean);
     const look = () => { busy = parts.some((el) => !el.hidden); };

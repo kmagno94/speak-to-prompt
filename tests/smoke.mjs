@@ -10794,7 +10794,7 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
   /* Package E1 (12/08): the cooking show adds one act line under the timer (props like spotted tiles sit by the pot). */
-  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Simple pot$/.test(t), 'only the title, the timer, the act line, Explore and the pot switch: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Quiet pot$/.test(t), 'only the title, the timer, the act line, Explore and the pot switch: ' + t);
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
@@ -10860,7 +10860,7 @@ await check('cooking screen in big and simple mode (FIX 12/08): the same screen 
   await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
-  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Simple pot$/.test(t), 'the same screen: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Quiet pot$/.test(t), 'the same screen: ' + t);
   const hidden = await p.evaluate(() => ['#simpleExit', '#bigOver', '#bigGuide'].every((s) => { const el = document.querySelector(s); if (!el || !el.getClientRects().length) return true; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, Math.min(843, r.top + r.height / 2)); return !hit || !!hit.closest('#cookScreen'); }));
   expect(hidden, 'Exit big mode, Start over and the dots are not on it');
   await p.click('#cookExplore'); await p.waitForSelector('#cookPill');
@@ -11884,7 +11884,7 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   for (const w of [390, 320]) {
     await p.setViewportSize({ width: w, height: 800 });
     const row = await p.$$eval('#quietRow button', (l) => l.map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.replace(/\s+/g, ''), y: Math.round(r.top), h: Math.round(r.height), fit: b.scrollWidth <= b.clientWidth + 1 }; }));
-    expect(row.map((b) => b.t).join('|') === '🔍Big|📲Move|🛡️Privacy|📤Share|🆘Report', 'the footer holsters in order: ' + JSON.stringify(row.map((b) => b.t)));
+    expect(row.map((b) => b.t).join('|') === '🔍Simple|📲Move|🛡️Privacy|📤Share|🆘Report', 'the footer holsters in order: ' + JSON.stringify(row.map((b) => b.t)));
     expect(row.every((b) => b.y === row[0].y && b.h >= 44 && b.fit), 'one row, 44px taps, nothing cut off at ' + w + ': ' + JSON.stringify(row));
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at ' + w);
   }
@@ -12107,8 +12107,8 @@ await check('pick your pot (#129): the chip sits on the box top row clear of the
     const now = () => p.evaluate(() => { const t = document.getElementById('thoughts'); return JSON.stringify([document.activeElement === t, t.selectionStart, t.selectionEnd, t.value, Math.round(scrollY), t.offsetHeight]); });
     const before = await now(); await p.click('#cookStyle'); await p.waitForTimeout(350);
     expect(await now() === before, at + 'the tap moved something: ' + before + ' then ' + await now());
-    expect(/Simple pot/.test(await p.textContent('#cookStyle')) && await lsRead(p, 'stp-cook-style') === 'pot' && /While it cooks: Simple pot/.test(await p.textContent('#boxStrip [role=status]')), at + 'it flips, saves and says so');
-    await p.reload(); expect(/Simple pot/.test(await p.textContent('#cookStyle')), at + 'remembered next time');
+    expect(/Quiet pot/.test(await p.textContent('#cookStyle')) && await lsRead(p, 'stp-cook-style') === 'pot' && /While it cooks: Quiet pot/.test(await p.textContent('#boxStrip [role=status]')), at + 'it flips, saves and says so');
+    await p.reload(); expect(/Quiet pot/.test(await p.textContent('#cookStyle')), at + 'remembered next time');
     expect(await p.evaluate(() => { const c = document.getElementById('cookStyle').getBoundingClientRect(), e = document.elementFromPoint(c.left + c.width / 2, c.top - 7); return !!e?.closest('#cookStyle') && c.height + 16 >= 44; }), at + 'the tap area is 44px tall');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   }));
@@ -13510,7 +13510,7 @@ await check('pick your path (AGT-298): the lit tab is right in every path, words
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   }
 });
-await check('pick your path (AGT-298): gone while it asks, cooks and shows a prompt, back after New, in Regular and Big; no tabs past the first question in Pal asks; the old name is nowhere', async () => {
+await check('pick your path (AGT-298): gone while it asks, cooks and shows a prompt, back after New, in Regular and Big; no tabs past the first question in Guide me; the old names are nowhere', async () => {
   for (const path of ['regular', 'big']) {
     const p = await page({ calm: true, auto: true, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [{ question: 'Who is coming?', choices: ['Friends', 'Family'] }] } });
     await withKey(p); if (path === 'big') await pathTap(p, 'big');
@@ -13529,22 +13529,27 @@ await check('pick your path (AGT-298): gone while it asks, cooks and shows a pro
   expect(!(await p.$('#modeTabs')) && await p.isVisible('#walkBack') && await p.isVisible('#walkExit'), 'past the first screen it is Back and Exit');
   await p.click('#walkExit'); expect(await pathOn(p) === 'regular', 'Exit is Regular');
   await moreTab(p, 'look'); await p.click('#startTool');
-  expect(!(await p.evaluate(() => /walk with pal/i.test(document.getElementById('walkPick').innerText + document.getElementById('startWalk').innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join()))), 'Walk with Pal is nowhere to read');
+  const old = () => p.evaluate(() => (document.body.innerText + '\n' + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join('\n')).match(/walk with pal|pal asks|\bbig (?:and simple |)mode|big and simple|simple pot|this or that|\bplay\b(?=\n)/i)?.[0]);
+  expect(await p.isVisible('#walkPick') && await p.isVisible('#simplePick') && !(await old()), 'an old name can still be read: ' + await old());
+  await p.click('#simplePreviewBtn'); await p.waitForSelector('#simpleBar'); expect(!(await old()) && /Exit Simple/.test(await p.textContent('#simpleExit')), 'in Simple: ' + await old()); await p.click('#simpleExit');
+  await pathTap(p, 'play'); expect(!(await old()), 'in Cards: ' + await old());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-/* 🃏 This or That (AGT-159): the Play tab. */
+/* 🃏 Cards (AGT-159, called This or That until v2.1.211). */
+const duelMine = async (p, words) => { await p.waitForTimeout(300); await p.click('#duelNone'); await p.fill('#duelWords', words); await p.click('#duelDeal'); };
 const duelAt = (p, id) => p.waitForSelector(`#duel[data-duel=${id}]`, { timeout: 4000 });
 const duelTap = async (p, side) => { await p.waitForTimeout(300); await p.click(side ? `#duel .tt[data-side=${side}]` : '#duelSkip'); };   /* a double tap counts once, so give each pair a beat */
-const duelFits = async (p, where) => { const v = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, small: [...document.querySelectorAll('#duel button')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.textContent.trim()), dash: /\u2014|context/i.test(document.getElementById('duel').innerText) })); expect(!v.wide && !v.small.length && !v.dash, where + ': ' + JSON.stringify(v)); };
+const duelFits = async (p, where) => { const v = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, small: [...document.querySelectorAll('#duel button')].filter((b) => b.getBoundingClientRect().height < 43.5 || b.scrollWidth > b.clientWidth + 1).map((b) => b.id || b.textContent.trim()), dash: /\u2014|context/i.test(document.getElementById('duel').innerText) })); expect(!v.wide && !v.small.length && !v.dash, where + ': ' + JSON.stringify(v)); };
 await check('this or that (AGT-159): one line to a prompt with taps, each pick chooses the next pair, Back, Neither, swap and the wild card lose nothing, and there are no AI calls of its own', async () => {
   for (const [width, height] of [[390, 664], [320, 568]]) {
     const p = await page({ calm: true }); await p.setViewportSize({ width, height });
     const tabs = await p.$$eval('#modeTabs button', (l) => l.map((b) => [b.dataset.path, Math.round(b.getBoundingClientRect().top), b.scrollWidth <= b.clientWidth + 1]));
     expect(tabs.map((t) => t[0]).join() === 'pal,play,big,regular' && new Set(tabs.map((t) => t[1])).size === 1 && tabs.every((t) => t[2]), width + ': four tabs in one row, nothing cut off: ' + JSON.stringify(tabs));
-    await pathTap(p, 'play'); await duelFits(p, 'start');
+    await pathTap(p, 'play'); await duelFits(p, 'hand');
+    expect((await p.$$eval('#modeTabs button', (l) => l.every((b) => b.scrollWidth <= b.clientWidth))), width + ': the tabs fit in Cards too');
     expect(!(await p.isVisible('#form')) && !(await p.isVisible('#nextDock')), 'only the game shows');
-    await p.fill('#duelWords', 'plan a birthday for my sister'); await p.click('#duelDeal');
+    await duelMine(p, 'plan a birthday for my sister');
     await duelAt(p, 'plan'); await duelFits(p, 'cards'); expect(!(await p.$('#modeTabs')), 'no tabs once the cards are out');
     expect(await p.evaluate(() => [...document.querySelectorAll('#duel .tt')].every((b) => b.getBoundingClientRect().bottom <= innerHeight)) && await p.evaluate(() => document.activeElement.id === 'duelTitle'), 'both cards are on screen and the reader lands on the question');
     await duelTap(p, 'b'); await duelAt(p, 'pace');
@@ -13560,35 +13565,34 @@ await check('this or that (AGT-159): one line to a prompt with taps, each pick c
     const box = await p.inputValue('#thoughts');
     expect(/^plan a birthday for my sister\nGive it to me as a checklist\.\nKeep the cost low\.\nGet this right: Saturday, 12 people\.\nAs a bonus, add one extra idea that [^\n]+\.$/.test(box), 'the words box: ' + box);
     expect(/birthday for my sister/.test(await p.inputValue('#output')) && !p.calls.length && !(await p.$('#duel')), 'the normal no-key Build made the prompt');
-    await p.click('#reset'); await p.waitForSelector('#duel[data-step=start]'); expect(await p.inputValue('#duelWords') === '', '↻ New: a fresh game');
+    await p.click('#reset'); await p.waitForSelector('#duel[data-step=hand]'); await p.waitForTimeout(300); await p.click('#duelNone'); expect(await p.inputValue('#duelWords') === '' && await p.isDisabled('#duelDeal'), '↻ New: a fresh game, and no words means no deal');
     await p.click('#undoToast button'); await p.waitForSelector('#duel', { state: 'detached' }); expect(await p.isVisible('#output'), 'Undo: the prompt is back');
     expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /birthday/.test(v))), 'no words saved on the phone');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   }
 });
-await check('this or that (AGT-159): deal first and say it after, That\'s enough, the mic, the phone\'s Back, a trip to another tab keeps the picks, and it runs with a key', async () => {
+await check('this or that (AGT-159): a broad card when Pal can\'t place your words, That\'s enough, the mic, the phone\'s Back, a trip to another tab keeps the picks, and it runs with a key', async () => {
   const p = await page({ calm: true, auto: true, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
   await p.addInitScript(FAKE_SPEECH); await p.reload(); await withKey(p); await pathTap(p, 'play');
-  expect(/say it after/.test(await p.textContent('#duelDeal')), 'no words: the button says so');
-  await p.click('#duelDeal'); await duelAt(p, 'broad'); await duelTap(p, 'b'); await duelAt(p, 'figure'); await duelTap(p, 'a'); await duelAt(p, 'steps');
-  await p.goBack(); await duelAt(p, 'figure'); await p.goBack(); await duelAt(p, 'broad'); await p.goBack(); await p.waitForSelector('#duel[data-step=start]');
+  await duelMine(p, 'something with my tv remote'); await duelAt(p, 'broad'); await duelTap(p, 'b'); await duelAt(p, 'figure'); await duelTap(p, 'a'); await duelAt(p, 'steps');
+  await p.goBack(); await duelAt(p, 'figure'); await p.goBack(); await duelAt(p, 'broad'); await p.goBack(); await p.waitForSelector('#duel[data-step=start]'); await p.goBack(); await p.waitForSelector('#duel[data-step=hand]'); await p.waitForTimeout(300); await p.click('#duelNone');
   await p.click('#duelDeal'); await duelAt(p, 'broad'); expect(await p.getAttribute('#duel .tt[data-side=b]', 'aria-pressed') === 'true', 'the same cards, the pick still marked');
   await duelTap(p, 'b'); await duelTap(p, 'a'); await duelAt(p, 'steps'); await p.click('#duelEnough'); await p.waitForSelector('#duel[data-step=sheet]');
-  expect(await p.isDisabled('#duelBuild') && /Fix it/.test(await p.textContent('#duelSheet')) && !(await p.$('#duelSheet .note:has-text("Figure something out")')), 'the sheet asks what it is about, with the narrow pick up');
-  await p.click('#duelMicBtn'); await p.waitForFunction(() => window.__recs.length === 1 && window.__recs[0].started); await p.evaluate(() => window.__say(['my tv remote stopped working', true]));
-  expect(await p.inputValue('#duelWords') === 'my tv remote stopped working' && !(await p.isDisabled('#duelBuild')), 'talked words land in the box and wake up Write my prompt');
+  expect(/something with my tv remote/.test(await p.textContent('#duelSheet')) && /Fix it/.test(await p.textContent('#duelSheet')) && !(await p.$('#duelSheet .note:has-text("Figure something out")')), 'the sheet has your line, with the narrow pick up');
+  await p.click('#duelMicBtn'); await p.waitForFunction(() => window.__recs.length === 1 && window.__recs[0].started); await p.evaluate(() => window.__say(['the volume button', true]));
+  expect(await p.inputValue('#duelMust') === 'the volume button', 'talked words land in the last box');
   await p.click('#duelBack'); await duelAt(p, 'figure'); expect(await p.evaluate(() => window.__recs[0].aborted === true), 'the mic stops when the screen changes');
   for (let i = 0; i < 2; i++) await p.click('#duelBack');
   await p.waitForSelector('#duel[data-step=start]'); await pathTap(p, 'regular');
-  expect(await p.inputValue('#thoughts') === 'my tv remote stopped working\nI need to fix something or get it working.', 'another tab gets the words and the pick: ' + await p.inputValue('#thoughts'));
-  await pathTap(p, 'play'); expect(await p.inputValue('#duelWords') === 'my tv remote stopped working', 'and back in Play it is just your line again');
+  expect(await p.inputValue('#thoughts') === 'something with my tv remote\nI need to fix something or get it working.\nGet this right: the volume button.', 'another tab gets the words and the pick: ' + await p.inputValue('#thoughts'));
+  await pathTap(p, 'play'); expect(await p.inputValue('#duelWords') === 'something with my tv remote', 'and back in Cards it is just your line again');
   await p.click('#duelDeal'); await p.waitForSelector('#duel[data-step=play]'); await p.waitForTimeout(300);
   for (let i = 0; i < 4 && !(await p.$('#duel[data-step=sheet]')); i++) await duelTap(p, 'a');
   await p.click('#duelBuild'); await served(p);
   expect((await p.inputValue('#output')).trim() === 'THE PROMPT' && p.calls.some((c) => c.intake), 'with a key, the normal Build with the normal calls');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
-await check('this or that (AGT-159): #play opens it for this tab only, the Play tab for every visit, other links win, a brand new visitor gets no tour, and it works in Classic, Night desk and Reduce Motion', async () => {
+await check('this or that (AGT-159): #play opens it for this tab only, the Cards tab for every visit, other links win, a brand new visitor gets no tour, and it works in Classic, Night desk and Reduce Motion', async () => {
   const p = await page({ calm: true, fresh: true, firstRun: true, reduced: true });
   await p.goto('about:blank'); await p.goto(BASE + '#play'); await p.waitForSelector('#duel'); await p.waitForTimeout(600);
   expect(!(await p.$('dialog[open]')) && await p.evaluate(() => location.hash === ''), 'no tour, link cleared');
@@ -13597,15 +13601,56 @@ await check('this or that (AGT-159): #play opens it for this tab only, the Play 
   const other = async (hash = '') => { const q = await p.context().newPage(); await q.goto(BASE + hash); await q.waitForSelector('#build', { state: 'attached' }); await q.waitForTimeout(300); return q; };
   const a = await other('#simple'); expect(!(await a.$('#duel')), 'a new tab is not in the game');
   await pathTap(p, 'regular'); await pathTap(p, 'play'); expect(await kept() === '1', 'the tab keeps it');
-  const b = await other(); expect(await b.$('#duel'), 'a new visit opens in Play');
+  const b = await other(); expect(await b.$('#duel'), 'a new visit opens in Cards');
   await b.evaluate(() => { location.hash = '#walk'; }); await walkStep(b, 'home'); expect(!(await b.$('#duel')), '#walk wins');
   const c = await other('#start=letter'); expect(!(await c.$('#duel')), 'a starter link wins');
   await b.evaluate(() => { location.hash = '#play'; }); await b.waitForSelector('#duel'); expect(!(await b.$('#walk')), 'and #play wins over the walk');
-  await pathTap(b, 'big'); expect(await kept() === null, 'Big takes over');
+  await pathTap(b, 'big'); expect(await kept() === null, 'Simple takes over');
   await pathTap(b, 'play');
   for (const theme of ['classic', 'night']) {
     await b.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await duelFits(b, theme);
-    await b.fill('#duelWords', 'write an email to my boss ' + theme); await b.click('#duelDeal'); await duelAt(b, 'tone'); await duelFits(b, theme + ' cards'); await b.click('#duelBack');
+    await duelMine(b, 'write an email to my boss ' + theme); await duelAt(b, 'tone'); await duelFits(b, theme + ' cards'); await b.click('#duelBack'); await b.click('#duelBack'); await b.waitForSelector('#duel[data-step=hand]');
+  }
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('this or that (AGT-159): the hand of moments: a moment to Write my prompt with taps only, Shuffle, None of these, Back and tab switches lose nothing, the hand follows your recents, and every moment card fits in all three looks', async () => {
+  const p = await page({ calm: true }); await p.setViewportSize({ width: 320, height: 568 });
+  const ids = () => p.$$eval('#duelHand [data-moment]', (l) => l.map((b) => b.dataset.moment)), easy = ['heat', 'thanks', 'dinner', 'letter', 'wifi'];
+  await pathTap(p, 'play'); const first = await ids();
+  expect(first.length === 3 && first.every((id) => easy.includes(id)), 'a first visit gets 3 easy ones: ' + first);
+  await p.click('#duelShuffle'); const second = await ids(); expect(second.length === 3 && !second.some((id) => first.includes(id)), 'Shuffle deals 3 new ones: ' + second);
+  /* one tap to its first pair, Back to the same hand, and the picks wait for you */
+  await p.waitForTimeout(300); await p.click(`[data-moment=${second[0]}]`); await p.waitForSelector('#duel[data-step=play]'); const pair = await p.getAttribute('#duel', 'data-duel');
+  await duelTap(p, 'a'); await p.click('#duelBack'); await p.click('#duelBack'); await p.waitForSelector('#duel[data-step=hand]');
+  expect((await ids()).join() === second.join(), 'Back shows the same hand'); expect(await p.isVisible('#modeTabs'), 'the tabs are back with the hand');
+  await p.waitForTimeout(300); await p.click('#duelNone'); await p.fill('#duelWords', 'plan a picnic'); await p.click('#duelBack'); await p.waitForTimeout(300);
+  await p.click(`[data-moment=${second[0]}]`); await duelAt(p, pair); expect(await p.getAttribute('#duel .tt[data-side=a]', 'aria-pressed') === 'true', 'another card and back: your pick is still marked');
+  await p.click('#duelBack'); await p.waitForTimeout(300); await p.click('#duelNone'); expect(await p.inputValue('#duelWords') === 'plan a picnic', 'and so is your own line');
+  await pathTap(p, 'regular'); expect(await p.inputValue('#thoughts') === 'plan a picnic', 'your own line goes along'); await pathTap(p, 'play'); expect(await p.inputValue('#duelWords') === 'plan a picnic', 'and comes back');
+  await p.click('#duelBack'); expect((await ids()).join() === second.join(), 'to the same hand');
+  const { MOMENTS } = await import('../app/lib/moments.js'), from = (id) => MOMENTS.find((m) => m.id === id).from;
+  /* taps only, to a prompt */
+  await p.waitForTimeout(300); await p.click(`[data-moment=${second[1]}]`); await p.waitForSelector('#duel[data-step=play]');
+  for (let i = 0; i < 3; i++) await duelTap(p, 'b');
+  await p.waitForSelector('#duel[data-step=sheet]'); await duelFits(p, 'Make it yours'); const line = await p.inputValue('#duelLine');
+  expect((await p.$$('#duelSheet .note')).length === 3 && line.length > 10 && /\?/.test(await p.textContent('label[for=duelMust]')), 'the line, 3 picks and its own hint: ' + line);
+  await p.click('#duelBuild'); await served(p);
+  const box = await p.inputValue('#thoughts'); expect(box.startsWith(line + '\n') && box.endsWith('\nAsk me for anything you need to know first.') && box.split('\n').length === 5, 'the words box: ' + box);
+  const rec = await p.evaluate(() => localStorage.getItem('jp.recents.v1')); expect(JSON.parse(rec).length === 1 && /^starter:/.test(JSON.parse(rec)[0].id) && !rec.includes(line), 'only the starter is remembered: ' + rec);
+  await p.click('#reset'); await p.waitForSelector('#duel[data-step=hand]'); const third = await ids(); expect(!third.some((id) => second.includes(id)), '↻ New deals a new hand: ' + third);
+  const near = JSON.parse(rec)[0].id.slice(8); expect(from(third[0]) === near || !MOMENTS.some((m) => m.from === near && ![...first, ...second].includes(m.id)), 'its first card is near what you just used: ' + near + ', ' + third);
+  await p.click('#undoToast button'); await p.waitForSelector('#duel', { state: 'detached' }); expect(await p.isVisible('#output'), 'Undo: the prompt is back');
+  /* a filled last box takes the place of the ask line, and an edited line is kept */
+  await p.click('#reset'); await p.waitForSelector('#duel[data-step=hand]'); await p.waitForTimeout(300); await p.click('#duelHand [data-moment]'); await p.waitForSelector('#duel[data-step=play]');
+  for (let i = 0; i < 3; i++) await duelTap(p, null);
+  await p.fill('#duelLine', 'Help me with my own thing.'); await p.fill('#duelMust', 'by Friday'); await p.click('#duelBuild'); await served(p);
+  expect(await p.inputValue('#thoughts') === 'Help me with my own thing.\nGet this right: by Friday.', 'an edited line: ' + await p.inputValue('#thoughts'));
+  /* every card, in every look */
+  await p.click('#reset'); await p.waitForSelector('#duel[data-step=hand]');
+  for (const theme of ['', 'classic', 'night']) {
+    const bad = await p.evaluate(([theme, cards]) => { if (theme) document.documentElement.dataset.theme = theme; const el = document.querySelector('#duelHand [data-moment]'), b = el.querySelector('b'), was = b.textContent; const out = cards.filter((c) => { b.textContent = c; return el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight || b.scrollWidth > b.clientWidth || document.documentElement.scrollWidth > innerWidth; }); b.textContent = was; return out; }, [theme, MOMENTS.map((m) => m.card)]);
+    expect(!bad.length, (theme || 'paper') + ' at 320, too big: ' + bad); await duelFits(p, (theme || 'paper') + ' hand');
   }
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
