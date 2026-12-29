@@ -2,6 +2,36 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.213",
+      "date": "2026-12-28",
+      "title": "✨ Cards about your own ask, on by default (AGT-159)",
+      "items": [
+        "Write cards about this is now on by default everywhere, live too, for anyone with a key. If you turned it off before, it stays off.",
+        "No key, a slow answer or a failed one: the built-in cards play, with no error.",
+        "Fixed good cards being thrown out. A new sentence, or a word after a colon, no longer counts as a made-up name.",
+        "Cards can run a little longer, and still fit a small phone.",
+        "For testing: the cards line in Run stats says why cards were dropped, and it's now in Copy log and Copy full result. Labels only, never words."
+      ],
+      "checks": [
+        {
+          "say": "With your key in, tap Cards",
+          "see": "Write cards about this is ticked, unless you turned it off before"
+        },
+        {
+          "say": "Tap None of these, type plan a picnic, then Deal the cards. Look at card 1 for a few seconds, then pick one",
+          "see": "Card 2 fits a picnic and that first pick"
+        },
+        {
+          "say": "Finish and build with run stats on, then tap Copy full result and paste it",
+          "see": "A Cards line saying how many were written about the ask"
+        },
+        {
+          "say": "Turn the switch off, then deal a new line",
+          "see": "The built-in cards, and the switch is still off after a reload"
+        }
+      ]
+    },
+    {
       "version": "2.1.212",
       "date": "2026-12-28",
       "title": "✨ Cards about your own ask (AGT-159, slice 3)",

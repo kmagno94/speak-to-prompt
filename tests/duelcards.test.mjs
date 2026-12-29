@@ -24,7 +24,7 @@ test('good cards pass, with dashes and extra spaces tidied', () => {
 test('dropped: yes or no, made-up numbers, names and links, matching sides, too long, or missing parts', () => {
   const bad = { yes: { a: side('Go ahead', 'Yes, please') }, no: { b: side('Leave it', 'No') }, number: { a: side('Keep it under 5 lines') }, partOfANumber: { a: side('Give me 1 option') },
     name: { a: side('Copy in Marcus too') }, link: { a: side('Link to www.example.com') }, same: { b: side('Start with something else', 'The ask') }, sameSay: { b: side('Start with what I need', 'Another') },
-    longName: { a: side('Fine', 'A name much too long for a card') }, longPeek: { a: side('Fine', 'Fine', 'x'.repeat(71)) }, longSay: { a: side('x'.repeat(91)) }, longQ: { q: 'x'.repeat(45) }, noQ: { q: '' }, noSide: { b: null }, notText: { a: side(5) } };
+    longName: { a: side('Fine', 'x'.repeat(33)) }, longPeek: { a: side('Fine', 'Fine', 'x'.repeat(101)) }, longSay: { a: side('x'.repeat(121)) }, longQ: { q: 'x'.repeat(61) }, noQ: { q: '' }, noSide: { b: null }, notText: { a: side(5) } };
   for (const [why, x] of Object.entries(bad)) assert.equal(goodCard(card(1, x), words), null, why);
 });
 test('reading the answer: fences and chatter are fine, junk is null, a repeat of card 1 or itself is dropped', () => {
@@ -39,8 +39,20 @@ test('in the game: a written card is a pick like any other, the broad card steps
   assert.deepEqual(notesOf([run[0], { ...run[1], side: null }]), [], 'even after Neither');
   assert.equal(cardCount('my thing', run), MAX); assert.ok(nextDuel('my thing', run)); assert.equal(nextDuel('my thing', [...run, run[1]]), null);
 });
-test('the switch: on for staging, off for live, and a tap either way wins', () => {
+test('a capital that starts a sentence, a quote or what follows a colon is not a made-up name (v2.1.213)', () => {
+  for (const say of ['Keep it short. Just the basics.', 'Tone: Casual and fun', 'Keep it light! Nothing heavy', 'Sound like "Hey there" to a friend']) assert.ok(goodCard(card(1, { a: side(say) }), words), say);
+  assert.equal(goodCard(card(1, { a: side('Keep it short. Then call Marcus') }), words), null, 'a real name later still drops');
+});
+test('why cards were dropped is counted by label, never their words (v2.1.213)', () => {
+  const why = (a, b) => { const d = {}; readCards(typeof a === 'string' ? a : JSON.stringify({ a, b }), words, first, d); return d; };
+  assert.deepEqual(why('sorry'), { 'unreadable answer': 1 });
+  assert.deepEqual(why([card(1, { q: 'x'.repeat(61) }), card(2, { a: side('Copy in Marcus too') })], [card(3), {}]), { 'long question': 1, 'made-up detail': 1, 'missing part': 1 });
+  assert.deepEqual(why([card(1), card(1)], []), { repeat: 1, 'no cards for a side': 1 });
+  assert.deepEqual(why([card(1), card(2)], [card(1), card(2)]), {});
+  assert.ok(readCards(JSON.stringify({ A: [card(1)], B: [card(2)] }), words, first), 'capital keys are fine');
+});
+test('the switch: on by default, staging and live, and a tap either way wins', () => {
   const run = (ch, saved) => execFileSync(process.execPath, ['--input-type=module', '-e', `globalThis.__CHANNEL__='${ch}'; let v=${JSON.stringify(saved)}; globalThis.localStorage={getItem:()=>v,setItem:(k,x)=>{v=x}}; const { aiOn, keepAi } = await import('./app/lib/playai.js'); const was = aiOn(); keepAi(!was); console.log(was, aiOn(), v)`], { encoding: 'utf8', cwd: new URL('..', import.meta.url) }).trim();
-  assert.equal(run('staging', null), 'true false 0'); assert.equal(run('live', null), 'false true 1');
+  assert.equal(run('staging', null), 'true false 0'); assert.equal(run('live', null), 'true false 0');
   assert.equal(run('staging', '0'), 'false true 1'); assert.equal(run('live', '1'), 'true false 0');
 });

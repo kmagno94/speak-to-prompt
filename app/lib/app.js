@@ -132,7 +132,7 @@ export function startApp() {
       if (!u || u.day !== pacificDay()) u = { day: pacificDay(), models: {} };
       return u;
     }
-    var COLS = ["when", "mode", "complexity", "depth", "est_s", "intake_model", "intake_s", "intake_tokens", "write_model", "thinking", "write_s", "write_tokens", "thinking_tokens", "detours", "words_in", "questions", "answered", "words_out", "context", "context_tok", "outcome"];
+    var COLS = ["when", "mode", "complexity", "depth", "est_s", "intake_model", "intake_s", "intake_tokens", "write_model", "thinking", "write_s", "write_tokens", "thinking_tokens", "detours", "words_in", "questions", "answered", "words_out", "context", "context_tok", "outcome", "cards"];
     function n(x) { return x == null ? "?" : Number(x).toLocaleString(); }
     function fmt(r) {
       return r.when + "  " + r.mode + (r.complexity ? " (" + r.complexity + ")" : "") + "\n" +
@@ -334,6 +334,7 @@ export function startApp() {
   /* One log entry per run, built from what the session already knows. */
   function logRun(extra) {
     if (!testLog.on() || !session) return;
+    if (duel.played) session.cards = duel.played;   /* for Copy full result: labels and numbers only */
     var r = {
       mode: (session.mode || "Quick version (no key)") + (session.switchedQuick ? " (switched to Quick " + session.switchedQuick + ")" : ""),
       complexity: session.complexity || "",
@@ -627,6 +628,7 @@ export function startApp() {
   function fullResult() {
     var s = session || {}, raw = s.raw || thoughts.value, ans = s.answers || [], out = ["SPEAK TO PROMPT RESULT"];
     report.collect().forEach(function (r) { if (r[1] !== "" && r[1] != null) out.push(r[0] + ": " + r[1]); });
+    if (s.cards) out.push("Cards: " + s.cards);
     out.push("", "MY NOTE", raw);
     if (ans.length) { out.push("", "MY ANSWERS"); ans.forEach(function (a) { out.push("Q: " + a.question, "A: " + a.answer + (a.tapped ? " (tapped)" : "")); }); }
     var shown = ["madeBy", "chatName", "categoryLine", "repairNote", "numWarn", "gradeNote"].map(function (id) { var el = document.getElementById(id); return el && !el.hidden ? el.textContent.trim() : ""; }).filter(Boolean);

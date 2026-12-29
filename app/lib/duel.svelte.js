@@ -67,14 +67,14 @@ class Duel {
     if (!this.ai || !first || run.length > 1 || this.#asks.has(key) || findSecrets(words).length) return;
     const send = this.asker?.();
     if (!send) return;
-    const a = { cards: undefined, handle: {}, t0: performance.now(), ms: 0, model: '' };
+    const a = { cards: undefined, handle: {}, t0: performance.now(), ms: 0, model: '', drops: {}, failed: false };
     this.#asks.set(key, a);
     const done = (cards) => {
       if (this.#asks.get(key) !== a) return;   /* an older deal */
       a.cards = cards || { a: [], b: [] }; a.ms = performance.now() - a.t0;
       if (this.waiting && this.#dealt() === key) this.#go();
     };
-    send(cardsPrompt(words, first), a.handle).then((r) => { a.model = r.model || ''; done(readCards(r.text, words, first)); }).catch(() => done(null));
+    send(cardsPrompt(words, first), a.handle).then((r) => { a.model = r.model || ''; done(readCards(r.text, words, first, a.drops)); }).catch(() => { a.failed = true; done(null); });
   }
   /* The next card about their ask for the side of card 1 they tapped, or null: built-in cards after Neither, or with none ready. */
   #written() {
@@ -87,7 +87,8 @@ class Duel {
     const g = this.game, a = this.#asks.get(this.#dealt());
     if (!a) return 'built in, no call';
     const n = g.run.filter((r) => r.card).length;
-    return n + ' of ' + Math.max(0, g.run.length - 1) + ' written about the ask, ' + (!a.cards ? 'not back in time' : !a.cards.a.length && !a.cards.b.length ? 'no usable answer after ' + (a.ms / 1000).toFixed(1) + 's' : 'ready in ' + (a.ms / 1000).toFixed(1) + 's') + (a.model ? ' on ' + a.model : '');
+    const lost = Object.entries(a.drops).map(([why, k]) => k + ' ' + why).join(', ');   /* labels from duelcards.js */
+    return n + ' of ' + Math.max(0, g.run.length - 1) + ' written about the ask, ' + (!a.cards ? 'not back in time' : !a.cards.a.length && !a.cards.b.length ? (a.failed ? 'the call failed after ' : 'no usable answer after ') + (a.ms / 1000).toFixed(1) + 's' : 'ready in ' + (a.ms / 1000).toFixed(1) + 's') + (a.model ? ' on ' + a.model : '') + (lost ? ', dropped: ' + lost : '');
   }
   hush() { document.dispatchEvent(new Event('stp:held')); }   /* the mic stops when a screen changes */
 

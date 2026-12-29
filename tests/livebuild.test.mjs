@@ -47,13 +47,13 @@ test('the live build carries no dev tools code', () => {
   assert.ok(!live.text.includes('workers.dev'), 'the live build never names the old workers.dev report address (v2.1.95)');
 });
 
-test('AGT-159 slice 3: the live build ships Write cards about this switched off, staging on', async () => {
+test('AGT-159 slice 3: Write cards about this is on by default, live and staging, and a saved off sends nothing', async () => {
   const { chromium } = await import('playwright'), { createServer } = await import('node:http');
   const pw = '/opt/pw-browsers', shell = existsSync(pw) && readdirSync(pw).filter((d) => d.startsWith('chromium_headless_shell')).flatMap((d) => [`${pw}/${d}/chrome-linux/headless_shell`, `${pw}/${d}/chrome-headless-shell-linux64/chrome-headless-shell`]).find(existsSync);
   const browser = await chromium.launch(shell ? { executablePath: shell } : {});
   let server;
   try {
-    for (const [env, on] of [[{}, 'false'], [{ APP_CHANNEL: 'staging' }, 'true']]) {
+    for (const [env, on] of [[{}, 'true'], [{ APP_CHANNEL: 'staging' }, 'true'], [{}, 'false']]) {
       const out = mkdtempSync(path.join(tmpdir(), 'stp-run-')), clean = { ...process.env }; delete clean.APP_CHANNEL; delete clean.DEV_TOOLS; delete clean.GITHUB_SHA;
       execFileSync(process.execPath, [vite, 'build', '--outDir', out, '--logLevel', 'error'], { cwd: root, env: { ...clean, ...env }, stdio: 'pipe' });
       const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -61,7 +61,7 @@ test('AGT-159 slice 3: the live build ships Write cards about this switched off,
       await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
       const at = `http://127.0.0.1:${server.address().port}/`, ctx = await browser.newContext(), p = await ctx.newPage(), sent = []; p.setDefaultTimeout(15000);
       await p.route((u) => !u.href.startsWith(at), (r) => { sent.push(r.request().url()); return r.abort(); });
-      await p.addInitScript(() => { for (const k of ['', 'stg:']) { localStorage.setItem(k + 'stp-firstrun', '1'); localStorage.setItem(k + 'stp-gemini-key', 'FAKE'); } });
+      await p.addInitScript((on) => { for (const k of ['', 'stg:']) { localStorage.setItem(k + 'stp-firstrun', '1'); localStorage.setItem(k + 'stp-gemini-key', 'FAKE'); if (on === 'false') localStorage.setItem(k + 'stp-play-ai', '0'); } }, on);
       await p.goto(at + '#play'); await p.waitForSelector('#duelAi');
       assert.equal(await p.getAttribute('#duelAi', 'aria-checked'), on, JSON.stringify(env) + ' default');
       await p.waitForTimeout(350);   /* past the double-tap guard */
