@@ -2,6 +2,44 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.210",
+      "date": "2026-12-28",
+      "title": "🃏 This or That: the Play tab (AGT-159, slice 1)",
+      "items": [
+        "A 4th tab, Play. Say it in one messy line, then tap the better of two cards, up to 3 times, and write your prompt.",
+        "It adapts: your words pick the first card, and each tap picks the next one. If Pal can't tell what you need yet, the first card is a broad one: Make something, or Figure something out.",
+        "No words yet? Deal first and say it after.",
+        "The last screen shows your line and your picks. Tap a pick to swap it, add anything Pal can't get wrong, or roll the wild card for one bonus idea.",
+        "No key needed and no AI call. The cards are built in, so nothing you say leaves your phone while you play. Only which path you're on is saved."
+      ],
+      "checks": [
+        {
+          "say": "Tap Play, type plan a birthday for my sister, tap Deal the cards, pick A timeline",
+          "see": "The next card asks about your speed. Go Back, pick A checklist, and it asks about the vibe instead"
+        },
+        {
+          "say": "Tap Play with nothing typed, then Deal first, say it after",
+          "see": "The first card is What are we up to? After 3 cards it asks what it's about, and Write my prompt wakes up once you type"
+        },
+        {
+          "say": "On Look what you made, tap a pick, tap Wild card, fill the last box, then Write my prompt",
+          "see": "The pick swaps, one bonus idea shows, and the normal build runs with your line first and your picks under it"
+        },
+        {
+          "say": "With your key in, play a game and build",
+          "see": "Note how many questions Gemini still asks after the cards, so we know if it should skip more"
+        },
+        {
+          "say": "After a prompt from Play, tap ↻ New. Then reload",
+          "see": "Both times you're back on This or That"
+        },
+        {
+          "say": "Deal cards, pick one, go Back to the first screen, then tap Regular",
+          "see": "Your line and your pick are in the words box"
+        }
+      ]
+    },
+    {
       "version": "2.1.209",
       "date": "2026-12-28",
       "title": "🎮 Pick your path: Pal asks, Big and Regular as tabs (AGT-298, slice 1)",

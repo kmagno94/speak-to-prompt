@@ -54,6 +54,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
   'pick your path (AGT-298)',
+  'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
@@ -13495,16 +13496,16 @@ await check('pick your path (AGT-298): the lit tab is right in every path, words
     expect((await boxDock(p)).h === rest.h, 'back from Big the box is as tall as before: ' + JSON.stringify([rest, await boxDock(p)]));
     await p.click('#micBtn'); await p.waitForFunction(() => window.__recs.length === 1 && window.__recs[0].started);
     await p.evaluate(() => window.__say(['plan a picnic for six', true]));
-    for (const id of ['pal', 'big', 'regular', 'big', 'pal', 'regular']) {
+    for (const id of ['pal', 'big', 'play', 'regular', 'play', 'big', 'pal', 'play', 'pal', 'regular']) {
       await pathTap(p, id);
       expect(await p.evaluate(() => window.__recs[0].aborted === true), 'the mic stops on the first switch');
       expect(await p.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth), id + ': top of the page, no sideways scroll');
       expect(await p.evaluate((id) => document.activeElement?.dataset.path === id, id), id + ': the cursor stays on the tab');
       if (id === 'pal') { expect(!(await p.isVisible('#walkExit')) && await p.isVisible('#walkStart'), 'Pal asks: its first screen, no Exit'); await walkOk(p, 'pal'); }
-      else expect(await p.inputValue('#thoughts') === 'plan a picnic for six', id + ' kept the words: ' + await p.inputValue('#thoughts'));
+      else expect(await p.inputValue(id === 'play' ? '#duelWords' : '#thoughts') === 'plan a picnic for six', id + ' kept the words: ' + await p.inputValue('#thoughts'));
     }
-    for (const id of ['pal', 'big', 'pal', 'regular']) { await pathTap(p, id); await p.waitForTimeout(150); await p.reload(); await p.waitForTimeout(400); expect(await pathOn(p) === id, 'a reload opens in ' + id + ', got ' + await pathOn(p)); }
-    const saved = await p.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).filter(([k, v]) => /picnic/.test(v) || /(simple|walk)-keep/.test(k))));
+    for (const id of ['pal', 'play', 'big', 'play', 'pal', 'regular']) { await pathTap(p, id); await p.waitForTimeout(150); await p.reload(); await p.waitForTimeout(400); expect(await pathOn(p) === id, 'a reload opens in ' + id + ', got ' + await pathOn(p)); }
+    const saved = await p.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).filter(([k, v]) => /picnic/.test(v) || /(simple|walk|play)-keep/.test(k))));
     expect(saved === '[]', 'Regular leaves no flags, and no words are saved: ' + saved);
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   }
@@ -13529,6 +13530,83 @@ await check('pick your path (AGT-298): gone while it asks, cooks and shows a pro
   await p.click('#walkExit'); expect(await pathOn(p) === 'regular', 'Exit is Regular');
   await moreTab(p, 'look'); await p.click('#startTool');
   expect(!(await p.evaluate(() => /walk with pal/i.test(document.getElementById('walkPick').innerText + document.getElementById('startWalk').innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join()))), 'Walk with Pal is nowhere to read');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🃏 This or That (AGT-159): the Play tab. */
+const duelAt = (p, id) => p.waitForSelector(`#duel[data-duel=${id}]`, { timeout: 4000 });
+const duelTap = async (p, side) => { await p.waitForTimeout(300); await p.click(side ? `#duel .tt[data-side=${side}]` : '#duelSkip'); };   /* a double tap counts once, so give each pair a beat */
+const duelFits = async (p, where) => { const v = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, small: [...document.querySelectorAll('#duel button')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.textContent.trim()), dash: /\u2014|context/i.test(document.getElementById('duel').innerText) })); expect(!v.wide && !v.small.length && !v.dash, where + ': ' + JSON.stringify(v)); };
+await check('this or that (AGT-159): one line to a prompt with taps, each pick chooses the next pair, Back, Neither, swap and the wild card lose nothing, and there are no AI calls of its own', async () => {
+  for (const [width, height] of [[390, 664], [320, 568]]) {
+    const p = await page({ calm: true }); await p.setViewportSize({ width, height });
+    const tabs = await p.$$eval('#modeTabs button', (l) => l.map((b) => [b.dataset.path, Math.round(b.getBoundingClientRect().top), b.scrollWidth <= b.clientWidth + 1]));
+    expect(tabs.map((t) => t[0]).join() === 'pal,play,big,regular' && new Set(tabs.map((t) => t[1])).size === 1 && tabs.every((t) => t[2]), width + ': four tabs in one row, nothing cut off: ' + JSON.stringify(tabs));
+    await pathTap(p, 'play'); await duelFits(p, 'start');
+    expect(!(await p.isVisible('#form')) && !(await p.isVisible('#nextDock')), 'only the game shows');
+    await p.fill('#duelWords', 'plan a birthday for my sister'); await p.click('#duelDeal');
+    await duelAt(p, 'plan'); await duelFits(p, 'cards'); expect(!(await p.$('#modeTabs')), 'no tabs once the cards are out');
+    expect(await p.evaluate(() => [...document.querySelectorAll('#duel .tt')].every((b) => b.getBoundingClientRect().bottom <= innerHeight)) && await p.evaluate(() => document.activeElement.id === 'duelTitle'), 'both cards are on screen and the reader lands on the question');
+    await duelTap(p, 'b'); await duelAt(p, 'pace');
+    await p.click('#duelBack'); await duelAt(p, 'plan'); expect(await p.getAttribute('#duel .tt[data-side=b]', 'aria-pressed') === 'true', 'Back: your pick is still marked');
+    await duelTap(p, 'b'); await duelAt(p, 'pace'); await p.click('#duelBack'); await duelAt(p, 'plan');
+    await duelTap(p, 'a'); await duelAt(p, 'spend');   /* a changed pick deals a new card */
+    await p.waitForTimeout(300); await p.dblclick('#duel .tt[data-side=b]'); await duelAt(p, 'nerve');
+    expect(await p.isVisible('#duelEnough'), 'That\'s enough shows after 2, and a double tap counted once');
+    await duelTap(p, null); await p.waitForSelector('#duel[data-step=sheet]'); await duelFits(p, 'sheet');
+    expect((await p.$$('#duelSheet .note')).length === 2, 'Neither adds no note');
+    await p.click('[data-note=spend]'); expect(/Keep it cheap/.test(await p.textContent('[data-note=spend]')), 'a tap swaps a pick');
+    await p.fill('#duelMust', 'Saturday, 12 people'); await p.click('#duelWild'); await p.click('#duelBuild'); await served(p);
+    const box = await p.inputValue('#thoughts');
+    expect(/^plan a birthday for my sister\nGive it to me as a checklist\.\nKeep the cost low\.\nGet this right: Saturday, 12 people\.\nAs a bonus, add one extra idea that [^\n]+\.$/.test(box), 'the words box: ' + box);
+    expect(/birthday for my sister/.test(await p.inputValue('#output')) && !p.calls.length && !(await p.$('#duel')), 'the normal no-key Build made the prompt');
+    await p.click('#reset'); await p.waitForSelector('#duel[data-step=start]'); expect(await p.inputValue('#duelWords') === '', '↻ New: a fresh game');
+    await p.click('#undoToast button'); await p.waitForSelector('#duel', { state: 'detached' }); expect(await p.isVisible('#output'), 'Undo: the prompt is back');
+    expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /birthday/.test(v))), 'no words saved on the phone');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+await check('this or that (AGT-159): deal first and say it after, That\'s enough, the mic, the phone\'s Back, a trip to another tab keeps the picks, and it runs with a key', async () => {
+  const p = await page({ calm: true, auto: true, intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } });
+  await p.addInitScript(FAKE_SPEECH); await p.reload(); await withKey(p); await pathTap(p, 'play');
+  expect(/say it after/.test(await p.textContent('#duelDeal')), 'no words: the button says so');
+  await p.click('#duelDeal'); await duelAt(p, 'broad'); await duelTap(p, 'b'); await duelAt(p, 'figure'); await duelTap(p, 'a'); await duelAt(p, 'steps');
+  await p.goBack(); await duelAt(p, 'figure'); await p.goBack(); await duelAt(p, 'broad'); await p.goBack(); await p.waitForSelector('#duel[data-step=start]');
+  await p.click('#duelDeal'); await duelAt(p, 'broad'); expect(await p.getAttribute('#duel .tt[data-side=b]', 'aria-pressed') === 'true', 'the same cards, the pick still marked');
+  await duelTap(p, 'b'); await duelTap(p, 'a'); await duelAt(p, 'steps'); await p.click('#duelEnough'); await p.waitForSelector('#duel[data-step=sheet]');
+  expect(await p.isDisabled('#duelBuild') && /Fix it/.test(await p.textContent('#duelSheet')) && !(await p.$('#duelSheet .note:has-text("Figure something out")')), 'the sheet asks what it is about, with the narrow pick up');
+  await p.click('#duelMicBtn'); await p.waitForFunction(() => window.__recs.length === 1 && window.__recs[0].started); await p.evaluate(() => window.__say(['my tv remote stopped working', true]));
+  expect(await p.inputValue('#duelWords') === 'my tv remote stopped working' && !(await p.isDisabled('#duelBuild')), 'talked words land in the box and wake up Write my prompt');
+  await p.click('#duelBack'); await duelAt(p, 'figure'); expect(await p.evaluate(() => window.__recs[0].aborted === true), 'the mic stops when the screen changes');
+  for (let i = 0; i < 2; i++) await p.click('#duelBack');
+  await p.waitForSelector('#duel[data-step=start]'); await pathTap(p, 'regular');
+  expect(await p.inputValue('#thoughts') === 'my tv remote stopped working\nI need to fix something or get it working.', 'another tab gets the words and the pick: ' + await p.inputValue('#thoughts'));
+  await pathTap(p, 'play'); expect(await p.inputValue('#duelWords') === 'my tv remote stopped working', 'and back in Play it is just your line again');
+  await p.click('#duelDeal'); await p.waitForSelector('#duel[data-step=play]'); await p.waitForTimeout(300);
+  for (let i = 0; i < 4 && !(await p.$('#duel[data-step=sheet]')); i++) await duelTap(p, 'a');
+  await p.click('#duelBuild'); await served(p);
+  expect((await p.inputValue('#output')).trim() === 'THE PROMPT' && p.calls.some((c) => c.intake), 'with a key, the normal Build with the normal calls');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('this or that (AGT-159): #play opens it for this tab only, the Play tab for every visit, other links win, a brand new visitor gets no tour, and it works in Classic, Night desk and Reduce Motion', async () => {
+  const p = await page({ calm: true, fresh: true, firstRun: true, reduced: true });
+  await p.goto('about:blank'); await p.goto(BASE + '#play'); await p.waitForSelector('#duel'); await p.waitForTimeout(600);
+  expect(!(await p.$('dialog[open]')) && await p.evaluate(() => location.hash === ''), 'no tour, link cleared');
+  const kept = () => p.evaluate(() => localStorage.getItem('stp-play-keep')); expect(await kept() === null, 'the link keeps nothing');
+  await p.reload(); await p.waitForSelector('#duel');
+  const other = async (hash = '') => { const q = await p.context().newPage(); await q.goto(BASE + hash); await q.waitForSelector('#build', { state: 'attached' }); await q.waitForTimeout(300); return q; };
+  const a = await other('#simple'); expect(!(await a.$('#duel')), 'a new tab is not in the game');
+  await pathTap(p, 'regular'); await pathTap(p, 'play'); expect(await kept() === '1', 'the tab keeps it');
+  const b = await other(); expect(await b.$('#duel'), 'a new visit opens in Play');
+  await b.evaluate(() => { location.hash = '#walk'; }); await walkStep(b, 'home'); expect(!(await b.$('#duel')), '#walk wins');
+  const c = await other('#start=letter'); expect(!(await c.$('#duel')), 'a starter link wins');
+  await b.evaluate(() => { location.hash = '#play'; }); await b.waitForSelector('#duel'); expect(!(await b.$('#walk')), 'and #play wins over the walk');
+  await pathTap(b, 'big'); expect(await kept() === null, 'Big takes over');
+  await pathTap(b, 'play');
+  for (const theme of ['classic', 'night']) {
+    await b.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await duelFits(b, theme);
+    await b.fill('#duelWords', 'write an email to my boss ' + theme); await b.click('#duelDeal'); await duelAt(b, 'tone'); await duelFits(b, theme + ' cards'); await b.click('#duelBack');
+  }
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

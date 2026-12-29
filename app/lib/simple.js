@@ -5,6 +5,7 @@
    - Keep it on (v2.1.76, Test lab 12/1: "can this option be available for every user if they choose"):
      this phone, every visit (localStorage)
    Both store one on or off flag, never any words. "Exit big mode" clears both. */
+import { dropPlay } from './playkeep.js';
 const KEY = 'stp-simple';          // this tab (sessionStorage)
 const KEEP = 'stp-simple-keep';    // this phone (localStorage), set by Keep it on
 export function isSimple() { return document.documentElement.classList.contains('simple'); }
@@ -16,6 +17,7 @@ export function enterSimple() {
 /* Keep it on: big mode opens on every visit in this browser. */
 export function keepSimple() {
   enterSimple();
+  dropPlay();   /* one way in every time: the last one you picked */
   try { localStorage.setItem(KEEP, '1'); } catch (e) {}
 }
 export function exitSimple() {

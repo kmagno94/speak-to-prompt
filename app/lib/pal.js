@@ -56,7 +56,7 @@ function setMood(name) {
 /* Where the page is right now: [stop, host element, mood]. */
 function where() {
   /* 🚶 Walk with Pal (AGT-297): he stands at the top of each step, with the mood that step asks for. */
-  const walkSpot = $('walkPal');
+  const walkSpot = $('walkPal') || $('duelPal');   /* 🃏 and at the top of This or That */
   if (shown(walkSpot)) return ['walk', walkSpot, walkSpot.dataset.mood];
   const thoughts = $('thoughts');
   const err = [...document.querySelectorAll('.msgbox.k-error')].find(shown) || (shown($('buildStatus')) && $('buildStatus').classList.contains('bad') && $('buildStatus').textContent.trim() ? $('buildStatus') : null);

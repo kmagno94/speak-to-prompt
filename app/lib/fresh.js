@@ -19,7 +19,7 @@ export function freshFrom(hash) { return hash === '#fresh' ? 'key' : hash === '#
 
 function clearFirstVisit(mode) {
   try { FRESH_KEYS.forEach((k) => localStorage.removeItem(k)); } catch (e) {}
-  try { sessionStorage.removeItem('stp-simple'); sessionStorage.removeItem('stp-walk'); sessionStorage.removeItem('stp-walk-step'); if (mode === 'nokey') { sessionStorage.setItem(NOKEY, '1'); sessionStorage.removeItem(CARRY); } } catch (e) {}
+  try { sessionStorage.removeItem('stp-simple'); sessionStorage.removeItem('stp-walk'); sessionStorage.removeItem('stp-play'); sessionStorage.removeItem('stp-walk-step'); if (mode === 'nokey') { sessionStorage.setItem(NOKEY, '1'); sessionStorage.removeItem(CARRY); } } catch (e) {}
 }
 function dropHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
 

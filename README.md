@@ -65,7 +65,11 @@ Bigger words and buttons (24px box, 64px Build, mic and Copy, 20px prompt), and 
 
 ### Pick your path (AGT-298, v2.1.209)
 
-Tabs on top of the words box in every mode (`app/ModeTabs.svelte`): **🙋 Pal asks** (Walk with Pal's name since v2.1.209), **🔍 Big** and **🧰 Regular**. One tap switches, stops the mic and brings the words along. The browser opens the last pick next time, using the flags the modes already had (`stp-walk-keep`, `stp-simple-keep`), never words. They show before a build only (Pal asks: its first screen, which has no Exit since Regular does that job), and ↻ New brings them back. Links, saved keys, file names and test hooks keep their old names. A switch sends the box `stp:path`, so `lib/grow.js` fits it to the new layout.
+Tabs on top of the words box in every mode (`app/ModeTabs.svelte`): **🙋 Pal asks** (Walk with Pal's name since v2.1.209), **🃏 Play** (v2.1.210), **🔍 Big** and **🧰 Regular**. One tap switches, stops the mic and brings the words along. The browser opens the last pick next time, using the flags the modes already had (`stp-walk-keep`, `stp-simple-keep`), never words. They show before a build only (Pal asks: its first screen, which has no Exit since Regular does that job), and ↻ New brings them back. Links, saved keys, file names and test hooks keep their old names. A switch sends the box `stp:path`, so `lib/grow.js` fits it to the new layout.
+
+### This or That, the Play tab (AGT-159, v2.1.210)
+
+One messy line, up to 3 pairs of cards, then the normal Build. It adapts with plain rules on the phone, no AI call: `guessKind` reads the line and picks that kind's cards; when it can't tell (or there are no words yet) the first card is a broad one, **Make something** or **Figure something out**, and the second narrows it. Every pick names its own follow-up (`next` in `app/lib/duels.js`), and a card your words already settled (`said`) is skipped. Sides are shuffled. **Neither**, **Back** and **That's enough** (after 2) always work; changing a pick deals new cards after it. The last screen shows the line and the picks (tap to swap), a must-have box and an optional wild card, then fills the words box and submits the form in Regular. Ways in: the Play tab (kept: `stp-play-keep`) or `#play` (this tab only: `stp-play`). Only those flags are saved. `app/ThisThat.svelte`, `app/lib/duel.svelte.js`, `app/lib/playkeep.js`; tests in `tests/duels.test.mjs`.
 
 ### Walk with Pal, shown as Pal asks (AGT-297, v2.1.194)
 

@@ -75,6 +75,9 @@
   import { KEY_HASH } from './lib/walkkeep.js';
   import Walk from './Walk.svelte';
   import ModeTabs from './ModeTabs.svelte';
+  import ThisThat from './ThisThat.svelte';
+  import { duel } from './lib/duel.svelte.js';
+  import { opensInPlay, playOut } from './lib/playkeep.js';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
   import WalkPick from './WalkPick.svelte';
@@ -152,6 +155,20 @@
     if (walk.wanted(load === true)) walk.enter();
     else if (other && (walk.phase === 'steps' || location.hash === '#simple')) walk.exit();
   }
+  /* 🃏 This or That (AGT-159): the #play link, this tab was in it before a reload, or every visit if the Play tab was the last pick.
+     Runs after syncWalk and syncSimple, so their links win. */
+  function syncPlay(load) {
+    const link = location.hash === '#play', busy = ui.buildLabel || ui.cookScreen || ui.cookPill;
+    if (link) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      if (busy) return;
+      if (walk.on) walk.exit();
+      if (ui.simple) { document.documentElement.classList.remove('simple'); try { sessionStorage.removeItem('stp-simple'); } catch (e) {} ui.simple = ui.simpleKept = ui.simplePreview = ui.bigTyping = false; }   /* for this visit: Keep it on stays */
+      duel.enter();
+    } else if (duel.on && (walk.on || ui.simple || location.hash)) duel.exit();
+    else if (load === true && location.hash) { if (opensInPlay()) playOut(); }
+    else if (load === true && !walk.on && !ui.simple && opensInPlay()) duel.enter();
+  }
   /* Big mode, one step per screen (v2.1.127): Type it opens the box; Start over is the dock's New prompt. */
   function bigType() { ui.bigTyping = true; setTimeout(() => document.getElementById('thoughts')?.focus(), 0); }
   function bigOver() { document.getElementById('reset')?.click(); ui.bigTyping = false; document.getElementById('thoughts')?.blur(); }
@@ -172,9 +189,11 @@
   onMount(() => {
     syncWalk(true);   /* before syncSimple and startApp, which read and clear other links */
     syncSimple();
+    syncPlay(true);
     window.addEventListener('hashchange', syncWalk);
     startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
     window.addEventListener('hashchange', syncSimple);
+    window.addEventListener('hashchange', syncPlay);
     startApp();
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
     const stopBack = watchBack();   /* C3 Back means back: Back closes a pouch, then steps back a stage (lib/back.svelte.js) */
@@ -184,6 +203,7 @@
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
+    duel.catchUp();   /* 🃏 a reload mid-game: those words show in its box */
     const stopPocket = watchPocket();   /* #121 Pal's Pocket: opt-in, this phone only; keeps finished prompts while on, reads #pocket= links */
     /* Package B2: the floating 💡 / 🧪 buttons tuck away while the quiet footer row is on screen, so they
        never sit on top of 🆘 Report (Something went wrong?) or the other holsters there. */
@@ -195,7 +215,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncWalk); };
+    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
   });
 </script>
 
@@ -211,6 +231,7 @@
 <div class="wrap">
   <SimpleBar />
   <Walk />
+  <ThisThat />
   <InAppCard />
   <header>
     <div class="toprow">
@@ -261,7 +282,7 @@
   <div class="sx"><JourneyStrip /></div>
   <BigGuide />
 
-  <!-- 🎮 Pick your path (AGT-298): Pal asks, Big, Regular. Right on top of the words box, and gone once a build starts. -->
+  <!-- 🎮 Pick your path (AGT-298): Pal asks, Play, Big, Regular. Right on top of the words box, and gone once a build starts. -->
   <ModeTabs />
   <form id="form" class="field hero" novalidate>
     <!-- First time? up top (v2.1.117): pops in once Start here's halo is done, until Got it. -->
