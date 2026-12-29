@@ -25,5 +25,13 @@ addManifest();
 /* #87 slice 4: ask the browser to keep this site's storage, silently, on every load. */
 persistStorage();
 mount(App, { target: document.getElementById('app') });
+/* The page before the page (index.html, AGT-149) has done its job. It stays two more frames, while things like First time? find
+   their spot out of sight (app.css hides .wrap until .booted), so the page shows up already settled. The title and box are there
+   already, so they skip their welcome fade. The timer is for a tab in the background, where frames don't run. */
+const boot = document.getElementById('boot');
+if (boot) boot.style.pointerEvents = 'none';
+const show = () => { document.documentElement.classList.add('booted'); boot?.remove(); };
+requestAnimationFrame(() => requestAnimationFrame(show));
+setTimeout(show, 300);
 /* Pal's Pulse (AGT-252, 12/15): one anonymous visit per browser session, live only (lib/count.js). */
 visit();

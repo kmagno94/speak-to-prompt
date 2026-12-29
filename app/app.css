@@ -509,13 +509,14 @@ details.key[open] summary { margin-bottom: 10px; }
     30%, 60% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 45%, transparent); }
   }
 }
+/* AGT-149: hidden (not gone) for the two frames it takes to settle behind the first paint in index.html. */
+html:not(.booted) .wrap { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .card { animation: rise var(--dur) var(--ease); }
   @keyframes rise { from { transform: translateY(6px); opacity: 0.6; } to { transform: none; opacity: 1; } }
   /* Welcome: the page settles in once, under a second, and never blocks typing. */
-  .wrap > header, .journey, .hero { animation: arrive var(--dur-slow) var(--ease) both; }
+  .journey { animation: arrive var(--dur-slow) var(--ease) both; }
   .journey { animation-delay: 90ms; }
-  .hero { animation-delay: 180ms; }
   @keyframes arrive { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 
@@ -735,10 +736,11 @@ html.simple body.dock-on #qaList:has(+ .composer) > :last-child { scroll-margin-
   opacity: 0; scale: 0.6; transition: opacity var(--dur) var(--ease), scale var(--dur) cubic-bezier(.34,1.56,.64,1); }
 .palbubble.pop { opacity: 1; scale: 1; }
 @media (prefers-reduced-motion: reduce) { .palbubble { scale: 1; } }
-/* The Snap: the title letters start scattered and spring into place (lib/pal.js sets each one's start). */
+/* The Snap: the title letters jumble apart, then spring into place (lib/pal.js sets how far). They start in place because the title
+   has been on screen since the first paint (AGT-149); starting them scattered made it vanish first. */
 @media (prefers-reduced-motion: no-preference) {
   h1.snap .l { animation: jp-snap 0.95s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--i) * 40ms); }
-  @keyframes jp-snap { from { transform: translate(var(--sx, 0), var(--sy, 0)) rotate(var(--sr, 0)); opacity: 0; } 25% { opacity: 1; } }
+  @keyframes jp-snap { from { transform: none; animation-timing-function: cubic-bezier(.3,0,.4,1); } 30% { transform: translate(var(--sx, 0), var(--sy, 0)) rotate(var(--sr, 0)); } to { transform: none; } }
 }
 /* Narrow screens: Pal shrinks to about 44px and never covers text or buttons. */
 @media (max-width: 379px) {
