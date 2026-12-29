@@ -13650,6 +13650,26 @@ await check('road trip (AGT-300) part 2: parked shows four big buttons and keeps
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
+await check('road trip (AGT-300) answering again: new answers replace the old ones in the box, a changed answer never doubles, and your own words stay', async () => {
+  const p = await page({ calm: true }), box = () => p.inputValue('#thoughts'), count = (b, w) => b.split(w).length - 1;
+  const tap = (t) => p.click(`#findCard [data-tap="${t}"]`), say = async (t) => { await p.fill('#findSaid', t); await p.click('#findSend'); };
+  const toStart = async () => { while (!(await p.$('#findGuide'))) await p.click('#findBack'); await p.click('#findGuide'); };
+  const once = (b, at) => { for (const l of ['Need: ', 'Highway: ', 'Direction: ', 'Next town: ', 'I need help with', 'What I want back:']) expect(count(b, l) <= 1, at + ': ' + l + 'is there twice: ' + b); };
+  await p.fill('#thoughts', 'the kids are cranky\nand we have a dog');
+  await roadDoor(p); await p.click('#findGuide'); await tap('🍔 Food'); await say('I-80'); await tap('East'); await say('Blakeslee PA');
+  let b = await box(); once(b, 'first time'); expect(/Need: Food\./.test(b) && /the kids are cranky\nand we have a dog/.test(b), 'first time: ' + b);
+  await toStart(); await tap('⛽ Gas'); await p.click('#findStill'); await tap('West'); await say('Milton PA');
+  b = await box(); once(b, 'second time');
+  expect(/Need: Gas\./.test(b) && /Direction: West\./.test(b) && /Next town: Milton PA\./.test(b) && !/Food|East|Blakeslee/.test(b) && count(b, 'the kids are cranky\nand we have a dog') === 1 && count(b, 'In my own words:') === 1, 'only the new answers, your words once: ' + b);
+  /* you typed in the box: your words are never touched, and Back then a new answer swaps its line */
+  await p.fill('#thoughts', b.replace('Direction: West.', 'Direction: West.\nno fast food please')); await p.click('#findBack'); await say('Danville PA');
+  b = await box(); once(b, 'after an edit'); expect(/Next town: Danville PA\./.test(b) && !/Milton/.test(b) && /no fast food please/.test(b), 'the changed line only: ' + b);
+  await p.click('#findBack'); await p.click('#findBack'); await p.click('#findSkip'); b = await box(); expect(!/Direction:/.test(b) && /no fast food please/.test(b), 'Not sure takes the old answer out: ' + b);
+  await toStart(); await tap('🅿️ Rest area'); await p.click('#findStill'); await tap('North'); await say('Hazleton PA');
+  b = await box(); once(b, 'third time'); expect(/Need: Rest area\./.test(b) && !/Gas|Danville/.test(b) && count(b, 'no fast food please') === 1 && count(b, 'the kids are cranky') === 1, 'your typed line survives starting over: ' + b);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('road trip (AGT-300) part 3: the compass asks for motion only on its tap, lights a direction and never picks it, stops after a pick or closing the card, and hides when denied or silent', async () => {
   const FAKE_COMPASS = () => {
     const c = window.__compass = { asked: 0, say: 'granted', live: 0 };

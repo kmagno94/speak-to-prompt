@@ -8,6 +8,8 @@ import { starter } from './starter.svelte.js';
 import { CATEGORIES } from './starters.js';
 import { recents } from './recents.svelte.js';
 
+const OWN = 'In my own words: ';   /* starter.svelte.js puts your words under this */
+
 function readLast() { try { return localStorage.getItem(LAST_KEY) || ''; } catch (e) { return ''; } }
 
 class FindSession {
@@ -32,7 +34,8 @@ class FindSession {
   searcher = null;           // set by app.js: (text, find) => Promise of a search, '' when it can't
   #base = '';                // your own words in the box when Guide me started
   #put = '';                 // what the taps last put in the box (so an edit is never overwritten)
-  #edited = false;           // you changed the box yourself: from then on taps only add a line
+  #edited = false;           // you changed the box yourself: from then on taps only touch their own lines
+  #wrote = { kind: '', top: [], lines: [], mine: false };   // the lines the taps put in the box, so answering again swaps them
 
   find = $derived(findOf(this.kind) || FINDS[0]);
   /* 📍 With their spot, Road trip skips the town, and asks the highway only where the search needs it. */
@@ -86,28 +89,47 @@ class FindSession {
   guide() {
     this.path = 'guide'; this.step = 0; this.taps = {}; this.townOpen = false; this.guess = '';
     const box = typeof document !== 'undefined' && document.getElementById('thoughts');
-    this.#base = box ? box.value.trim() : ''; this.#put = ''; this.#edited = false;
+    this.#base = box ? this.#yours(box.value) : ''; this.#wrote = { kind: this.kind, top: [], lines: [], mine: false }; this.#put = ''; this.#edited = false;
     this.search = ''; this.aiSearch = false;
   }
 
   #cat() { return catFor(this.find, CATEGORIES); }
 
+  /* Answering the same find again: the box without the lines its taps wrote last time, so only your own words are left. */
+  #yours(text) {
+    const { kind, top, lines, mine } = this.#wrote, left = text.trim().split('\n');
+    if (kind !== this.kind) return text.trim();
+    for (const l of new Set([...top, ...lines])) { const i = l ? left.indexOf(l) : -1; if (i !== -1) left.splice(i, 1); }
+    const i = mine ? left.findIndex((l) => l.startsWith(OWN)) : -1;
+    if (i !== -1) left[i] = left[i].slice(OWN.length);
+    return left.join('\n').trim();
+  }
+
   /* The box fills in as you tap, through the starter engine so it reads like a finished starting
-     point. If you changed the box yourself, your words stay put and only the newest tap is added as
-     one line at the end. */
-  #fill(lastKey) {
+     point. If you changed the box yourself, your words stay put: a new answer goes on its own line at
+     the end, and a changed answer swaps the line it wrote before. */
+  #fill() {
     const box = typeof document !== 'undefined' && document.getElementById('thoughts');
     if (!box) return;
     const now = box.value.trim();
+    const cat = this.#cat(), answers = answersFor(this.find, this.taps);
+    const lines = cat.questions.map((q, i) => answers[i] ? q.say + ': ' + answers[i].replace(/[.\s]+$/, '') + '.' : '');
     let out;
     if (this.#put && now !== this.#put) this.#edited = true;
     if (!this.#edited) {
-      out = starter.useAs(this.#cat(), answersFor(this.find, this.taps), this.#base);
+      out = starter.useAs(cat, answers, this.#base);
+      this.#wrote.top = starter.text.split('\n'); this.#wrote.mine = !!this.#base;
     } else {
-      const i = this.find.steps.findIndex((s) => s.key === lastKey), q = this.#cat().questions[i];
-      const a = answersFor(this.find, this.taps)[i];
-      out = a ? now + '\n' + q.say + ': ' + a.replace(/[.\s]+$/, '') + '.' : now;
+      const left = now.split('\n');
+      lines.forEach((l, i) => {
+        const had = this.#wrote.lines[i] || '';
+        if (l === had) return;
+        const at = had ? left.indexOf(had) : -1;
+        if (at === -1) { if (l) left.push(l); } else if (l) left[at] = l; else left.splice(at, 1);
+      });
+      out = left.join('\n');
     }
+    this.#wrote.lines = lines;
     this.#put = out.trim();
     box.value = out;
     box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -126,11 +148,19 @@ class FindSession {
     this.guess = '';
     this.townOpen = false;
     this.step = this.#next();
-    this.#fill(s.key);
+    this.#fill();
   }
   /* 🛣️ They only know if the exits go up or down: a guess the sign has to confirm. */
   exits(way) { this.guess = directionFrom(this.taps.highway, way); }
-  skip() { this.guess = ''; if (this.current?.optional) { this.taps = { ...this.taps, [this.current.key]: '' }; this.step = this.#next(); } }
+  skip() {
+    this.guess = '';
+    const s = this.current;
+    if (!s?.optional) return;
+    const had = this.taps[s.key];
+    this.taps = { ...this.taps, [s.key]: '' };
+    this.step = this.#next();
+    if (had) this.#fill();   /* Back, then Not sure: the old answer leaves the box too */
+  }
   /* The next step not answered yet (Find anything can answer one ahead of time). */
   #next() { const i = this.steps.findIndex((st) => !(st.key in this.taps)); return i === -1 ? this.steps.length : i; }
 
@@ -151,7 +181,7 @@ class FindSession {
       this.taps = taps;
       if (taps.highway) this.lastHighway = taps.highway;
       this.step = this.#next();
-      this.#fill(last);
+      this.#fill();
     }
   }
   back() { if (this.guess) { this.guess = ''; return; } if (this.step > 0) { this.step--; this.townOpen = false; this.search = ''; } else this.path = ''; }

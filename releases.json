@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.219",
+      "date": "2026-12-29",
+      "title": "✏️ New answers replace the old ones",
+      "items": [
+        "Answering a Quick Find's questions again now swaps out your old answers in the words box, instead of adding a second set.",
+        "Go Back and change one answer, and only that line changes. Anything you typed yourself stays."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, 🛣️ Road trip, Guide me, and answer everything with 🍔 Food. Go Back to the start and answer again with ⛽ Gas",
+          "see": "The words box has only the new answers, each one once"
+        },
+        {
+          "say": "Type a line of your own in the words box, then tap Back and change the last answer",
+          "see": "That answer changes, and your line is still there"
+        }
+      ]
+    },
+    {
       "version": "2.1.218",
       "date": "2026-12-29",
       "title": "🧭 A live compass in Road trip",
