@@ -110,3 +110,18 @@ test('staging lets its own pages ask for location, and only its own', async () =
   const { readFileSync } = await import('node:fs');
   assert.match(readFileSync(new URL('../staging-site/_headers', import.meta.url), 'utf8'), /Permissions-Policy: .*geolocation=\(self\)/);
 });
+
+/* Part 3 */
+test('the compass names the closest direction, on iPhone and Android', () => {
+  for (const [deg, word] of [[350, 'North'], [10, 'North'], [80, 'East'], [190, 'South'], [260, 'West']]) assert.equal(R.compassWord(deg), word, String(deg));
+  assert.deepEqual(R.headingOf({ type: 'deviceorientation', webkitCompassHeading: 80, webkitCompassAccuracy: 10, alpha: 5 }), { deg: 80, poor: false });
+  assert.equal(R.headingOf({ type: 'deviceorientation', webkitCompassHeading: 80, webkitCompassAccuracy: -1 }).poor, true);
+  assert.equal(R.headingOf({ type: 'deviceorientationabsolute', alpha: 280 }).deg, 80);
+  assert.equal(R.headingOf({ type: 'deviceorientation', alpha: 280, absolute: false }), null, 'a heading with no north in it is no compass');
+  assert.equal(R.headingOf({ type: 'deviceorientationabsolute', alpha: null }), null);
+});
+test('swinging is jumpy, a steady turn or a small wobble is not', () => {
+  assert.equal(R.jumpy([10, 80, 5, 90, 20]), true);
+  assert.equal(R.jumpy([350, 20, 60, 100, 170]), false);
+  assert.equal(R.jumpy([88, 91, 87, 90, 92, 89]), false);
+});

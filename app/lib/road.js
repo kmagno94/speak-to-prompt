@@ -188,3 +188,18 @@ export class Track {
     return Number.isFinite(last.heading) && last.heading >= 0 && speed >= 3 ? { state: 'found', bearing: last.heading } : { state: 'ask' };
   }
 }
+
+/* ---- Part 3: 🧭 the phone's compass, for when they're parked. A helper only: it reads where the phone points,
+   not where the car is going, so it lights a direction and never picks one. compassWord above names it. ---- */
+/* One reading: { deg, poor } or null when this event has no real compass in it. */
+export function headingOf(e) {
+  if (Number.isFinite(e.webkitCompassHeading)) return { deg: e.webkitCompassHeading, poor: e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 30 };   /* iPhone */
+  if ((e.type === 'deviceorientationabsolute' || e.absolute) && Number.isFinite(e.alpha)) return { deg: (360 - e.alpha) % 360, poor: false };   /* Android */
+  return null;
+}
+/* Swinging back and forth (car metal, a magnetic mount). Turning the phone one way is fine. */
+export function jumpy(list) {
+  let total = 0, net = 0;
+  for (let i = 1; i < list.length; i++) { const d = ((list[i] - list[i - 1]) % 360 + 540) % 360 - 180; total += Math.abs(d); net += d; }
+  return total - Math.abs(net) > 120;
+}

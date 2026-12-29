@@ -2,6 +2,43 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.217",
+      "date": "2026-12-29",
+      "title": "🛣️ Road trip stops",
+      "items": [
+        "New Quick Find: 🛣️ Road trip looks for bathrooms, food, gas and rest areas ahead of you, not behind. Tell it your highway, direction and the next town on the signs, and it opens Google Maps with the right search.",
+        "Only know the exit numbers? Tap going up or going down. It suggests a direction and asks you to check the sign.",
+        "📍 Use my location, if you want it. It works out which way you're going, then looks 10 to 20 miles ahead. Google Maps gets a spot down the road, not your exact location, and we never save it. The other Quick Finds still never ask.",
+        "🧭 Parked and not sure which way you're facing? Your phone's compass lights up the direction, and you tap it to confirm."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, 🛣️ Road trip, Guide me, 🅿️ Rest area. Type 80, tap Going up, then Yes, East, and type Blakeslee PA",
+          "see": "It searches for I-80 East rest area near Blakeslee PA, and Open in Maps opens that search"
+        },
+        {
+          "say": "Do it again with 🚻 Bathroom",
+          "see": "It asks Still on I-80? and ends with two buttons: rest areas and gas stations"
+        },
+        {
+          "say": "While parked, open Road trip and tap 📍 Use my location, then 🍔 Food",
+          "see": "The location question shows only after the tap. A few seconds later you get North, South, East and West buttons"
+        },
+        {
+          "say": "Tap 🧭 Not sure? Use my compass, hold the phone flat and turn around slowly",
+          "see": "The direction button that lights up changes as you turn. Nothing is picked until you tap it"
+        },
+        {
+          "say": "As a passenger on a real drive, tap 📍 Use my location, then what you need",
+          "see": "It says which way you're heading, and the first 3 stops in Maps are ahead of you"
+        },
+        {
+          "say": "Open 🍜 Food and find something near you",
+          "see": "It never asks for your location"
+        }
+      ]
+    },
+    {
       "version": "2.1.216",
       "date": "2026-12-29",
       "title": "🌙 Readable in the dark",

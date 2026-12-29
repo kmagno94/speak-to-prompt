@@ -13648,6 +13648,45 @@ await check('road trip (AGT-300) part 2: parked shows four big buttons and keeps
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
+await check('road trip (AGT-300) part 3: the compass asks for motion only on its tap, lights a direction and never picks it, stops after a pick or closing the card, and hides when denied or silent', async () => {
+  const FAKE_COMPASS = () => {
+    const c = window.__compass = { asked: 0, say: 'granted', live: 0 };
+    window.DeviceOrientationEvent.requestPermission = () => { c.asked++; return Promise.resolve(c.say); };
+    const add = window.addEventListener, del = window.removeEventListener, on = new Set();
+    window.addEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.add(f); c.live = on.size; } return add.call(window, n, f, o); };
+    window.removeEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.delete(f); c.live = on.size; } return del.call(window, n, f, o); };
+    c.point = (deg, acc = 10) => { const e = new Event('deviceorientation'); e.webkitCompassHeading = deg; e.webkitCompassAccuracy = acc; window.dispatchEvent(e); };
+  };
+  const open = async (p) => { await roadDoor(p); await p.click('#findGuide'); await p.click('#findCard [data-tap="🅿️ Rest area"]'); if (await p.$('#findStill')) await p.click('#findStill'); else { await p.fill('#findSaid', 'I-80'); await p.click('#findSend'); } await p.waitForSelector('#findCard [data-tap="East"]'); };
+  const state = (p) => p.evaluate(() => ({ asked: window.__compass.asked, live: window.__compass.live }));
+  const start = async () => { const p = await page({ calm: true }); await p.addInitScript(FAKE_GPS); await p.addInitScript(FAKE_COMPASS); await p.reload(); await p.setViewportSize({ width: 320, height: 700 }); return p; };
+  const p = await start(); await open(p);
+  expect((await state(p)).asked === 0 && await p.isVisible('#findCompass'), 'motion is not asked before the tap');
+  await p.click('#findCompass'); expect((await state(p)).asked === 1, 'the tap asks'); await p.waitForFunction(() => window.__compass.live === 1);
+  expect(/Hold your phone flat/.test(await p.textContent('#findNeedle')), 'how to hold it');
+  await p.evaluate(() => window.__compass.point(80)); await p.waitForSelector('#findCard [data-tap="East"].lit');
+  await p.waitForTimeout(200); await p.evaluate(() => window.__compass.point(190)); await p.waitForSelector('#findCard [data-tap="South"].lit');
+  expect((await p.$$('#findCard .lit')).length === 1 && !(await p.$('#findCard [data-tap="South"] >> xpath=self::*[@disabled]')) && /direction/.test(await p.textContent('#findCard .q')), 'one lit, live, and nothing picked for them');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !/\u2014/.test(await p.textContent('#findCard')) && !(await p.$$eval('#findCard button', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length)), '320 wide, 44px, no em dashes');
+  await p.waitForTimeout(200); await p.evaluate(() => window.__compass.point(190, 60)); await p.waitForFunction(() => /jumpy/.test(document.getElementById('findNeedle').textContent));
+  expect(!(await p.$('#findCard .lit')), 'jumpy: nothing lit');
+  await p.click('#findCard [data-tap="West"]'); await p.waitForFunction(() => window.__compass.live === 0); expect(/town/.test(await p.textContent('#findCard .q')), 'a pick stops it');
+  await p.click('#findBack'); await p.click('#findCompass'); await p.waitForFunction(() => window.__compass.live === 1); await p.click('#findClose'); await p.waitForFunction(() => window.__compass.live === 0);
+  /* two good readings win: the compass isn't even offered */
+  await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="🍔 Food"]'); expect(!(await p.$('#findCompass')), 'not while the readings are coming in');
+  await p.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40, -74.997); }); await p.waitForSelector('#findHeadingYes'); expect(!(await p.$('#findCompass')), 'nor once they gave a direction');
+  await p.click('#findClose'); await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="🍔 Food"]'); await p.evaluate(() => window.__geo.send(40, -75));
+  await p.waitForSelector('#findWays[data-state="ask"]', { timeout: 8000 }); await p.click('#findCompass'); await p.waitForFunction(() => window.__compass.live === 1);
+  await p.evaluate(() => window.__compass.point(350)); await p.waitForSelector('#findWays [data-way="North"].lit'); await p.click('#findWays [data-way="North"]'); await p.waitForSelector('#findFinish');
+  expect(/food\/@40\.14,-75\.00,11z$/.test(await p.getAttribute('#findGo', 'href')), 'parked, then the compass: ' + await p.getAttribute('#findGo', 'href'));
+  /* denied, or a compass that never answers */
+  const q = await start(); await q.evaluate(() => { window.__compass.say = 'denied'; }); await open(q); await q.click('#findCompass'); await q.waitForSelector('#findNeedle', { state: 'detached' });
+  expect(!(await q.$('#findCompass')) && (await q.$$('#findCard [data-tap]')).length === 4 && (await state(q)).live === 0, 'denied: the button goes, the four directions stay');
+  const s = await start(); await open(s); await s.click('#findCompass'); await s.waitForSelector('#findNeedle', { state: 'detached', timeout: 5000 });
+  expect(!(await s.$('#findCompass')) && (await state(s)).live === 0, 'no reading in 3 seconds: the same');
+  expect(!p.errors.length && !q.errors.length && !s.errors.length, 'page errors: ' + p.errors.concat(q.errors, s.errors).join('; '));
+});
+
 /* 📱 QR codes for the two easy modes (v2.1.206), read back from a screenshot the way a camera would. */
 /* 🎮 Pick your path (AGT-298): the tabs on the words box. */
 async function pathOn(p) { return p.evaluate(() => { const l = [...document.querySelectorAll('#modeTabs [aria-pressed=true]')].filter((b) => b.getClientRects().length); return l.map((b) => b.dataset.path).join(); }); }
@@ -14328,12 +14367,13 @@ await check('first load (AGT-149): when the app can\'t load at all, the page say
 
 /* Data saver on: the quiet fetch is off, so each tap has to bring its own screen in. */
 const noWarm = () => { Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }); };
-const MOVED = /\/assets\/(PalPocket|FieldNotes|MoveDevice|SaveContext|PromptXray|PalTour|Tutorial)-[^/]*\.js/;
+const MOVED = /\/assets\/(FindCard|PalPocket|FieldNotes|MoveDevice|SaveContext|PromptXray|PalTour|Tutorial)-[^/]*\.js/;
 await check('first load (AGT-149): the moved screens stay out of the first load and each opens on the first tap', async () => {
   const got = [], p = await page({ intake: COOK_INTAKE, hooks: {} }); await p.context().addInitScript(noWarm);
   p.on('request', (r) => { const m = MOVED.exec(r.url()); if (m) got.push(m[1]); });
   await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(2500);
   expect(!got.length, 'nothing extra at first: ' + got.join());
+  await p.click('#findBtn'); await p.waitForSelector('#findSheet', { timeout: 4000 }); await p.click('#findSheetClose');
   await p.click('#pocketChip'); await p.waitForSelector('#pocketSheet[open]', { timeout: 4000 }); await p.click('#pocketClose');
   await p.evaluate(() => document.getElementById('moveDeviceBtn').click()); await p.waitForSelector('#moveDevice[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('moveDevice').close());
   await p.evaluate(() => document.getElementById('notesFooter').click()); await p.waitForSelector('#fieldNotes[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('fieldNotes').close());
@@ -14345,7 +14385,7 @@ await check('first load (AGT-149): the moved screens stay out of the first load 
   await p.reload(); await p.waitForSelector('#thoughts');
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build'); await p.waitForSelector('#recipeCard', { timeout: 15000 });
   await p.click('#xrayBtn'); await p.waitForSelector('#xray', { timeout: 4000 }); await p.click('#xrayBtn'); await p.waitForSelector('#xrayBar');
-  expect(['PalPocket', 'MoveDevice', 'FieldNotes', 'Tutorial', 'SaveContext', 'PalTour', 'PromptXray'].every((n) => got.includes(n)), 'each came in on its tap: ' + got.join());
+  expect(['FindCard', 'PalPocket', 'MoveDevice', 'FieldNotes', 'Tutorial', 'SaveContext', 'PalTour', 'PromptXray'].every((n) => got.includes(n)), 'each came in on its tap: ' + got.join());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -14365,8 +14405,8 @@ await check('first load (AGT-149): a moved screen that can\'t load says so, ✕ 
 await check('first load (AGT-149): once the page is quiet the moved screens come in by themselves', async () => {
   const got = new Set(), p = await bootPage({ setup: (p) => p.on('requestfinished', (r) => { const m = MOVED.exec(r.url()); if (m) got.add(m[1]); }) });
   await p.waitForSelector('#thoughts');
-  for (let i = 0; i < 60 && got.size < 7; i++) await p.waitForTimeout(250);
-  expect(got.size === 7, 'all seven: ' + [...got].join());
+  for (let i = 0; i < 60 && got.size < 8; i++) await p.waitForTimeout(250);
+  expect(got.size === 8, 'all eight: ' + [...got].join());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

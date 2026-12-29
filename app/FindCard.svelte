@@ -14,8 +14,7 @@
   import FindChips from './FindChips.svelte';
   import { matchFind } from './lib/finds.js';
   import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
-  import { here } from './lib/road.svelte.js';
-  import { isFoodLink } from './lib/startlink.js';
+  import { compass, here } from './lib/road.svelte.js';
   import { ms, SPEED } from './lib/motion.js';
 
   let card = $state();
@@ -32,6 +31,9 @@
   /* 📍 With their spot, the direction step says what the readings found, or asks with four big buttons. */
   const facing = $derived(food.find.locate && here.on && food.current?.key === 'direction');
   const heading = $derived(facing && here.state === 'found' ? signDirection(food.taps.highway, here.bearing) : '');
+  /* 🧭 The compass helps when they're parked or location is off, never while or after the readings gave an answer. */
+  const pointing = $derived(food.open && food.path === 'guide' && !!food.find.locate && food.current?.key === 'direction' && !food.guess && (!here.on || here.state === 'ask'));
+  $effect(() => { if (pointing) return () => compass.stop(); });
   const question = $derived(still ? `Still on ${food.lastHighway}?`
     : heading ? `Looks like you're heading ${heading.toLowerCase()}. Right?`
     : facing ? (here.state === 'wait' ? 'Checking which way you\'re going...' : 'Which way are you heading?')
@@ -140,21 +142,13 @@
   }
   $effect(() => { if (!food.sheet) anyNone = ''; });
 
-  /* #start=eat opens this card (the starter's #start=food is Food and cooking). The hash is cleared after. */
-  function fromLink() {
-    if (!isFoodLink(location.hash)) return;
-    setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }, 0);
-    food.begin('food');
-  }
   onMount(() => {
-    fromLink();
-    addEventListener('hashchange', fromLink);
     const box = document.getElementById('thoughts');
     readBox();
     box?.addEventListener('input', readBox);
     const mo = box ? new MutationObserver(readBox) : null;
     mo?.observe(box, { attributes: true, attributeFilter: ['data-listening'] });
-    return () => { removeEventListener('hashchange', fromLink); box?.removeEventListener('input', readBox); mo?.disconnect(); };
+    return () => { box?.removeEventListener('input', readBox); mo?.disconnect(); };
   });
 </script>
 
@@ -172,6 +166,18 @@
     <button type="button" class="deeper" id="findDeeper" onclick={deeper}>✨ Go deeper with AI</button>
     <p class="fine">{food.find.fine} Go deeper asks a few quick questions and writes a full prompt for your AI. You can change the words in the box anytime.</p>
   </div>
+{/snippet}
+
+<!-- 🧭 Lights up the matching direction button above it. They still tap it. -->
+{#snippet needle()}
+  {#if pointing && compass.usable}
+    {#if !compass.on}
+      <button type="button" class="else" id="findCompass" onclick={() => compass.start()}>🧭 Not sure? Use my compass</button>
+    {:else}
+      <p class="needle" id="findNeedle" role="status">{compass.jumpy ? 'Your compass looks jumpy. Move the phone off the mount, or tap a direction.'
+        : 'Hold your phone flat and point the top the way you\'ll be driving.' + (compass.word ? ` That's ${compass.word.toLowerCase()}. Tap ${compass.word} if it looks right.` : '')}</p>
+    {/if}
+  {/if}
 {/snippet}
 
 <!-- The ⚡ Find tool on the belt (ToolBelt.svelte) opens the sheet; a chip opens that find's card.
@@ -246,9 +252,10 @@
         <div class="ways" id="findWays" data-state={here.state} role="group" aria-label="Which way are you heading?">
           {#if heading}<button type="button" class="near yes" id="findHeadingYes" onclick={() => food.tap(heading)}>Yes, {heading}</button>{/if}
           {#each DIRECTIONS.filter((d) => d !== heading) as d (d)}
-            <button type="button" class="way" data-way={d} onclick={() => food.tap(d)}>{d}</button>
+            <button type="button" class="way" class:lit={compass.word === d} data-way={d} onclick={() => food.tap(d)}>{d}</button>
           {/each}
         </div>
+        {@render needle()}
       {:else if food.current && !food.current.where}
         {#key food.step}
           {#if food.guess}
@@ -264,10 +271,11 @@
           <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
             {#if still}<button type="button" id="findStill" onclick={() => food.tap(food.lastHighway)}>Yes, {food.lastHighway}</button>{/if}
             {#each food.current.choices as c (c)}
-              <button type="button" data-tap={c} onclick={() => food.tap(c)}>{c}</button>
+              <button type="button" class:lit={pointing && compass.word === c} data-tap={c} onclick={() => food.tap(c)}>{c}</button>
             {/each}
             {#if food.current.optional}<button type="button" class="skip" id="findSkip" onclick={() => food.skip()}>{food.current.skip || 'Skip'}</button>{/if}
           </div>
+          {@render needle()}
           {#if food.current.key === 'direction' && runs(food.taps.highway) && !food.guess}
             <div class="exits" id="findExits">
               <p class="fine">Can't see it? Are the exit numbers going up or down?</p>
@@ -343,6 +351,9 @@
   .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .ways .yes { grid-column: 1 / -1; }
   .way { min-height: 56px; border-radius: 14px; font-size: 18px; font-weight: 700; }
+  .lit, .chips .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+  .needle { margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--bg); font-size: 15px; line-height: 1.4; }
+  .chips + .else, .chips + .needle { margin-top: 10px; }
   .confirm, .exits { display: grid; gap: 8px; }
   .confirm { margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
   .confirm p { margin: 0; font-weight: 700; line-height: 1.4; }

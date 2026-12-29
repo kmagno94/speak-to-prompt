@@ -112,6 +112,7 @@
   const savePart = () => import('./SaveContext.svelte');
   const movePart = () => import('./MoveDevice.svelte');
   const pocketPart = () => import('./PalPocket.svelte');
+  const findPart = () => import('./FindCard.svelte');   /* ⚡ Quick Find, opened by ToolBelt.svelte */
   const sentHere = location.hash.startsWith('#sendto=');   /* a scanned Move code: that screen reads the link itself */
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
@@ -210,7 +211,7 @@
     window.addEventListener('hashchange', syncPlay);
     const app = startApp();
     if (DEV) benches = app.bench;
-    const stopWarm = warm([pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart]);
+    const stopWarm = warm([findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart]);
     /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
     const moveOpen = () => moveDev?.open('pick');
     window.addEventListener('stp-move-open', moveOpen);
