@@ -6,13 +6,15 @@
      and stays yours to edit. The link is the default finish: one request on your own key writes the
      best search (no key: the on-phone search), the main button opens it (Maps, Amazon, Google,
      YouTube) and ✨ Go deeper with AI under it runs the normal Build with the taps, so Read doesn't
-     ask again. JumblePal never asks for location; nothing here is saved but the last find's id. */
+     ask again. Only Road trip's 📍 Use my location asks for location, and only on that tap (road.svelte.js); the
+     other five never do. Nothing here is saved but the last find's id. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
   import FindChips from './FindChips.svelte';
   import { matchFind } from './lib/finds.js';
-  import { otherWay, runs } from './lib/road.js';
+  import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
+  import { here } from './lib/road.svelte.js';
   import { isFoodLink } from './lib/startlink.js';
   import { ms, SPEED } from './lib/motion.js';
 
@@ -26,6 +28,14 @@
 
   /* 🛣️ The highway is asked once, then it's a one-tap yes. */
   const still = $derived(food.current?.key === 'highway' && !!food.lastHighway);
+
+  /* 📍 With their spot, the direction step says what the readings found, or asks with four big buttons. */
+  const facing = $derived(food.find.locate && here.on && food.current?.key === 'direction');
+  const heading = $derived(facing && here.state === 'found' ? signDirection(food.taps.highway, here.bearing) : '');
+  const question = $derived(still ? `Still on ${food.lastHighway}?`
+    : heading ? `Looks like you're heading ${heading.toLowerCase()}. Right?`
+    : facing ? (here.state === 'wait' ? 'Checking which way you\'re going...' : 'Which way are you heading?')
+    : food.current?.q);
 
   /* 🎤 Talk it out: the box, with the mic on where the browser has one. */
   async function talk() {
@@ -158,6 +168,7 @@
       <a class={i ? 'also' : 'primary go'} id={i ? 'findGo' + (i + 1) : 'findGo'} data-link={l.id} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>
     {/each}
     {#if food.find.after}<p class="fine" id="findAfter">{food.find.after}</p>{/if}
+    {#if food.aim && food.open}<button type="button" class="also" id="findAgain" onclick={() => food.locate()}>📍 Moved on? Check my spot again</button>{/if}
     <button type="button" class="deeper" id="findDeeper" onclick={deeper}>✨ Go deeper with AI</button>
     <p class="fine">{food.find.fine} Go deeper asks a few quick questions and writes a full prompt for your AI. You can change the words in the box anytime.</p>
   </div>
@@ -202,6 +213,16 @@
       <button type="button" class="x" id="findClose" aria-label="Close" onclick={() => food.close()}>✕</button>
     </div>
     {#if food.find.safety}<p class="safety" id="findSafety">{food.find.safety}</p>{/if}
+    {#if food.find.locate && !food.done}
+      {#if !here.on && !here.denied}
+        <div class="spot">
+          <button type="button" class="near" id="findLocate" onclick={() => food.locate()}>📍 Use my location</button>
+          <p class="fine">Used once to look ahead of you. Google Maps gets a spot down the road, not your exact location. We never save it.</p>
+        </div>
+      {/if}
+      {#if here.on && !facing}<p class="fine" id="findLocateOn" role="status">📍 Got it. Keep tapping while we work out which way you're going.</p>{/if}
+      {#if here.note}<p class="fine" id="findLocateNote" role="status">{here.note}</p>{/if}
+    {/if}
     {#if !food.path}
       <p class="sub">{food.find.sub}</p>
       <div class="two" role="group" aria-label="How do you want to start?">
@@ -217,11 +238,18 @@
         {/each}
         {#if food.current}
           {#key food.step}
-            <div class="msg ai" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}><p class="q">{still ? `Still on ${food.lastHighway}?` : food.current.q}</p></div>
+            <div class="msg ai" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}><p class="q">{question}</p></div>
           {/key}
         {/if}
       </div>
-      {#if food.current && !food.current.where}
+      {#if facing}
+        <div class="ways" id="findWays" data-state={here.state} role="group" aria-label="Which way are you heading?">
+          {#if heading}<button type="button" class="near yes" id="findHeadingYes" onclick={() => food.tap(heading)}>Yes, {heading}</button>{/if}
+          {#each DIRECTIONS.filter((d) => d !== heading) as d (d)}
+            <button type="button" class="way" data-way={d} onclick={() => food.tap(d)}>{d}</button>
+          {/each}
+        </div>
+      {:else if food.current && !food.current.where}
         {#key food.step}
           {#if food.guess}
             <!-- 🛣️ The exit numbers only give a guess, so the sign has the last word. -->
@@ -311,6 +339,10 @@
   .chips button { min-height: 44px; }
   .chips button:active { transform: scale(0.97); }
   .safety { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--tip-note); color: var(--note-ink); font-size: 15px; font-weight: 700; }
+  .spot { display: grid; gap: 6px; }
+  .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ways .yes { grid-column: 1 / -1; }
+  .way { min-height: 56px; border-radius: 14px; font-size: 18px; font-weight: 700; }
   .confirm, .exits { display: grid; gap: 8px; }
   .confirm { margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
   .confirm p { margin: 0; font-weight: 700; line-height: 1.4; }

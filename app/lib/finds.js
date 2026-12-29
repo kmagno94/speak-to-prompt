@@ -2,8 +2,9 @@
    finds on it: 🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby, ▶️ YouTube and 🛣️ Road trip (AGT-300). Every find keeps the
    Find food pattern: 🎤 Talk it out or 👆 Guide me, ✏️ Type your own on every step, the words box
    fills as you tap, a one-tap link is the main button and ✨ Go deeper with AI is the second.
-   Plain JS, nothing sent, nothing saved here, so the tests can use it too. JumblePal never asks for
-   location: "near me" goes in the search, and Google works out where you are on its side.
+   Plain JS, nothing sent, nothing saved here, so the tests can use it too. These finds never ask
+   for location: "near me" goes in the search, and Google works out where you are on its side. The one
+   exception is 🛣️ Road trip, only when you tap 📍 Use my location (road.svelte.js).
 
    A find is:
      id, emoji, label (the chip), title (the card), sub (under the title)
@@ -13,14 +14,14 @@
      answer(step, tap)  how a tap reads in the box (a step's say + this)
      query(taps)        the search from the taps alone
      spot(words)        the search from your own words, on the phone
-     links(q, taps)     [{ id, label, url }]: the first is the main button
+     links(q, taps, aim) [{ id, label, url }]: the first is the main button. aim: Road trip's spot down the road
      exact              the search is used word for word: no request ever rewrites it (Road trip)
      read(step, said)   a typed answer, tidied into taps (Road trip: "80 east" answers two steps)
      what               what the search request writes, in a few words (for the request and Read)
      example            two sample searches, so every request writes alike
      cap                Go deeper prompts stay under this many characters (Amazon only, round 2) */
 import { FOOD_STEPS, FOOD_ASK, tapAnswers as foodAnswers, tapQuery as foodQuery, spotFood, phoneQuery as foodPhone, covered as foodCovered, withFoodRead, mapsSearchPrompt, mapsUrl } from './food.js';
-import { NEEDS, dirWord, gasQuery, needKind, plain, roadQuery, splitHighway, spotRoad } from './road.js';
+import { NEEDS, dirWord, gasQuery, mapsAt, needKind, plain, roadQuery, splitHighway, spotRoad } from './road.js';
 
 /* A search kept short and plain, whoever wrote it (the taps, the spotter, or the request). */
 export function clean(q, max = 80) {
@@ -188,9 +189,13 @@ export const FINDS = [
     },
     query: (t) => clean(roadQuery(t)),
     spot: (w) => clean(roadQuery(spotRoad(w))),
-    links: (q, taps) => needKind(taps?.need) === 'bathroom'
-      ? [{ id: 'maps', label: '🅿️ Rest areas in Maps', url: mapsUrl(q) }, { id: 'gas', label: '⛽ Gas stations in Maps', url: mapsUrl(clean(gasQuery(taps))) }]
-      : [{ id: 'maps', label: '🗺️ Open in Maps', url: mapsUrl(q) }],
+    links: (q, taps, aim) => {
+      const url = (s) => aim ? mapsAt(clean(s), aim.at) : mapsUrl(s), both = needKind(taps?.need) === 'bathroom';
+      return [{ id: 'maps', label: both ? '🅿️ Rest areas in Maps' : '🗺️ Open in Maps', url: url(q) },
+        ...(both ? [{ id: 'gas', label: '⛽ Gas stations in Maps', url: url(clean(gasQuery({ ...taps, ahead: !!aim }))) }] : []),
+        ...(aim ? [{ id: 'far', label: '🔭 Look farther ahead', url: mapsAt(clean(q), aim.far) }] : [])];
+    },
+    locate: true,
     after: 'Check it\'s still ahead of you before you go.',
     what: 'Google Maps search for a stop ahead on the highway', example: 'I-80 East rest area near Blakeslee PA, or food near Blakeslee PA',
     fallback: 'rest area near me', fine: 'Maps opens Google Maps with this search.'

@@ -51,14 +51,15 @@ export function directionFrom(highway, upOrDown) {
 }
 
 /* The search. Rest areas need the highway and direction in the words ("I-80 East rest area near Blakeslee PA"),
-   everything else does better with only the town ("food near Blakeslee PA"). */
+   everything else does better with only the town ("food near Blakeslee PA"). ahead: the map is already centered
+   down the road (Part 2), so no "near" at all. */
 export function roadQuery(taps) {
   const t = taps || {}, kind = needKind(t.need), town = tidy(t.town), near = town ? 'near ' + town : '';
   if (!t.need || kind === 'rest' || kind === 'bathroom') {
     const road = t.highway ? tidy([splitHighway(t.highway).highway, dirWord(t.direction)].filter(Boolean).join(' ')) : '';
-    return [road, 'rest area', near || (road ? '' : 'near me')].filter(Boolean).join(' ');
+    return [road, 'rest area', near || (road || t.ahead ? '' : 'near me')].filter(Boolean).join(' ');
   }
-  return [kind === 'gas' ? 'gas station' : kind === 'food' ? 'food' : plain(t.need), near || 'near me'].join(' ');
+  return [kind === 'gas' ? 'gas station' : kind === 'food' ? 'food' : plain(t.need), near || (t.ahead ? '' : 'near me')].filter(Boolean).join(' ');
 }
 /* Bathroom's second link. */
 export const gasQuery = (taps) => roadQuery({ ...taps, need: 'Gas' });
@@ -107,4 +108,83 @@ export function roadAndTown(said) {
     if (left && !dirWord(left) && !NOT_TOWN.test(left) && /\p{L}{2}/u.test(left)) out.town = left;
   }
   return out;
+}
+
+/* ---- Part 2: 📍 Use my location. Only after a tap, and only to look ahead of you. ----
+   Two readings, not one: the second is where you are, and the line from the first to it is your direction. */
+const DEG = { North: 0, East: 90, South: 180, West: 270 };
+const MILE = 1609.344, EARTH = 6371008.8, rad = (d) => d * Math.PI / 180;
+export const turn = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);   /* degrees between two headings, 0 to 180 */
+
+export function metersBetween(a, b) {
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+export function bearingBetween(a, b) {
+  const d = rad(b.lng - a.lng), p = rad(a.lat), q = rad(b.lat);
+  return (Math.atan2(Math.sin(d) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(d)) * 180 / Math.PI + 360) % 360;
+}
+/* A spot down the road, rounded to 2 decimals (about half a mile), so your own never leaves the page. */
+export function pointAhead(lat, lng, heading, miles) {
+  const d = miles * MILE / EARTH, h = rad(heading), p = rad(lat);
+  const q = Math.asin(Math.sin(p) * Math.cos(d) + Math.cos(p) * Math.sin(d) * Math.cos(h));
+  const l = lng + Math.atan2(Math.sin(h) * Math.sin(d) * Math.cos(p), Math.cos(d) - Math.sin(p) * Math.sin(q)) * 180 / Math.PI;
+  return { lat: Math.round(q * 180 / Math.PI * 100) / 100, lng: Math.round(((l + 540) % 360 - 180) * 100) / 100 };
+}
+export const compassWord = (degrees) => DIRECTIONS.reduce((best, d) => turn(degrees, DEG[d]) < turn(degrees, DEG[best]) ? d : best);
+/* What the highway sign says for that heading: I-80 at 50 degrees is East, I-95 at 50 is North. */
+export function signDirection(highway, bearing) {
+  const way = runs(highway);
+  if (!way) return compassWord(bearing);
+  const [a, b] = way === 'ew' ? ['East', 'West'] : ['North', 'South'];
+  return turn(bearing, DEG[a]) <= turn(bearing, DEG[b]) ? a : b;
+}
+/* Where to center the map. The measured heading when it agrees with the direction they confirmed, else that direction. */
+export function aheadOf(spot, bearing, taps) {
+  const dir = dirWord(taps?.direction);
+  if (!spot || !dir) return null;
+  const deg = bearing != null && signDirection(taps.highway, bearing) === dir ? bearing : DEG[dir];
+  const miles = needKind(taps.need) === 'rest' ? 20 : 10;
+  return { at: pointAhead(spot.lat, spot.lng, deg, miles), far: pointAhead(spot.lat, spot.lng, deg, miles * 2) };
+}
+/* Google's documented search link can't take a spot. This form can, and it opened right on an iPhone (12/29). */
+export const mapsAt = (q, at) => 'https://www.google.com/maps/search/' + encodeURIComponent(q).replace(/%20/g, '+') + `/@${at.lat.toFixed(2)},${at.lng.toFixed(2)},11z`;
+
+/* The readings, and what they add up to. Tune these on a real drive. */
+export const LIMITS = { apart: 150, bend: 45, parkedMeters: 20, parkedMs: 5000, giveUpMs: 15000, staleMs: 120000 };
+const ROUGH = 200;   /* a reading this unsure (meters) can say where you are, never which way */
+export class Track {
+  reads = [];
+  #from = 0;   /* when the clock started: the first reading, or coming back to the app */
+  add(r, now) { if (!this.reads.length) this.#from = now; this.reads.push({ ...r, t: now }); }
+  /* Back from another app: a first reading under 2 minutes old still counts, an older one starts over. */
+  resume(now) {
+    if (this.reads.length && now - this.reads[0].t > LIMITS.staleMs) this.reads = [];
+    this.#from = now;
+  }
+  get spot() { const r = this.reads.filter((x) => x.acc <= ROUGH).pop() || this.reads[this.reads.length - 1]; return r ? { lat: r.lat, lng: r.lng } : null; }
+  /* The newest straight stretch that is long enough. After a curve or a ramp the old part is dropped. */
+  bearing() {
+    const g = this.reads.filter((r) => r.acc <= ROUGH), b = g[g.length - 1];
+    for (let i = 0; i < g.length - 1; i++) {
+      const a = g[i], d = metersBetween(a, b);
+      if (d < LIMITS.apart || d <= a.acc + b.acc) continue;
+      /* How the stretch starts against how it ends, each over at least 50 meters so wobble doesn't count. */
+      const leg = g.slice(i), out = leg.find((r) => metersBetween(a, r) >= 50), back = [...leg].reverse().find((r) => metersBetween(r, b) >= 50);
+      if (turn(bearingBetween(a, out), bearingBetween(back, b)) > (i ? 30 : LIMITS.bend)) continue;
+      return bearingBetween(a, b);
+    }
+    return null;
+  }
+  /* 'wait' for more, 'found' a direction, or 'ask' them (parked, crawling, or out of time). */
+  check(now) {
+    const last = this.reads[this.reads.length - 1];
+    if (!last) return { state: 'wait' };
+    const way = this.bearing();
+    if (way != null) return { state: 'found', bearing: way };
+    const age = now - this.#from, speed = Number(last.speed) || 0;
+    if (age >= LIMITS.parkedMs && speed < 3 && metersBetween(this.reads[0], last) < LIMITS.parkedMeters) return { state: 'ask' };
+    if (age < LIMITS.giveUpMs) return { state: 'wait' };
+    return Number.isFinite(last.heading) && last.heading >= 0 && speed >= 3 ? { state: 'found', bearing: last.heading } : { state: 'ask' };
+  }
 }

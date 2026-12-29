@@ -13572,6 +13572,82 @@ await check('road trip (AGT-300) part 1: the sign questions build the search wor
   expect(!p.errors.length && !w.errors.length, 'page errors: ' + p.errors.concat(w.errors).join('; '));
 });
 
+/* 📍 A pretend phone GPS: window.__geo.send(lat, lng, more) is a reading, .fail(code) an error, .live the watches still on. */
+const FAKE_GPS = () => {
+  const g = window.__geo = { live: 0, asked: 0, subs: {} };
+  let n = 0;
+  const fake = { watchPosition: (ok, no) => { g.asked++; g.live++; g.subs[++n] = [ok, no]; return n; }, clearWatch: (id) => { if (g.subs[id]) { delete g.subs[id]; g.live--; } }, getCurrentPosition: () => { g.asked++; } };
+  g.send = (latitude, longitude, more) => Object.values(g.subs).forEach(([ok]) => ok({ coords: { latitude, longitude, accuracy: 10, heading: null, speed: null, ...more } }));
+  g.fail = (code) => Object.values(g.subs).forEach(([, no]) => no({ code }));
+  Object.defineProperty(navigator, 'geolocation', { value: fake, configurable: true });
+};
+async function gpsPage(opts = {}) { const p = await page({ calm: true, ...opts }); await p.addInitScript(FAKE_GPS); await p.reload(); return p; }
+const geo = (p) => p.evaluate(() => ({ live: window.__geo.live, asked: window.__geo.asked }));
+await check('road trip (AGT-300) part 2: location is asked only on the tap; two readings give the direction and a spot ahead; the highway is asked once; your spot is in the Maps link and nowhere else', async () => {
+  const p = await gpsPage();
+  await p.setViewportSize({ width: 320, height: 700 });
+  const wide = async (at) => {
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + ': no sideways scroll at 320');
+    const small = await p.$$eval('#findCard button, #findCard a, #findCard input', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.textContent)); expect(!small.length, at + ': under 44px: ' + small);
+    expect(!/\u2014/.test(await p.textContent('#findCard')), at + ': no em dashes');
+  };
+  for (const id of ['food', 'amazon', 'activity', 'nearby', 'youtube']) { await p.click('#findBtn'); await p.click(`#findSheet [data-find="${id}"]`); await p.click('#findGuide'); expect(!(await p.$('#findLocate')), id + ' has no location button'); await p.click('#findClose'); }
+  await roadDoor(p); await wide('start'); await p.click('#findGuide');
+  expect((await geo(p)).asked === 0 && await p.isVisible('#findLocate'), 'nothing asks for location before the tap');
+  await p.click('#findLocate'); expect((await geo(p)).asked === 1, 'the tap asks');
+  await p.evaluate(() => window.__geo.send(41.0612, -75.5534));
+  await p.click('#findCard [data-tap="🅿️ Rest area"]'); await p.waitForSelector('#findLocateOn'); await wide('highway');
+  await p.evaluate(() => window.__geo.send(41.0612, -75.5510));   /* about 200 meters east */
+  expect((await geo(p)).live === 0, 'an answer stops the reading');
+  await p.fill('#findSaid', 'I-80'); await p.click('#findSend'); await p.waitForSelector('#findHeadingYes');
+  expect(/Looks like you're heading east\. Right\?/.test(await p.textContent('#findCard .q')) && (await p.$$('#findWays [data-way]')).length === 3, 'the direction, with a one-tap fix'); await wide('heading');
+  await p.click('#findHeadingYes'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'I-80 East rest area' && await p.getAttribute('#findGo', 'href') === 'https://www.google.com/maps/search/I-80+East+rest+area/@41.06,-75.17,11z', '20 miles ahead: ' + await p.getAttribute('#findGo', 'href'));
+  expect(await p.getAttribute('#findGo2', 'href') === 'https://www.google.com/maps/search/I-80+East+rest+area/@41.06,-74.78,11z' && /Look farther ahead/.test(await p.textContent('#findGo2')), 'farther is about twice as far: ' + await p.getAttribute('#findGo2', 'href')); await wide('finish');
+  const out = await p.evaluate(() => { const c = document.documentElement.cloneNode(true); c.querySelectorAll('a').forEach((a) => a.removeAttribute('href')); return c.outerHTML + [...document.querySelectorAll('textarea, input')].map((b) => b.value).join(' ') + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }); });
+  expect(!/41\.0[56]|75\.(?:55|17)|74\.78/.test(out), 'the spot is in the links only');
+  /* moved on: check again asks for the direction again */
+  await p.click('#findAgain'); expect((await geo(p)).live === 1, 'check again reads again');
+  await p.click('#findWays [data-way="West"]');   /* no reading yet, so it falls back to the town */
+  expect((await geo(p)).live === 0, 'picking it yourself stops the reading'); await p.waitForSelector('#findSaid');
+  expect(/town/.test(await p.textContent('#findCard .q')), 'no spot: the town is asked, never a dead end');
+  await p.click('#findLocate'); await p.evaluate(() => { window.__geo.send(41.0612, -75.5534); window.__geo.send(41.0612, -75.5510); });
+  await p.click('#findWays [data-way="West"]'); await p.waitForSelector('#findFinish');
+  expect(/I-80\+West\+rest\+area\/@41\.06,-75\.93,11z$/.test(await p.getAttribute('#findGo', 'href')), 'the one-tap fix turns the map around: ' + await p.getAttribute('#findGo', 'href'));
+  await p.click('#findDeeper'); await done(p); await p.waitForSelector('#findLinks');
+  expect(/@41\.06,-75\.93,11z$/.test(await p.getAttribute('#findLinksGo', 'href')) && !/41\.0[56]|75\.\d\d/.test(await p.inputValue('#output') + await p.inputValue('#thoughts')), 'the prompt has no spot in it, its Maps link does');
+  await menuTap(p, '#reset');
+  await roadDoor(p); await p.click('#findGuide'); await p.click('#findCard [data-tap="🅿️ Rest area"]');
+  expect(/Still on I-80\?/.test(await p.textContent('#findCard .q')), 'the highway is asked once'); 
+  await p.reload(); await roadDoor(p); await p.click('#findGuide'); await p.click('#findCard [data-tap="🅿️ Rest area"]');
+  expect(!(await p.$('#findStill')), 'and gone in a fresh page');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('road trip (AGT-300) part 2: parked shows four big buttons and keeps the spot; out of time asks; closing the card, a denial and no signal all stop the reading, never a dead end', async () => {
+  const p = await gpsPage(), q = await gpsPage();
+  await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="🍔 Food"]');
+  expect(/Checking which way/.test(await p.textContent('#findCard .q')), 'food skips the highway and says it is checking');
+  await p.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40.0001, -75); });
+  await p.waitForSelector('#findWays[data-state="ask"]', { timeout: 8000 });
+  expect((await geo(p)).live === 0 && (await p.$$('#findWays [data-way]')).length === 4 && /Which way are you heading/.test(await p.textContent('#findCard .q')), 'parked: four buttons, and it stops reading');
+  await p.click('#findWays [data-way="East"]'); await p.waitForSelector('#findFinish');
+  expect(await p.getAttribute('#findGo', 'href') === 'https://www.google.com/maps/search/food/@40.00,-74.81,11z', 'the spot is kept: ' + await p.getAttribute('#findGo', 'href'));
+  /* closing the card */
+  await p.click('#findAgain'); expect((await geo(p)).live === 1, 'reading again'); await p.click('#findClose'); expect((await geo(p)).live === 0, 'closing the card stops it');
+  /* denied */
+  await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="⛽ Gas"]'); await p.evaluate(() => window.__geo.fail(1));
+  await p.waitForSelector('#findLocateNote'); expect((await geo(p)).live === 0 && !(await p.$('#findLocate')) && /Which highway/.test(await p.textContent('#findCard .q')), 'denied: a kind line, then the sign questions');
+  await p.click('#findSkip'); await p.click('#findSkip'); await p.fill('#findSaid', 'Blakeslee PA'); await p.click('#findSend'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'gas station near Blakeslee PA', 'and it still ends in a search');
+  /* no signal, then too slow to tell */
+  await roadDoor(q); await q.click('#findLocate'); await q.evaluate(() => window.__geo.fail(2)); await q.waitForSelector('#findLocateNote'); expect(await q.isVisible('#findLocate') && await q.isVisible('#findCard [data-tap="⛽ Gas"]'), 'no signal: try again, or answer');
+  await q.click('#findLocate'); await q.click('#findCard [data-tap="⛽ Gas"]'); await q.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40.0005, -75); });
+  await q.waitForTimeout(6000); expect((await geo(q)).live === 1, 'crawling: still checking after 6 seconds');
+  await q.waitForSelector('#findWays[data-state="ask"]', { timeout: 12000 }); expect((await geo(q)).live === 0, '15 seconds: it stops and asks');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
 /* 📱 QR codes for the two easy modes (v2.1.206), read back from a screenshot the way a camera would. */
 /* 🎮 Pick your path (AGT-298): the tabs on the words box. */
 async function pathOn(p) { return p.evaluate(() => { const l = [...document.querySelectorAll('#modeTabs [aria-pressed=true]')].filter((b) => b.getClientRects().length); return l.map((b) => b.dataset.path).join(); }); }

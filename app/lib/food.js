@@ -1,6 +1,6 @@
 /* 🍜 Food Wizard (#103). The Find food card's taps, the Google Maps search built from them, and
    the on-phone word list that finds a Maps search in words you said yourself. Plain JS, nothing
-   sent, nothing saved, so the tests can use it too. JumblePal never asks for location: "near me"
+   sent, nothing saved, so the tests can use it too. Food never asks for location: "near me"
    goes in the search, and Google works out where you are on its side. */
 
 /* The guided taps, in order. They match the questions of the 'eat' starter in starters.js, so
