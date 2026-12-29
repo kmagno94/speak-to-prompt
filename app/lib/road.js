@@ -93,7 +93,8 @@ function spotWhere(w) {
   }
   const re = /\b(?:near|by|around|towards?|before|past|passing|outside)\s+([^,.;!?]+(?:,\s*[A-Z]{2}\b)?)/gi;
   for (let m; (m = re.exec(rest));) {
-    const town = tidy(m[1].replace(/,/g, ' ')).replace(/\s+(?:on|and|with|for|please|right now|now|going|heading|headed|off|at|but|we|i|so|that)\b.*$/i, '').trim();
+    const town = tidy(m[1].replace(/,/g, ' ')).replace(/\s+(?:on|and|with|for|please|right now|now|going|heading|headed|off|at|but|we|i|so|that|um|uh)\b.*$/i, '')
+      .replace(/^(.+?\s[A-Z]{2})\s.*$/, '$1').trim();   /* the state ends the town: "Blakeslee PA, oh and..." is not Ohio */
     if (town && !NOT_TOWN.test(town)) { out.town = town; break; }
   }
   return out;

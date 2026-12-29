@@ -39,6 +39,15 @@ test('Find anything: road words open Road trip with what you said filled in, and
   assert.equal(R.spotRoad('gas on I-77 near Charlotte, heading to North Carolina').direction, undefined);
   for (const [w, id] of [['ramen near me', 'food'], ['lunch in West Virginia', 'food'], ['things to do on a road trip', 'activity'], ['phone charger in stock near me', 'nearby'], ['buy snacks for a road trip', 'amazon'], ['how to change a tire video', 'youtube']]) assert.equal(F.matchFind(w).id, id, w);
 });
+test('talking messily: the town stops at its state, and filler never joins it', () => {
+  const town = (w) => R.spotRoad(w).town;
+  assert.equal(town('getting near Blakeslee PA, oh and the kids are hungry too'), 'Blakeslee PA');
+  assert.equal(town('getting near Blakeslee PA oh and the kids are hungry too'), 'Blakeslee PA');
+  assert.equal(town('gas near Blakeslee um I think'), 'Blakeslee');
+  assert.equal(town('food near Columbus, OH'), 'Columbus OH');
+  assert.equal(town('food near Truth or Consequences NM'), 'Truth or Consequences NM');
+});
+
 test('the walk asks 2 questions at most, and one answer covers the road and the town', () => {
   assert.equal(W.findAsks('road', {}).length, 2);
   assert.deepEqual(R.roadAndTown('80 east, Blakeslee PA'), { highway: 'I-80', direction: 'East', town: 'Blakeslee PA' });
