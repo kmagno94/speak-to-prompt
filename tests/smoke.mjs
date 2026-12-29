@@ -5444,7 +5444,8 @@ await check('crumple pal notes: cream notes with Pal\'s pick, each idea keeps it
   expect(bg === 'rgb(255, 248, 231)', 'notes are cream paper: ' + bg);
   expect(await p.$$eval('#ideasTrack .idea', (l) => l.every((d) => d.querySelector('b').textContent.trim().length > 0)), 'every note keeps its emoji');
   await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 4000 });
-  await p.click('#ideasPause');   /* pause, then a tap on Pause again plays; drive one note forward by hand */
+  /* Pause, then drive one note forward by hand. Pressed without scrolling: a scroll sends Pal down to the box, which cuts his peek short. */
+  await p.evaluate(() => document.getElementById('ideasPause').click());
   await p.evaluate(() => { const t = document.getElementById('ideasTrack'); t.scrollLeft = t.clientWidth; });
   await p.waitForFunction(() => window.__palState().mood === 'pal-peek', null, { timeout: 3000 });
   const emoji = await p.evaluate(() => document.querySelector('#pal .palbubble').textContent);
