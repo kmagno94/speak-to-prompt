@@ -53,6 +53,7 @@
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
   import { tour } from './lib/tour.svelte.js';
+  import HoodList from './HoodList.svelte';
   import OldPot from './OldPot.svelte';
   import { cookStyle, COOK_NAMES } from './lib/cookstyle.svelte.js';
   import { core } from './lib/core.svelte.js';
@@ -308,8 +309,28 @@
     await toResult();
     unfoldFrom(from);
   }
+  /* 🔧 Under the hood, live (AGT-299): opt-in, closed with every new build. The open list floats, so nothing else ever moves,
+     and scrolls inside when it's long. There's room under the act line on a tall screen, and it opens down. On a short one
+     (most iPhones, and any inside Safari) there isn't, so the row sits with the links and opens up, never over the pot. */
+  let hoodOpen = $state(false), hoodEl = $state(), linksEl = $state(), hoodMax = $state(160), tall = $state(800);
+  const tight = $derived(tall < 860);
+  const hoodOn = $derived(ui.hasKey && !ui.simple && !cook.sous && cook.log.length > 0);
+  $effect(() => { cook.run; untrack(() => { if (cook.place === 'build') hoodOpen = false; }); });
+  $effect(() => {
+    if (!hoodOpen || !hoodEl) return;
+    const up = tight, fit = () => {
+      const dock = byId('nextDock')?.getBoundingClientRect(), floor = dock?.height ? Math.min(innerHeight, dock.top) : innerHeight;
+      const room = up ? (linksEl?.getBoundingClientRect().top || 0) - (document.querySelector('#cookScreen .stage')?.getBoundingClientRect().bottom || 0) - 8 : floor - hoodEl.getBoundingClientRect().bottom - 12;
+      hoodMax = Math.max(88, Math.min(up ? 200 : 260, room));
+    };
+    fit();
+    const t = setInterval(fit, 500);   /* the dock comes and goes */
+    return () => clearInterval(t);
+  });
+  /* Opening it, and each new step, lands on what's running now. */
+  $effect(() => { cook.log.length; if (hoodOpen && hoodEl) tick().then(() => { const b = hoodEl?.querySelector('.hoodpanel'); if (b) b.scrollTop = b.scrollHeight; }); });
   /* The pot stirs while it cooks; once it's done it's part of the tap. Every other button and link keeps its job. */
-  const ownJob = (t) => !!t?.closest?.('button, a, input, textarea, select, summary') && !t.closest('#cookStir');
+  const ownJob = (t) => !!t?.closest?.('button, a, input, textarea, select, summary, #cookHood') && !t.closest('#cookStir');
   function tapServe(e) { if (canServe && !ownJob(e.target)) serve(); }
   $effect(() => {
     if (!canServe) return;
@@ -393,6 +414,16 @@
   </svg>
 {/snippet}
 
+{#snippet hoodRow()}
+  <details class="hood" class:up={tight} id={intro ? undefined : 'cookHood'} bind:open={hoodOpen} bind:this={hoodEl}>
+    <summary><span aria-hidden="true">🔧</span> Under the hood</summary>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (a list that scrolls has to be reachable by keyboard) -->
+    <div class="hoodpanel" id={intro ? undefined : 'cookHoodPanel'} role="region" aria-label="What's running" tabindex="0" style="max-height:{hoodMax}px"><HoodList log={cook.log} /></div>
+  </details>
+{/snippet}
+
+<svelte:window bind:innerHeight={tall} />
+
 {#if screen}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Enter and Space are on the window, above) -->
   <div class="cook cookscreen" class:done={ready && !intro} class:boil={moment === 'boil'} class:asking={askShow} class:intro={!!intro} class:big={ui.simple} class:cameo={!full} id="cookScreen" role="region" aria-label="Cooking your prompt" onclick={tapServe}>
@@ -472,15 +503,17 @@
       {:else}
         <div class="show">
           <p class="act" id={intro ? undefined : 'cookAct'} data-act={act} data-sous={sous ? '1' : undefined}><b>{sous ? 'Sous-chef' : ACT_NAMES[act]}</b> · {actLine}</p>
+          {#if hoodOn && !tight}{@render hoodRow()}{/if}
           {#if rescue}<button type="button" class="rescue" id="cookRescue" onclick={rescueIt}>🧯 Rescue with shortcut</button>{/if}
           {#if stir}<p class="stirline" aria-hidden="true">Stir, stir!</p>{/if}
           {#if tipOn}<p class="tip" id="cookTip">{tipAt(secs)}</p>{/if}
         </div>
       {/if}
       {/if}
-      <div class="links">
+      <div class="links" class:pair={tight && ui.hasKey && !ui.simple && !cook.sous && !pot} bind:this={linksEl}>
         <button type="button" class="explore" id="cookExplore" onclick={explore}>Explore the app while you wait</button>
         {#if !cook.sous}<button type="button" class="explore stylelink" id="cookSwitch" aria-label="Switch to {COOK_NAMES[cookStyle.other].replace(/^\S+ /, '')}" onclick={() => cookStyle.flip()}>{COOK_NAMES[cookStyle.other]}</button>{/if}
+        {#if hoodOn && tight && !pot}{@render hoodRow()}{/if}
       </div>
       <!-- Its room is always there, so nothing moves when it shows. -->
       <p class="serve" id="cookServe" role="status">{canServe ? 'Ready. Tap to serve.' : ''}</p>
@@ -519,7 +552,8 @@
 {/if}
 
 <style>
-  .cookscreen { position: fixed; inset: 0; z-index: 65; background: var(--bg); display: grid; grid-template-rows: 1fr auto auto 1fr auto auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  .cookscreen { gap: 0;   /* app.css has its own .intro with a gap, and it nudged the pot on tall phones */
+    position: fixed; inset: 0; z-index: 65; background: var(--bg); display: grid; grid-template-rows: 1fr auto auto 1fr auto auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     justify-items: center; align-items: end; padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom)); text-align: center; overscroll-behavior: contain; }
   .stage { grid-row: 1; position: relative; width: min(230px, 62vw); aspect-ratio: 1; margin-bottom: 18px; }
   .pot { position: absolute; left: 12%; right: 0; bottom: 0; width: 88%; overflow: visible; }
@@ -583,9 +617,19 @@
   /* The cooking show (E1): the pot is a button (tap and Pal stirs), act props sit around it, the act line under the clock. */
   .stirbtn { position: absolute; left: 12%; width: 88%; bottom: 0; aspect-ratio: 160 / 150; padding: 0; border: 0; background: none; border-radius: 24px; cursor: pointer; }
   .stirbtn .pot { left: 0; width: 100%; }
-  .show { grid-row: 4; align-self: start; display: grid; justify-items: center; gap: 8px; margin-top: 14px; width: min(34ch, calc(100vw - 48px)); min-height: 3.2em; }
+  .show { grid-row: 4; position: relative; align-self: start; display: grid; justify-items: center; gap: 8px; margin-top: 14px; width: min(34ch, calc(100vw - 48px)); min-height: 3.2em; }
   /* The act line keeps a fixed 3-line box so changing acts never shifts the screen (no layout shift check). */
   .act { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); width: 100%; min-height: 4.05em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .hood { position: absolute; top: 100%; left: 0; width: 100%; }   /* takes no room of its own, so the pot can't shift when it shows up */
+  .hood summary { width: fit-content; min-height: 44px; margin: 0 auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--muted); font-size: 15px; font-weight: 600; list-style: none; }
+  .hood summary::-webkit-details-marker { display: none; }
+  .hood summary::after { content: ''; width: 7px; height: 7px; margin: -4px 0 0 4px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; }
+  .hood[open] summary::after { margin-top: 4px; rotate: 225deg; }
+  .hood.up { position: static; width: auto; }
+  .hood.up summary { padding: 0 6px; font-size: 16px; }
+  .hood.up summary::after { margin-top: 4px; rotate: 225deg; }
+  .hood.up[open] summary::after { margin-top: -4px; rotate: 45deg; }
+  .hoodpanel { position: absolute; z-index: 1; left: 0; right: 0; top: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; text-align: left; border: 1.5px solid var(--card-edge); border-radius: 14px; background: var(--card); box-shadow: var(--shadow-paper); }
   .act b { font-family: var(--font-head); font-weight: 600; color: var(--coral); }
   .tip, .stirline { margin: 0; font-size: 15px; color: var(--muted); }
   /* B3: the dock (⚡ Quick version, or Skip all · Next) rides over the bottom of this screen, so the screen keeps room for it. */
@@ -619,8 +663,16 @@
   .lid svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .lidbtn { position: absolute; inset: 0; border-radius: 999px; background: var(--cta); opacity: 0; }
   .lid path, .lid rect { fill: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
-  .links { grid-row: 5; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
+  .hood.up .hoodpanel { top: auto; bottom: 100%; }
+  .links { grid-row: 5; position: relative; width: calc(100% + 24px); max-width: 420px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
+  .links.pair #cookExplore + #cookSwitch { order: 2; } .links.pair::before { content: ''; order: 1; flex: 0 0 100%; height: 0; } .links.pair :global(.hood) { order: 3; }   /* Explore gets a row of its own, so the row for 🔧 is there from the first frame */
+  .cookscreen:has(.links.pair) .act:not(:last-child) { min-height: 0; -webkit-line-clamp: 2; line-clamp: 2; }   /* a tip past a minute takes the act line's spare room, not the links' */
   .stylelink { white-space: nowrap; }
+  /* Room for both lines from the first frame, so neither the crumple nor Boiled over! nudges the pot (AGT-299). */
+  .cookscreen:not(.big, .done) .cap { min-height: 2.3em; }
+  @media (max-height: 740px) { .cookscreen:not(.big):has(.links.pair) .stage { width: 176px; } }
+  /* The shortest phones (AGT-299): the links used to sit behind the dock, so the pot and the title give them the room. */
+  @media (max-height: 600px) { .cookscreen:not(.big) .stage, .cookscreen:not(.big):has(.links.pair) .stage { width: 150px; } .cookscreen:not(.big, .done) .cap { min-height: 0; } .cookscreen:not(.big) .cap { font-size: 24px; max-width: none; }  .cookscreen:has(.links.pair) .tip { display: none; } }
   .serve { grid-row: 6; margin: 0; min-height: 24px; font-size: 16px; font-weight: 700; line-height: 24px; color: var(--ink); }
   .big .serve { font-size: 20px; }
   .explore { min-height: 44px; padding: 8px 6px; background: none; border: 0; color: var(--muted); font: 600 16px var(--font-body); text-decoration: underline; text-underline-offset: 3px; }

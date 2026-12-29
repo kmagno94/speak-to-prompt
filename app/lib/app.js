@@ -13,7 +13,7 @@ import { IDEAS as IDEA_LIST } from './ideas.js';
 import { ui, notify, saveMode, manualModes, setMoreTab } from "./ui.svelte.js";
 import { startHere } from './starthere.svelte.js';
 import { inApp } from './inapp.svelte.js';   /* AGT-147 */
-import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
+import { cook, cookStart, cookStop, cookClock, cookLog, cookLine } from './cook.svelte.js';
 import { recipeFor } from './show.js';
 import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
@@ -1580,8 +1580,8 @@ export function startApp() {
      - hedgeAfter (writes only): if the model hasn't answered after that many ms,
        the next model starts too and the first good answer wins (the other is
        stopped). One busy model can't hold you hostage for minutes.
-     level sets how much the model thinks first. onModel(name) reports which
-     model is working. handle (optional): askGemini puts handle.stop() on it, which
+     level sets how much the model thinks first. onModel(name, why) reports which
+     model is working; why ("slow", "busy", "again") says a backup is stepping in. handle (optional): askGemini puts handle.stop() on it, which
      stops every model still working and rejects with status "stopped". It returns
      false if an answer already came back (too late to stop). */
   /* Time away: iPhone pauses the page while you're in another app, so a run's
@@ -1678,6 +1678,13 @@ export function startApp() {
     if (!laneKey() || lane.timer || lane.pinging || Date.now() - lane.at < LANE_TRUST) return;
     lane.timer = setTimeout(function () { lane.timer = null; lanePing(); }, PING_DELAY);
   });
+  /* 🔧 Under the hood, live (AGT-299): puts one step on the cooking show's list, runs it, and reports the model that's really
+     on it. tell: anyone else who wants the model name (the tracker). log: the build's own list, for a step that can land late. */
+  function hood(step, send, tell, log) {
+    var line = cookLine(step, log);
+    return send(function (m, why) { if (tell) tell(m); line.model(m, why); }).then(function (r) { line.end(r && r.model, r && r.ms); return r; },
+      function (e) { line.fail(e && e.status === "stopped" ? "stopped" : "failed"); throw e; });
+  }
   function askGemini(text, asJson, models, level, onModel, limit, hedgeAfter, handle) {
     var started = Date.now();
     var history = [];
@@ -1704,7 +1711,7 @@ export function startApp() {
     }
     return new Promise(function (resolve, reject) {
       var next = 0, running = 0, done = false, lastErr = null, live = [], awayTried = {};
-      var dead = {}, waitUntil = {}, pass = 1, pauseT = null, raced = false;
+      var dead = {}, waitUntil = {}, pass = 1, pauseT = null, raced = false, why = "";
       function finish(ok, value) {
         if (done) return;
         done = true;
@@ -1752,7 +1759,7 @@ export function startApp() {
           pass++;
           var t = Date.now();
           list = alive.filter(function (m) { return (waitUntil[m] || 0) <= t; }).concat(alive.filter(function (m) { return (waitUntil[m] || 0) > t; }));
-          next = 0;
+          next = 0; why = "again";
           cookSwitch();
           startNext();
         }, wait);
@@ -1760,7 +1767,8 @@ export function startApp() {
       function run(i, withThinking) {
         var model = list[i];
         running++;
-        if (onModel) onModel(model);
+        if (onModel) onModel(model, why);
+        why = "";
         var ctrl = window.AbortController ? new AbortController() : null;
         if (ctrl) live.push(ctrl);
         var tAttempt = Date.now();
@@ -1770,6 +1778,7 @@ export function startApp() {
           if (done || next !== i + 1) return;
           history.push(model + " was slow, so " + list[next] + " started too after " + Math.round((Date.now() - tAttempt - awayMs(tAttempt)) / 1000) + "s");   /* time away in another app is left out */
           cookSwitch();
+          why = "slow";
           startNext();
         }, hAfter) : null;
         var settled = false;
@@ -1836,7 +1845,7 @@ export function startApp() {
           if (e.status === 400 && withThinking && !isGemma(model)) return run(i, false);
           /* A Gemma model that turns the request down (400) just hands it to the next model. */
           if (e.status === 400 && isGemma(model)) history.push(model + " turned the request down, so the next model took it");
-          if (RETRY.indexOf(e.status) !== -1 || (e.status === 400 && isGemma(model))) { lastErr = e; if (!running) { if (next < list.length) cookSwitch(); startNext(); } return; }
+          if (RETRY.indexOf(e.status) !== -1 || (e.status === 400 && isGemma(model))) { lastErr = e; if (!running) { if (next < list.length) { cookSwitch(); why = "busy"; } startNext(); } return; }
           finish(false, e);
         });
       }
@@ -2973,7 +2982,7 @@ export function startApp() {
     if (!context.over) return Promise.resolve();
     var sig = context.sig, before = context.rawTokens;
     setBusy(true, "Squeezing your context to fit...");
-    return askGemini(SQUEEZE + "\n\"\"\"\n" + context.body + "\n\"\"\"", false, route("squeeze"), "auto", onModel, 45000).then(function (r) {
+    return hood("squeeze", function (on) { return askGemini(SQUEEZE + "\n\"\"\"\n" + context.body + "\n\"\"\"", false, route("squeeze"), "auto", on, 45000); }, onModel).then(function (r) {
       var text = cleanPrompt(r.text);
       if (context.sig !== sig) return;
       var after = blockTokens(text);
@@ -3026,7 +3035,7 @@ export function startApp() {
     if (words(raw) < CLEAN_MIN_WORDS || !order.length) { mine.ledger = { status: "skipped" }; return Promise.resolve(); }
     mine.ledger = { status: "running" };
     return Promise.race([
-      askGemini(LEDGER + "\n" + raw + '\n"""', false, order, "auto", null, LEDGER_LIMIT, LEDGER_RACE_MS).then(function (r) {
+      hood("ledger", function (on) { return askGemini(LEDGER + "\n" + raw + '\n"""', false, order, "auto", on, LEDGER_LIMIT, LEDGER_RACE_MS); }).then(function (r) {
         var seen = {}, all = cleanPrompt(r.text).split("\n").map(function (l) { return l.replace(/^\s*[-*\u2022\d.)]+\s*/, "").trim(); }).filter(function (l) { return l && words(l) <= 16; });
         /* The phone keeps only items the raw words back up (every number, most of the meaning). */
         var items = all.filter(function (l) { var k = l.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return hasItem(l, raw, 0.5) && !strictAddsVs(l, raw).length; }).slice(0, 12);
@@ -3055,7 +3064,7 @@ export function startApp() {
     mine.clean = { status: "running" };
     var timer;
     return Promise.race([
-      askGemini(CLEAN + "\n" + raw + '\n"""', false, order, "auto", null, CLEAN_LIMIT).then(function (r) {
+      hood("clean", function (on) { return askGemini(CLEAN + "\n" + raw + '\n"""', false, order, "auto", on, CLEAN_LIMIT); }).then(function (r) {
         var text = cleanPrompt(r.text), why = cleanOk(raw, text);
         mine.clean = why ? { status: "kept raw", why: why, model: r.model, ms: r.ms } : { status: "ok", text: text, model: r.model, ms: r.ms, words: words(text) };
       }, function () { mine.clean = { status: "failed", ms: Date.now() - t0 }; }),
@@ -3087,7 +3096,7 @@ export function startApp() {
     prints.use(gemini.embed);
     var model = gemini.embed, texts = pieces.map(pieceText).concat(facts.map(function (f) { return f.t; }), pieces.reduce(function (a, p) { return a.concat(pieceTexts(p).slice(1)); }, []));
     var send = toEmbed(raw, texts, prints.has), ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, REF_EMBED_MS);
-    return cbEmbed(gemini.key, model, send, ctl.signal).then(function (vecs) {
+    return hood("match", function (on) { on(model); return cbEmbed(gemini.key, model, send, ctl.signal); }).then(function (vecs) {
       if (vecs.length !== send.length || !vecs[0].length) throw new Error("Embedding answer didn't match.");
       send.forEach(function (t, i) { if (i) prints.add(t, vecs[i]); });
       context.savePrints();
@@ -3118,6 +3127,7 @@ export function startApp() {
     ui.goQuick = false;
     ui.reading = currentMode() === "normal";   /* #56: Auto writes on Flash-Lite already, so there is no Switch to Quick */
     ui.build = "read"; ui.switched = false; ui.slow = null; ui.quickOn = currentMode() !== "normal";   /* #51: the chip stays from here to Ready */
+    cookLog();   /* 🔧 Under the hood starts a fresh list with each build */
     savectx.newBuild();   /* #50: last build's Save as context offer never carries over */
     var onIntakeModel = startEstimate(document.getElementById("buildProg"), "Reading your thoughts", session.estIntake, "read", false);
     snapTo(document.getElementById("buildTrack"));
@@ -3139,12 +3149,12 @@ export function startApp() {
       intakeText = (context.active ? withContext(base, context.block, pieces.map(function (c) { return c.title; }), session.scores && closest(pieces.map(function (c) { return session.scores.pieces[c.id]; }))) : base) + "\n" + raw + '\n"""';
       session.cleanP = Promise.all([startClean(raw), startLedger(raw)]);
       setSteps(document.getElementById("buildTrack"), "read", false);
-      return askGemini(intakeText, true, gemini.plan.intake, "auto", onIntakeModel);
+      return hood("read", function (on) { return askGemini(intakeText, true, gemini.plan.intake, "auto", on); }, onIntakeModel);
     }).then(function (r) {
       session.intakeModel = r.model; session.intakeMs = r.ms; session.intakeAway = r.away || 0; session.intakeTokens = r.tokens;
       try { return parseIntake(r.text); } catch (e) {
         var others = gemini.plan.write.filter(function (m) { return m !== r.model; });
-        return askGemini(intakeText, true, others, "auto", onIntakeModel).then(function (r2) {
+        return hood("reread", function (on) { return askGemini(intakeText, true, others, "auto", on); }, onIntakeModel).then(function (r2) {
           session.intakeModel = r2.model + " (retry)"; session.intakeMs += r2.ms; session.intakeTokens = (session.intakeTokens || 0) + (r2.tokens || 0);
           return parseIntake(r2.text);
         });
@@ -3325,7 +3335,7 @@ export function startApp() {
     var mine = session, cur = session.basePrompt, facts = g.add;
     function used() { return run !== writeRun || session !== mine || pendingRun !== target || session.basePrompt !== cur || (session.cooking ? false : output.value !== extras(cur)); }
     if (used()) return;
-    return askGemini(addFactsPrompt(cur, facts, session.raw, ownAnswers(session.answers)), false, liteCrew(0), "low", null, 12000).then(function (r) {
+    return hood("facts", function (on) { return askGemini(addFactsPrompt(cur, facts, session.raw, ownAnswers(session.answers)), false, liteCrew(0), "low", on, 12000); }).then(function (r) {
       var fixed = cleanPrompt(r.text);
       if (used() || !fixed || !onlyAdded(fixed, cur, facts.length)) return;
       var extra = fixed.split("\n").filter(function (l) { return cur.split("\n").indexOf(l) === -1; }).join("\n");
@@ -3427,13 +3437,14 @@ export function startApp() {
       return (Array.isArray(d.gaps) ? d.gaps : []).map(function (g) { return String((g && g.question) || (typeof g === "string" ? g : "")).trim(); }).filter(Boolean).slice(0, 4);
     } catch (e) { return null; }
   }
-  function standIn(prompt) {
+  function standIn(prompt, book) {   /* book: the build's Under the hood list; none for the bench */
+    function ask(step, send) { return book ? hood(step, send, null, book) : send(null); }
     var t0 = Date.now(), cur = prompt, timer;
     var st = { prompt: "", gaps: 0, added: 0, open: [], rounds: 0, status: "failed" };
     function lines(t) { return t.split("\n").filter(function (l) { return l.trim(); }).length; }
     function round() {
       st.rounds++;
-      return askGemini(STANDIN + "\n" + cur + '\n"""', true, liteCrew(1), "low", null, 7000).then(function (r) {
+      return ask("standin", function (on) { return askGemini(STANDIN + "\n" + cur + '\n"""', true, liteCrew(1), "low", on, 7000); }).then(function (r) {
         if (!st.model) st.model = r.model;
         var gaps = parseGaps(r.text);
         if (gaps === null) { st.status = st.added ? "added " + st.added : "failed"; return; }
@@ -3441,7 +3452,7 @@ export function startApp() {
         if (!gaps.length) { st.open = []; st.status = st.added ? "added " + st.added : "no gaps"; return; }
         st.open = gaps;   /* found gaps count even if the fill runs out of time */
         if (Date.now() - t0 > STANDIN_MAX * TIME_SCALE - STANDIN_FILL_MS * TIME_SCALE) { st.status = st.added ? "added " + st.added : "gaps only"; return; }   /* no time to fill: skip the call */
-        return askGemini(gapFillPrompt(cur, gaps, session.raw, withMem(session.answers)), false, liteCrew(0), "low", null, 15000).then(function (r2) {
+        return ask("fill", function (on) { return askGemini(gapFillPrompt(cur, gaps, session.raw, withMem(session.answers)), false, liteCrew(0), "low", on, 15000); }).then(function (r2) {
           var fixed = cleanPrompt(r2.text);
           if (!fixed || fixed === cur || !onlyAdded(fixed, cur, gaps.length)) { st.open = gaps; st.status = st.added ? "added " + st.added : "kept"; return; }
           st.added += Math.max(1, lines(fixed) - lines(cur));
@@ -3919,6 +3930,8 @@ export function startApp() {
     hideGrade();
     setBuild("");
     qaStatus.textContent = "";
+    if (session.round >= 2 && session.hoodRound !== session.round) { session.hoodRound = session.round; cookLog(); }   /* 🔧 a Rework round has its own recipe card, so its own list */
+    var book = cook.log;
     var run = ++writeRun;
     var resultProg = document.getElementById("resultProg");
     showWriting(session.title);
@@ -3960,7 +3973,7 @@ export function startApp() {
     var failOnce = fakeWriteFail && !viaSc && session.answers.length > 0;
     if (failOnce) fakeWriteFail = false;
     return (failOnce ? new Promise(function (res, rej) { setTimeout(function () { var f = new Error("Staging test: the write failed."); f.status = 502; rej(f); }, 600); })
-      : viaSc ? askShortcut(scText(), run, onWriter) : askGemini(text, false, models, depth.level, onWriter, WRITE_LIMIT, hedgeAfter, handle)).then(function (r) {
+      : hood("write", function (on) { return viaSc ? askShortcut(scText(), run, on) : askGemini(text, false, models, depth.level, on, WRITE_LIMIT, hedgeAfter, handle); }, onWriter, book)).then(function (r) {
       if (slowWrite && slowWrite.run === run) { if (slowWrite.offered) notify("result"); stopSlowWrite(); }
       if (run !== writeRun) { setBusy(false); return; }
       ui.sideRoad = false;   /* ⚡ the side road chip fades once the prompt lands (v2.1.182) */
@@ -3976,7 +3989,7 @@ export function startApp() {
       document.getElementById("resultHead").textContent = "\ud83d\udd27 Fixing " + before.score + (before.score === 1 ? " thing" : " things") + " the check found...";
       var t0 = Date.now();
       var asks = { dropped: before.dropped.concat(before.facts), stray: before.stray, missingNums: before.missingNums, strict: before.strict };
-      return askGemini(repairPrompt(draft, session.raw, withMem(session.answers), asks), false, writeModels(true), "low", null, 60000).then(function (r2) {
+      return hood("polish", function (on) { return askGemini(repairPrompt(draft, session.raw, withMem(session.answers), asks), false, writeModels(true), "low", on, 60000); }, null, book).then(function (r2) {
         if (run !== writeRun) { setBusy(false); return; }
         var fixed = cleanPrompt(r2.text), after = fullCheck(fixed);
         var secs = Math.round((Date.now() - t0) / 100) / 10;
@@ -4016,7 +4029,7 @@ export function startApp() {
         var t0 = Date.now(), shown = false;
         var cap = setTimeout(go, CHECK_MAX * TIME_SCALE);
         if (doStand) eta.phase("Check \u00b7 a stand-in AI looks for gaps", STANDIN_SECS, techOn() ? liteCrew(1)[0] : "");
-        (doStand ? standIn(prompt) : Promise.resolve(null)).then(function (st) {
+        (doStand ? standIn(prompt, book) : Promise.resolve(null)).then(function (st) {
           if (shown || run !== writeRun) return;
           if (st) {
             session.standin = st;
@@ -4097,7 +4110,7 @@ export function startApp() {
           showResult(extras(finalPrompt), techOn()   /* core */
             ? (offset ? "Round " + session.round + " built" : "Built") + " with " + (bySc || "Gemini (" + r.model + ", " + depthWords(depth, r.model) + ")") + " in " + secs + total + detour + ". Your AI can start working right away."
             : (offset ? "Round " + session.round + " ready in " : "Ready in ") + secs + total + (bySc ? ", written by " + bySc : "") + ". Your AI can start working right away.", session.title);
-          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(wall + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
+          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", log: book, secs: Math.max(1, Math.round(wall + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
           if (session.round >= 2 && ui.round) roundBuilt(session.round);
           /* Left mid-build and came back before it finished: say it picked back up. */
           if (!doneAway("prompt") && (session.intakeAway || 0) + (r.away || 0) >= 3000) notify("result", "info", "Picked back up", "You left mid-build, so it paused and finished when you came back. Nothing was lost.");
@@ -4419,11 +4432,12 @@ export function startApp() {
   }
   /* 📌 Build 4: Gemini Decision 2 grades first (about 0.3s, its own free limits), with all of the picked
      context. Not on this key, slow, or an answer it can't read: null, and Flash-Lite grades on its own line. */
-  function decide(prompt, raw, answers, today, background, leftOut) {
+  function decide(prompt, raw, answers, today, background, leftOut, on) {
     var key = gemini.key;
     if (!key || !session || gemini.noDecision === key) return Promise.resolve(null);
     var facts = session.scores ? shortList(session.scores.thoughts, ctxOff(), session.noAdd, function (t) { return hasItem(t, prompt, 0.8); }) : [];
     var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, REF_GRADE_MS);
+    on(DG_MODEL);
     return callGoogle("decisions", key, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
       body: JSON.stringify(refRequest({ prompt: prompt, raw: raw, answers: answers, today: today, background: background, leftOut: leftOut, facts: facts })) }).then(function (body) {
       testLog.request(DG_MODEL, body && body.usage && body.usage.total_tokens || 0, false);
@@ -4435,12 +4449,12 @@ export function startApp() {
     }).then(function (g) { clearTimeout(timer); return g; });
   }
   function gradeOnce(prompt, raw, answers, today, items, grader, writer) {
-    var background = gradeBackground(), leftOut = leftOutText();
+    var background = gradeBackground(), leftOut = leftOutText(), book = cook.log;
     return function () {
-      return decide(prompt, raw, answers, today, background, leftOut).then(function (g) { return g ? numberDock(g, session ? promptFlags(prompt) : null) : liteGrade(); });
+      return hood("grade", function (on) { return decide(prompt, raw, answers, today, background, leftOut, on).then(function (g) { return g ? numberDock(g, session ? promptFlags(prompt) : null) : liteGrade(on); }); }, null, book);
     };
-    function liteGrade() {
-      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today, background, leftOut), true, route("grade", writer), "low", null, 30000, GRADE_HEDGE_MS).then(function (r) {
+    function liteGrade(on) {
+      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today, background, leftOut), true, route("grade", writer), "low", on, 30000, GRADE_HEDGE_MS).then(function (r) {
         var g = gradeFrom(r.text, items); if (!g) throw new Error("Couldn't read the grade.");
         g = numberDock(g, session ? promptFlags(prompt) : null);   /* the number check flagged: docked */
         g.model = r.model; g.history = r.history || []; return g;
@@ -4575,7 +4589,7 @@ export function startApp() {
   function fixList(g) { return g.missing.filter(function (m) { return LABEL_FIXES.indexOf(m) !== -1; }); }
   function canFix(g) { return !g.pass && !g.rearranged && !g.invented && !g.offtopic && fixList(g).length > 0; }
   function fixLabel(prompt, run, target, g, fields, items, el, writer) {
-    var t0 = Date.now(), first = g, best = g, cur = prompt, tries = 0, added = [], last = "", lastStatus = "kept original";
+    var book = cook.log, t0 = Date.now(), first = g, best = g, cur = prompt, tries = 0, added = [], last = "", lastStatus = "kept original";
     function secs() { return Math.round((Date.now() - t0) / 100) / 10; }
     function used() { return run !== writeRun || pendingRun !== target || (session && session.cooking ? false : output.value !== extras(cur)); }
     function end(status, note) {
@@ -4598,7 +4612,7 @@ export function startApp() {
       tries++;
       var list = fixList(best), what = andList(list);
       el.textContent = gradeText(best, fields, "\ud83d\udd27 adding " + what + (tries > 1 ? ", try 2" : "") + "...");
-      return askGemini(labelFixPrompt(cur, list, session.raw, withMem(session.answers)), false, route("labelfix"), "low", null, 30000).then(function (r) {
+      return hood("label", function (on) { return askGemini(labelFixPrompt(cur, list, session.raw, withMem(session.answers)), false, route("labelfix"), "low", on, 30000); }, null, book).then(function (r) {
         var fixed = cleanPrompt(r.text);
         if (!onlyAdded(fixed, cur, list.length)) return again("kept original", "tried adding " + what + ", but it changed other lines");
         if (used()) return end("skipped, already used", "skipped adding " + what + " because you already used this prompt");

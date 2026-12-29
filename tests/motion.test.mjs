@@ -47,3 +47,33 @@ test('motion kit: app.css and motion.js hold the same numbers', () => {
   const [, tap, reveal, scroll] = /tap: (\d+), reveal: (\d+), scroll: (\d+)/.exec(js);
   for (const [k, v] of [['fast', tap], ['reveal', reveal], ['scroll', scroll]]) assert.match(css, new RegExp('--dur-' + k + ': ' + v + 'ms'));
 });
+
+/* Touch feel (AGT-299) */
+const all = [...files, ...readdirSync(path.join(app, 'lib')).filter((f) => f.endsWith('.svelte')).map((f) => 'lib/' + f)];
+const css = (f) => { const s = readFileSync(path.join(app, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); return f.endsWith('.css') ? s : (/<style[^>]*>([\s\S]*)<\/style>/.exec(s) || ['', ''])[1]; };
+test('touch feel: every :hover sits in @media (hover: hover), so a tap never leaves one stuck', () => {
+  const bad = all.flatMap((f) => {
+    let s = css(f);
+    for (let m; (m = /@media \(hover: hover\) *\{/.exec(s));) { let d = 1, j = m.index + m[0].length; while (d && j < s.length) { if (s[j] === '{') d++; else if (s[j] === '}') d--; j++; } s = s.slice(0, m.index) + s.slice(j); }
+    return (s.match(/[^{}]*:hover[^{}]*\{/g) || []).map((x) => f + ': ' + x.trim());
+  });
+  assert.deepEqual(bad, []);
+});
+test('touch feel: no text box is styled under 16px, so iPhone never zooms in on one', () => {
+  const small = { '--fs-xs': 13, '--fs-sm': 15 }, bad = [], base = css('app.css');
+  for (const f of all) {
+    const src = readFileSync(path.join(app, f), 'utf8'), names = new Set(['input', 'textarea', 'select']);
+    for (const [tag] of src.matchAll(/<(?:input|textarea|select)\b(?:"[^"]*"|\{[^}]*\}|[^>"{])*>/g)) {
+      if (/type="(checkbox|radio|range|file)"/.test(tag)) continue;
+      const id = /\bid="([\w-]+)"/.exec(tag), cls = /\bclass="([\w -]+)"/.exec(tag);
+      if (id) names.add('#' + id[1]); if (cls) cls[1].split(' ').forEach((c) => names.add('.' + c));
+    }
+    for (const [, sel, body] of (f === 'app.css' ? base : css(f) + '\n' + base).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const hits = sel.split(',').some((x) => { const last = x.trim().split(/[\s>+~]+/).pop().replace(/::?[\w-]+(\([^)]*\))?/g, ''); return [...names].some((n) => last === n || last.endsWith(n) || (/^[.#]/.test(n) ? last.includes(n) && !/[\w-]/.test(last[last.indexOf(n) + n.length] || '') : new RegExp('^' + n + '(?![\\w-])').test(last))) && !/type=["']?(checkbox|radio|range|file)/.test(x); });
+      if (!hits) continue;
+      const m = /font(?:-size)?:[^;]*?(?:(\d+(?:\.\d+)?)px|var\((--fs-\w+)\))/.exec(body), px = m && (m[1] ? +m[1] : small[m[2]] || 99);
+      if (px && px < 16) bad.push(f + ': ' + sel.trim() + ' ' + px + 'px');
+    }
+  }
+  assert.deepEqual([...new Set(bad)], []);
+});

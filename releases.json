@@ -2,6 +2,45 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.214",
+      "date": "2026-12-29",
+      "title": "👆 Feel pass (AGT-299)",
+      "items": [
+        "Ideas change in place now. No more spin, and a swipe is a plain slide.",
+        "In Guide me, Pal pops the emoji you picked, or a 👍 when it has none, then goes back to his asking face.",
+        "Skip and I've got this mean it: nothing dims, glows or scrolls after you leave the tutorial.",
+        "Taps feel cleaner: no gray flash, no stuck highlight on the bottom buttons, and no zooming in when you tap a text box.",
+        "New in the cooking show: 🔧 Under the hood. Tap it to see each step, the AI model on it and how long it took. It's closed until you open it, and it never shows your words.",
+        "The cooking screen holds still: no small jump on tall phones, and the links no longer hide behind the bottom bar on small ones. The pot is a bit smaller on short screens."
+      ],
+      "checks": [
+        {
+          "say": "Tap the arrows on the idea strip, then swipe it",
+          "see": "The next idea slides or swaps in straight. It never spins"
+        },
+        {
+          "say": "Tap Guide me, then Plan something, then A trip",
+          "see": "Pal pops 🗓️, then 👍, then he's back to his asking face"
+        },
+        {
+          "say": "Open the page with #fresh on the end, then tap Skip and wait 10 seconds",
+          "see": "Nothing dims, glows or scrolls"
+        },
+        {
+          "say": "Tap a few buttons on the bottom bar, then tap into a text box and edit a card in Pal's Pocket",
+          "see": "No gray flash, no stuck color, and the page doesn't zoom in"
+        },
+        {
+          "say": "With your key in, build with Cooking show on and tap 🔧 Under the hood",
+          "see": "The pot stays put and a list shows each step, its model and its time"
+        },
+        {
+          "say": "When it's done, open the recipe card under the prompt",
+          "see": "The same finished list, with none of your words in it"
+        }
+      ]
+    },
+    {
       "version": "2.1.213",
       "date": "2026-12-28",
       "title": "✨ Cards about your own ask, on by default (AGT-159)",

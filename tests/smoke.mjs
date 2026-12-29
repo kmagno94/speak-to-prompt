@@ -56,6 +56,7 @@ const CORE = [
   'pick your path (AGT-298)',
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
+  'feel pass (AGT-299)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -11453,14 +11454,14 @@ await check('first run (D2): a first visit opens Pal\'s tutorial after the title
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('first run (D2): Skip and I\'ve got this end it for good and Start here plays after; Escape too; returning visitors and starter links never see it; 🛟 Help replays it; big and simple mode gets 3 levels', async () => {
+await check('first run (D2): Skip and I\'ve got this end it for good and nothing plays after (AGT-299); Escape too; returning visitors and starter links never see it; 🛟 Help replays it; big and simple mode gets 3 levels', async () => {
   const p = await page({ fresh: true, firstRun: true });
   await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
   await p.click('#frSkip');
   expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(p, 'stp-firstrun') === '1', 'Skip closes it for good');
-  await p.waitForSelector('#startHere', { timeout: 6000 });
+  expect(await lsGet(p, 'stp-started') === '1' && !(await p.$('#startHere')), 'AGT-299: a skip counts as the first action, so no Start here glow');
   await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(1500);
-  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'it never comes back by itself');
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && !(await p.$('#startHere')), 'it never comes back by itself');
   /* I've got this mid-way, and Escape. */
   const g = await page({ fresh: true, firstRun: true });
   await g.waitForSelector('#firstRun[open]', { timeout: 4000 });
@@ -13912,6 +13913,187 @@ await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with 
   expect(await p.getAttribute('#walkPick [data-ai-use=Claude]', 'aria-checked') === 'false', 'the card shows the choice');
   await p.click('#walkPick [data-ai-use=Claude]'); expect(!(await used()), 'all four again: nothing kept');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* ✋ Feel pass (AGT-299, SPEC LOCKED 12/29). One group per part, each also with Reduce Motion where it moves. */
+/* Every lean the idea strip shows, frame by frame, in degrees (its own paper tilt is on the panel, outside this). */
+async function filmIdeas(p) {
+  await p.evaluate(() => {
+    window.__lean = []; window.__swaps = 0;
+    const turn = (e) => { const c = getComputedStyle(e), m = c.transform === 'none' ? null : new DOMMatrix(c.transform); return Math.max(m ? Math.max(Math.abs(Math.atan2(m.b, m.a)), Math.abs(m.c), Math.abs(m.a - 1), Math.abs(m.d - 1), m.is2D ? 0 : 1) : 0, c.rotate === 'none' ? 0 : Math.abs(parseFloat(c.rotate))); };
+    const tr = document.getElementById('ideasTrack');
+    const tick = () => { if (tr.classList.contains('swap')) window.__swaps++; window.__lean.push(Math.max(turn(tr), ...[...tr.children].map(turn))); requestAnimationFrame(tick); };
+    tick();
+  });
+}
+await check('feel pass (AGT-299): idea words never rotate, squash or tilt, on an automatic change or a swipe, and Pal still peeks at the new one; Reduce Motion too', async () => {
+  for (const reduced of [false, true]) {
+    const p = await page({ reduced });
+    await p.setViewportSize({ width: 390, height: 932 }); await p.reload(); await p.waitForSelector('#ideas:not(.gone)');
+    await filmIdeas(p);
+    if (!reduced) { await p.waitForFunction(() => window.__swaps > 0, null, { timeout: 20000 }); await p.waitForTimeout(700); }
+    const w = await p.$eval('#ideasTrack', (t) => t.clientWidth);
+    await p.evaluate(() => { document.getElementById('ideasTrack').dispatchEvent(new Event('wheel', { bubbles: true })); document.getElementById('ideasTrack').style.scrollSnapType = 'none'; });
+    const from = await p.$eval('#ideasTrack', (t) => t.scrollLeft);
+    for (let i = 1; i <= 10; i++) { await p.$eval('#ideasTrack', (t, x) => { t.scrollLeft = x; }, from + w * i / 10); await p.waitForTimeout(20); }
+    await p.waitForFunction(() => window.__palState().mood === 'pal-peek', null, { timeout: 3000 });
+    await p.waitForTimeout(500);
+    const lean = await p.evaluate(() => ({ n: window.__lean.length, max: Math.max(...window.__lean) }));
+    expect(lean.n > 15 && lean.max < 0.001, (reduced ? 'Reduce Motion: ' : '') + 'the words stay straight: ' + JSON.stringify(lean));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
+await check('feel pass (AGT-299): Guide me opens on Pal\'s default face; Plan something pops 🗓️ and A trip pops 👍 over him, then his asking face; typing still listens; idea notes and Cards never move him; Reduce Motion too', async () => {
+  for (const reduced of [false, true]) {
+    const p = await page({ calm: true, reduced });
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto('about:blank'); await p.goto(BASE + '#walk'); await walkStep(p, 'home');
+    await p.click('#walkStart'); await walkStep(p, 'kind'); await palAt(p, 'walk', 'pal-idle');
+    const pop = () => p.$eval('#pal .palbubble', (b) => ({ on: b.classList.contains('pop'), t: b.textContent, size: parseFloat(getComputedStyle(b).fontSize) }));
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '🌮' } }))); await p.waitForTimeout(80);
+    expect(!(await pop()).on, 'an idea note behind the walk never moves him');
+    const plan = p.locator('#walkKinds button', { hasText: 'Plan something' });
+    const own = (await plan.locator('[aria-hidden]').textContent()).trim();
+    await plan.click(); await palAt(p, 'walk', 'pal-peek', 900);
+    let b = await pop(); expect(own === '🗓️' && b.on && b.t === '🗓️' && b.size >= 28, 'Plan something pops its own emoji, big: ' + JSON.stringify(b));
+    await p.waitForTimeout(260);   /* grown in */
+    const at = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), b = r('#pal .palbubble'), bar = r('#walkBar'), t = r('#walkTitle'); return { top: b.top, bar: bar.bottom, bottom: b.bottom, title: t.top, right: b.right }; });
+    expect(at.top >= at.bar - 1 && at.bottom <= at.title && at.right <= 390, 'in the clear: not under the Back bar, not over the question: ' + JSON.stringify(at));
+    if (process.env.SHOTDIR && !reduced) await p.screenshot({ path: process.env.SHOTDIR + '/feel-guide.png' });
+    await palAt(p, 'walk', 'pal-ask', 3000); expect(!(await pop()).on, 'then the emoji goes');
+    await p.locator('#walkStarts button', { hasText: 'A trip' }).click(); await palAt(p, 'walk', 'pal-peek', 900);
+    b = await pop(); expect(b.on && b.t === '👍', 'a pick with no emoji gets 👍: ' + JSON.stringify(b));
+    await palAt(p, 'walk', 'pal-ask', 3000);
+    if (await p.isVisible('#walkType')) await p.click('#walkType');
+    await p.fill('#walkBox', 'four days in October'); await palAt(p, 'walk', 'pal-listen', 3000);
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    /* 🃏 Cards shares the walk stop: a tap there and an idea note both leave him be. */
+    const c = await page({ calm: true, reduced }); await c.goto('about:blank'); await c.goto(BASE + '#play'); await c.waitForSelector('#duelNone'); await c.waitForTimeout(300); await c.click('#duelNone'); await c.waitForSelector('#duelPal'); await palAt(c, 'walk');
+    await c.evaluate(() => { window.__pops = 0; new MutationObserver(() => { if (document.querySelector('#pal .palbubble.pop')) window.__pops++; }).observe(document.getElementById('pal'), { subtree: true, attributes: true, attributeFilter: ['class'] }); window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '🌮' } })); });
+    await c.waitForTimeout(400); await c.fill('#duelWords', 'plan a picnic'); await c.locator('button', { hasText: 'Deal the cards' }).click(); await c.waitForSelector('#duelWords', { state: 'detached' }); await c.waitForTimeout(400);
+    expect(await c.evaluate(() => window.__pops) === 0, 'Cards is unchanged');
+    expect(!c.errors.length, 'page errors: ' + c.errors.join('; '));
+  }
+});
+
+await check('feel pass (AGT-299): after Skip or I\'ve got this nothing dims, glows or scrolls for 10 seconds, and the words box is ready; Reduce Motion too', async () => {
+  const quiet = async (sel, reduced) => {
+    const p = await page({ fresh: true, firstRun: true, calm: true, reduced });
+    await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
+    if (sel === '#frGot') await p.click('#frGo');
+    await p.click(sel);
+    await p.evaluate(() => { window.__bad = []; const y = scrollY; window.__iv = setInterval(() => { if (Math.abs(scrollY - y) > 1) window.__bad.push('scrolled to ' + scrollY); if (document.querySelector('.sh-scrim.on, .sh-halo, .sh-lift, #startHere')) window.__bad.push('glow'); }, 50); });
+    await p.waitForTimeout(10000);
+    const bad = await p.evaluate(() => { clearInterval(window.__iv); return [...new Set(window.__bad)]; });
+    expect(!bad.length, sel + (reduced ? ' (Reduce Motion)' : '') + ': ' + bad.join(', '));
+    await p.fill('#thoughts', 'hello'); expect(await p.isEnabled('#build'), 'the box is ready');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  };
+  await Promise.all([quiet('#frSkip'), quiet('#frGot'), quiet('#frSkip', true)]);
+});
+
+await check('feel pass (AGT-299): taps have no gray flash and no double-tap wait, the focus outline stays, and every text box on the page is 16px or more', async () => {
+  const p = await page({ intake: COOK_INTAKE });
+  await withKey(p); await p.fill('#thoughts', 'plan a potluck'); await p.click('#build'); await done(p);
+  for (const hash of ['', '#walk', '#play']) {
+    if (hash) { await p.goto('about:blank'); await p.goto(BASE + hash); await p.waitForTimeout(500); }
+    const bad = await p.evaluate(() => {
+      const out = [];
+      for (const e of document.querySelectorAll('a, button, summary')) { const c = getComputedStyle(e); if (c.touchAction !== 'manipulation' || !/rgba\(0, 0, 0, 0\)|transparent/.test(c.webkitTapHighlightColor)) out.push('tap ' + (e.id || e.className || e.tagName)); }
+      for (const e of document.querySelectorAll('textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])')) if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push('small ' + (e.id || e.className) + ' ' + getComputedStyle(e).fontSize);
+      return out;
+    });
+    expect(!bad.length, (hash || 'home') + ': ' + bad.join(', '));
+  }
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  expect(await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return document.activeElement !== document.body && c.outlineStyle !== 'none'; }), 'keyboard focus still shows');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+const HOOD_WORDS = "um so plan Zelda's birthday on Friday for 12 people, like, under $60 lol, with lemon cake and the garden tables, and remind me to call the bakery before noon on Thursday so nothing gets missed at all";
+for (const [phones, sizes] of [['short screens', [[320, 568, false], [375, 667, false], [393, 660, false]]], ['tall screens', [[390, 844, true], [402, 874, false], [430, 932, false]]]]) await check('feel pass (AGT-299): 🔧 Under the hood is closed by default in the cooking show; opening it never moves the pot, from 320 to 430 wide; each line is a real step, its model and its time, never your words or key; the finished list is on the recipe card ('+phones+')', async () => {
+  for (const [width, height, reduced] of sizes) {
+    const p = await page({ intake: COOK_INTAKE, slow: SLOW, reduced }); await p.setViewportSize({ width, height });
+    await withKey(p); await p.fill('#thoughts', HOOD_WORDS);
+    await p.evaluate(() => { window.__pots = []; const f = () => { const r = document.querySelector('#cookScreen .pot')?.getBoundingClientRect(); if (r) window.__pots.push([r.x, r.y]); requestAnimationFrame(f); }; f(); });
+    await p.click('#build');
+    await p.waitForSelector('#cookHood', { timeout: 8000 }); await p.waitForTimeout(150);
+    const film = await p.evaluate(() => window.__pots), far = Math.max(...film.map(([x, y]) => Math.abs(x - film[0][0]) + Math.abs(y - film[0][1])));
+    expect(reduced || far < 2, width + ': the pot stays put when the row first shows up: ' + far);
+    expect(!(await p.$eval('#cookHood', (d) => d.open)) && !(await p.isVisible('#cookHoodPanel')), 'closed by default');
+    await p.waitForSelector('#cookHood [data-step=write]', { state: 'attached', timeout: 8000 }); await p.waitForTimeout(1700);   /* the acts settle */
+    await p.waitForFunction(() => /Simmering/.test(document.getElementById('cookCap')?.textContent || ''));
+    const cap = () => p.textContent('#cookCap'), simmer = () => p.waitForFunction(() => /Simmering/.test(document.getElementById('cookCap')?.textContent || '') && !document.querySelector('.cookscreen.boil'));   /* Boiled over! has its own shake and a shorter title */
+    const spots = () => p.evaluate(() => ['.cookscreen .pot', '#cookCap', '#cookClock', '#cookAct', '#cookExplore', '#cookSwitch'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left)].join(); }).join(' | '));
+    let before, after, calm = false;
+    for (let go = 0; go < 4 && !calm; go++) {   /* a pair counts only when no boil-over landed in the middle of it */
+      if (await p.$eval('#cookHood', (d) => d.open)) await p.click('#cookHood summary');
+      await simmer(); before = await spots();
+      if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}-closed.png` });
+      await p.click('#cookHood summary'); await p.waitForSelector('#cookHoodPanel', { state: 'visible' }); await p.waitForTimeout(300);
+      after = await spots(); calm = /Simmering/.test(await cap()) && !(await p.$('.cookscreen.boil'));
+    }
+    expect(calm, width + ': no quiet moment to measure');
+    expect(before === after, width + ': nothing moves: ' + before + ' then ' + after);
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}-open.png` });
+    const box = await p.evaluate(() => { const st = document.querySelector('.cookscreen .stage').getBoundingClientRect(), row = document.querySelector('#cookHood summary'), q = row.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); const r = document.getElementById('cookHoodPanel').getBoundingClientRect(), s = document.querySelector('#cookHood summary').getBoundingClientRect(), d = document.getElementById('nextDock')?.getBoundingClientRect(); return { links: ['#cookExplore', '#cookSwitch'].every((s) => { const l = document.querySelector(s).getBoundingClientRect(); return l.bottom <= q.top + 1 || l.top >= q.bottom - 1 || l.right <= q.left + 1 || l.left >= q.right - 1; }), clear: r.top >= st.bottom - 1, reach: row.contains(hit), h: Math.round(r.height), bottom: r.bottom, floor: d && d.height ? d.top : innerHeight, left: r.left, right: r.right, tap: s.height }; });
+    expect(box.links && box.clear && box.reach && box.h >= 60 && box.bottom <= box.floor + 1 && box.left >= 0 && box.right <= width && box.tap >= 44, width + ': the list fits, clear of the dock: ' + JSON.stringify(box));
+    const lines = await p.$$eval('#cookHoodPanel li', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    expect(lines.some((t) => /^Read your words · Gemini 3\.5 Flash-Lite · (under 1s|\d+s)$/.test(t)) && lines.some((t) => /^Clean up the filler · Gemini .+ · /.test(t)) && lines.some((t) => /^List the must-keep facts · Gemini .+ · /.test(t)) && lines.some((t) => /^Write your prompt · Gemini 3\.8 Flash · \d+s$/.test(t)), 'real steps, models, times: ' + lines.join(' / '));
+    expect(!/zelda|birthday|friday|lemon|bakery|garden|FAKE/i.test(lines.join(' ')), 'none of your words, no key: ' + lines.join(' / '));
+    await p.click('#cookHood summary');   /* past a minute a tip joins a long act line: the closed row must still be in reach */
+    const late = await p.evaluate(() => { const a = document.getElementById('cookAct'), t = document.createElement('p'); t.className = a.className.replace('act', 'tip'); t.textContent = "Tip: say who it's for and the AI aims better."; a.parentNode.append(t); a.lastChild.textContent = ' · Role, Task, Context, Format take shape';
+      const box = (e) => e.getBoundingClientRect(), row = document.querySelector('#cookHood summary'), q = box(row), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2), out = { reach: row.contains(hit), tip: Math.round(box(t).bottom), explore: Math.round(box(document.getElementById('cookExplore')).top), row: Math.round(q.bottom), dock: Math.round(box(document.getElementById('nextDock')).top) }; return out; });
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}-late.png` });
+    expect(late.reach && (height < 600 || height >= 860 || late.tip <= late.explore + 10) && late.row <= late.dock + 12, width + ': a tip past a minute leaves the row in reach: ' + JSON.stringify(late));
+    await p.evaluate(() => { document.querySelector('#cookScreen .show > p:last-child')?.remove(); }); await p.click('#cookHood summary');
+    const t0 = Date.now(); p.releaseSlow();
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 7000 });
+    expect(Date.now() - t0 < 6500, 'an open list never holds the prompt: ' + (Date.now() - t0));
+    await p.click('#recipeHood summary');
+    const kept = await p.$$eval('#recipeSteps li', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    expect(['Read your words', 'Clean up the filler', 'Write your prompt'].every((n) => kept.some((t) => t.startsWith(n))) && !kept.some((t) => /zelda|lemon|FAKE/i.test(t)), 'the recipe card keeps the list: ' + kept.join(' / '));
+    if (process.env.SHOTDIR && width === 390) { await p.locator('#recipeCard').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOTDIR + '/hood-recipe.png' }); }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+
+await check('feel pass (AGT-299): a slow model shows Slow, so a backup joined, and a busy one says so; the winner is the model named; a new build starts a fresh, closed list', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, lag: { 'gemini-3.5-flash-lite': 4000 }, fail: { 'gemini-3.8-flash': 503 }, hooks: { __liteHedgeMs: 1500, __pingDelayMs: 999999 } });
+  await withKey(p); await p.fill('#thoughts', 'help me plan a small potluck'); await p.click('#build');
+  await p.waitForSelector('#cookHood', { timeout: 8000 });
+  await p.waitForFunction(() => /Slow, so a backup joined/.test(document.querySelector('#cookHoodPanel [data-step=read]')?.textContent || ''), null, { timeout: 8000 });
+  await p.click('#cookHood summary', { timeout: 1500 }).catch(() => {});
+  await done(p); await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 8000 }); await p.click('#recipeHood summary');
+  const text = await p.textContent('#recipeSteps'), read = await p.textContent('#recipeSteps [data-step=read]'), write = await p.textContent('#recipeSteps [data-step=write]');
+  expect(/Gemini 3\.1 Flash-Lite/.test(read) && /Slow, so a backup joined/.test(read), 'the backup that answered is named: ' + read);
+  expect(/Gemini 3\.6 Flash/.test(write) && /Busy, so a backup took over/.test(write), 'a busy writer hands off: ' + write);
+  expect(!/potluck/i.test(text), 'never your words');
+  await p.click('#reset'); await p.fill('#thoughts', 'help me plan a garage sale'); await p.click('#build');
+  await p.waitForSelector('#cookHood', { timeout: 8000 });
+  expect(!(await p.$eval('#cookHood', (d) => d.open)) && (await p.$$('#cookHoodPanel [data-step=read]')).length === 1 && !(await p.$('#cookHoodPanel [data-step=write] + [data-step=read]')), 'a new build: closed again, a fresh list');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('feel pass (AGT-299): Under the hood never counts as Tap to serve, and stays out of Simple mode, the quiet pot and builds with no key', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW }); await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookHood'); await p.click('#cookHood summary'); await p.waitForTimeout(1500); p.releaseSlow();
+  await p.waitForFunction(() => /Tap to serve/.test(document.getElementById('cookServe')?.textContent || ''), null, { timeout: 4000 });
+  const still = await p.evaluate(() => { const l = document.querySelector('#cookHoodPanel li'), s = document.querySelector('#cookHood summary'); if (!l) return 'gone'; l.click(); document.getElementById('cookHoodPanel').click(); s.click(); return new Promise((ok) => setTimeout(() => ok(!!document.getElementById('cookScreen')), 60)); });
+  expect(still === true, 'taps on the list and its row are their own: ' + still);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 });
+  const big = await page({ intake: COOK_INTAKE, slow: SLOW, hash: '#simple' });
+  await big.evaluate(() => { document.getElementById('gkey').value = 'FAKE'; document.getElementById('gkey').dispatchEvent(new Event('input', { bubbles: true })); });
+  await big.click('#bigType'); await big.fill('#thoughts', 'plan my roast week'); await big.click('#build'); await big.waitForSelector('#cookAct', { timeout: 8000 }); await big.waitForTimeout(600);
+  expect(!(await big.$('.hood[id^=cook]')), 'Simple mode: no row'); big.releaseSlow();
+  const pot = await page({ intake: COOK_INTAKE, slow: SLOW }); await withKey(pot); await pot.fill('#thoughts', 'plan my roast week'); await pot.click('#build');
+  await pot.waitForSelector('#cookHood'); await pot.click('#cookSwitch'); await pot.waitForSelector('#cookPot');
+  expect(!(await pot.$('#cookHood')), 'the quiet pot: no row'); pot.releaseSlow();
+  const none = await page(); await none.fill('#thoughts', 'plan my roast week'); await none.click('#build'); await none.waitForSelector('#recipeCard', { timeout: 8000 });
+  expect(!(await none.$('#cookHood')) && !(await none.$('#recipeSteps')), 'no key: nothing ran, so no list');
+  for (const x of [p, big, pot, none]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
 await within(browser.close(), 20000);

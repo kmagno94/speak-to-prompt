@@ -186,7 +186,7 @@ button.link { border: none; background: none; padding: 6px 2px; color: var(--bra
 /* Scratchpad in, index card out: the prompt sits on a ruled card with the red top line. */
 #result h2 { padding-bottom: 10px; border-bottom: 2px solid var(--record); }
 #output {
-  font-family: var(--body); font-size: 15.5px; line-height: 28px; min-height: 280px; padding: 10px 14px;
+  font-family: var(--body); font-size: 16px; line-height: 28px; min-height: 280px; padding: 10px 14px;
   background-color: var(--surface);
   background-image: repeating-linear-gradient(to bottom, transparent 0 27px, var(--rule) 27px 28px);
   background-position: 0 9px; background-attachment: local; border-color: var(--line);
