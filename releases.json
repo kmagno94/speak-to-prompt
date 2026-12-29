@@ -2,6 +2,41 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.212",
+      "date": "2026-12-28",
+      "title": "✨ Cards about your own ask (AGT-159, slice 3)",
+      "items": [
+        "With a key, cards 2 and 3 in Cards are written about your own ask, so they fit what you said instead of coming from a fixed deck.",
+        "Card 1 is still built in, so it shows right away. One quick Flash-Lite call writes the rest while you look at it.",
+        "Slow, failed or odd answers never show an error. After 1.2 seconds the built-in cards play.",
+        "Write cards about this is a switch under Shuffle and on the box screen, only with a key. It says what's sent: the card you tap, or your own line, to Google with your key. On for staging, off for live, and your choice is kept on this phone.",
+        "Nothing is sent when your line looks like it has a password or key in it. Your words are never saved.",
+        "A card is thrown out if it's a yes or no question, runs too long, or adds a name, number or link you never wrote."
+      ],
+      "checks": [
+        {
+          "say": "With your key in, tap Cards",
+          "see": "Write cards about this is ticked under Shuffle, with a line saying what goes to Google"
+        },
+        {
+          "say": "Tap None of these, type plan a picnic, then Deal the cards. Look at card 1 for a few seconds, then pick one",
+          "see": "Card 1 shows at once. Cards 2 and 3 fit a picnic and that first pick"
+        },
+        {
+          "say": "Tap Back to card 1 and pick the other side",
+          "see": "Different cards for that side, with no wait"
+        },
+        {
+          "say": "Deal a new line and tap card 1 right away",
+          "see": "Shuffling... for about a second at most, then a card"
+        },
+        {
+          "say": "Turn the switch off, then deal a new line",
+          "see": "The built-in cards, and the switch is still off after a reload"
+        }
+      ]
+    },
+    {
       "version": "2.1.211",
       "date": "2026-12-28",
       "title": "🃏 Cards opens with moments, plus new tab names (AGT-159, slice 1b)",

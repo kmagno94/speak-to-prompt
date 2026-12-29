@@ -298,6 +298,13 @@ async function page(opts = {}) {
       if (opts.tipFail) return r.fulfill({ status: 503, headers: h, body: JSON.stringify({ error: { code: 503, message: 'mock' } }) });
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 150 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ questions: opts.tipq || [] }) }] } }] }) });
     }
+    /* ✨ Cards about your own ask (AGT-159 slice 3): opts.cards is the answer (an object, or a string for junk; none = {}). opts.cardsDelay, opts.cardsFail: a status */
+    if (/^THIS OR THAT STEP\./.test(ask)) {
+      (p.cards = p.cards || []).push({ model, text: ask, level: body.generationConfig && body.generationConfig.thinkingConfig && body.generationConfig.thinkingConfig.thinkingLevel });
+      if (opts.cardsDelay) await new Promise(res => setTimeout(res, opts.cardsDelay));
+      if (opts.cardsFail) return r.fulfill({ status: opts.cardsFail, headers: h, body: JSON.stringify({ error: { code: opts.cardsFail, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 300 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: typeof opts.cards === 'string' ? opts.cards : JSON.stringify(opts.cards || {}) }] } }] }) });
+    }
     /* Prep crew clean step: echoes the raw thoughts unless opts.clean / cleanFn says otherwise */
     if (/^CLEAN STEP\./.test(ask)) {
       const raw = (ask.split('RAW THOUGHTS:\n\"\"\"\n')[1] || '').replace(/\n\"\"\"\s*$/, '');
@@ -13653,6 +13660,68 @@ await check('this or that (AGT-159): the hand of moments: a moment to Write my p
     expect(!bad.length, (theme || 'paper') + ' at 320, too big: ' + bad); await duelFits(p, (theme || 'paper') + ' hand');
   }
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* ✨ Cards about your own ask (AGT-159 slice 3). Card 2 and 3 for each side of card 1. */
+const aiCard = (n) => ({ q: 'What matters most, ' + n + '?', a: { t: 'Pick ' + n + ' left', peek: '"Like this."', say: 'Left way for ' + n }, b: { t: 'Pick ' + n + ' right', peek: '"Or like this."', say: 'Right way for ' + n } });
+const AI_CARDS = { a: [aiCard('one'), aiCard('two')], b: [aiCard('three'), aiCard('four')] };
+const aiPage = async (opts = {}) => {
+  const p = await page({ calm: true, auto: true, models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'], intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] }, ...opts });
+  if (opts.key !== false) await withKey(p); await pathTap(p, 'play');
+  if (opts.key !== false && await p.getAttribute('#duelAi', 'aria-checked') === 'false') await p.click('#duelAi');   /* off by default in a live build */
+  return p;
+};
+const aiAsks = (p) => (p.cards || []).length, dealtFrom = (p) => p.getAttribute('#duel', 'data-duel');
+await check('this or that (AGT-159): with a key, cards 2 and 3 are written about your own ask: one Flash-Lite call, card 1 at once, both sides ready, and Back, Neither, swap, That\'s enough, tabs, New and Undo all work', async () => {
+  for (const [width, height] of [[390, 664], [320, 568]]) {
+    const p = await aiPage({ cards: AI_CARDS }); await p.setViewportSize({ width, height });
+    await duelFits(p, 'hand with the switch'); expect(/to Google with your key/.test(await p.innerText('#duelAiNote')) && await p.isVisible('#duelAiNote'), 'the line is in view');
+    await duelMine(p, 'plan a birthday for my sister'); await duelAt(p, 'plan'); await p.waitForTimeout(400);
+    expect(aiAsks(p) === 1 && /lite/.test(p.cards[0].model) && p.cards[0].level === 'low' && p.cards[0].text.includes('plan a birthday for my sister') && !/context|budget/i.test(p.cards[0].text.split('THEIR LINE:')[1]), 'one Flash-Lite call: ' + JSON.stringify(p.cards));
+    await duelTap(p, 'b'); await duelAt(p, 'ai-b0'); await duelFits(p, 'a written card');
+    await p.click('#duelBack'); await duelAt(p, 'plan'); await duelTap(p, 'a'); await duelAt(p, 'ai-a0');   /* the other side was ready too */
+    await duelTap(p, 'a'); await duelAt(p, 'ai-a1'); expect(await p.isVisible('#duelEnough'), 'That\'s enough is there'); await p.click('#duelBack'); await duelAt(p, 'ai-a0'); await duelTap(p, 'a'); await duelAt(p, 'ai-a1');
+    await duelTap(p, null); await p.waitForSelector('#duel[data-step=sheet]'); await duelFits(p, 'sheet'); expect((await p.$$('#duelSheet .note')).length === 2, 'Neither adds nothing');
+    await p.click('[data-note=ai-a0]'); expect(/Pick one right/.test(await p.textContent('[data-note=ai-a0]')), 'a written pick swaps');
+    for (let i = 0; i < 4; i++) { await p.click('#duelBack'); await p.waitForTimeout(80); } await p.waitForSelector('#duel[data-step=start]');
+    await pathTap(p, 'regular'); const box = 'plan a birthday for my sister\nGive it to me as a checklist.\nRight way for one.'; expect(await p.inputValue('#thoughts') === box, 'Regular gets it: ' + await p.inputValue('#thoughts'));
+    await pathTap(p, 'play'); expect(await p.inputValue('#duelWords') === 'plan a birthday for my sister', 'and back'); await p.waitForTimeout(300);
+    await p.click('#duelDeal'); await duelAt(p, 'plan'); await duelTap(p, 'a'); await duelAt(p, 'ai-a0'); await duelTap(p, 'b'); await duelAt(p, 'ai-a1'); await p.click('#duelEnough'); await p.waitForSelector('#duel[data-step=sheet]');
+    expect(aiAsks(p) === 1, 'the same line never asks twice'); await p.click('#duelBuild'); await served(p);
+    expect(await p.inputValue('#thoughts') === box && p.calls.some((c) => c.intake), 'the normal Build: ' + await p.inputValue('#thoughts'));
+    await p.click('#reset'); await p.waitForSelector('#duel[data-step=hand]'); await p.click('#undoToast button'); await p.waitForSelector('#duel', { state: 'detached' }); expect(await p.isVisible('#output'), 'Undo');
+    expect(await p.evaluate(() => !Object.values({ ...localStorage }).some((v) => /birthday|Right way/.test(v))), 'no words saved');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+  /* a moment asks too; after a broad first card, its line stays out of the box */
+  const m = await aiPage({ cards: AI_CARDS }); await m.waitForTimeout(300); await m.click('#duelHand [data-moment]'); await m.waitForSelector('#duel[data-step=play]'); await m.waitForTimeout(300); await duelTap(m, 'a'); await duelAt(m, 'ai-a0'); expect(aiAsks(m) === 1, 'a moment asks once');
+  await m.click('#duelBack'); await m.click('#duelBack'); await duelMine(m, 'help with my sister'); await duelAt(m, 'broad'); await m.waitForTimeout(300); await duelTap(m, 'a'); await duelAt(m, 'ai-a0'); await duelTap(m, 'a'); await duelAt(m, 'ai-a1'); await m.click('#duelEnough');
+  expect(!/Make something/.test(await m.textContent('#duelSheet')) && !m.errors.length, 'the broad card steps aside');
+});
+await check('this or that (AGT-159): slow, failed or junk cards play the built-in game with no error and no wait past 1.2 seconds, a late answer can still be card 3, and a left deal is called off', async () => {
+  const play = async (p) => { await duelMine(p, 'plan a birthday for my sister'); await duelAt(p, 'plan'); await p.waitForTimeout(400); };
+  const slow = await aiPage({ cards: AI_CARDS, cardsDelay: 2600 }); await slow.emulateMedia({ reducedMotion: 'reduce' }); await play(slow);
+  const t0 = Date.now(); await slow.click('#duel .tt[data-side=a]'); await slow.waitForSelector('#duelWait'); expect(/Shuffling\.\.\./.test(await slow.textContent('#duelWait')) && await slow.evaluate(() => document.activeElement.id === 'duelTitle'), 'Shuffling...');
+  await duelAt(slow, 'spend'); expect(Date.now() - t0 < 1900, 'no wait past 1.2 seconds: ' + (Date.now() - t0));
+  await slow.waitForTimeout(1500); expect(await dealtFrom(slow) === 'spend', 'a late answer never changes the card on screen'); await duelTap(slow, 'a'); await duelAt(slow, 'ai-a0'); expect(!slow.errors.length, slow.errors.join());
+  const back = await aiPage({ cards: AI_CARDS, cardsDelay: 1500 }); await play(back); await back.click('#duel .tt[data-side=a]'); await back.waitForSelector('#duelWait'); await back.click('#duelBack'); await duelAt(back, 'plan'); await back.waitForTimeout(1600); expect(await dealtFrom(back) === 'plan' && !(await back.$('#duelWait')), 'Back while it shuffles stays on card 1');
+  const left = await aiPage({ cards: AI_CARDS, cardsDelay: 900 }); await play(left); await left.click('#duelBack'); await left.fill('#duelWords', 'write a card for my boss'); await left.click('#duelDeal'); await duelAt(left, 'tone'); await left.waitForTimeout(1300);
+  expect(aiAsks(left) === 2, 'a new line is a new deal'); await duelTap(left, 'b'); await duelAt(left, 'ai-b0');
+  for (const [why, opts] of [['failed', { cardsFail: 503 }], ['junk', { cards: 'I would love to help!' }], ['made up', { cards: { a: [{ ...aiCard('one'), a: { t: 'Call Marcus', peek: '"Hi."', say: 'Call Marcus at 555' } }], b: [] } }]]) {
+    const p = await aiPage(opts); await play(p); await duelTap(p, 'a'); await duelAt(p, 'spend'); await duelTap(p, 'a'); await p.waitForTimeout(200);
+    expect(!/^ai-/.test(await dealtFrom(p) || '') && !(await p.$('#duelWait')) && !p.errors.length && !/error|busy|sorry/i.test(await p.innerText('#duel')), why + ': the built-in game, quietly');
+  }
+});
+await check('this or that (AGT-159): no cards call with no key, the switch off, a secret in the line, or Neither on card 1; the switch shows only with a key and is remembered', async () => {
+  const k = await aiPage({ key: false }); expect(!(await k.$('#duelAi')), 'no key, no switch'); await duelMine(k, 'plan a birthday for my sister'); await duelTap(k, 'a'); await duelAt(k, 'spend'); expect(!aiAsks(k), 'no key, no call');
+  const s = await aiPage({ cards: AI_CARDS }); await duelMine(s, 'write my landlord, the wifi password: Tiger!2291'); await s.waitForSelector('#duel[data-step=play]'); await s.waitForTimeout(400); await duelTap(s, 'a'); await s.waitForTimeout(300);
+  expect(!aiAsks(s) && !/^ai-/.test(await dealtFrom(s)), 'a secret never leaves');
+  const o = await aiPage({ cards: AI_CARDS }); await o.click('#duelAi'); expect(await o.getAttribute('#duelAi', 'aria-checked') === 'false' && await lsRead(o, 'stp-play-ai') === '0', 'off is kept');
+  await duelMine(o, 'plan a birthday for my sister'); await duelAt(o, 'plan'); await duelTap(o, 'a'); await duelAt(o, 'spend'); expect(!aiAsks(o), 'off: no call');
+  await o.click('#duelBack'); await o.click('#duelBack'); await o.click('#duelAi'); await o.fill('#duelWords', 'plan a trip'); await o.click('#duelDeal'); await duelAt(o, 'plan'); await o.waitForTimeout(400); expect(aiAsks(o) === 1 && await lsRead(o, 'stp-play-ai') === '1', 'on again: the next deal asks');
+  await duelTap(o, null); await o.waitForTimeout(200); expect(!/^ai-/.test(await dealtFrom(o)), 'Neither on card 1: built-in from there');
+  for (const theme of ['classic', 'night']) for (const w of [320, 390]) { await o.setViewportSize({ width: w, height: 664 }); await o.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await duelFits(o, theme + w); }
+  for (const p of [k, s, o]) expect(!p.errors.length, p.errors.join());
 });
 
 await check('mode QR codes (AGT-297): the Big and simple and Walk with Pal cards each show a QR code that scans to their own link, the walk one switches to key setup, it fits at 320 in the dark, and opening what it scanned lands in that mode', async () => {

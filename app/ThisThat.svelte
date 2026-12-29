@@ -4,13 +4,15 @@
   import { onMount, tick } from 'svelte';
   import { duel } from './lib/duel.svelte.js';
   import { ENOUGH } from './lib/duels.js';
+  import { ui } from './lib/ui.svelte.js';
+  import PalIcon from './PalIcon.svelte';
   import { hasSpeech } from './lib/voice.js';
   import MicButton from './MicButton.svelte';
   let head = $state();
   /* A new screen: top of the page, and the reader lands on the question. */
   let was = '', since = 0;
   $effect(() => {
-    const now = duel.on ? duel.step + duel.at : '';
+    const now = duel.on ? duel.step + duel.at + duel.waiting : '';
     if (now === was) return;
     was = now; since = performance.now();
     if (now) tick().then(() => { window.scrollTo({ top: 0 }); head?.focus({ preventScroll: true }); });
@@ -40,6 +42,16 @@
   {#if !hasSpeech}<p class="sub">Want to talk? Tap the box, then the 🎤 on your keyboard.</p>{/if}
 {/snippet}
 
+<!-- ✨ Only with a key: without one there's no call to switch off. The line under it is always in view, never behind a tap. -->
+{#snippet ai()}
+  {#if ui.hasKey}
+    <div class="ai">
+      <button type="button" class="soft" id="duelAi" role="switch" aria-checked={duel.ai} aria-describedby="duelAiNote" onclick={() => duel.setAi(!duel.ai)}><span class="tick" aria-hidden="true">{duel.ai ? '✓' : ''}</span> <span aria-hidden="true">✨</span> Write cards about this</button>
+      <p class="fine" id="duelAiNote">Sends the card you tap, or your own line, to Google with your key. Off: your cards come from this phone.</p>
+    </div>
+  {/if}
+{/snippet}
+
 {#if duel.on}
   <section id="duel" data-step={duel.step} data-duel={duel.step === 'play' ? duel.now?.id : null} data-moment={duel.key || null} aria-labelledby="duelTitle">
     {#if duel.step === 'hand'}
@@ -53,6 +65,7 @@
       </div>
       <div class="row"><button type="button" class="soft" id="duelShuffle" onclick={shuffle}><span aria-hidden="true">🔀</span> Shuffle</button></div>
       <span class="vh" role="status">{dealt}</span>
+      {@render ai()}
     {:else if duel.step === 'start'}
       <span class="walkpal seat" id="duelPal" data-mood={duel.game.line.trim() ? 'pal-listen' : 'pal-idle'} aria-hidden="true"></span>
       <h2 id="duelTitle" tabindex="-1" bind:this={head}>What's yours?</h2>
@@ -60,17 +73,22 @@
       <textarea id="duelWords" rows="3" bind:value={duel.game.line} autocomplete="off" aria-label="What do you want?" placeholder="Plan a birthday for my sister"></textarea>
       {@render talk('duelWords')}
       <button type="button" class="go" id="duelDeal" disabled={!duel.game.line.trim()} onclick={() => duel.start()}>Deal the cards</button>
+      {@render ai()}
       <div class="row"><button type="button" class="soft" id="duelBack" onclick={() => duel.back()}><span aria-hidden="true">←</span> Back</button></div>
     {:else if duel.step === 'play' && duel.now}
       <!-- The first dot is your line, so it starts filled. -->
       <div class="dots" role="img" aria-label="Card {duel.at + 1} of {duel.total}"><i class="on"></i>{#each { length: duel.total } as _, i}<i class:on={i < duel.at}></i>{/each}</div>
+      {#if duel.waiting}
+        <div class="wait" id="duelWait"><PalIcon name="pal-peek" size={96} /><h2 id="duelTitle" tabindex="-1" bind:this={head}>Shuffling...</h2></div>
+      {:else}
       <h2 id="duelTitle" tabindex="-1" bind:this={head}>{duel.now.q}</h2>
       {#key duel.at + duel.here.id}
         <div class="pair" role="group" aria-labelledby="duelTitle">{@render card(duel.here.first)}<span class="or" aria-hidden="true">or</span>{@render card(duel.here.first === 'a' ? 'b' : 'a')}</div>
       {/key}
+      {/if}
       <div class="row">
         <button type="button" class="soft" id="duelBack" onclick={() => duel.back()}><span aria-hidden="true">←</span> Back</button>
-        <button type="button" class="soft" id="duelSkip" onclick={() => pick(null)}>Neither</button>
+        {#if !duel.waiting}<button type="button" class="soft" id="duelSkip" onclick={() => pick(null)}>Neither</button>{/if}
         {#if duel.at >= ENOUGH}<button type="button" class="soft" id="duelEnough" onclick={() => duel.enough()}>That's enough</button>{/if}
       </div>
     {:else}
@@ -127,6 +145,10 @@
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   .soft { min-height: 48px; font-size: 17px; padding: 6px 14px; }
+  .wait { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 230px; }
+  .ai { display: grid; justify-items: center; gap: 6px; }
+  .fine { margin: 0; font-size: 15px; line-height: 1.4; max-width: 40ch; }
+  .tick { display: inline-grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 6px; font-weight: 800; line-height: 1; vertical-align: middle; }
   .dots { display: flex; gap: 8px; justify-content: center; padding-top: 8px; }
   .dots i { width: 26px; height: 9px; border-radius: 9px; background: var(--card-edge); }
   .dots .on { background: var(--coral); }

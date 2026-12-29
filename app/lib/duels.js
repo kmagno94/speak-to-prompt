@@ -108,8 +108,10 @@ export const WILD = ['costs nothing', 'takes 10 minutes', 'would make a 10 year 
 const BROKEN = /\b(keeps? \w+ing|slow|stuck|frozen|dead|leak\w*|error|crash\w*)\b/i;
 const TELL = /\b(thank|congratulate|apologi[sz]e|invite|tell|ask) (?:my|our|the|him|her|them)\b/i;
 
-/* run: the cards so far, [{ id, side }]. side: 'a' or 'b' = the pick, null = Neither, undefined = not answered yet. */
-export const pickOf = (r) => (r.side ? duelOf(r.id)[r.side] : null);
+/* run: the cards so far, [{ id, side, card }]. side: 'a' or 'b' = the pick, null = Neither, undefined = not answered yet.
+   card: only on one written about your own ask (lib/duelcards.js), since it isn't in DUELS. */
+export const cardOf = (r) => r.card || duelOf(r.id);
+export const pickOf = (r) => (r.side ? cardOf(r)[r.side] : null);
 export function kindFor(words, run = []) {
   const steered = run.map(pickOf).find((p) => p?.kind);
   if (steered) return steered.kind;
@@ -132,10 +134,10 @@ export function cardCount(words, run = [], moment = null) {
   for (let id; (id = nextDuel(words, all, moment));) all.push({ id, side: null });
   return all.length;
 }
-/* The picks that count: a broad one steps aside once a narrower one says it better. */
+/* The picks that count: a broad one steps aside once a narrower one, or cards about your own ask, say it better. */
 export function notesOf(run) {
-  const narrowed = run.some((r) => pickOf(r)?.kind);
-  return run.map((r, i) => ({ i, id: r.id, steer: !!duelOf(r.id).steer, pick: pickOf(r) })).filter((n) => n.pick && !(narrowed && n.id === 'broad'));
+  const narrowed = run.some((r) => r.card || pickOf(r)?.kind);
+  return run.map((r, i) => ({ i, id: r.id, steer: !!cardOf(r).steer, pick: pickOf(r) })).filter((n) => n.pick && !(narrowed && n.id === 'broad'));
 }
 /* What goes into the normal words box: your own words first and untouched, then a line for each pick.
    ask: a moment with the last box left empty, so the AI asks for what's missing. */
