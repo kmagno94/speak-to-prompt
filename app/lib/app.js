@@ -1062,10 +1062,8 @@ export function startApp() {
     var it = DECK[ideasIdx];
     ideasCat.textContent = it[3] ? "\u{1F3A9} " + it[3] : (it[0] === "home" ? "\u{1F3E0} Home life" : "\u23F0 Money and time");
     ideasTry.setAttribute("aria-label", "Try this idea: " + it[2]);
-    /* Pal's crumpled notes (v2.1.125): a new note unfolds in, and Pal (lib/pal.js) glances at it. */
+    /* A new note snaps straight in (AGT-299), and Pal (lib/pal.js) glances at it. */
     if (ideasLast !== -1 && ideasLast !== ideasIdx && !ideasEl.classList.contains("gone")) {
-      var note = ideasTrack.children[ideasIdx];
-      if (note && !ideasCalm) { note.classList.remove("unfold"); void note.offsetWidth; note.classList.add("unfold"); }
       window.dispatchEvent(new CustomEvent("jp:idea", { detail: { emoji: it[1] } }));
     }
     ideasLast = ideasIdx;
@@ -1175,21 +1173,6 @@ export function startApp() {
     if (e.target.closest(".ideabox, input, textarea, select, label[for='thoughts']")) return;
     thoughts.blur();
   });
-  /* Swipe (v2.1.125): the note you push away scrunches up and tilts off as it goes, and the next one
-     unfolds as it comes in. Follows the finger; Reduce Motion keeps the plain slide. */
-  var crumpleRaf = 0;
-  ideasTrack.addEventListener("scroll", function () {
-    if (ideasCalm || crumpleRaf) return;
-    crumpleRaf = requestAnimationFrame(function () {
-      crumpleRaf = 0;
-      var w = ideasTrack.clientWidth || 1, at = ideasTrack.scrollLeft / w, kids = ideasTrack.children;
-      for (var k = Math.max(0, Math.floor(at) - 1); k <= Math.min(kids.length - 1, Math.ceil(at) + 1); k++) {
-        var d = k - at, a = Math.min(1, Math.abs(d));
-        kids[k].style.transform = a < 0.01 ? "" : d < 0 ? "scale(" + (1 - a * 0.45) + ") rotate(" + (-a * 22) + "deg)" : "scaleX(" + (1 - a * 0.4) + ")";
-        kids[k].style.opacity = a < 0.01 ? "" : String(1 - a * 0.7);
-      }
-    });
-  }, { passive: true });
   ideasTrack.addEventListener("scroll", function () {
     clearTimeout(ideasScrollT);
     ideasScrollT = setTimeout(function () {

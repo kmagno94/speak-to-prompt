@@ -778,12 +778,10 @@ label, .card h2, .herolabel { font-family: var(--font-head); }
 .ideas .palpick { position: absolute; top: -11px; left: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 4px; border-radius: 999px;
   font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--on-coral); background: var(--coral); box-shadow: 0 2px 0 var(--coral-shadow); }
 .ideas .palpick .palicon { background: var(--note); border-radius: 50%; }
-/* Swipe or auto-advance: the note crumples and tosses off, the next one unfolds in. */
+/* Auto-advance is a quick fade and a swipe is a plain slide: the words never tilt (AGT-299). */
 @media (prefers-reduced-motion: no-preference) {
   .ideas-track { transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
-  .ideas-track.swap { opacity: 0; transform: translateX(-24%) scale(0.55) rotate(-16deg); }
-  .idea.unfold { animation: jp-unfold 0.36s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left center; }
-  @keyframes jp-unfold { from { transform: perspective(500px) rotateY(-70deg) scaleX(0.6); opacity: 0; } }
+  .ideas-track.swap { opacity: 0; transform: none; }
   /* Try this one: the note flattens down into the words box. */
   .ideas.gone.flat .panel { transform: translateY(30%) scaleY(0.15); opacity: 0; transition: transform var(--dur-reveal) var(--ease), opacity var(--dur-reveal) var(--ease); }
 }
