@@ -1,5 +1,5 @@
 /* 📲 Keep your stuff safe (#87, SPEC LOCKED 12/10, slice 4). Found 12/10: Safari can delete site storage
-   (My context, the saved key, sliders, theme, recents) after about 7 days of Safari use without a visit,
+   (My context, the saved key, theme, recents) after about 7 days of Safari use without a visit,
    unless the app is on the Home Screen. Two pieces:
    - a one-time 📲 Add to Home Screen card, the first time someone saves a My context piece or their key
      (never when the app is already opened from the Home Screen); the only thing saved is that it showed

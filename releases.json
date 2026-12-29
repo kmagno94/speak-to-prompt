@@ -2,6 +2,42 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.220",
+      "date": "2026-12-29",
+      "title": "✂️ Sliders set themselves",
+      "items": [
+        "When your words make it clear, like an email to your landlord or ideas for a party, JumblePal sets Tone or Ideas for that one prompt and tells you on a 🎚️ line. Tap Adjust or Not this time, or just build.",
+        "It works in Regular, Simple, Guide me and Cards, all on your phone.",
+        "Sliders are now for one prompt. They go back to the middle on a new prompt, so an old setting never sneaks into your next one. Undo brings them back."
+      ],
+      "checks": [
+        {
+          "say": "In Regular, type: ok so I need to email my landlord, the heater's out again, third time this month, um, want it fixed by friday",
+          "see": "Under the box: Tone: polished, just for this one. Sounds official. Build, and the prompt says Tone: polished"
+        },
+        {
+          "say": "Tap ↻ New, type it again, tap Adjust, slide Tone all the way to Formal, then build",
+          "see": "The prompt says Tone: formal and professional"
+        },
+        {
+          "say": "Tap ↻ New, type it again, tap Not this time, then build",
+          "see": "The line goes away and no Tone line goes in"
+        },
+        {
+          "say": "In Regular, open ⚙️ and move Detail to In depth. Then tap Guide me and say the landlord note",
+          "see": "Here's what I heard shows the Tone line, and the prompt says nothing about Detail"
+        },
+        {
+          "say": "In Cards, tap None of these, type email my landlord, and go to the last screen",
+          "see": "The Tone line sits above Write my prompt"
+        },
+        {
+          "say": "Type: need a gift for my teacher by friday",
+          "see": "No line shows"
+        }
+      ]
+    },
+    {
       "version": "2.1.219",
       "date": "2026-12-29",
       "title": "✏️ New answers replace the old ones",

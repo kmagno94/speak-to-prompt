@@ -59,6 +59,7 @@ const CORE = [
   'feel pass (AGT-299)',
   'first load (AGT-149)',
   'road trip (AGT-300)',
+  'sliders set themselves (AGT-31)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -2180,7 +2181,7 @@ await check('result extras stay in view (Test lab 11/15): they are all still sho
 });
 
 /* ---- R2 Feel (v2.1.14): #21 + #23 remembered mode, #22 last AI first, #31 result reveal, #32 auto-grow box ---- */
-await check('R2 feel (#21, #23): Quick or Normal is remembered on this device, New prompt keeps it and the sliders, and no words are saved', async () => {
+await check('R2 feel (#21, #23): Quick or Normal is remembered on this device, New prompt keeps it but not the sliders (AGT-31), and no words are saved', async () => {
   const p = await page();
   expect(await p.evaluate(() => localStorage.getItem('stp-mode')) === null, 'nothing about the mode should be saved before it is picked');
   await p.check('#normalMode');
@@ -2193,13 +2194,16 @@ await check('R2 feel (#21, #23): Quick or Normal is remembered on this device, N
   /* A saved pick stays even once a key shows up, because the person chose it. */
   await withKey(p);
   expect(await p.isChecked('#quickMode'), 'a typed key should not undo the mode you picked');
-  /* New prompt keeps the mode and the saved sliders. */
+  /* New prompt keeps the mode. Sliders are for one prompt (AGT-31, reverses #23), and what an older version saved is cleared. */
   await p.evaluate(() => localStorage.setItem('stp-tune', JSON.stringify({ detail: 5, tone: 1, level: 2, creative: 3 })));
+  await p.reload(); await withKey(p);
+  expect(await lsRead(p, 'stp-tune') === null && await p.inputValue('#opt-tune-detail') === '3', 'old saved sliders should be cleared, not used');
+  await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.fill('#thoughts', 'plan a surprise party for maya, lemon bakery on 5th, about 12 people'); await p.click('#build'); await done(p);
   await menuTap(p, '#reset'); await p.waitForTimeout(300);
   expect(await p.isChecked('#quickMode'), 'New prompt should keep Quick');
   expect(await p.evaluate(() => localStorage.getItem('stp-mode')) === 'quick', 'New prompt should keep the saved mode');
-  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('stp-tune')).detail) === 5, 'New prompt should keep the saved sliders');
+  expect(await p.inputValue('#opt-tune-detail') === '3' && await lsRead(p, 'stp-tune') === null, 'New prompt should put the sliders back in the middle, with nothing saved');
   const saved = await p.evaluate(() => { const v = []; for (let i = 0; i < localStorage.length; i++) v.push(localStorage.getItem(localStorage.key(i))); return v.join('|'); });
   expect(!/surprise party|lemon bakery|maya/i.test(saved), 'no words may be saved, only the setting');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -3258,8 +3262,8 @@ await check('not sure where to start: pick a category, tap and type answers, get
   expect(await p.inputValue('#tune-detail') === '5' && await p.inputValue('#tune-tone') === '1' && await p.inputValue('#tune-level') === '2', 'sliders should open where they were left');
   await p.click('#starterBuild'); await done(p);
   const out = await p.inputValue('#output');
-  expect(/What it's about: my car makes a weird noise\./.test(out) && /What I want: Fix a problem\./.test(out) && !/Also:/.test(out) && /Detail: go deep and cover everything\./.test(out), 'build did not use the starting text with the remembered sliders');
-  // Remembered after a reload; Reset puts them back in the middle and forgets them
+  expect(/What it's about: my car makes a weird noise\./.test(out) && /What I want: Fix a problem\./.test(out) && !/Also:/.test(out) && /Detail: go deep and cover everything\./.test(out), 'build did not use the starting text with the sliders');
+  // Back in the middle after a reload (AGT-31); Reset puts them there sooner
   await p.reload();
   await starterDoor(p); await p.waitForSelector('#starter .cats button');
   await p.click('#starter .cats button >> text=Money and budgeting');
@@ -3267,10 +3271,11 @@ await check('not sure where to start: pick a category, tap and type answers, get
   await p.click('#starter button.skip'); await p.waitForSelector('#starter .msg.ai >> text=What makes it hard?');
   await p.click('#starter button.skip'); await p.waitForSelector('#starter .msg.ai >> text=Anything else');
   await p.click("#starter .chips button >> text=That's it");
-  await p.waitForSelector('#tuneReset');
-  expect(await p.inputValue('#tune-detail') === '5', 'sliders should survive a reload');
+  await p.waitForSelector('#tune-detail');
+  expect(await p.inputValue('#tune-detail') === '3' && await p.inputValue('#tune-tone') === '3', 'sliders should be back in the middle after a reload');
+  await slide('#tune-detail', 5); await p.waitForSelector('#tuneReset');
   await p.click('#tuneReset');
-  expect(await p.inputValue('#tune-detail') === '3' && await p.evaluate(() => localStorage.getItem('stp-tune')) === null, 'Reset should center the sliders and forget them');
+  expect(await p.inputValue('#tune-detail') === '3' && await p.evaluate(() => localStorage.getItem('stp-tune')) === null, 'Reset should center the sliders, with nothing saved');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3382,7 +3387,9 @@ await check('your style (#125 Build 2): anyone can set it in Fine-tune, it saves
   await p.click('#optionsChip');
   await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   expect(/Detail slider wins, so Short answers sits this one out/.test(await p.textContent('#styleClash')), 'the clash is said out loud');
-  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+  await menuTap(p, '#reset');   /* sliders are for one prompt (AGT-31), so it moves again for this one */
+  await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   out = await p.inputValue('#output');
   expect(/Detail: go deep/.test(out) && !/Short answers/.test(out) && /Tables and lists/.test(out), 'only the clashing chip sits out: ' + out.slice(-400));
   // Off, then on with a key
@@ -11889,7 +11896,7 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   /* Meter just under the box (12/10 fold-in): reserved space, so the belt never moves when it shows. */
   const beltY = () => p.evaluate(() => Math.round(document.getElementById('toolBelt').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom));   /* the belt's place under the box */
   const y0 = await beltY();
-  await p.fill('#thoughts', 'help me plan a birthday party for my mom'); await p.waitForSelector('#coach');
+  await p.fill('#thoughts', 'help me plan a birthday dinner for my mom'); await p.waitForSelector('#coach');   /* no party: that shows the 🎚️ line (AGT-31) */
   const edge = await p.evaluate(() => { const c = document.getElementById('coach').getBoundingClientRect(), t = document.getElementById('thoughts').getBoundingClientRect(), b = document.getElementById('toolBelt').getBoundingClientRect(); return { gap: Math.round(c.top - t.bottom), h: Math.round(c.height), under: c.bottom <= b.top }; });
   expect(edge.gap >= 0 && edge.gap <= 14 && edge.h <= 18 && edge.under, 'the meter is a slim bar just under the box, off the words: ' + JSON.stringify(edge));
   const y1 = await beltY();
@@ -13962,6 +13969,108 @@ await check('this or that (AGT-159): no cards call with no key, the switch off, 
   for (const p of [k, s, o]) expect(!p.errors.length, p.errors.join());
 });
 
+/* ---- ✂️ Sliders set themselves (AGT-31): a guess for Tone and Ideas, for this prompt only ---- */
+const HEATER = "ok so I need to email my landlord, the heater's out again, third time this month, um, want it fixed by friday";
+const setRange = (p, sel, v) => p.$eval(sel, (el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+const tuneLine = async (p) => (await p.$('#autoTuneLine')) ? (await p.textContent('#autoTuneLine')).replace(/\s+/g, ' ').trim() : '';
+const noTuneLine = (p) => p.waitForSelector('#autoTune', { state: 'detached', timeout: 3000 });
+/* Every button and slider on the line is at least 44px (64 in big), and nothing runs off the side. */
+const tuneFits = async (p, min, where) => {
+  const bad = await p.evaluate((min) => [...document.querySelectorAll('#autoTune button, #autoTune input')].filter((e) => { const r = e.getBoundingClientRect(); return r.height && (r.height < min - 0.5 || r.right > innerWidth + 0.5 || r.left < 0); }).map((e) => e.id).concat(document.documentElement.scrollWidth > innerWidth ? ['page'] : []), min);
+  expect(!bad.length, where + ': too small or off the side: ' + bad.join(', '));
+};
+await check('sliders set themselves (AGT-31): Regular: the line waits for 5 words, Adjust and Not this time work, a moved slider wins even in the middle, New resets, Undo brings it back', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 664 });
+  await p.fill('#thoughts', 'email my landlord'); await p.waitForTimeout(300); expect(!(await tuneLine(p)), 'not before 5 words');
+  await p.fill('#thoughts', 'need a gift for my teacher by friday'); await p.waitForTimeout(300); expect(!(await tuneLine(p)), 'a gift for a teacher is no guess');
+  await p.fill('#thoughts', HEATER); await p.waitForSelector('#autoTuneLine');
+  expect(await tuneLine(p) === '🎚️ Tone: polished, just for this one. Sounds official.', 'the line: ' + await tuneLine(p));
+  await p.waitForTimeout(400); await tuneFits(p, 44, 'regular');
+  await p.click('#build'); await done(p);
+  expect(/Tone: polished\./.test(await p.inputValue('#output')) && await p.inputValue('#thoughts') === HEATER, 'built with the guess, box untouched');
+  // New, then Undo
+  await menuTap(p, '#reset'); await noTuneLine(p);
+  await p.fill('#thoughts', HEATER); await p.click('#autoTuneAdjust');
+  expect(await p.isVisible('#auto-tune-tone') && !(await p.$('#auto-tune-creative')), 'Adjust opens only the guessed slider'); await p.waitForTimeout(400); await tuneFits(p, 44, 'adjust');
+  await setRange(p, '#auto-tune-tone', 5); expect(await p.isVisible('#auto-tune-tone') && /Tone: formal and professional, just for this one\.$/.test(await tuneLine(p)), 'adjusted: ' + await tuneLine(p));
+  await p.click('#build'); await done(p); expect(/Tone: formal and professional\./.test(await p.inputValue('#output')), 'the adjusted spot is built');
+  await menuTap(p, '#reset'); expect(await p.inputValue('#opt-tune-tone') === '3', 'New: the middle');
+  await p.click('#undoReset'); await p.waitForFunction(() => /formal and professional/.test(document.getElementById('autoTuneLine')?.textContent || ''), null, { timeout: 3000 });
+  expect(await p.inputValue('#opt-tune-tone') === '5', 'Undo brings the sliders back');
+  // Not this time sticks through an edit, a new prompt clears it
+  await menuTap(p, '#reset'); await p.fill('#thoughts', HEATER); await p.click('#autoTuneNo'); await noTuneLine(p);
+  await p.fill('#thoughts', HEATER + ' please'); await p.waitForTimeout(300); expect(!(await tuneLine(p)), 'an edit does not bring it back');
+  await p.click('#build'); await done(p); expect(!/Tone:/.test(await p.inputValue('#output')), 'no Tone line goes in');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', HEATER); await p.waitForSelector('#autoTuneLine');
+  // A slider moved in Options beats it, and so does one put back in the middle
+  await setRange(p, '#opt-tune-tone', 2); await noTuneLine(p); await setRange(p, '#opt-tune-tone', 3); await p.waitForTimeout(200); expect(!(await tuneLine(p)), 'back in the middle on purpose');
+  await p.click('#build'); await done(p); expect(!/Tone:/.test(await p.inputValue('#output')), 'the middle adds nothing');
+  // Nothing sticks through a reload
+  await setRange(p, '#opt-tune-detail', 5); await p.reload(); expect(await p.inputValue('#opt-tune-detail') === '3' && await lsRead(p, 'stp-tune') === null, 'a reload is back to the middle');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('sliders set themselves (AGT-31): Guide me and Simple show the line, ignore Regular\'s sliders, and Back to what Pal heard keeps an Adjust', async () => {
+  const p = await page({ calm: true, auto: true });
+  await withKey(p); await setRange(p, '#opt-tune-detail', 5); await setRange(p, '#opt-tune-tone', 1);
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await p.click('#walkType'); await p.fill('#walkBox', HEATER); await p.click('#walkNext');
+  for (let i = 0; i < 4 && !(await p.$('#walk[data-step=heard]')); i++) { await p.click('#walkSkip'); await p.waitForTimeout(300); }
+  await walkStep(p, 'heard'); await p.waitForSelector('#walk #autoTuneLine');
+  expect(/Tone: polished/.test(await tuneLine(p)) && await p.evaluate(() => document.querySelectorAll('#autoTune').length === 1), 'one line, on Here\'s what I heard');
+  await p.click('#autoTuneAdjust'); await setRange(p, '#auto-tune-tone', 5); await p.waitForTimeout(400); await tuneFits(p, 64, 'walk');
+  await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { state: 'visible' });
+  await p.click('#walkBack'); await walkStep(p, 'heard'); await p.waitForSelector('#walk #autoTuneLine');
+  expect(/formal and professional/.test(await tuneLine(p)), 'the Adjust is still there: ' + await tuneLine(p));
+  const before = p.calls.length; await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { state: 'visible' });
+  const read = p.calls.slice(before).find((c) => c.intake);
+  expect(read && /Tone: formal and professional\./.test(read.text) && !/go deep and cover everything|very casual, like a friend/.test(read.text), 'only the adjusted Tone goes in');
+  const s = await page({ calm: true }); await s.setViewportSize({ width: 320, height: 664 });
+  await setRange(s, '#opt-tune-detail', 5);
+  await s.evaluate(() => { location.hash = '#simple'; }); await s.waitForSelector('#bigGuide'); await s.click('#bigType');
+  await s.fill('#thoughts', HEATER); await s.waitForSelector('#autoTuneLine', { state: 'visible' }); await s.waitForTimeout(400); await tuneFits(s, 64, 'simple');
+  await s.click('#build'); await done(s); const out = await s.inputValue('#output');
+  expect(/Tone: polished\./.test(out) && !/go deep and cover everything/.test(out), 'Simple: the guess, not the hidden slider');
+  for (const x of [p, s]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+await check('sliders set themselves (AGT-31): Cards shows the line on its last screen, and what it built stays the same after Cards closes', async () => {
+  const p = await page({ calm: true }); await setRange(p, '#opt-tune-detail', 5);
+  await p.evaluate(() => { location.hash = '#play'; }); await p.waitForSelector('#duel');
+  await duelMine(p, 'email my landlord');
+  for (let i = 0; i < 4 && !(await p.$('#duel[data-step=sheet]')); i++) { await p.waitForTimeout(320); await p.click('#duelSkip'); }
+  await p.waitForSelector('#duel #autoTuneLine'); expect(/Tone: polished/.test(await tuneLine(p)), 'on the last screen: ' + await tuneLine(p));
+  await p.waitForTimeout(400); await p.click('#duelBuild'); await done(p);
+  expect(/Tone: polished\./.test(await p.inputValue('#output')) && !/go deep and cover everything/.test(await p.inputValue('#output')), 'the guess goes in, Regular\'s slider stays out');
+  await p.evaluate(() => document.getElementById('form').requestSubmit()); await p.waitForTimeout(400); await done(p);
+  expect(/Tone: polished\./.test(await p.inputValue('#output')), 'built again from Regular, the same set (3 words, so only what Cards passed along keeps it)');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('sliders set themselves (AGT-31): Try again and Rework keep the same set, Your style reads it, and a starter\'s own sliders or a Quick Find get no guess', async () => {
+  const writers = { 'gemini-3.8-flash': 500, 'gemini-3.65-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
+  const opts = { auto: true, write: 'RETRIED PROMPT' }, p = await page(opts);
+  await p.evaluate(() => localStorage.setItem('stp-core', JSON.stringify({ picks: ['casual'], own: [], on: true }))); await p.reload();
+  await withKey(p); await p.fill('#thoughts', HEATER); await p.click('#build'); await p.click('#qaList .chips button:has-text("iPhone")');
+  opts.fail = writers; await p.click('#qaGoCard'); await p.waitForSelector('#notice-result button:has-text("Try again")', { timeout: 15000 }); delete opts.fail;
+  const before = p.calls.length; await p.click('#notice-result button:has-text("Try again")');
+  await p.waitForFunction(() => document.getElementById('output').value.includes('RETRIED PROMPT'), null, { timeout: 15000 });
+  const after = p.calls.slice(before); expect(!after.some((c) => c.intake) && /Tone: polished\./.test(after[0].text), 'Try again: the same set, no new questions');
+  expect(!/Casual, like a friend/.test(after[0].text), 'Casual sits out when the guess says polished');
+  const low = { craft: 2, rearranged: true, invented: false, missing: [] }, high = { craft: 5, rearranged: false, invented: false, missing: [] };
+  const r = await reworkPage({ writeFn: (ask) => (/ROUND 2: THE PERSON REWORKED|PROMPT TO FIX:[\s\S]*REWORKED PROMPT/.test(ask) ? 'REWORKED PROMPT' : 'First prompt'), gradeFn: (ask) => (/REWORKED PROMPT/.test(ask) ? high : low) });
+  await menuTap(r, '#reset'); await r.fill('#thoughts', HEATER); await r.click('#build'); await r.waitForSelector('#reworkBtn', { timeout: 15000 });
+  await r.click('#reworkBtn'); await r.waitForFunction(() => document.getElementById('output').value === 'REWORKED PROMPT', null, { timeout: 15000 });
+  const w = r.calls.find((c) => /ROUND 2: THE PERSON REWORKED/.test(c.text));
+  expect(/Tone: polished\./.test(w.text) && !/What I changed when reworking/.test(w.text), 'Rework keeps the set, and it is not counted as an edit');
+  /* A starter built from its own card: its sliders were on screen, so where they sit is the answer. */
+  const f = await page({ calm: true }); await starterDoor(f); await f.click('#starter .cats button >> text=Writing and messages');
+  await f.fill('#starterOwn', 'an email about the heater'); await f.press('#starterOwn', 'Enter'); await f.waitForSelector('#starter .msg.ai >> text=for?');
+  await f.fill('#starterOwn', 'my landlord'); await f.press('#starterOwn', 'Enter'); await f.waitForSelector('#starter .msg.ai >> text=Anything else');
+  await f.click("#starter .chips button >> text=That's it"); await f.click('#starterBuild'); await done(f);
+  expect(/my landlord\./.test(await f.inputValue('#output')) && !/Tone:/.test(await f.inputValue('#output')), 'no unseen guess on a starter');
+  await menuTap(f, '#reset'); await foodDoor(f); await f.click('#foodCard button:has-text("Talk it out"), #findCard button:has-text("Talk it out")');
+  await f.fill('#thoughts', 'text my friends some ideas for a party dinner'); await f.waitForTimeout(400); expect(!(await tuneLine(f)), 'no guess in Quick Find');
+  for (const x of [p, r, f]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
 await check('mode QR codes (AGT-297): the Big and simple and Walk with Pal cards each show a QR code that scans to their own link, the walk one switches to key setup, it fits at 320 in the dark, and opening what it scanned lands in that mode', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 }); await p.emulateMedia({ colorScheme: 'dark' });

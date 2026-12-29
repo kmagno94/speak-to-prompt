@@ -8,6 +8,7 @@
   import PalIcon from './PalIcon.svelte';
   import { hasSpeech } from './lib/voice.js';
   import MicButton from './MicButton.svelte';
+  import AutoTune from './AutoTune.svelte';
   let head = $state();
   /* A new screen: top of the page, and the reader lands on the question. */
   let was = '', since = 0;
@@ -109,6 +110,7 @@
       <label class="sub" for="duelMust">{#if duel.moment}<b>{duel.moment.ask}</b> Skip it, and your AI will ask.{:else}Anything Pal can't get wrong? Names, dates, budget.{/if}</label>
       <input id="duelMust" bind:value={g.must} autocomplete="off" placeholder={duel.moment ? 'A few words is plenty' : 'Saturday, 12 people, under $150'}>
       {@render talk('duelMust')}
+      <AutoTune text={duel.built} />
       <button type="button" class="go" id="duelBuild" disabled={!g.line.trim()} onclick={() => duel.build()}>Write my prompt</button>
       <div class="row">
         <button type="button" class="soft" id="duelBack" onclick={() => duel.back()}><span aria-hidden="true">←</span> Back</button>

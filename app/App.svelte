@@ -9,6 +9,8 @@
   import WriterPicker from './WriterPicker.svelte';
   import ReportIssue from './ReportIssue.svelte';
   import GhostCoach from './GhostCoach.svelte';
+  import AutoTune from './AutoTune.svelte';
+  import { walkKeyPart } from './lib/walkkeypart.js';
   import ThreadCard from './ThreadCard.svelte';
   import SecretCard from './SecretCard.svelte';
   import PasteCard from './PasteCard.svelte';
@@ -211,7 +213,7 @@
     window.addEventListener('hashchange', syncPlay);
     const app = startApp();
     if (DEV) benches = app.bench;
-    const stopWarm = warm([findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart]);
+    const stopWarm = warm([findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkKeyPart]);
     /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
     const moveOpen = () => moveDev?.open('pick');
     window.addEventListener('stp-move-open', moveOpen);
@@ -344,6 +346,9 @@
     </div>
     <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
     <div class="sx"><GhostCoach /></div>
+    <!-- ✂️ Sliders set themselves (AGT-31). Right under the box, above the belt: lower down, the dock covers it and the guess
+         would go in unseen. Not in an .sx: Simple shows it too. -->
+    <AutoTune />
     <!-- 🗂️ Pal's Pocket (#121): 📌 Save for later while it's on, or the drop-in link's turn-on nudge. -->
     <div class="sx"><PocketSave onopen={() => pocketUi.open('heads')} /></div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · ⚡ Find · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->

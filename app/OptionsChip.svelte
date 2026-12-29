@@ -11,6 +11,7 @@
   import { ui } from './lib/ui.svelte.js';
   import { context } from './lib/context.svelte.js';
   import { starter } from './lib/starter.svelte.js';
+  import { tune } from './lib/tune.svelte.js';
   import { SLIDERS } from './lib/starters.js';
   import ModePicker from './ModePicker.svelte';
   import ContextRow from './ContextRow.svelte';
@@ -36,8 +37,11 @@
     kp.scrollIntoView({ behavior: ms(1) ? 'smooth' : 'auto', block: 'start' });
   }
 
+  /* The sliders show where they'll sit for this prompt: yours, or the app's guess from your words (AGT-31). */
+  const at = $derived(tune.now.values);
+  const lines = $derived(starter.linesFor(at));
   function said(sl) {
-    const t = sl.steps[starter.tune[sl.key] - 1];
+    const t = sl.steps[at[sl.key] - 1];
     return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'No preference';
   }
 </script>
@@ -55,17 +59,17 @@
     <p class="tunename">Fine-tune it</p>
     <div class="tunehead">
       <h3>🎚️ Sliders</h3>
-      {#if starter.tuned}<button type="button" id="optTuneReset" class="reset" onclick={() => starter.resetTune()}>Reset to middle</button>{/if}
+      {#if lines.length}<button type="button" id="optTuneReset" class="reset" onclick={() => tune.reset()}>Reset to middle</button>{/if}
     </div>
     {#each SLIDERS as sl (sl.key)}
       <div class="slider">
         <label for="opt-tune-{sl.key}">{sl.label}</label>
-        <input type="range" id="opt-tune-{sl.key}" min="1" max="5" step="1" bind:value={starter.tune[sl.key]} aria-valuetext={said(sl)}>
+        <input type="range" id="opt-tune-{sl.key}" min="1" max="5" step="1" value={at[sl.key]} oninput={(e) => starter.move(sl.key, e.currentTarget.value)} aria-valuetext={said(sl)}>
         <div class="ends"><span>{sl.low}</span><span>{sl.high}</span></div>
-        <b class:off={Number(starter.tune[sl.key]) === 3}>{said(sl)}</b>
+        <b class:off={at[sl.key] === 3}>{said(sl)}</b>
       </div>
     {/each}
-    <p class="tunenote" id="optTuneNote">{starter.tuneLines.length ? 'Goes in with your words when you build: ' + starter.tuneLines.map((t) => t.line).join(' ') : 'In the middle, the sliders add nothing.'}</p>
+    <p class="tunenote" id="optTuneNote">{lines.length ? 'Goes in with your words when you build: ' + lines.map((t) => t.line).join(' ') : 'In the middle, the sliders add nothing.'} They're for this prompt only.</p>
     <div class="part"><StyleChips /></div>
     <details class="facts part" id="factsFold" bind:open={ui.factsOpen}>
       <summary>🧠 Facts about you{memory.facts.length ? ` · ${memory.facts.length}` : ''} <small>only when a prompt needs one</small></summary>

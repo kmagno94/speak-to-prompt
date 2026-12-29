@@ -16,7 +16,9 @@
   import { hasSpeech } from './lib/voice.js';
   import { ms, SPEED } from './lib/motion.js';
   import MicButton from './MicButton.svelte';
-  import WalkKey from './WalkKey.svelte';
+  import Lazy from './Lazy.svelte';
+  import { walkKeyPart } from './lib/walkkeypart.js';   /* opened once, by a helper: not in the first load (AGT-149) */
+  import AutoTune from './AutoTune.svelte';
 
   const OPEN = /^(ask|tell|more)$/;   // the box is open from the start here
   let text = $state('');       // this question's box
@@ -152,7 +154,7 @@
           <!-- Only until there's a key (slice 5). One quiet line for whoever is setting this phone up. -->
           {#if walk.setup}<button type="button" class="skip" id="walkSetup" onclick={() => walk.openSetup()}><span aria-hidden="true">🔑</span> Helping someone? Set it up for them</button>{/if}
         {:else if walk.step === 'key'}
-          <WalkKey />
+          <Lazy load={walkKeyPart} waiting="One moment…" />
         {:else if walk.step === 'pocket'}
           <div class="picks" id="walkCards" role="group" aria-labelledby="walkTitle">
             {#each walk.cards as c (c.id)}
@@ -223,6 +225,7 @@
             {#each walk.asks as a (a.key)}{#if walk.answers[a.key]}<p><b>{a.say}:</b> {walk.answers[a.key]}</p>{/if}{/each}
             {#if walk.tapped && walk.later && !walk.words}<p id="walkLaterNote">Your AI will ask you for the {walk.last.need}. You can paste it or send a photo there.</p>{/if}
           </div>
+          <AutoTune text={walk.text} own={walk.own} />
           <button type="button" class="big go" id="walkBuild" onclick={() => walk.build()}>Build my prompt</button>
           <button type="button" class="big" id="walkFix" onclick={() => walk.fix()}><span aria-hidden="true">✏️</span> Fix it</button>
           {@render keepIt()}

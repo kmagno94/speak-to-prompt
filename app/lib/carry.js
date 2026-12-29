@@ -33,7 +33,7 @@ import { tidyPocket, mergePocket, count as pocketCount } from './pocket.js';
 export const CARRY_KEYS = [
   'stp-context', 'stp-context-keep', 'stp-core', 'stp-writer', 'stp-memory',
   'stp-ideas', 'stp-ideas-on', 'stp-ideas-name',
-  'stp-mode', 'stp-cook-style', 'stp-tune', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-play-keep', 'stp-play-ai', 'stp-walk-ais', 'stp-myshortcuts', 'stp-mine',
+  'stp-mode', 'stp-cook-style', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-play-keep', 'stp-play-ai', 'stp-walk-ais', 'stp-myshortcuts', 'stp-mine',
   'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip',
   'stp-pocket'
 ];
@@ -130,12 +130,6 @@ export function tidy(k, v) {
     }
     const old = (Array.isArray(x.old) ? x.old : []).filter((o) => isObj(o) && typeof o.t === 'string' && o.t.trim()).slice(0, 200).map((o) => ({ t: o.t.slice(0, 2000), ...(o.never === true ? { never: true } : {}) }));
     return JSON.stringify({ picks: list(x.picks), own: list(x.own), on: x.on !== false, ...(old.length ? { old } : {}) });
-  }
-  if (k === 'stp-tune') {
-    if (!isObj(x)) return null;
-    const t = {};
-    for (const [n, val] of Object.entries(x)) if (SHORT.test(n) && Number.isInteger(val) && val >= 1 && val <= 5) t[n] = val;
-    return JSON.stringify(t);
   }
   if (k === 'stp-tip' || k === 'stp-testlab') return isObj(x) ? JSON.stringify(x) : null;
   if (k === 'stp-pocket') { const pk = tidyPocket(x); return pk ? JSON.stringify(pk) : null; }

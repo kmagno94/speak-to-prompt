@@ -25,6 +25,7 @@ import { finds } from './finds.svelte.js';
 import { findOf } from './finds.js';
 import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash } from './walkkeep.js';
 import { rememberKey } from './keypaste.js';
+import { tune } from './tune.svelte.js';
 import { homeCard } from './homecard.svelte.js';
 import { starterOf } from './walkroute.js';
 import { STARTS, moreFor } from './walkstart.js';
@@ -77,6 +78,9 @@ class Walk {
   last = $derived(moreFor({ kind: this.kind, topic: this.topic, start: this.start }));   // the 'more' screen
   tapped = $derived(!!(this.topic || this.start));   // taps first, so 'more' comes before 'heard'
   text = $derived(compose({ kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers }));
+
+  /* For the 🎚️ line (AGT-31): what the last screen asked them to paste (a letter, a message) isn't them talking. */
+  own = $derived(this.tapped && this.last.need && this.words ? compose({ kind: this.kind, topic: this.topic, start: this.start, picked: this.picked, words: '', asks: this.asks, answers: this.answers }) : null);
 
   cards = $derived(savedCards(pocket.data));
   taps = $derived(this.find ? findTaps(this.known, this.asks, this.answers) : {});
@@ -161,12 +165,16 @@ class Walk {
 
   begin() {
     if (this.saved) { this.words = this.#carried; this.saved = ''; }   /* a saved thought isn't something new */
+    this.#otherNote();
     this.step = 'kind';
   }
+  /* Nothing said yet, so what you picked on the 🎚️ line was for some other note. */
+  #otherNote() { if (!this.words.trim()) tune.renew(); }
   /* Pick up where I left off: a thought comes back as what Pal heard; a kept prompt comes back finished. */
   pickUp() { this.step = 'pocket'; }
   resume(card) {
     if (card.kind === 'thought') {
+      if (this.saved !== card.id) tune.renew();
       this.#dropFind(); this.usual = false;
       this.saved = card.id; this.words = card.words; this.kind = 'else'; this.topic = ''; this.start = ''; this.picked = false; this.asks = []; this.answers = {}; this.at = 0;
       this.step = 'heard';
@@ -177,16 +185,17 @@ class Walk {
     pocket.useAgain(card.id);
     if (!kept || byId('output')?.value !== kept) { this.phase = 'steps'; this.from = ''; }   /* still busy with the last one: stay on the cards */
   }
-  pick(id) { if (this.kind !== id) this.start = ''; this.usual = false; this.kind = id; this.topic = ''; this.picked = true; this.step = 'tell'; }
+  pick(id) { if (this.kind !== id) { this.start = ''; this.#otherNote(); } this.usual = false; this.kind = id; this.topic = ''; this.picked = true; this.step = 'tell'; }
   /* Tapped what it is. Words already in the box come along. */
   pickStart(label, text = '') { if (text) this.words = text; this.start = label; this.topic = ''; this.picked = true; this.#dropFind(); this.#ask(); }
   pickFind(id, text = '') { this.words = text; this.start = ''; this.picked = true; this.chose = false; this.#startFind(findFor(text, id), true); }
   /* A real-life starter: straight to its own questions, and its own ask at the end of the prompt. */
-  pickMoment(id) { this.usual = false; this.kind = 'else'; this.topic = id; this.start = ''; this.picked = true; this.#dropFind(); this.#ask(); }
+  pickMoment(id) { if (this.topic !== id) this.#otherNote(); this.usual = false; this.kind = 'else'; this.topic = id; this.start = ''; this.picked = true; this.#dropFind(); this.#ask(); }
   /* ⭐ A usual opens fresh at its first question: none of last time's answers. */
   openUsual(id) {
     const u = usualOf(id);
     if (!u) return;
+    tune.renew();
     this.answers = {}; this.later = false; this.saved = ''; this.words = this.#carried;
     if (u.type === 'starter') this.pickMoment(u.pick);
     else if (u.type === 'find') { this.kind = 'find'; this.topic = ''; this.pickFind(u.pick); }
@@ -268,9 +277,11 @@ class Walk {
       const prev = (chat.done ? chat.questions.length : chat.current) - 1;
       if (prev >= 0) { const was = chat.answers[prev] || ''; chat.edit(prev); chat.draft = was; return; }
       /* Before the first question: call the build off (the same reset as New prompt) and show what Pal heard. */
+      const had = tune.snap();   /* it's still this note, so an Adjust or a Not this time stays */
       this.#quiet = true;
       byId('reset')?.click();
       this.#quiet = false;
+      tune.restore({ ...had, settled: null });
       document.documentElement.classList.add('walk-quiet');   /* nothing was lost, so no "Prompt cleared" */
       setTimeout(() => document.documentElement.classList.remove('walk-quiet'), 6500);
     }
@@ -293,6 +304,7 @@ class Walk {
     this.#carried = '';   /* built, so a usual opened next doesn't bring those words along */
     finds.clear();
     let text = this.text;
+    tune.handOver(text, this.own);   /* before finds.use, which writes slider lines of its own */
     if (this.find) {   /* Go deeper: the normal Build, in that find's own mode, with what you said and picked */
       finds.begin(this.find, false);
       finds.taps = { ...this.taps }; finds.search = this.search;

@@ -26,6 +26,7 @@ import { report, RELAY, relayPost } from './report.svelte.js';
 import { xray } from './xray.svelte.js';
 import { myNote } from './note.svelte.js';   /* Your note, on screen under the prompt (v2.1.118) */
 import { starter } from './starter.svelte.js';
+import { tune } from './tune.svelte.js';
 import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
 import { duel } from './duel.svelte.js';
@@ -430,15 +431,17 @@ export function startApp() {
     var key = gemini.key || gkey.value.trim();
     /* #29 (v2.1.42): the sliders sit in Options under the box now, so they shape any build. Each one
        off the middle goes in as one plain line with your words (the same line a starting point
-       carries). In the middle they add nothing, so the words are sent as typed. */
-    var sent = food.withFood(starter.withTune(raw));   /* #103: food mode asks for picks */
+       carries). In the middle they add nothing, so the words are sent as typed.
+       AGT-31: which spots is settled here, once per build (tune.svelte.js). A Rework keeps its round's. */
+    var rework = ui.round && ui.round.stage === "edit" && rounds.length && key;
+    var sent = food.withFood(starter.withTune(raw, rework ? tune.again(rounds[reworkFrom].session.tuned) : tune.settle(raw)));   /* #103: food mode asks for picks */
     food.newBuild();
-    if (ui.round && ui.round.stage === "edit" && rounds.length && key) { roundNext(sent); return; }   /* Rework: the next round */
+    if (rework) { roundNext(sent); return; }   /* Rework: the next round */
     if (ui.round || rounds.length || reworkDraft) clearRounds();
     rememberUsed(raw);
     inputHint(raw);
     if (key) { geminiFlow(sent, key); return; }
-    session = { raw: sent, quick: true, known: knownText() };
+    session = { raw: sent, tuned: tune.settled, quick: true, known: knownText() };
     showQuick(sent, "");
     logRun({ outcome: "ok", words_out: words(output.value) });
   });
@@ -515,7 +518,7 @@ export function startApp() {
   function retryBuild() {
     notify("result");
     var r = session && session.retryWrite;
-    if (r && !busy && ui.hasKey && food.withFood(starter.withTune(thoughts.value.trim())) === session.raw && currentMode() === r.mode) {
+    if (r && !busy && ui.hasKey && food.withFood(starter.withTune(thoughts.value.trim(), tune.plan(thoughts.value.trim()).values)) === session.raw && currentMode() === r.mode) {
       window.dispatchEvent(new Event("stp-build-start"));   /* same as a Build tap: calls off the full-version countdown */
       ui.switched = false;
       delete session.writeError;
@@ -723,6 +726,7 @@ export function startApp() {
   }
   function startOver() {
     food.clear();   /* #103: New prompt ends food mode */
+    tune.fresh();   /* AGT-31: sliders are for one prompt */
     memory.suggestions = [];
     pastedPrint = ""; pendingPaste = null;
     xray.clear(); myNote.clear();
@@ -782,7 +786,7 @@ export function startApp() {
     var resultUp = !result.hidden && !busy && !!output.value;
     var qaUp = !qa.hidden && !busy && chat.questions.length > 0;
     if (!thoughts.value.trim() && !resultUp && !qaUp) return;
-    undoSnap = { box: thoughts.value, session: resultUp || qaUp ? session : null };
+    undoSnap = { box: thoughts.value, tune: tune.snap(), session: resultUp || qaUp ? session : null };
     if (resultUp) undoSnap.result = { output: output.value, dom: snapResult(), grade: ui.grade, round: ui.round, rounds: rounds.slice(), reworkFrom: reworkFrom, reworkSeed: reworkSeed, reworkDraft: reworkDraft, compare: ui.compare,
       mem: memory.suggestions.slice(), status: status.textContent, keep: keepStatus.textContent, noteSaved: noteSaved, promptCopied: promptCopied };
     if (qaUp) undoSnap.qa = JSON.parse(JSON.stringify({ title: chat.title, need: chat.need, readGoal: chat.readGoal, goalEdited: chat.goalEdited, plan: chat.plan, questions: chat.questions,
@@ -798,6 +802,7 @@ export function startApp() {
     setBusy(false);
     stopTicker();
     setBuild("");
+    tune.restore(u.tune);   /* before the box, so the 🎚️ line comes back right */
     thoughts.value = u.box;
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
     if (u.qa) {
@@ -2408,7 +2413,7 @@ export function startApp() {
 
   function geminiFlow(raw, key) {
     ui.used = null;
-    session = { raw: raw, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
+    session = { raw: raw, tuned: tune.settled, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
     forceAsk = false;
     result.hidden = true;
     setBusy(true, "Reading your thoughts...");
@@ -3147,6 +3152,7 @@ export function startApp() {
     if (!snap || busy || session) return notify("form", "info", "No build was waiting for the shortcut", "The shortcut came back, but there's no build here for its answer. It may have finished in another tab, or more than 30 minutes passed. Build again to send a new one.");
     scDrop();
     session = snap.session;
+    tune.settled = session.tuned || null;
     session.cleanP = null; session.scModel = model;
     thoughts.value = session.raw;
     thoughts.dispatchEvent(new Event("stp:changed"));
@@ -3524,6 +3530,7 @@ export function startApp() {
   /* Puts a saved round back on screen: prompt, card, Quality check, and the box. */
   function restoreRound(r) {
     session = r.session;
+    tune.settled = session.tuned || null;
     thoughts.value = r.box;
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
     output.value = r.output;
@@ -3575,10 +3582,11 @@ export function startApp() {
     var n = rounds.length + 1;
     /* Lines the person typed or changed count as their own words, like an answer, so the
        number check and the grader don't treat them as made up. */
+    var kept = starter.linesFor(s1.tuned || {}).map(function (t) { return t.line; });   /* the round's own slider lines aren't an edit (AGT-31) */
     var added = text.split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) {
-      return l && seedLines.indexOf(l) === -1 && !/^what was weak:/i.test(l);
+      return l && seedLines.indexOf(l) === -1 && kept.indexOf(l) === -1 && !/^what was weak:/i.test(l);
     }).join("\n").slice(0, 2000);
-    session = Object.assign({}, s1, { answers: (s1.answers || []).slice(), grades: null, gradeFields: null, draftBefore: null, repair: null, numFlags: 0,
+    session = Object.assign({}, s1, { answers: (s1.answers || []).slice(), tuned: tune.settled, grades: null, gradeFields: null, draftBefore: null, repair: null, numFlags: 0,
       round: n, reworkOf: reworkFrom + 1, reworkText: text.slice(0, 12000), round1Secs: s1.workSecs || 0, mode: "Rework round " + n + (ui.hold ? " (auto, under " + AUTO_REWORK_BELOW + ")" : ""),
       heldFrom: ui.hold ? ui.hold.score : null, strongerAfterReveal: false, strongerNote: null, autoQuickNote: false }, scCarry(s1));
     if (added) session.answers.push({ question: "What I changed when reworking", answer: added, tapped: false });
@@ -4361,7 +4369,7 @@ export function startApp() {
         ["Gemini key", (gemini.key || gkey.value.trim()) ? "yes" : "no"],
         ["Mode picked", ui.mode],
         ["Prompt built in this tab", session ? "yes" : "not yet"],
-        ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
+        ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + tune.now.values[sl.key]; }).join(", ")]
       ];
       if (core.dev) fr.push(["Core", core.active ? "on" : "off"]);
       fr.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved" : "off"]);
@@ -4386,7 +4394,7 @@ export function startApp() {
       ["Number check", w ? (s.numFlags ? s.numFlags + " number(s) flagged" : "nothing flagged") : ""],
       ["Auto-Repair", s.repair ? s.repair.status + (s.repair.secs != null ? ", " + s.repair.secs + "s" : "") : ""],
       ["Label fix", s.labelFix ? s.labelFix.status + ", " + s.labelFix.secs + "s" : ""],
-      ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
+      ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + (s.tuned || tune.now.values)[sl.key]; }).join(", ")]
     ];
     if (core.dev) rows.push(["Core", core.active ? "on" : "off"]);
     rows.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved, " + ((session && session.memFacts) || []).length + " used" : "off"]);   /* counts only, never the facts */

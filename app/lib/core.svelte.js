@@ -7,7 +7,7 @@
    This file also holds the dev tools switch, View as and the writer picker. */
 import { DEV_OK } from './channel.js';
 import { sameFact } from './relevance.js';
-import { starter } from './starter.svelte.js';
+import { tune } from './tune.svelte.js';
 import { memory, MAX_FACTS, MAX_LEN } from './memory.svelte.js';
 import { pick, tidyPicks, clashes, styleText, isOld, fromOld, MAX_OWN, MAX_OWN_LEN } from './style.js';
 const KEY = 'stp-core';
@@ -47,8 +47,8 @@ class Core {
 
   has = $derived(!!(this.picks.length || this.own.length));
   active = $derived(this.on && this.has);   // does the style go into prompts right now
-  clash = $derived(clashes(this.picks, starter.tune));   // chips sitting out because a slider says otherwise
-  style = $derived(styleText(this.picks, this.own, starter.tune));
+  clash = $derived(clashes(this.picks, tune.now.values));   // chips sitting out because a slider says otherwise
+  style = $derived(styleText(this.picks, this.own, tune.settled || tune.now.values));   // a build reads the set it settled on
 
   constructor() {
     const v = read(), made = isOld(v);

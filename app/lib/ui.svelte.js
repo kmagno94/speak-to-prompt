@@ -1,7 +1,7 @@
 /* Shared, reactive app state. Svelte components read it directly; the original
    page code (app.js) updates it, and the components redraw on their own. */
-/* Quick or Normal is remembered on this device (#21), right next to the 4 slider numbers
-   (stp-tune). It is a setting, never your words. New prompt keeps it (#23). */
+/* Quick or Normal is remembered on this device (#21). It is a setting, never your words. New prompt
+   keeps it (#23). The sliders don't stick: they're for one prompt (tune.svelte.js). */
 const MODE_KEY = 'stp-mode';
 function savedMode() {
   try { const v = localStorage.getItem(MODE_KEY); return v === 'quick' || v === 'normal' || v === 'auto' ? v : null; } catch (e) { return null; }

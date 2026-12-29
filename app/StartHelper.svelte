@@ -17,9 +17,6 @@
     return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'No preference';
   }
 
-  /* Remember the sliders whenever one moves. */
-  $effect(() => { starter.saveTune(); });
-
   /* Building closes the card at once, no slide (AGT-239). The page scrolls to the new prompt right
      away, and a card still shrinking above it pushed the prompt up off the screen. */
   let quick = $state(false);
@@ -41,7 +38,7 @@
     const box = document.getElementById('thoughts');
     box.value = starter.use(box.value);
     box.dispatchEvent(new Event('input', { bubbles: true }));
-    if (build) { closeForBuild(); document.getElementById('form').requestSubmit(); return; }
+    if (build) { starter.settleHere(); closeForBuild(); document.getElementById('form').requestSubmit(); return; }
     starter.close();
     box.scrollIntoView({ block: 'center', behavior: ms(1) ? 'smooth' : 'auto' });
   }
@@ -70,6 +67,7 @@
       const box = document.getElementById('thoughts');
       box.value = starter.use(box.value);
       box.dispatchEvent(new Event('input', { bubbles: true }));
+      starter.settleHere();
       closeForBuild();
     };
     document.addEventListener('submit', building, true);
@@ -190,7 +188,7 @@
         {#each SLIDERS as sl (sl.key)}
           <div class="slider">
             <label for="tune-{sl.key}">{sl.label}</label>
-            <input type="range" id="tune-{sl.key}" min="1" max="5" step="1" bind:value={starter.tune[sl.key]}
+            <input type="range" id="tune-{sl.key}" min="1" max="5" step="1" value={starter.tune[sl.key]} oninput={(e) => starter.move(sl.key, e.currentTarget.value)}
                    aria-valuetext={said(sl)}>
             <div class="ends"><span>{sl.low}</span><span>{sl.high}</span></div>
             <b class:off={starter.tune[sl.key] === 3}>{said(sl)}</b>
