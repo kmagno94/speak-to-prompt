@@ -92,6 +92,11 @@ async function factsOpen(p) {
   if (!(await p.evaluate(() => document.getElementById('factsFold').open))) await p.click('#factsFold > summary');
   await p.waitForSelector('#memoryPanel');
 }
+/* The My context editor scrolls itself into place when it opens. A tap lands once that's done, the way a person's would. */
+async function guidedTap(p) {
+  await p.waitForFunction(() => { const y = Math.round(document.getElementById('contextGuided').getBoundingClientRect().y); window.__still = window.__stillY === y ? (window.__still || 0) + 1 : 0; window.__stillY = y; return window.__still >= 3; }, null, { polling: 100, timeout: 5000 });
+  await p.click('#contextGuided');
+}
 function lsRead(p, k) { return p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k); }
 async function frClose(p) { await p.click('#frGot'); await p.waitForFunction(() => !document.getElementById('firstRun').open); }
 /* Plays Pal's tutorial to the end: Mad Libs, You pick, the demo cook, the plate, then Pal's walk on the real page. */
@@ -7787,8 +7792,8 @@ await check('reset link: #fresh replays a first visit on the open page and keeps
   expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'the saved key is still in');
   expect(!/#fresh/.test(await p.evaluate(() => location.href)), 'the link takes itself out of the address');
   await frClose(p);
-  await p.waitForSelector('.sh-halo', { timeout: 8000 });
-  expect(true, 'then Start here plays');
+  await p.waitForTimeout(3000);
+  expect(!(await p.$('.sh-halo')) && await p.isVisible('#thoughts'), 'skipping it goes straight to the words box, no glow (AGT-299)');
   expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-ideas-on'), stg) === '1', 'settings like the Ideas tab are left alone');
   /* #freshnokey: the key sits out this one load, so the no-key card shows; a reload brings it back. */
   await p.evaluate(() => { location.hash = '#freshnokey'; });
@@ -8584,7 +8589,7 @@ await check('save as context: an ironed note with a number you never said falls 
   // 3. No key, from the My context editor: five fixed questions, your own words under the labels
   const q = await page();
   await q.click('#contextNew');
-  await q.click('#contextGuided');
+  await guidedTap(q);
   await q.waitForSelector('#saveCtx[open] #ctxQuestion:has-text("what is this")');
   expect(await q.isDisabled('#ctxSaveNow'), 'nothing to save before the first answer');
   await q.fill('#ctxTitleIn', 'Soccer team');
@@ -8606,7 +8611,7 @@ await check('save as context: an ironed note with a number you never said falls 
   await q.waitForSelector('#contextRow .ctxchip[aria-pressed="true"]:has-text("Soccer team")');
   // 4. The same title again with different words: old vs new, and nothing changes until you pick
   const again = async (words) => {
-    await q.click('#contextGuided');
+    await guidedTap(q);
     await q.waitForSelector('#saveCtx[open] #ctxQuestion');
     await q.fill('#ctxTitleIn', 'soccer team');
     await q.fill('#ctxAnswer', words); await q.click('#ctxNext');
@@ -8636,7 +8641,7 @@ await check('save as context: suggests a name right after your first answer, bef
   // 1. No key, from the My context editor: the name comes from your first answer, no call
   const q = await page();
   await q.click('#contextNew');
-  await q.click('#contextGuided');
+  await guidedTap(q);
   await q.waitForSelector('#saveCtx[open] #ctxQuestion:has-text("what is this")');
   expect(await q.inputValue('#ctxTitleIn') === '' && /first answer/.test(await q.getAttribute('#ctxTitleIn', 'placeholder')) && !(await q.isVisible('#ctxTitleHint')), 'no name yet before the first answer, and the box says one is coming');
   await q.fill('#ctxAnswer', 'um so it\'s the U10 Rockets, the team I coach'); await q.click('#ctxNext');
@@ -8661,7 +8666,7 @@ await check('save as context: suggests a name right after your first answer, bef
   ] });
   await withKey(p);
   await p.click('#contextNew');
-  await p.click('#contextGuided');
+  await guidedTap(p);
   await p.waitForSelector('#saveCtx[open] #ctxQuestion:has-text("what is this")');
   await p.fill('#ctxAnswer', 'the kids soccer team I coach on weekends'); await p.click('#ctxNext');
   await p.waitForSelector('#ctxQuestion:has-text("Who is on the team")');
@@ -10803,7 +10808,8 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
   /* Package E1 (12/08): the cooking show adds one act line under the timer (props like spotted tiles sit by the pot). */
-  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Quiet pot$/.test(t), 'only the title, the timer, the act line, Explore and the pot switch: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Quiet pot( 🔧 Under the hood.*)?$/.test(t), 'only the title, the timer, the act line, Explore, the pot switch and the closed Under the hood row (AGT-299): ' + t);
+  expect(!(await p.$eval('#cookHood', (d) => d.open)), 'Under the hood starts closed');
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
@@ -11044,7 +11050,8 @@ async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp
 async function footerTourText(p) { return (await p.textContent('#tourFooter')).replace(/\s+/g, ' ').trim(); }
 /* The tour card never sits on the footer or the 💡 Ideas button: scrolled all the way down, the footer ends above the card. */
 async function tourClear(p) {
-  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(250);
+  /* The tour is still scrolling to its own stop at first, which would pull the page back up: go down again until it stays there. */
+  await p.waitForFunction(() => { const d = document.documentElement, low = d.scrollHeight - innerHeight - scrollY <= 2; if (!low) { window.__low = 0; scrollTo({ top: d.scrollHeight, behavior: 'instant' }); } else window.__low = (window.__low || 0) + 1; return window.__low >= 3; }, null, { polling: 100, timeout: 5000 });
   return p.evaluate(() => {
     const c = document.getElementById('tourCard').getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect();
     const tab = document.getElementById('ideaTab'), t = tab && getComputedStyle(tab);
