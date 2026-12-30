@@ -7,7 +7,7 @@
    - the 🔗 #pocket=words drop-in link saves a thought (Got it 📌), and the address is cleared right
      after reading. Pocket off: the words go in the box with a turn-on nudge.
    Turning it on also asks the browser to keep this site's storage (#87's persist()). */
-import { POCKET_KEY, parsePocket, empty, count, addThought, editThought, editText, keepPrompt, touch, toss, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS } from './pocket.js';
+import { POCKET_KEY, LAST_KEY, parsePocket, parseLast, addLast, empty, count, addThought, editThought, editText, keepPrompt, touch, toss, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS } from './pocket.js';
 import { persistStorage } from './homecard.svelte.js';
 import { titleWords } from './notetitle.js';
 import { myNote } from './note.svelte.js';
@@ -18,12 +18,17 @@ function canStore() {
 
 class Pocket {
   data = $state(null);       // the Pocket, or null when it's off
+  last = $state(null);       // 🕒 the last 3 prompts, or null when that switch is off (it starts off)
   blocked = $state(false);   // this browser can't keep things
   open = $state(false);      // the sheet
   addTo = $state('');        // Add to it: the thought the next Save for later adds to
   toast = $state('');        // a short line by the 🗂️ chip (Got it 📌, Pocket's full)
   nudge = $state('');        // drop-in words that went in the box with the Pocket off
   focus = $state('');        // 'heads' scrolls the sheet to the heads-up
+  hint = '';                 // Guide me names its own builds (its box holds a composed request)
+  #hint = '';
+  #lastId = '';              // this build's place in the last 3
+  #reuse = false;
   #toastT = 0;
   #words = '';
   /* v2.1.176: prompts are kept only when you tap 📌 Keep in Pocket, except one built from a Pocket thought (Build it),
@@ -40,8 +45,9 @@ class Pocket {
   get full() { return !!this.data && this.data.thoughts.length >= MAX_THOUGHTS; }
 
   load() {
-    let raw = null;
-    try { raw = localStorage.getItem(POCKET_KEY); } catch (e) { this.blocked = true; }
+    let raw = null, last = null;
+    try { raw = localStorage.getItem(POCKET_KEY); last = localStorage.getItem(LAST_KEY); } catch (e) { this.blocked = true; }
+    this.last = parseLast(last);
     this.data = parsePocket(raw);
     if (!this.data && !canStore()) this.blocked = true;
   }
@@ -74,6 +80,29 @@ class Pocket {
     try { localStorage.removeItem(POCKET_KEY); } catch (e) {}
     this.data = null; this.addTo = '';
   }
+
+  /* 🕒 Keep my last 3 prompts: one switch, shown in four places (LastSwitch.svelte). Off deletes them. */
+  keepLast(on) {
+    if (on === !!this.last) return;
+    if (!on) { try { localStorage.removeItem(LAST_KEY); } catch (e) {} this.last = null; return; }
+    if (canStore() && this.#saveLast({ on: true, prompts: [] })) persistStorage(); else this.blocked = true;
+  }
+  #saveLast(next) { try { localStorage.setItem(LAST_KEY, JSON.stringify(next)); this.last = next; return true; } catch (e) { return false; } }
+  /* A prompt just finished, on any path (stp-ready). A stronger rewrite of the same build takes its place; one you opened again
+     isn't a new one. better: the prompt on screen was improved in place (stp-better), so its kept copy is too. */
+  finished(better = false) {
+    if (!this.last || this.#reuse || (better && !this.#lastId)) return;
+    const out = document.getElementById('output')?.value || '';
+    const r = addLast(this.last, { prompt: out, title: this.#title(out), note: this.#note() }, this.#lastId);
+    if (r.id && this.#saveLast(r.last)) this.#lastId = r.id;
+  }
+  tossLast(id) { if (this.last) this.#saveLast({ on: true, prompts: this.last.prompts.filter((p) => p.id !== id) }); }
+  /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
+  #title(out) {
+    return document.querySelector('#chatName:not([hidden]) b')?.textContent || this.#hint || titleWords(this.#words.replace(/^\([^)\n]*\d:\d\d [AP]M\) /gm, '')) || titleWords(out) || 'Prompt';
+  }
+  /* v2.1.175: the same 📝 note the finished prompt shows; just the words when there's no note yet. */
+  #note() { return myNote.parts ? $state.snapshot(myNote.parts) : this.#words; }
 
   /* 📌 Save for later (or Add to it, when one is picked). Returns true when kept. */
   saveThought(words, { quiet = false } = {}) {
@@ -148,12 +177,14 @@ class Pocket {
 
   /* Use again: the prompt comes back as the result (app.js shows it, no build, nothing counted). */
   useAgain(id) {
-    const p = this.data && this.data.prompts.find((x) => x.id === id);
+    const mine = this.data?.prompts.find((x) => x.id === id), p = mine || this.last?.prompts.find((x) => x.id === id);
     if (!p) return;
-    this.touch('prompt', id);
+    if (mine) this.touch('prompt', id);   /* one of the last 3 stays where it is, no copy made */
     this.open = false;
     this.#fromThought = false;
+    this.#lastId = this.#hint = ''; this.#reuse = true;
     window.dispatchEvent(new CustomEvent('jp:pocket-use', { detail: { prompt: p.prompt, title: p.title, note: p.note } }));
+    this.#reuse = false;
   }
 
   /* A tick after stp:ready, once the prompt is on the card: note what's on screen, and keep it only when it was
@@ -182,12 +213,7 @@ class Pocket {
     if (!this.data) return false;
     const out = document.getElementById('output');
     if (!out || !out.value.trim()) return false;
-    const named = document.querySelector('#chatName:not([hidden]) b')?.textContent || '';
-    /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
-    const title = named || titleWords(this.#words.replace(/^\([^)\n]*\d:\d\d [AP]M\) /gm, '')) || titleWords(out.value) || 'Prompt';
-    /* v2.1.175: the same 📝 note the finished prompt shows; just the words when there's no note yet. */
-    const note = myNote.parts ? $state.snapshot(myNote.parts) : this.#words;
-    const r = keepPrompt(this.data, { prompt: out.value, title, note });
+    const r = keepPrompt(this.data, { prompt: out.value, title: this.#title(out.value), note: this.#note() });
     if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 6000); return false; }
     if (!r.kept || !this.#save(r.pk)) return false;
     this.keptFor = out.value;
@@ -196,7 +222,7 @@ class Pocket {
   }
   /* Is the prompt on screen in the Pocket already? */
   get keptNow() { return !!this.current && !!this.data && (this.keptFor === this.current || this.data.prompts.some((p) => p.prompt === this.current)); }
-  rememberWords(w) { this.#words = String(w || ''); this.#fromThought = this.#buildPending; this.#buildPending = false; }
+  rememberWords(w) { this.#lastId = ''; this.#hint = this.hint; this.hint = ''; this.#words = String(w || ''); this.#fromThought = this.#buildPending; this.#buildPending = false; }
 
   /* 🔗 Drop-in link (round 5). The hash is cleared right after reading, Pocket on or off. */
   dropIn() {
@@ -235,15 +261,20 @@ export function watchPocket() {
   const onReady = () => setTimeout(() => pocket.keepFinished(), 0);
   const onHash = () => pocket.dropIn();
   /* Another tab turned it on or off, or changed it. */
-  const onStorage = (e) => { if (!e.key || e.key.endsWith(POCKET_KEY)) pocket.load(); };
+  const onStorage = (e) => { if (!e.key || e.key.endsWith(POCKET_KEY) || e.key.endsWith(LAST_KEY)) pocket.load(); };
   form && form.addEventListener('submit', onBuild, true);
   document.addEventListener('stp:ready', onReady);
+  const onDone = () => pocket.finished(), onBetter = () => pocket.finished(true);
+  window.addEventListener('stp-ready', onDone);
+  window.addEventListener('stp-better', onBetter);
   window.addEventListener('hashchange', onHash);
   window.addEventListener('storage', onStorage);
   pocket.dropIn();
   return () => {
     form && form.removeEventListener('submit', onBuild, true);
     document.removeEventListener('stp:ready', onReady);
+    window.removeEventListener('stp-ready', onDone);
+    window.removeEventListener('stp-better', onBetter);
     window.removeEventListener('hashchange', onHash);
     window.removeEventListener('storage', onStorage);
   };

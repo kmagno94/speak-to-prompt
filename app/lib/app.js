@@ -251,8 +251,6 @@ export function startApp() {
       document.getElementById("testLog").hidden = !on;
       document.getElementById("statsToggle").checked = on;
       if (typeof updateQuickLabel === "function") updateQuickLabel();
-      var f = document.getElementById("footerLead");
-      if (f) f.textContent = on ? "Run stats are on: timings and counts (never your words) are saved on this device until you turn them off. Your words are gone when you close the tab." : "This site saves nothing. What you type stays in this tab only, for up to 30 minutes, so a reload doesn't lose it. Close the tab and it's gone.";
       if (!on) return;
       document.getElementById("usageReset").textContent = "(resets 3 AM Eastern)";
       renderUsage();
@@ -2817,6 +2815,7 @@ export function startApp() {
     output.value = extras(text);
     noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
     showNumberCheck(text);
+    window.dispatchEvent(new Event("stp-better"));   /* the kept copy (last 3) gets it too */
   }
   function gapAdd(row) {
     var input = row.querySelector(".gapin"), q = row.getAttribute("data-q"), a = input.value.trim();
@@ -3935,6 +3934,7 @@ export function startApp() {
           if (!session.cooking) {   /* while cooking, the reveal shows the fixed version */
             output.value = extras(fixed);
             noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
+            window.dispatchEvent(new Event("stp-better"));
           }
           var nc = session.cooking ? promptFlags(fixed) : showNumberCheck(fixed);
           session.numFlags = nc.extra.length + nc.missing.length + nc.dates.length;

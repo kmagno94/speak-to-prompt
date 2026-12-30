@@ -45,3 +45,18 @@ export function setupStep() { try { const s = sessionStorage.getItem(STEP); retu
 export function keepSetup(step) { try { if (step) sessionStorage.setItem(STEP, step); else sessionStorage.removeItem(STEP); } catch (e) {} }
 /* The page's address, without adding a stop for the phone's Back. */
 export function setHash(hash) { try { if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash); } catch (e) {} }
+
+/* 🕒 Keep my last 3 prompts on Guide me's first screen (slice 9): for someone whose first visit ever is a Guide me link, since they never
+   get Pal's hello card. Offered on that one visit (this tab, reloads included), gone once a prompt finishes, never asked again. */
+const ASKED = 'stp-last3-asked';
+export function lastOffer() {
+  try {
+    const seen = (k) => localStorage.getItem(k) === '1';
+    if (!seen(ASKED)) {
+      if (seen('stp-firstrun') || seen('stp-started') || isWalkKept()) return false;
+      localStorage.setItem(ASKED, '1'); sessionStorage.setItem(ASKED, '1');
+    }
+    return sessionStorage.getItem(ASKED) === '1';
+  } catch (e) { return false; }
+}
+export function endOffer() { try { sessionStorage.removeItem(ASKED); } catch (e) {} }

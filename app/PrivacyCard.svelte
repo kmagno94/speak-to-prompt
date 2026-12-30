@@ -16,6 +16,7 @@
      - Move to another device (v2.1.118, lib/carry.js) sends only a locked copy through the Worker,
        deleted when picked up or within 10 minutes; the move code way sends nothing.
      - Pal's Pocket (#121, 12/16) is opt-in and stays on this phone; it moves only with Move.
+     - Keep my last 3 prompts (AGT-297 slice 9): off by default, their own switch, this phone only; off deletes them.
      - Location (AGT-300): only Road trip's button asks (lib/road.svelte.js); the link gets a rounded point ahead.
      Nothing is saved or sent by opening it. */
   import { onMount } from 'svelte';
@@ -41,6 +42,7 @@
       <button type="button" class="x" id="privacyClose" onclick={close} aria-label="Close">✕</button>
     </div>
     <p id="privacyText">JumblePal works in any browser, on any device, with no accounts, and saves nothing by default. What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is built right in your browser. With your own free Gemini key, your words, style and saved facts go straight from your browser to Google, and nowhere else. The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft. What you keep in Your style, Tailored to you or Pocket stays in this browser, and you can delete it anytime. Moving devices sends a locked copy only your other device can open. If you send a report, it goes on our public bug list, so leave out private details. We count anonymous usage, like prompts built. We also count which site sent you and your country, never who you are. We never see or save your words.</p>
+    <p id="privacyLast">Keep my last 3 prompts is off until you turn it on. Then your last 3 prompts and their notes stay on this phone, and nowhere else. Turning it off deletes them.</p>
     <p id="privacyPlace">Your location stays off. One button can ask for it: 📍 Use my location in Road trip. If you tap it, we use it once to look ahead of you. Google Maps gets a spot down the road, not your exact location, and we never save it.</p>
     <TipBanner place="privacy" />
     <button type="button" class="primary" id="privacyDone" onclick={close}>Got it</button>

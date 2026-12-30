@@ -24,13 +24,14 @@ import { pocket } from './pocket.svelte.js';
 import { recents } from './recents.svelte.js';
 import { finds } from './finds.svelte.js';
 import { findOf } from './finds.js';
-import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash } from './walkkeep.js';
+import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash, lastOffer, endOffer } from './walkkeep.js';
 import { rememberKey } from './keypaste.js';
 import { tune } from './tune.svelte.js';
+import { titleWords } from './notetitle.js';
 import { homeCard, standalone } from './homecard.svelte.js';
 import { starterOf } from './walkroute.js';
 import { STARTS, moreFor } from './walkstart.js';
-import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards, usualOf, choiceOf, usuals } from './walk.js';
+import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards, lastCards, usualOf, choiceOf, usuals } from './walk.js';
 
 const KEY = 'stp-walk';   // this tab (sessionStorage)
 const byId = (id) => document.getElementById(id);
@@ -69,6 +70,7 @@ class Walk {
   #link = false;             // came in on #walk=key
   keepBox = null;            // set by Walk.svelte: saves what's in the open box before going back or out
   onleave = null;            // set by App.svelte: leaves the mode and brings the normal page back
+  offer = $state(false);     // 🕒 Keep my last 3 prompts on the first screen: a first visit by link, until a prompt finishes
   #kept = '';                // Keep this one handy put it on the list, before any Build
   #carried = '';             // words already in the normal box when the walk opened
   #before = null;            // the walk behind a cleared prompt, for Undo
@@ -84,7 +86,8 @@ class Walk {
   /* For the 🎚️ line (AGT-31): what the last screen asked them to paste (a letter, a message) isn't them talking. */
   own = $derived(this.tapped && this.last.need && this.words ? compose({ kind: this.kind, topic: this.topic, start: this.start, picked: this.picked, words: '', asks: this.asks, answers: this.answers }) : null);
 
-  cards = $derived(savedCards(pocket.data));
+  lasts = $derived(lastCards(pocket.last));   // 🕒 My last prompts, newest first (off until the switch is on)
+  cards = $derived(savedCards(pocket.data, pocket.last));   // the Pocket's, under them
   taps = $derived(this.find ? findTaps(this.known, this.asks, this.answers) : {});
   search = $derived(this.find ? findSearch(this.find, this.taps, this.words) : '');
   findInfo = $derived(findOf(this.find));
@@ -105,6 +108,7 @@ class Walk {
     const box = byId('thoughts');
     this.#carried = box && byId('result')?.hidden && byId('qa')?.hidden ? box.value.trim() : '';
     this.words = this.#carried;
+    this.offer = lastOffer();
     firstRun.pending = false; firstRun.open = false;   /* never starts Pal's tour */
     try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
     document.documentElement.classList.add('simple', 'walk');
@@ -114,15 +118,18 @@ class Walk {
     if ((link || setupStep()) && !hasSavedKey()) this.openSetup(); else keepSetup('');
     window.scrollTo({ top: 0 });
   }
+  asked() { if (this.offer) { this.offer = false; endOffer(); } }
   openSetup() { this.hush(); if (!setupStep()) keepSetup('key'); this.step = 'key'; }
   #leaveSetup() { keepSetup(''); if (location.hash === KEY_HASH) setHash(''); }
   notNow() { this.#leaveSetup(); this.step = 'home'; }
-  /* The only place setup saves anything: the two switches and the AIs they use, then the walk's clean first screen. */
-  handOver(remember, every, ais) {
+  /* The only place setup saves anything: the three switches and the AIs they use, then the walk's clean first screen. */
+  handOver(remember, every, ais, last) {
     rememberKey(remember);
     homeCard.close();   /* setup already covered the Home Screen, and that card names the key */
     this.keepOn(every);
     this.useAIs(ais);
+    pocket.keepLast(last);
+    this.asked();
     this.unsaved = false;
     this.#leaveSetup();
     this.#clear();
@@ -174,7 +181,7 @@ class Walk {
   }
   /* Nothing said yet, so what you picked on the 🎚️ line was for some other note. */
   #otherNote() { if (!this.words.trim()) tune.renew(); }
-  /* Pick up where I left off: a thought comes back as what Pal heard; a kept prompt comes back finished. */
+  /* My last prompts, or Pick up where I left off with only the Pocket's things: a thought comes back as what Pal heard; a kept prompt comes back finished. */
   pickUp() { this.step = 'pocket'; }
   resume(card) {
     if (card.kind === 'thought') {
@@ -184,7 +191,7 @@ class Walk {
       this.step = 'heard';
       return;
     }
-    const kept = pocket.data?.prompts.find((p) => p.id === card.id)?.prompt;
+    const kept = (card.kind === 'last' ? pocket.last : pocket.data)?.prompts.find((p) => p.id === card.id)?.prompt;
     this.phase = 'build'; this.from = 'pocket'; this.copied = false;
     pocket.useAgain(card.id);
     if (!kept || byId('output')?.value !== kept) { this.phase = 'steps'; this.from = ''; }   /* still busy with the last one: stay on the cards */
@@ -305,6 +312,7 @@ class Walk {
   build() {
     this.hush();
     this.from = ''; this.copied = false;
+    pocket.hint = titleWords(this.words) || this.start || this.moment?.label || '';
     this.#remember();
     this.#carried = '';   /* built, so a usual opened next doesn't bring those words along */
     finds.clear();

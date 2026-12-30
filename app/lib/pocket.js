@@ -20,6 +20,8 @@
 import { findSecrets, blankOut, secretNames } from './secrets.js';
 
 export const POCKET_KEY = 'stp-pocket';
+export const LAST_KEY = 'stp-last3';
+export const MAX_LAST = 3;
 export const MAX_THOUGHTS = 10;
 export const MAX_PROMPTS = 12;
 export const PIECE_MAX = 6000;
@@ -173,6 +175,34 @@ export function keepPrompt(pk, { prompt, title, note }, now = Date.now()) {
     prompts = prompts.filter((x) => x !== oldest);
   }
   return { pk: { ...pk, prompts }, kept: true, dropped };
+}
+
+/* 🕒 Keep my last 3 prompts (AGT-297 slice 9, SPEC LOCKED 12/29): a safety net for everyone, on every path. The newest 3 finished
+   prompts, each with its 📝 note. Its own switch and its own key, so it works with the Pocket off, never counts toward the 12 and
+   never pushes out a prompt kept on purpose. A list means on (it can be empty); null means off, and nothing is saved. */
+export function tidyLast(x) {
+  if (!isObj(x) || !Array.isArray(x.prompts)) return null;
+  return { on: true, prompts: x.prompts.filter((p) => isObj(p) && typeof p.prompt === 'string' && p.prompt.trim())
+    .slice(0, MAX_LAST).map((p) => ({ id: str(p.id, 40) || newId(), title: str(p.title, 80), prompt: p.prompt.slice(0, PIECE_MAX), note: tidyNote(p.note), at: time(p.at) })) };
+}
+export function parseLast(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  try { return tidyLast(JSON.parse(raw)); } catch (e) { return null; }
+}
+/* A finished one goes on top and the 4th falls off. instead: the id this same build already saved (a stronger rewrite takes its place).
+   The Secret spotter runs first. Over 6,000 characters it isn't kept, since a cut prompt would be a broken one. { last, id } */
+export function addLast(last, { prompt, title, note }, instead = '', now = Date.now()) {
+  const text = clean(String(prompt || '').trim()).text;
+  if (!text || text.length > PIECE_MAX) return { last, id: '' };
+  const id = newId(now);
+  const rest = last.prompts.filter((p) => p.id !== instead && p.prompt !== text);
+  return { last: { on: true, prompts: [{ id, title: str(clean(String(title || '').trim()).text, 80), prompt: text, note: cleanNote(note), at: now }, ...rest].slice(0, MAX_LAST) }, id };
+}
+/* Move's Merge: the newest 3 from both phones, the same prompt once. */
+export function mergeLast(a, b) {
+  const all = [];
+  for (const p of [...(tidyLast(a)?.prompts || []), ...(tidyLast(b)?.prompts || [])]) if (!all.some((m) => m.prompt === p.prompt)) all.push(p);
+  return { on: true, prompts: all.sort((m, n) => n.at - m.at).slice(0, MAX_LAST) };
 }
 
 /* Keep (flattens), Copy and Use again: the clock starts over. */

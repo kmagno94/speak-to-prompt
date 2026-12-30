@@ -53,7 +53,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 5)',
   'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
-  'phone fixes (AGT-302)', 'guide me ending (AGT-297 slice 9)',
+  'phone fixes (AGT-302)', 'guide me ending (AGT-297 slice 9)', 'last 3 for everyone (AGT-297 slice 9)',
   'pick your path (AGT-298)',
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
@@ -14361,6 +14361,106 @@ await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with 
   expect(await p.getAttribute('#walkPick [data-ai-use=Claude]', 'aria-checked') === 'false', 'the card shows the choice');
   await p.click('#walkPick [data-ai-use=Claude]'); expect(!(await used()), 'all four again: nothing kept');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🕒 Keep my last 3 prompts: one switch in four places (AGT-297 slice 9, "Last 3 for everyone", 12/29). */
+const lastRead = async (p) => JSON.parse((await lsRead(p, 'stp-last3')) || 'null');
+const lastTitles = async (p) => ((await lastRead(p))?.prompts || []).map((x) => x.title).join('|');
+const lastOn = (p, id) => p.getAttribute('#' + id, 'aria-checked');
+const ownClip = async (p) => { const f = () => { if (navigator.clipboard) navigator.clipboard.writeText = async (t) => { window.__clip = t; }; }; await p.context().addInitScript(f); await p.evaluate(f); };   /* pages side by side share one clipboard */
+const lastPocket = async (p) => { await p.evaluate(() => (document.getElementById('pocketChip') || document.getElementById('pocketResult')).click()); await p.waitForSelector('#pocketSheet[open] #pocketLastSwitch'); };
+const says = (p) => p.evaluate(() => [document.getElementById('saveChip').textContent, document.getElementById('footer').textContent].join(' ').replace(/\s+/g, ' '));
+await check('last 3 for everyone (AGT-297 slice 9): Pal\'s hello card offers it, off, and fits at 320x568; Skip alone keeps nothing; turned on there, a Regular prompt and its note are in the Pocket after closing, with the Pocket still off; the practice prompt never is; off asks, then deletes', async () => {
+  await Promise.all([[375, 635], [320, 568]].map(async ([width, height]) => {
+    const at = String(width);
+    const hello = async () => { const p = await page({ fresh: true, firstRun: true, viewport: { width, height } }); await p.setViewportSize({ width, height }); await p.waitForSelector('#firstRun[open] #frHello', { timeout: 6000 }); return p; };
+    /* leaving it alone is a no */
+    const n = await hello();
+    expect(await lastOn(n, 'frLast') === 'false' && /Keep my last 3 prompts A safety net in case you lose a prompt or note by accident\. They stay on this phone\./.test((await n.textContent('#frLast')).replace(/\s+/g, ' ')), at + ': on the hello card, off, with the why');
+    const fit = await n.evaluate(() => { const d = document.getElementById('firstRun'), b = document.getElementById('frGo').getBoundingClientRect(); return { tall: d.scrollHeight - d.clientHeight, wide: d.scrollWidth - d.clientWidth, go: b.bottom <= innerHeight, above: document.getElementById('frLast').getBoundingClientRect().bottom <= b.top }; });
+    expect(fit.tall <= 0 && fit.wide <= 0 && fit.go && fit.above, at + ': the hello card fits without scrolling, the switch above Skip and Let\'s go: ' + JSON.stringify(fit));
+    await n.click('#frSkip'); await n.fill('#thoughts', 'plan a picnic for six people'); await n.click('#build'); await served(n); await n.reload(); await n.waitForTimeout(500);
+    expect((await lastRead(n)) === null && /Nothing is saved/.test(await says(n)) && /This site saves nothing/.test(await says(n)), at + ': skipped without touching it: nothing was saved');
+    /* on, right there, then the practice run */
+    const p = await hello(); await p.click('#frLast'); expect(await lastOn(p, 'frLast') === 'true', at + ': on with one tap');
+    await p.click('#frGo'); await p.waitForSelector('#frWrite', { timeout: 6000 }); await p.click('#frWrite'); await p.click('#frAsk .frchip.pick'); await p.waitForSelector('#frPlate', { timeout: 15000 }); await p.click('#frCopy'); await p.click('#frGot');
+    expect(JSON.stringify((await lastRead(p)).prompts) === '[]', at + ': the practice prompt is never kept');
+    await p.fill('#thoughts', 'plan a road trip to Maine with my sister'); await p.click('#build'); await served(p); await p.waitForTimeout(150);
+    const l = await lastRead(p); expect(l.prompts.length === 1 && l.prompts[0].prompt === (await p.inputValue('#output')).trim() && /road trip to Maine/.test(l.prompts[0].note?.words || ''), at + ': kept, with its note: ' + JSON.stringify(l).slice(0, 400));
+    expect(!/nothing is saved|saves nothing/i.test(await says(p)) && /Last 3 prompts · this phone only/.test(await says(p)) && /last 3 prompts and their notes stay on this phone only/.test(await says(p)), at + ': the chip and footer say so: ' + await says(p));
+    const q = await p.context().newPage(); await p.close(); await q.setViewportSize({ width, height }); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.goto(BASE); await q.waitForSelector('#pocketChip'); await ownClip(q);
+    await lastPocket(q); expect(await lastOn(q, 'pocketLastSwitch') === 'true' && await q.isVisible('#pocketOn') && !(await lsRead(q, 'stp-pocket')), at + ': in the Pocket, with the Pocket itself still off');
+    expect(/road trip/i.test(await q.textContent('#pocketLast [data-kind=last] .title')) && await q.$('#pocketLast [data-kind=last] .phead'), at + ': its title, its note and the prompt');
+    expect(await q.evaluate(() => { const d = document.querySelector('#pocketSheet .sheet'); return d.scrollWidth <= d.clientWidth; }), at + ': no sideways scroll');
+    await q.click('#pocketLast .go'); expect(/road trip to Maine/.test(await q.evaluate(() => window.__clip)), at + ': Copy');
+    await q.click('#pocketLast button:has-text("Use again")'); await q.waitForFunction(() => /Maine/.test(document.getElementById('output').value)); expect((await lastRead(q)).prompts.length === 1, at + ': Use again makes no copy');
+    /* off asks first */
+    await lastPocket(q); await q.click('#pocketLastSwitch'); expect(await lastOn(q, 'pocketLastSwitch') === 'true' && (await lastRead(q)).prompts.length === 1, at + ': off asks first');
+    await q.click('#pocketLastSwitchStay'); expect((await lastRead(q)).prompts.length === 1, at + ': Keep it on keeps it');
+    await q.click('#pocketLastSwitch'); await q.click('#pocketLastSwitchOff'); expect((await lastRead(q)) === null && !(await q.$('#pocketLast [data-kind=last]')) && /Nothing is saved/.test(await says(q)), at + ': then deletes');
+    await q.click('#pocketClose'); await q.evaluate(() => document.getElementById('helpFooter').click()); await q.waitForSelector('#firstRun[open] #frHello'); expect(await lastOn(q, 'frLast') === 'false', at + ': the hello card shows the same switch'); await q.click('#frGot');
+    expect(!n.errors.length && !p.errors.length && !q.errors.length, at + ' page errors: ' + [...n.errors, ...p.errors, ...q.errors].join('; '));
+  }));
+});
+
+await check('last 3 for everyone (AGT-297 slice 9): Guide me: a first visit by link shows the switch until the first finished prompt; the setup switch starts off and waits for Hand it over; four prompts leave the newest 3 next to the kept ones; close, reopen and copied in 3 taps', async () => {
+  await Promise.all([[375, 635], [320, 568]].map(async ([width, height]) => {
+    const at = String(width), make = async (p, words) => { await endPrompt(p, 'plan', words); await endReady(p); };
+    /* a first visit by #walk */
+    const f = await page({ fresh: true, firstRun: true, hash: '#walk', calm: true }); await f.setViewportSize({ width, height }); await walkStep(f, 'home');
+    expect(await lastOn(f, 'walkLast') === 'false', at + ': on the first screen, off'); await walkOk(f, at + ' first visit'); const s0 = await walkSmall(f, '#walk'); expect(!s0.length, at + ': 64px: ' + s0);
+    expect(await f.evaluate(() => { const b = document.getElementById('walkStart').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), at + ': Start something new stays on screen');
+    await f.reload(); await walkStep(f, 'home'); expect(await f.$('#walkLast'), at + ': still there after a reload');
+    await make(f, 'a picnic for six people'); expect((await lastRead(f)) === null, at + ': left alone, nothing is kept'); await f.click('#walkCopy'); await f.waitForSelector('#walkCopied'); await f.click('#walkAnother'); await walkStep(f, 'kind'); await f.click('#walkBack'); await walkStep(f, 'home');
+    expect(!(await f.$('#walkLast')) && !(await f.$('#walkPickUp')), at + ': gone after the first finished prompt, and no My last prompts');
+    /* setup */
+    const p = await page({ calm: true }); await p.setViewportSize({ width, height }); await ownClip(p);
+    await setupOpen(p); expect(!(await p.$('#walkLast')), at + ': someone who has been here is not asked');
+    await p.evaluate((k) => { navigator.clipboard.readText = async () => k; }, SETUP_KEY); await p.click('#setupPaste'); await p.waitForSelector('#setupDone'); await setupFits(p, at + ' all set');
+    expect(await lastOn(p, 'setupLast') === 'false' && /Keep their last 3 prompts/.test(await p.textContent('#setupLast')) && !/starts on/.test(await p.textContent('#walkSub')), at + ': setup\'s switch says their and starts off');
+    await p.click('#setupLast'); expect(await lastOn(p, 'setupLast') === 'true' && (await lastRead(p)) === null, at + ': nothing saved before Hand it over');
+    await p.click('#setupDone'); await walkStep(p, 'home'); expect((await lastRead(p))?.prompts.length === 0 && !(await p.$('#walkPickUp')), at + ': handed over with it on, nothing to show yet');
+    await p.evaluate(() => document.getElementById('removeKey').click());   /* no key for the rest, so prompts are instant */
+    await pocketSeed(p, { on: true, thoughts: [], prompts: [{ id: 'k1', title: 'Kept on purpose', prompt: 'Keep me.', made: 5, at: 5, note: null }] }); await p.reload(); await walkStep(p, 'home');
+    expect((await p.textContent('#walkPickUp')) === 'Pick up where I left off', at + ': no last prompt yet, so the Pocket\'s own button');
+    await p.click('#walkStart');
+    for (const w of ['a birthday party for Leo', 'a garage sale in May', 'a road trip to Maine']) { await make(p, w); await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.click('#walkAnother'); await walkStep(p, 'kind'); }
+    await endPrompt(p, 'plan', 'a quiet dinner, wifi password: Tiger!2291'); await p.waitForSelector('#secretKeep'); await p.waitForTimeout(600); await p.click('#secretKeep'); await endReady(p);
+    expect(/Tiger!2291/.test(await p.inputValue('#output')), at + ': they chose to keep it in the prompt');
+    const mine = 'Quiet dinner|Road trip to Maine|Garage sale in May'; expect(await lastTitles(p) === mine, at + ': the newest 3: ' + await lastTitles(p));
+    expect(!/Tiger!2291/.test(JSON.stringify(await lastRead(p))), at + ': secrets are left out of what is kept');
+    expect((await pocketRead(p)).prompts.map((x) => x.id).join() === 'k1', at + ': the kept one is untouched and nothing joined the 12');
+    /* close, reopen, three taps to copied */
+    const q = await p.context().newPage(); await p.close(); await q.setViewportSize({ width, height }); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.goto(BASE + '#walk'); await walkStep(q, 'home');
+    const s1 = await walkSmall(q, '#walk'); expect((await q.textContent('#walkPickUp')) === 'My last prompts' && !s1.length, at + ': My last prompts under Start something new'); await walkOk(q, at + ' home');
+    await q.click('#walkPickUp'); await walkStep(q, 'pocket');
+    expect((await q.textContent('#walkTitle')) === 'My last prompts' && await q.$$eval('#walk .saved .name', (l) => l.map((e) => e.textContent).join('|')) === mine + '|Kept on purpose' && await q.isVisible('#walkPocketLbl'), at + ': the 3, then the Pocket\'s: ' + await q.textContent('#walk'));
+    const s2 = await walkSmall(q, '#walk'); expect(!s2.length, at + ': cards 64px: ' + s2); await walkOk(q, at + ' my last prompts');
+    await q.click('#walkLasts button:has-text("Maine")'); await q.waitForSelector('#walkCopy', { state: 'visible' }); await q.waitForTimeout(500); await endFits(q, at + ' an old one', '#walkCopy');
+    await q.click('#walkCopy'); await q.waitForSelector('#walkCopied'); expect(/road trip to Maine/.test(await q.evaluate(() => window.__clip)), at + ': three taps: open, tap, copied');
+    expect(await lastTitles(q) === mine && (await pocketRead(q)).prompts.length === 1, at + ': opening one makes no copy');
+    /* off in the Pocket shows here too */
+    await q.click('#walkExit'); await q.waitForFunction(() => !document.getElementById('walkBar')); await lastPocket(q);
+    expect((await q.$$('#pocketLast [data-kind=last]')).length === 3 && /Kept prompts 1\/12/.test((await q.textContent('#pocketPromptsHead')).replace(/\s+/g, ' ')), at + ': their own group above the rest, not counted');
+    await q.click('#pocketLastSwitch'); await q.click('#pocketLastSwitchOff'); expect((await lastRead(q)) === null && (await pocketRead(q)).prompts.length === 1, at + ': off deletes the 3, the kept one stays');
+    await q.click('#pocketClose'); await q.evaluate(() => { location.hash = '#walk'; }); await walkStep(q, 'home'); expect((await q.textContent('#walkPickUp')) === 'Pick up where I left off', at + ': and My last prompts is gone');
+    expect(!f.errors.length && !p.errors.length && !q.errors.length, at + ' page errors: ' + [...f.errors, ...p.errors, ...q.errors].join('; '));
+  }));
+});
+
+await check('last 3 for everyone (AGT-297 slice 9): with a key a stronger rewrite takes its own place and the note comes along; Simple and Cards prompts count too; a browser that can\'t keep things says so; the privacy card says so', async () => {
+  const on = async (p) => { await p.evaluate((k) => localStorage.setItem(k, '{"on":true,"prompts":[]}'), 'stp-last3'); await p.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'stp-last3' }))); };
+  const k = await page({ auto: true, intake: { title: 'Landlord heater letter', need: 'N', category: 'Writing', complexity: 'standard', questions: [] } }); await on(k);
+  await withKey(k); await k.fill('#thoughts', 'a letter to my landlord about the broken heater'); await k.click('#build'); await served(k); await k.waitForTimeout(200);
+  const a = await lastRead(k); expect(a.prompts.length === 1 && a.prompts[0].prompt === (await k.inputValue('#output')).trim() && a.prompts[0].title === 'Landlord heater letter' && a.prompts[0].note, 'one prompt, named, with its note: ' + JSON.stringify(a).slice(0, 300));
+  await k.evaluate(() => { document.getElementById('output').value = 'A better prompt'; window.dispatchEvent(new Event('stp-ready')); });
+  expect((await lastRead(k)).prompts.map((x) => x.prompt).join('|') === 'A better prompt', 'a rewrite of the same build takes its place');
+  const s = await page({ hash: '#simple' }); await on(s); await s.click('#bigType'); await s.fill('#thoughts', 'help me plan a 5k'); await s.click('#build'); await served(s); await s.waitForTimeout(200); expect((await lastRead(s)).prompts.length === 1, 'Simple: ' + JSON.stringify(await lastRead(s)).slice(0, 200));
+  const c = await page({ hash: '#play' }); await on(c); await c.evaluate(() => { document.getElementById('thoughts').value = 'cards words about a gift'; document.getElementById('form').requestSubmit(); }); await done(c); await c.waitForTimeout(200); expect((await lastRead(c)).prompts.length === 1, 'Cards: ' + JSON.stringify(await lastRead(c)).slice(0, 200));
+  await k.click('#saveChip'); expect(/Keep my last 3 prompts is off until you turn it on\. .*Turning it off deletes them\./.test(await k.textContent('#privacyLast')), 'the privacy card'); await k.click('#privacyDone');
+  const b = await page(); await b.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await b.reload(); await lastPocket(b);
+  expect(await b.isDisabled('#pocketLastSwitch') && await lastOn(b, 'pocketLastSwitch') === 'false' && /can't keep things/.test(await b.textContent('#pocketLastSwitch')), 'private browsing: off, and it says so');
+  expect(![k, s, c, b].some((x) => x.errors.length), 'page errors: ' + [k, s, c, b].flatMap((x) => x.errors).join('; '));
 });
 
 /* ✋ Feel pass (AGT-299, SPEC LOCKED 12/29). One group per part, each also with Reduce Motion where it moves. */

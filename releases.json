@@ -2,6 +2,44 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.225",
+      "date": "2026-12-29",
+      "title": "🕒 Keep my last 3 prompts",
+      "items": [
+        "A new switch, off to start: Keep my last 3 prompts. A safety net in case you lose a prompt or note by accident.",
+        "It's on Pal's hello card on a first visit, and always at the top of the Pocket. It works with the Pocket off.",
+        "On every path, your newest 3 finished prompts are kept with their notes, on this phone only. In Guide me they're under My last prompts.",
+        "Set it up for them has the same switch, and Hand it over saves it.",
+        "Turning it off asks first, then deletes them."
+      ],
+      "checks": [
+        {
+          "say": "Open the Pocket. At the top, turn on Keep my last 3 prompts, then close it",
+          "see": "The switch stays on, and the Pocket itself is still off"
+        },
+        {
+          "say": "Make a prompt on any path, close the app fully, open it again and open the Pocket",
+          "see": "Your prompt is under Last 3, with its note, Copy, Use again and Delete"
+        },
+        {
+          "say": "In Guide me, tap My last prompts, tap one, then Copy it",
+          "see": "Three taps from opening Guide me to copied"
+        },
+        {
+          "say": "Make four prompts in a row",
+          "see": "Only the newest 3 are there. Anything you kept yourself is still in the Pocket"
+        },
+        {
+          "say": "In the Pocket, turn the switch off",
+          "see": "It asks first, then the 3 are gone"
+        },
+        {
+          "say": "Open staging in a private tab, or use a fresh first visit",
+          "see": "Pal's hello card has the switch, off, above Skip and Let's go"
+        }
+      ]
+    },
+    {
       "version": "2.1.224",
       "date": "2026-12-29",
       "title": "📦 The words box stays clear of the dock",

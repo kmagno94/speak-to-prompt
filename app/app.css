@@ -920,6 +920,7 @@ html.walk.walk-quiet #undoToast { display: none; }
 html.walk #bigSay { text-wrap: balance; }
 html.walk[data-walk='steps'] #undoToast { bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; }   /* low, so it doesn't sit on the choices */
 html.walk #undoToast button { min-height: 64px; }
+html:not([data-end='copied']) #walkEnd { position: absolute; }   /* no gap of its own over the prompt */
 html.walk #result { scroll-margin-top: 2000px; }   /* every scroll to the prompt lands at the top, where Pal says what to do */
 html.walk[data-end][data-big='done'] .wrap > :not(#bigGuide):not(#result):not(#walkBar):not(#walkEnd):not(#undoToast):not(#cookScreen):not(dialog),
 html.walk[data-end][data-big='done'] #result > :not(#output):not(.pal),

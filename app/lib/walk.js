@@ -196,11 +196,15 @@ export function findSearch(id, taps, words) {
 
 /* ---- Slice 3: Pick up where I left off. Everything in Pal's Pocket, newest first, thoughts and prompts together. ---- */
 const short = (t, n = 90) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
-export function savedCards(data) {
+/* Slice 9: a kept prompt that's also one of the last 3 shows once, up there. */
+export function savedCards(data, last = null) {
   if (!data) return [];
+  const up = (last?.prompts || []).map((p) => p.prompt);
   return [...data.thoughts.map((t) => ({ kind: 'thought', id: t.id, at: t.at, title: short(t.parts.map((p) => p.text).join(' ')), words: thoughtText(t) })),
-    ...data.prompts.map((p) => ({ kind: 'prompt', id: p.id, at: p.at, title: short(p.title || p.prompt) }))].sort((a, b) => b.at - a.at);
+    ...data.prompts.filter((p) => !up.includes(p.prompt)).map((p) => ({ kind: 'prompt', id: p.id, at: p.at, title: short(p.title || p.prompt) }))].sort((a, b) => b.at - a.at);
 }
+
+export const lastCards = (last) => (last?.prompts || []).map((p) => ({ kind: 'last', id: p.id, at: p.at, title: short(p.title || p.prompt) }));
 
 /* ---- Slice 7: ⭐ Your usuals. The 🧭 Start Launchpad's own list (lib/recents.js), as this screen shows it. ----
    A saved id back to what it opens, with today's label, or null when it's gone. */

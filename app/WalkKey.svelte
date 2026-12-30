@@ -1,6 +1,6 @@
 <script>
   /* 🔑 Set it up for them (AGT-297 slice 5, v2.1.201). Kevin 12/27: "I would set it up for them so it would be helping me".
-     Everything here talks to the helper holding the phone. Three steps, then two switches, the AIs they use, and Hand it over, which is the
+     Everything here talks to the helper holding the phone. Three steps, then three switches (the last 3 prompts one starts off, slice 9), the AIs they use, and Hand it over, which is the
      only thing that saves (walk.handOver). The person who uses the phone never deals with a key.
      iPhone: Safari and the Home Screen app don't share what's saved, so the Home Screen step comes first. The new icon
      opens the address that was on screen when it was added, so while this screen is up in Safari the address is #walk=key:
@@ -8,7 +8,9 @@
      AGT-302 (Kevin 12/29: "instructed to set up again"): in iPhone Safari only that step shows. The key steps fold behind Not adding it? */
   import { tick } from 'svelte';
   import AiChecks from './AiChecks.svelte';
+  import LastSwitch from './LastSwitch.svelte';
   import { walk } from './lib/walk.svelte.js';
+  import { pocket } from './lib/pocket.svelte.js';
   import { KEY_HASH, setHash, setupStep, keepSetup } from './lib/walkkeep.js';
   import { platform, standalone } from './lib/homecard.svelte.js';
   import { STUDIO, KEY_LOOKS, findKey, readClipboard, checkKey, dropKey } from './lib/keypaste.js';
@@ -26,7 +28,7 @@
   let byHand = $state(false);   // the clipboard is blocked: a box to paste into
   let typed = $state('');
   let handBox = $state();
-  let remember = $state(true), every = $state(true), ais = $state([...walk.ais]);
+  let remember = $state(true), every = $state(true), last = $state(!!pocket.last), ais = $state([...walk.ais]);
 
   /* Set once Back has its own stop (lib/back.svelte.js adds one right after the tap), so older stops keep the plain address. */
   $effect(() => {
@@ -80,9 +82,10 @@
 {#if walk.checked}
   <button type="button" class="every" id="setupRemember" role="switch" aria-checked={remember} onclick={() => { remember = !remember; }}><span class="tick" aria-hidden="true">{remember ? '✓' : ''}</span> Remember the key on this phone</button>
   <button type="button" class="every" id="setupEvery" role="switch" aria-checked={every} onclick={() => { every = !every; }}><span class="tick" aria-hidden="true">{every ? '✓' : ''}</span> Open this way every time</button>
+  <LastSwitch id="setupLast" big their value={last} onset={(v) => { last = v; }} />
   <p class="use" id="setupUse"><b>Which AIs do they use?</b> Pal only sends them to these.</p>
   <AiChecks big value={ais} onchange={(l) => { ais = l; }} />
-  <button type="button" class="big go" id="setupDone" onclick={() => walk.handOver(remember, every, ais)}>Hand it over</button>
+  <button type="button" class="big go" id="setupDone" onclick={() => walk.handOver(remember, every, ais, last)}>Hand it over</button>
 {:else}
   <ol class="setup" id="setupSteps">
     {#if homeStep}

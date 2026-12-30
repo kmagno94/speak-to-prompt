@@ -7,7 +7,8 @@
      Cards crumple with age (round 4); Reduce Motion gets the same states with no movement. */
   import { tick } from 'svelte';
   import { pocket } from './lib/pocket.svelte.js';
-  import { ageOf, ago, MAX_THOUGHTS, MAX_PROMPTS } from './lib/pocket.js';
+  import { ageOf, ago, MAX_THOUGHTS, MAX_PROMPTS, MAX_LAST } from './lib/pocket.js';
+  import LastSwitch from './LastSwitch.svelte';
   import NoteCard from './NoteCard.svelte';
   import { platform, standalone } from './lib/homecard.svelte.js';
 
@@ -46,6 +47,38 @@
 </script>
 
 
+<!-- A finished prompt with its note: a kept one or one of the last 3. -->
+{#snippet full(p, toss)}
+    <p class="title">{p.title || 'Prompt'}</p>
+    <p class="meta">{ago(p.at, now) === 'just now' ? 'Just now' : 'Built or used ' + ago(p.at, now)}</p>
+    {#if p.note}
+      <!-- v2.1.175: the same 📝 note card the finished prompt shows (title, summary, to-dos, your answers, your words). -->
+      <NoteCard note={p.note} />
+    {/if}
+    <!-- v2.1.176: the full prompt, in a fold that works like the 📝 note card: closed to a preview, tap to read it all. -->
+    <div class="pfold">
+      <button type="button" class="phead" aria-expanded={reading === p.id} aria-controls="pfold-{p.id}" onclick={() => (reading = reading === p.id ? '' : p.id)}>
+        <span class="ic" aria-hidden="true">✨</span>
+        <span class="pw"><b>Your prompt</b><small>{reading === p.id ? 'Tap to close' : first(p.prompt, 90)}</small></span>
+        <span class="chev" class:up={reading === p.id} aria-hidden="true">›</span>
+      </button>
+      {#if reading === p.id}
+        <div class="pbody" id="pfold-{p.id}">
+          {#if seeing === p.id}
+            <textarea readonly rows="8" value={p.prompt} aria-label="The kept prompt" onfocus={(e) => e.currentTarget.select()}></textarea>
+          {:else}
+            <p class="full">{p.prompt}</p>
+          {/if}
+        </div>
+      {/if}
+    </div>
+    <div class="btns">
+      <button type="button" class="go" onclick={() => copy(p)}>{copied === p.id ? '✓ Copied' : '📋 Copy'}</button>
+      <button type="button" onclick={() => pocket.useAgain(p.id)}>↩ Use again</button>
+      <button type="button" class="toss" aria-label="Delete this prompt" onclick={toss}>🗑️ Delete</button>
+    </div>
+{/snippet}
+
 {#if pocket.toast}
   <p class="ptoast" id="pocketToast" role="status">{pocket.toast}</p>
 {/if}
@@ -57,6 +90,17 @@
       <button type="button" class="x" id="pocketClose" onclick={close} aria-label="Close">✕</button>
     </div>
 
+    <!-- 🕒 Keep my last 3 prompts (slice 9): its home, Pocket on or off. They sit above Thoughts and don't count toward the 12. -->
+    <section id="pocketLast" aria-label="Last 3 prompts">
+      <LastSwitch id="pocketLastSwitch" />
+      {#if pocket.last?.prompts.length}
+        <h3 id="pocketLastHead">🕒 Last 3 <small>{pocket.last.prompts.length}/{MAX_LAST}</small></h3>
+        {#each pocket.last.prompts as p (p.id)}
+          <article class="card" data-kind="last">{@render full(p, () => pocket.tossLast(p.id))}</article>
+        {/each}
+        <p class="hint">A new one pushes out the oldest.</p>
+      {/if}
+    </section>
     {#if !pocket.on}
       <p>Save thoughts for later, and keep the prompts you build, right here on this phone. No rush to use them right away.</p>
       <p class="line">🔒 Nothing leaves your phone unless you move it.</p>
@@ -119,34 +163,7 @@
                 <button type="button" class="toss" onclick={() => pocket.toss('prompt', p.id)}>Toss</button>
               </div>
             {:else}
-              <p class="title">{p.title || 'Prompt'}</p>
-              <p class="meta">{ago(p.at, now) === 'just now' ? 'Just now' : 'Built or used ' + ago(p.at, now)}</p>
-              {#if p.note}
-                <!-- v2.1.175: the same 📝 note card the finished prompt shows (title, summary, to-dos, your answers, your words). -->
-                <NoteCard note={p.note} />
-              {/if}
-              <!-- v2.1.176: the full prompt, in a fold that works like the 📝 note card: closed to a preview, tap to read it all. -->
-              <div class="pfold">
-                <button type="button" class="phead" aria-expanded={reading === p.id} aria-controls="pfold-{p.id}" onclick={() => (reading = reading === p.id ? '' : p.id)}>
-                  <span class="ic" aria-hidden="true">✨</span>
-                  <span class="pw"><b>Your prompt</b><small>{reading === p.id ? 'Tap to close' : first(p.prompt, 90)}</small></span>
-                  <span class="chev" class:up={reading === p.id} aria-hidden="true">›</span>
-                </button>
-                {#if reading === p.id}
-                  <div class="pbody" id="pfold-{p.id}">
-                    {#if seeing === p.id}
-                      <textarea readonly rows="8" value={p.prompt} aria-label="The kept prompt" onfocus={(e) => e.currentTarget.select()}></textarea>
-                    {:else}
-                      <p class="full">{p.prompt}</p>
-                    {/if}
-                  </div>
-                {/if}
-              </div>
-              <div class="btns">
-                <button type="button" class="go" onclick={() => copy(p)}>{copied === p.id ? '✓ Copied' : '📋 Copy'}</button>
-                <button type="button" onclick={() => pocket.useAgain(p.id)}>↩ Use again</button>
-                <button type="button" class="toss" aria-label="Delete this prompt" onclick={() => pocket.toss('prompt', p.id)}>🗑️ Delete</button>
-              </div>
+              {@render full(p, () => pocket.toss('prompt', p.id))}
             {/if}
           </article>
         {/each}
