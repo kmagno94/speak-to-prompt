@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JumblePal</title>
 <!-- Fonts are self-hosted (tokens.css): no Google Fonts or other outside requests. -->
+<!-- The words' font, fetched while the title shows (v2.1.229). It used to wait for the real page, and where the stand-in font is wider the
+     idea notes and the tool belt sat a line lower, then jumped up when it landed. Same file as tokens.css. -->
+<link rel="preload" as="font" type="font/woff2" href="/fonts/nunito-variable.woff2" crossorigin>
 <!-- The page before the page (AGT-149): the title and an empty words box, on screen while the app is still downloading. It lies
      over the page and main.js takes it away, so nothing underneath moves. Colors are tokens.css's (--bg, --card, --card-edge,
      --ink, --coral), positions are the real page's; tests/smoke.mjs "first load (AGT-149)" compares both. -->

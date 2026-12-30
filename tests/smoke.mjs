@@ -14769,6 +14769,10 @@ await check('first load (AGT-149): with the app held back 3 seconds the title an
   await p.waitForSelector('#bootTitle');
   const painted = await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime).then((x) => x.jsonValue());
   expect(painted < 2500 && !(await p.$('.wrap')) && await p.isVisible('#bootBox') && (await p.textContent('#bootTitle')) === 'JumblePal', 'painted before the app arrived: ' + painted);
+  /* Asked for early, or the real page wraps in a wider stand-in font first and then jumps (v2.1.229). Checked by name, since the jump
+     itself only shows on machines with a wide one. */
+  const font = await p.evaluate(() => performance.getEntriesByType('resource').filter((e) => /nunito-variable.*woff2/.test(e.name)).map((e) => Math.round(e.responseEnd)));
+  expect(font.length === 1 && font[0] > 0, 'the words\' font is in before the app is: ' + JSON.stringify(font));
   await p.waitForSelector('#boot', { state: 'detached', timeout: 8000 }); await p.waitForTimeout(1200);
   const cls = await p.evaluate(() => window.__cls);
   expect(cls < 0.01, 'layout shift stays under 0.01: ' + cls);
