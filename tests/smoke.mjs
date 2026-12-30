@@ -12050,14 +12050,24 @@ await check('jump fixes (#129): a build scrolls the page once, under the cooking
 
 /* #129 follow-up, build 1 (12/27): the words box clears the dock. */
 const boxDock = (p) => p.evaluate(() => { const b = document.getElementById('thoughts').getBoundingClientRect(), d = document.getElementById('nextDock').getBoundingClientRect(); return { gap: Math.round((d.top - b.bottom) * 10) / 10, y: Math.round(scrollY), h: Math.round(b.height), scrolls: (window.__scrolls || []).length }; });
+/* A slow machine takes longer than any fixed wait, so once the usual wait is over, keep looking until the box is clear and the
+   page has held still for 300ms (6 seconds at most). A box that never clears still fails, with the numbers it stopped at. */
+const boxRests = async (p, wait, clear = (s) => s.gap >= 11.5) => {
+  await p.waitForTimeout(wait);
+  let s = await boxDock(p), still = Date.now(); const end = Date.now() + 6000;
+  while (Date.now() < end && !(clear(s) && Date.now() - still >= 300)) {
+    await p.waitForTimeout(50);
+    const n = await boxDock(p); if (JSON.stringify(n) !== JSON.stringify(s)) { still = Date.now(); s = n; }
+  }
+  return s;
+};
 const LONG_NOTE = Array.from({ length: 30 }, (_, i) => 'thing ' + i + ' about the move on saturday').join('\n');
 await check('clear the dock (#129): at every phone size the box ends at least 12px above the dock after a tap, a short note, a long note, a paste and dictation, one scroll per change, and a hand scroll is left alone', async () => {
   await Promise.all([[320, 568], [375, 667], [390, 664], [390, 844], [430, 932]].map(async ([width, height]) => {
     const p = await page({ calm: true }), at = width + 'x' + height + ' ';
     await p.setViewportSize({ width, height }); await p.addInitScript(FAKE_SPEECH); await p.reload(); await p.waitForTimeout(500);
     const step = async (what, act, wait = 900) => {
-      await p.evaluate(() => { window.__scrolls = []; }); await act(); await p.waitForTimeout(wait);
-      const s = await boxDock(p);
+      await p.evaluate(() => { window.__scrolls = []; }); await act(); const s = await boxRests(p, wait);
       expect(s.gap >= 11.5, at + what + ': only ' + s.gap + 'px over the dock');
       expect(s.scrolls <= 1, at + what + ': ' + JSON.stringify(await p.evaluate(() => window.__scrolls)));
       return s;
@@ -12073,9 +12083,12 @@ await check('clear the dock (#129): at every phone size the box ends at least 12
     await p.evaluate(() => { window.scrollTo(0, 0); window.__scrolls = []; }); await p.waitForTimeout(700);
     const hand = await boxDock(p); expect(hand.y === 0 && hand.scrolls === 0, at + 'a hand scroll was fought: ' + JSON.stringify(hand));
     await p.fill('#thoughts', ''); await p.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); }); await p.evaluate((t) => navigator.clipboard.writeText(t), LONG_NOTE);
-    await step('paste', () => p.click('#bannerPaste'), 1200);
+    await step('paste', async () => { await p.click('#bannerPaste'); await p.waitForFunction(() => document.getElementById('thoughts').value); }, 1200);
     await p.fill('#thoughts', ''); await p.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
-    await p.evaluate(() => document.getElementById('micBtn').click()); await p.waitForTimeout(700);
+    await p.evaluate(() => document.getElementById('micBtn').click()); await p.waitForSelector('#micStop');
+    /* starting a take lifts the page once by itself (clear of Tap to stop), so that has to land before the words are counted */
+    const pill = await p.evaluate(() => document.getElementById('nextDock').getBoundingClientRect().top - document.getElementById('micStop').getBoundingClientRect().top);
+    await boxRests(p, 700, (s) => s.gap >= pill + 11);
     await step('dictation', () => p.evaluate((t) => window.__say([t, false]), LONG_NOTE));
     expect(await p.evaluate(() => document.getElementById('micStop').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom) >= 11, at + 'your words stay above Tap to stop too');
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + 'no sideways scroll');
@@ -12086,14 +12099,35 @@ await check('clear the dock (#129): on the phone keyboard the box ends above the
   for (const [width, height, kbd] of [[390, 844, 336], [375, 667, 260]]) {
     const p = await page({ calm: true }); await p.setViewportSize({ width, height }); await p.reload(); await p.waitForTimeout(400);
     await p.fill('#thoughts', LONG_NOTE); await p.waitForTimeout(500);
-    await fakeKeyboard(p, kbd); await p.waitForTimeout(900);
+    await fakeKeyboard(p, kbd); await boxRests(p, 900);
     expect(await p.$eval('#nextDock', (d) => d.classList.contains('kb')), 'the dock rides the keyboard');
     const up = await boxDock(p); expect(up.gap >= 11.5, width + ': keyboard up, ' + JSON.stringify(up));
     await p.keyboard.type(' plus one more'); expect((await boxDock(p)).gap >= 11.5, 'still clear while typing on the keyboard');
-    await fakeKeyboard(p, 0); await p.waitForTimeout(700);
-    expect((await boxDock(p)).gap >= 11.5, width + ': keyboard down');
+    await fakeKeyboard(p, 0);
+    expect((await boxRests(p, 700)).gap >= 11.5, width + ': keyboard down');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   }
+});
+await check('clear the dock (#129): something that loads late above the box after you tap in lifts it back over the dock, once, and a hand scroll or an untouched page is left alone', async () => {
+  /* what staging's bar does when its file lands late: the page grows above the box, then stp:room */
+  const late = (p) => p.evaluate(() => { const d = document.createElement('div'); d.style.height = '60px'; document.querySelector('.ideabox').before(d); document.getElementById('thoughts').dispatchEvent(new Event('stp:room')); });
+  await Promise.all(['tap', 'words', 'hand', 'untouched'].map(async (how) => {
+    const p = await page({ calm: true }); await p.reload(); await p.waitForTimeout(500);
+    if (how !== 'untouched') await p.focus('#thoughts');
+    if (how === 'words') await p.keyboard.type('help me plan the move');
+    await p.waitForTimeout(500);
+    if (how === 'hand') { await p.mouse.move(195, 300); await p.mouse.wheel(0, 40); await p.waitForTimeout(300); }
+    await scrollLog(p); await late(p);
+    if (how === 'tap' || how === 'words') {
+      const s = await boxRests(p, 600); expect(s.gap >= 11.5 && s.scrolls === 1, how + ': ' + JSON.stringify(s));
+    } else { await p.waitForTimeout(900); const s = await boxDock(p); expect(s.scrolls === 0, how + ': the page moved by itself, ' + JSON.stringify(s)); }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+  if (process.env.APP_CHANNEL !== 'staging') return;
+  const p = await page({ calm: true }); await p.route(/StageBar-.*\.js/, async (r) => { await new Promise((f) => setTimeout(f, 1200)); await r.continue(); });
+  await p.reload(); await p.waitForTimeout(300); expect(!(await p.$('#stageBar')), 'the tap has to come before the bar');
+  await p.focus('#thoughts'); await p.waitForSelector('#stageBar');
+  const s = await boxRests(p, 400); expect(s.gap >= 11.5, 'the real staging bar, late: only ' + s.gap + 'px over the dock');
 });
 await check('clear the dock (#129): Paste sits beside Talk it out, the tagline is for first visits only, and a short screen rests the box at whole lines with the notes behind Show ideas', async () => {
   const p = await page({ calm: true }); await p.addInitScript(FAKE_SPEECH); await p.reload(); await p.waitForTimeout(400);

@@ -2,6 +2,21 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.224",
+      "date": "2026-12-29",
+      "title": "📦 The words box stays clear of the dock",
+      "items": [
+        "Tap the words box while the page is still loading and it no longer ends up a little behind the bottom bar. It lifts back up by itself.",
+        "If you've scrolled by hand, the page still leaves you alone."
+      ],
+      "checks": [
+        {
+          "say": "Close the app fully, open staging again and tap the words box right away, before the Test lab buttons show up",
+          "see": "Once everything has loaded, the whole box sits above the bottom bar, with a small gap"
+        }
+      ]
+    },
+    {
       "version": "2.1.223",
       "date": "2026-12-29",
       "title": "🎉 Guide me: a simple ending",
