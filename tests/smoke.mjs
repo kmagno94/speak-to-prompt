@@ -14547,7 +14547,7 @@ await check('last 3 for everyone (AGT-297 slice 9): Simple and Cards have My las
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + at.replace(' ', '') + 'b.png' });
     await p.click('#pocketLast .go'); expect(await p.evaluate(() => window.__clip) === 'Help me with Trip to Maine', at + ': Copy');
     await p.click('#pocketLast .toss'); expect((await lastRead(p)).prompts.length === 2, at + ': Delete');
-    await p.click('#pocketLast button:has-text("Use again")'); await p.waitForSelector('#output', { state: 'visible' });
+    await p.click('#pocketLast button:has-text("Use again")'); await p.waitForSelector('#output', { state: 'visible' }); await p.waitForSelector(btn, { state: 'hidden' });   /* the button hides a moment after the prompt shows; a slow machine sees both */
     expect(await p.inputValue('#output') === 'Help me with Garage sale' && !(await p.$('#pocketSheet[open]')) && !(await p.isVisible(btn)) && (await lastRead(p)).prompts.length === 2, at + ': Use again shows it, no copy made');
     /* starting over is the same mode's first screen */
     await p.evaluate(() => document.getElementById('reset').click()); await p.waitForSelector(btn, { state: 'visible' });
