@@ -3,6 +3,7 @@
    No AI call anywhere here. The follow-ups are the ones already in starters.js, found by their own words. */
 import { CATEGORIES } from './starters.js';
 import { SIGNALS, clean, findOf, keywords, matchFind, noPlace, phoneSearch, spotPlace } from './finds.js';
+import { roadAndTown, spotRoad, wantsRest } from './road.js';
 import { FOODS } from './food.js';
 import { thoughtText } from './pocket.js';
 import { MAX_ASKS, nextAsk, momentLines, starterOf } from './walkroute.js';
@@ -146,6 +147,7 @@ export function findFor(words, id = '') {
   const w = String(words || ''), m = matchFind(w), use = id || m?.id;
   const find = findOf(use);
   if (!find) return null;
+  if (use === 'road') return { id: use, taps: spotRoad(w) };
   const taps = {}, key = find.steps.find((s) => s.key === 'what' || s.key === 'craving')?.key;
   let term = (m && m.id === use ? m.term : use === 'food' ? '' : clean(noPlace(w).toLowerCase().replace(OPENER, '').replace(/[.!?]+$/, ''), 60)).replace(/^(?:on|about|of) /, '');
   if (use === 'food' && /\b(?:something|somewhere|anything|anywhere|places?|eat)\b/.test(term)) term = '';   /* hungry, but for what? */
@@ -160,17 +162,27 @@ export function findFor(words, id = '') {
 }
 /* Up to 2 of the find's own questions, in the shape the walk asks them. */
 export function findAsks(id, taps, words = '') {
+  if (id === 'road') return roadAsks(taps);
   const steps = findOf(id)?.steps || [], money = /\$\s?\d|\bunder \d/i.test(words);
   return (named(id, words) ? ['where'] : FIRST[id] || []).filter((k) => !taps[k] && !(k === 'budget' && money)).slice(0, MAX_ASKS).map((k) => {
     const s = steps.find((x) => x.key === k);
     return { key: k, q: s.q.replace(' This one\'s optional.', ''), say: s.say, choices: s.where ? ['Near me'] : s.choices, where: !!s.where };
   });
 }
+/* 🛣️ Road trip (AGT-300): what you need, then the highway and the next town in one question, so it stays at 2. */
+function roadAsks(taps) {
+  const need = findOf('road').steps[0], out = [];
+  if (!taps.need) out.push({ key: 'need', q: need.q, say: need.say, choices: need.choices, where: false });
+  const road = !taps.highway && (!taps.need || wantsRest(taps.need));
+  if (road || !taps.town) out.push({ key: 'road', q: road && !taps.town ? 'What highway and direction, and what town is on the next sign?' : road ? 'Which highway, and which direction?' : 'What town is on the next sign?', say: 'On the road', choices: ['Near me'], where: false });
+  return out;
+}
 /* What the words and the answers come to, as Quick Find's own taps. */
 export function findTaps(taps, asks, answers) {
   const out = { ...taps };
   for (const a of asks) {
     const said = String(answers[a.key] || '').trim();
+    if (said && a.key === 'road') { Object.assign(out, roadAndTown(said)); continue; }
     if (said) out[a.key] = a.where ? (NEAR.test(said) ? 'near' : place(said)) : said;
   }
   return out;
@@ -184,11 +196,15 @@ export function findSearch(id, taps, words) {
 
 /* ---- Slice 3: Pick up where I left off. Everything in Pal's Pocket, newest first, thoughts and prompts together. ---- */
 const short = (t, n = 90) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
-export function savedCards(data) {
+/* Slice 9: a kept prompt that's also one of the last 3 shows once, up there. */
+export function savedCards(data, last = null) {
   if (!data) return [];
+  const up = (last?.prompts || []).map((p) => p.prompt);
   return [...data.thoughts.map((t) => ({ kind: 'thought', id: t.id, at: t.at, title: short(t.parts.map((p) => p.text).join(' ')), words: thoughtText(t) })),
-    ...data.prompts.map((p) => ({ kind: 'prompt', id: p.id, at: p.at, title: short(p.title || p.prompt) }))].sort((a, b) => b.at - a.at);
+    ...data.prompts.filter((p) => !up.includes(p.prompt)).map((p) => ({ kind: 'prompt', id: p.id, at: p.at, title: short(p.title || p.prompt) }))].sort((a, b) => b.at - a.at);
 }
+
+export const lastCards = (last) => (last?.prompts || []).map((p) => ({ kind: 'last', id: p.id, at: p.at, title: short(p.title || p.prompt) }));
 
 /* ---- Slice 7: ⭐ Your usuals. The 🧭 Start Launchpad's own list (lib/recents.js), as this screen shows it. ----
    A saved id back to what it opens, with today's label, or null when it's gone. */

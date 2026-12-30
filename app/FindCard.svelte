@@ -1,18 +1,21 @@
 <script>
   /* ⚡ Quick Find (#103, SPEC LOCKED 12/10), grown out of 🍜 Find food. The ⚡ Find tool on the belt
-     opens a sheet with five chips (🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby, ▶️ YouTube), last
+     opens a sheet with six chips (🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby, ▶️ YouTube, 🛣️ Road trip), last
      used first. Each opens the same card: 🎤 Talk it out (find mode on, straight to the box and the
      mic) or 👆 Guide me (a few taps, each with ✏️ Type your own). The words box fills in as you tap
      and stays yours to edit. The link is the default finish: one request on your own key writes the
      best search (no key: the on-phone search), the main button opens it (Maps, Amazon, Google,
      YouTube) and ✨ Go deeper with AI under it runs the normal Build with the taps, so Read doesn't
-     ask again. JumblePal never asks for location; nothing here is saved but the last find's id. */
+     ask again. Only Road trip's 📍 Use my location asks for location, and only on that tap (road.svelte.js); the
+     other five never do. Nothing here is saved but the last find's id. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
   import FindChips from './FindChips.svelte';
+  import CompassDial from './CompassDial.svelte';
   import { matchFind } from './lib/finds.js';
-  import { isFoodLink } from './lib/startlink.js';
+  import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
+  import { compass, here } from './lib/road.svelte.js';
   import { ms, SPEED } from './lib/motion.js';
 
   let card = $state();
@@ -20,8 +23,22 @@
   let town = $state('');
   let heard = $state('');   // the line under the box after Talk it out
 
-  const shown = (s, a) => s.key === 'where' ? (a === 'near' ? '📍 Near me' : a) : a === '' ? 'Skip' : a;
-  const links = $derived(food.find.links(food.search || food.find.fallback));
+  const shown = (s, a) => s.key === 'where' ? (a === 'near' ? '📍 Near me' : a) : a === '' ? s.skip || 'Skip' : a;
+  const links = $derived(food.links(food.search || food.find.fallback));
+
+  /* 🛣️ The highway is asked once, then it's a one-tap yes. */
+  const still = $derived(food.current?.key === 'highway' && !!food.lastHighway);
+
+  /* 📍 With their spot, the direction step says what the readings found, or asks with four big buttons. */
+  const facing = $derived(food.find.locate && here.on && food.current?.key === 'direction');
+  const heading = $derived(facing && here.state === 'found' ? signDirection(food.taps.highway, here.bearing) : '');
+  /* 🧭 The compass helps when they're parked or location is off, never while or after the readings gave an answer. */
+  const pointing = $derived(food.open && food.path === 'guide' && !!food.find.locate && food.current?.key === 'direction' && !food.guess && (!here.on || here.state === 'ask'));
+  $effect(() => { if (pointing) return () => compass.stop(); });
+  const question = $derived(still ? `Still on ${food.lastHighway}?`
+    : heading ? `Looks like you're heading ${heading.toLowerCase()}. Right?`
+    : facing ? (here.state === 'wait' ? 'Checking which way you\'re going...' : 'Which way are you heading?')
+    : food.current?.q);
 
   /* 🎤 Talk it out: the box, with the mic on where the browser has one. */
   async function talk() {
@@ -126,21 +143,13 @@
   }
   $effect(() => { if (!food.sheet) anyNone = ''; });
 
-  /* #start=eat opens this card (the starter's #start=food is Food and cooking). The hash is cleared after. */
-  function fromLink() {
-    if (!isFoodLink(location.hash)) return;
-    setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }, 0);
-    food.begin('food');
-  }
   onMount(() => {
-    fromLink();
-    addEventListener('hashchange', fromLink);
     const box = document.getElementById('thoughts');
     readBox();
     box?.addEventListener('input', readBox);
     const mo = box ? new MutationObserver(readBox) : null;
     mo?.observe(box, { attributes: true, attributeFilter: ['data-listening'] });
-    return () => { removeEventListener('hashchange', fromLink); box?.removeEventListener('input', readBox); mo?.disconnect(); };
+    return () => { box?.removeEventListener('input', readBox); mo?.disconnect(); };
   });
 </script>
 
@@ -153,9 +162,22 @@
     {#each links as l, i (l.id)}
       <a class={i ? 'also' : 'primary go'} id={i ? 'findGo' + (i + 1) : 'findGo'} data-link={l.id} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>
     {/each}
+    {#if food.find.after}<p class="fine" id="findAfter">{food.find.after}</p>{/if}
+    {#if food.aim && food.open}<button type="button" class="also" id="findAgain" onclick={() => food.locate()}>📍 Moved on? Check my spot again</button>{/if}
     <button type="button" class="deeper" id="findDeeper" onclick={deeper}>✨ Go deeper with AI</button>
     <p class="fine">{food.find.fine} Go deeper asks a few quick questions and writes a full prompt for your AI. You can change the words in the box anytime.</p>
   </div>
+{/snippet}
+
+<!-- 🧭 Lights up the matching direction button above it. They still tap it. -->
+{#snippet needle()}
+  {#if pointing && compass.usable}
+    {#if !compass.on}
+      <button type="button" class="else" id="findCompass" onclick={() => compass.start()}>🧭 Not sure? Use my compass</button>
+    {:else}
+      <CompassDial />
+    {/if}
+  {/if}
 {/snippet}
 
 <!-- The ⚡ Find tool on the belt (ToolBelt.svelte) opens the sheet; a chip opens that find's card.
@@ -196,6 +218,17 @@
       <b>{food.find.emoji} {food.find.title}</b>
       <button type="button" class="x" id="findClose" aria-label="Close" onclick={() => food.close()}>✕</button>
     </div>
+    {#if food.find.safety}<p class="safety" id="findSafety">{food.find.safety}</p>{/if}
+    {#if food.find.locate && !food.done}
+      {#if !here.on && !here.denied}
+        <div class="spot">
+          <button type="button" class="near" id="findLocate" onclick={() => food.locate()}>📍 Use my location</button>
+          <p class="fine">Used once to look ahead of you. Google Maps gets a spot down the road, not your exact location. We never save it.</p>
+        </div>
+      {/if}
+      {#if here.on && !facing}<p class="fine" id="findLocateOn" role="status">📍 Got it. Keep tapping while we work out which way you're going.</p>{/if}
+      {#if here.note}<p class="fine" id="findLocateNote" role="status">{here.note}</p>{/if}
+    {/if}
     {#if !food.path}
       <p class="sub">{food.find.sub}</p>
       <div class="two" role="group" aria-label="How do you want to start?">
@@ -211,18 +244,47 @@
         {/each}
         {#if food.current}
           {#key food.step}
-            <div class="msg ai" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}><p class="q">{food.current.q}</p></div>
+            <div class="msg ai" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}><p class="q">{question}</p></div>
           {/key}
         {/if}
       </div>
-      {#if food.current && !food.current.where}
+      {#if facing}
+        <div class="ways" id="findWays" data-state={here.state} role="group" aria-label="Which way are you heading?">
+          {#if heading}<button type="button" class="near yes" id="findHeadingYes" onclick={() => food.tap(heading)}>Yes, {heading}</button>{/if}
+          {#each DIRECTIONS.filter((d) => d !== heading) as d (d)}
+            <button type="button" class="way" class:lit={compass.word === d} data-way={d} onclick={() => food.tap(d)}>{d}</button>
+          {/each}
+        </div>
+        {@render needle()}
+      {:else if food.current && !food.current.where}
         {#key food.step}
+          {#if food.guess}
+            <!-- 🛣️ The exit numbers only give a guess, so the sign has the last word. -->
+            <div class="confirm" id="findGuess" role="status">
+              <p>Going {food.guess === 'East' || food.guess === 'North' ? 'up' : 'down'} on {food.taps.highway} usually means {food.guess}. Does the sign say {food.guess}?</p>
+              <div class="chips">
+                <button type="button" id="findGuessYes" onclick={() => food.tap(food.guess)}>Yes, {food.guess}</button>
+                <button type="button" id="findGuessNo" onclick={() => food.tap(otherWay(food.guess))}>It says {otherWay(food.guess)}</button>
+              </div>
+            </div>
+          {/if}
           <div class="chips" role="group" aria-label="Quick answers" in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
+            {#if still}<button type="button" id="findStill" onclick={() => food.tap(food.lastHighway)}>Yes, {food.lastHighway}</button>{/if}
             {#each food.current.choices as c (c)}
-              <button type="button" data-tap={c} onclick={() => food.tap(c)}>{c}</button>
+              <button type="button" class:lit={pointing && compass.word === c} data-tap={c} onclick={() => food.tap(c)}>{c}</button>
             {/each}
-            {#if food.current.optional}<button type="button" class="skip" id="findSkip" onclick={() => food.skip()}>Skip</button>{/if}
+            {#if food.current.optional}<button type="button" class="skip" id="findSkip" onclick={() => food.skip()}>{food.current.skip || 'Skip'}</button>{/if}
           </div>
+          {@render needle()}
+          {#if food.current.key === 'direction' && runs(food.taps.highway) && !food.guess}
+            <div class="exits" id="findExits">
+              <p class="fine">Can't see it? Are the exit numbers going up or down?</p>
+              <div class="chips">
+                <button type="button" data-exits="up" onclick={() => food.exits('up')}>⬆️ Going up</button>
+                <button type="button" data-exits="down" onclick={() => food.exits('down')}>⬇️ Going down</button>
+              </div>
+            </div>
+          {/if}
           {#if food.current.type}
             <form class="reply" id="findReply" onsubmit={(e) => { e.preventDefault(); sendSaid(); }} in:fly={{ y: 6, duration: ms(SPEED.reveal) }}>
               <input id="findSaid" bind:this={saidBox} bind:value={said} onkeydown={onSaidKey} autocomplete="off" maxlength="60" enterkeyhint="send"
@@ -284,12 +346,23 @@
   .msg.me p { border-radius: 18px 18px 6px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .chips button { min-height: 44px; }
   .chips button:active { transform: scale(0.97); }
+  .safety { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--tip-note); color: var(--note-ink); font-size: 15px; font-weight: 700; }
+  .spot { display: grid; gap: 6px; }
+  .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ways .yes { grid-column: 1 / -1; }
+  .way { min-height: 56px; border-radius: 14px; font-size: 18px; font-weight: 700; }
+  .lit, .chips .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+  .chips + .else { margin-top: 10px; }
+  .confirm, .exits { display: grid; gap: 8px; }
+  .confirm { margin-bottom: 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg); }
+  .confirm p { margin: 0; font-weight: 700; line-height: 1.4; }
+  .exits { margin-top: 10px; }
   .where { display: grid; gap: 10px; }
   .near { min-height: 56px; border-radius: 14px; font-size: 18px; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .else { justify-self: start; min-height: 44px; padding: 6px 14px; border-radius: 999px; font-size: 15px; background: var(--surface); border: 1.5px solid var(--line); }
   .reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
   .reply input { min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 16px; font-size: 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
-  .reply .send { min-height: 44px; padding: 6px 18px; border-radius: 999px; font-weight: 700; background: var(--coral, var(--accent)); color: #fff; border: 0; }
+  .reply .send { min-height: 44px; padding: 6px 18px; border-radius: 999px; font-weight: 700; background: var(--coral, var(--accent)); color: var(--on-coral); border: 0; }
   .reply .send:disabled { opacity: 0.45; }
   .town { display: grid; gap: 6px; }
   .town label { font-weight: 700; font-size: 15px; }

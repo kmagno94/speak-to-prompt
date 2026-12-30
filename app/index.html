@@ -5,8 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JumblePal</title>
 <!-- Fonts are self-hosted (tokens.css): no Google Fonts or other outside requests. -->
+<!-- The page before the page (AGT-149): the title and an empty words box, on screen while the app is still downloading. It lies
+     over the page and main.js takes it away, so nothing underneath moves. Colors are tokens.css's (--bg, --card, --card-edge,
+     --ink, --coral), positions are the real page's; tests/smoke.mjs "first load (AGT-149)" compares both. -->
+<style>
+/* The title's own font, asked for right away instead of when the style sheet lands (same file as tokens.css). */
+@font-face { font-family: "Fredoka"; font-style: normal; font-weight: 500 700; font-display: swap; src: url("/fonts/fredoka-variable.woff2") format("woff2"); }
+#boot { --b: #F6F1E8; --c: #FFFFFF; --e: #E4DDD2; --i: #1F2A44; --p: #E8553E; --t: 80px; --y: 424px; position: fixed; inset: 0; z-index: 999; overflow: hidden; background: var(--b); color: var(--i);
+  border: 8px solid var(--b); border-bottom: 0; box-sizing: border-box; padding: max(28px, calc(env(safe-area-inset-top, 0px) + 12px)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) #boot { --b: #121A2B; --c: #1C2539; --e: #0B1120; --i: #FBF7F1; --p: #F07A66; } }
+:root[data-theme="night"] #boot { --b: #121A2B; --c: #1C2539; --e: #0B1120; --i: #FBF7F1; --p: #F07A66; }
+:root[data-theme="classic"] #boot { --b: #0F1724; --c: #172236; --e: #2A3A55; --i: #FAEDDF; --p: #FAEDDF; }
+#boot > div { position: relative; max-width: 640px; height: 100%; margin: 0 auto; }
+#bootTitle { position: absolute; left: 0; top: var(--t); translate: 0 -50%; margin: 0; font: 700 clamp(36px, 10vw, 52px)/0.98 Fredoka, system-ui, sans-serif; letter-spacing: -0.02em; }
+#bootTitle span { color: var(--p); }
+:root[data-theme="classic"] #bootTitle { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.025em; }
+#bootBox { position: absolute; left: 0; right: 0; top: var(--y); height: 100%; box-sizing: border-box; border: 1px solid var(--e); border-radius: 26px; background: var(--c); }
+/* Where the real title and box sit: a first visit has the tagline above the box, later ones don't. */
+@media (max-width: 379px) { #boot { --t: 74px; --y: 412px; } }
+@media (max-width: 339px) { #boot { --y: 438px; } }
+@media (min-width: 480px) { #boot { --y: 371px; } }
+@media (min-width: 740px) { #boot { --y: 285px; } #boot > div { margin-left: max(160px, calc(50% - 320px)); } }
+.used #boot { --y: 261px; }
+@media (max-width: 379px) { .used #boot { --y: 249px; } }
+@media (min-width: 740px) { .used #boot { --y: 175px; } }
+.boot-bare #bootTitle { left: 0; right: 0; top: 38%; text-align: center; }
+.boot-bare #bootBox { display: none; }
+#bootLate { position: absolute; left: 0; right: 0; bottom: 90px; margin: 0; padding: 0 16px; font: 600 17px/1.5 system-ui, sans-serif; text-align: center; }
+#bootLate a { color: inherit; }
+</style>
 </head>
 <body>
+<!-- Small on purpose: it reads the saved theme and mode before the first paint, so there's no flash of the wrong one. -->
+<script src="/boot.js"></script>
+<div id="boot"><div aria-hidden="true"><p id="bootTitle">Jumble<span>Pal</span></p><div id="bootBox"></div></div><p id="bootLate" role="alert" hidden>JumblePal didn't load. Check your connection, then <a href="">try again</a>.</p></div>
 <div id="app"></div>
 <script type="module" src="./main.js"></script>
 </body>

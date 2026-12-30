@@ -2,6 +2,430 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.228",
+      "date": "2026-12-29",
+      "title": "🛡️ A friendlier privacy card",
+      "items": [
+        "Your privacy opens with a picture and nine short rows you can open and close, instead of one long paragraph. Every old line is still there.",
+        "A new line says how your Gemini key travels: never in plain text, only over HTTPS, never in a web address.",
+        "👻 Ghost Coach's bar under the words box sits clear of the white ring, and on iPhone it rides on the keyboard while you type.",
+        "Simple left the row under the words box. It's the tab on top."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🛡️ Privacy under the words box",
+          "see": "A picture and closed rows, not a wall of text"
+        },
+        {
+          "say": "Tap Your Gemini key",
+          "see": "It opens with the HTTPS line"
+        },
+        {
+          "say": "Tap Open all, then Close all",
+          "see": "All nine rows open, then fold"
+        },
+        {
+          "say": "Close the card, then open it again",
+          "see": "Every row is folded again"
+        },
+        {
+          "say": "Type 5 or more words, then put the keyboard down",
+          "see": "👻 and its bar sit clear of the white ring"
+        },
+        {
+          "say": "On iPhone, keep typing with the keyboard up",
+          "see": "The 👻 bar sits on the keyboard. 🧪 and 💡 tuck away"
+        },
+        {
+          "say": "Look at the row under the tool belt",
+          "see": "Move, Privacy, Share, Report. Simple is only the tab on top"
+        }
+      ]
+    },
+    {
+      "version": "2.1.227",
+      "date": "2026-12-29",
+      "title": "🕒 My last prompts in Simple and Cards",
+      "items": [
+        "Simple and Cards have a My last prompts button on their first screen, once there's a prompt to show.",
+        "It opens just your last 3, with Copy, Use again and Delete. In Simple, everything in it is big.",
+        "The button only shows when Keep my last 3 prompts is on. The finished screens look the same as before."
+      ],
+      "checks": [
+        {
+          "say": "With Keep my last 3 prompts on, make a prompt in Simple, then tap Start over",
+          "see": "My last prompts is under Type it. Tap it and your prompt is there, in big text"
+        },
+        {
+          "say": "Go to Cards and tap My last prompts next to Shuffle, then Use again",
+          "see": "Your prompt opens, ready to copy"
+        },
+        {
+          "say": "Turn the switch off in the Pocket, then look at Simple and Cards again",
+          "see": "No My last prompts button"
+        }
+      ]
+    },
+    {
+      "version": "2.1.226",
+      "date": "2026-12-29",
+      "title": "📱 ChatGPT and Perplexity open their apps",
+      "items": [
+        "On iPhone, from the Home Screen icon, ChatGPT and Perplexity now open their apps instead of a browser.",
+        "It works after you copy, under Open in, and at the end of Guide me.",
+        "If the app isn't on the phone, JumblePal offers the website a moment later.",
+        "Claude, Gemini and Safari work the same as before."
+      ],
+      "checks": [
+        {
+          "say": "From the staging Home Screen icon, make a prompt, tap Copy prompt, then ChatGPT. Do it again with Perplexity",
+          "see": "The app opens each time, and your prompt pastes there"
+        },
+        {
+          "say": "In the same icon, tap ⋯, then ChatGPT and Perplexity under Open in",
+          "see": "The apps open"
+        },
+        {
+          "say": "In the same icon, finish Guide me, tap Copy it, then Open ChatGPT. It may be under Use a different AI",
+          "see": "The ChatGPT app opens, and Copied is still there when you come back"
+        },
+        {
+          "say": "Come back to JumblePal after an app opens",
+          "see": "No line saying it didn't open"
+        }
+      ]
+    },
+    {
+      "version": "2.1.225",
+      "date": "2026-12-29",
+      "title": "🕒 Keep my last 3 prompts",
+      "items": [
+        "A new switch, off to start: Keep my last 3 prompts. A safety net in case you lose a prompt or note by accident.",
+        "It's on Pal's hello card on a first visit, and always at the top of the Pocket. It works with the Pocket off.",
+        "On every path, your newest 3 finished prompts are kept with their notes, on this phone only. In Guide me they're under My last prompts.",
+        "Set it up for them has the same switch, and Hand it over saves it.",
+        "Turning it off asks first, then deletes them."
+      ],
+      "checks": [
+        {
+          "say": "Open the Pocket. At the top, turn on Keep my last 3 prompts, then close it",
+          "see": "The switch stays on, and the Pocket itself is still off"
+        },
+        {
+          "say": "Make a prompt on any path, close the app fully, open it again and open the Pocket",
+          "see": "Your prompt is under Last 3, with its note, Copy, Use again and Delete"
+        },
+        {
+          "say": "In Guide me, tap My last prompts, tap one, then Copy it",
+          "see": "Three taps from opening Guide me to copied"
+        },
+        {
+          "say": "Make four prompts in a row",
+          "see": "Only the newest 3 are there. Anything you kept yourself is still in the Pocket"
+        },
+        {
+          "say": "In the Pocket, turn the switch off",
+          "see": "It asks first, then the 3 are gone"
+        },
+        {
+          "say": "Open staging in a private tab, or use a fresh first visit",
+          "see": "Pal's hello card has the switch, off, above Skip and Let's go"
+        }
+      ]
+    },
+    {
+      "version": "2.1.224",
+      "date": "2026-12-29",
+      "title": "📦 The words box stays clear of the dock",
+      "items": [
+        "Tap the words box while the page is still loading and it no longer ends up a little behind the bottom bar. It lifts back up by itself.",
+        "If you've scrolled by hand, the page still leaves you alone."
+      ],
+      "checks": [
+        {
+          "say": "Close the app fully, open staging again and tap the words box right away, before the Test lab buttons show up",
+          "see": "Once everything has loaded, the whole box sits above the bottom bar, with a small gap"
+        }
+      ]
+    },
+    {
+      "version": "2.1.223",
+      "date": "2026-12-29",
+      "title": "🎉 Guide me: a simple ending",
+      "items": [
+        "Guide me now ends on two calm screens with one big button each: Copy it, then Open the AI Pal picked.",
+        "Use a different AI, Copy it again and Make another are right there. Make another goes straight to What do you need?",
+        "If the phone won't copy, Pal selects the words and tells you what to press.",
+        "Simple, Regular and Cards end the same as before."
+      ],
+      "checks": [
+        {
+          "say": "In Guide me, make any prompt",
+          "see": "Ta-da! Last step: copy it, your prompt, and one big Copy it button. No tip card, no links at the bottom"
+        },
+        {
+          "say": "Tap Copy it",
+          "see": "Copied! Now go paste it, with Open and one AI as the big button"
+        },
+        {
+          "say": "Open the AI, paste, then come back to JumblePal",
+          "see": "Still on Copied"
+        },
+        {
+          "say": "Tap Make another",
+          "see": "What do you need? right away"
+        }
+      ]
+    },
+    {
+      "version": "2.1.222",
+      "date": "2026-12-29",
+      "title": "📱 Phone fixes: live links, set up once, and a Link lab",
+      "items": [
+        "Links and QR codes you hand out from staging now open the live site, jumblepal.com.",
+        "Setting up someone's iPhone in Safari shows only the Home Screen step, so the key goes in once, inside the app.",
+        "The Home Screen icon no longer forces Guide me. Once there's a key, Open this way every time decides.",
+        "Dev tools have a Link lab: three links for each AI, to find the one that opens the app on your phone."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Guide me, tap Show QR code, then With key setup",
+          "see": "The address under both codes starts with jumblepal.com, not staging"
+        },
+        {
+          "say": "On an iPhone in Safari, open staging.jumblepal.com/#walk=key",
+          "see": "Only the Home Screen step, and Not adding it? Set up here instead under it"
+        },
+        {
+          "say": "More options, Dev, Link lab: tap A, B and C for each AI, from the Home Screen icon and again in Safari",
+          "see": "Note which ones opened the app"
+        }
+      ]
+    },
+    {
+      "version": "2.1.221",
+      "date": "2026-12-29",
+      "title": "📝 Your note keeps only your words",
+      "items": [
+        "When JumblePal sets Tone or Ideas for you, that line no longer shows up in your saved note as if you said it. The prompt still gets it."
+      ],
+      "checks": [
+        {
+          "say": "In Regular, type: ideas for my friend's birthday dinner on friday, like eight people, nothing fancy. Build, open 📝 Notes, tap Copy my note only and paste it somewhere",
+          "see": "Your words are there, with no Ideas: line under them"
+        }
+      ]
+    },
+    {
+      "version": "2.1.220",
+      "date": "2026-12-29",
+      "title": "✂️ Sliders set themselves",
+      "items": [
+        "When your words make it clear, like an email to your landlord or ideas for a party, JumblePal sets Tone or Ideas for that one prompt and tells you on a 🎚️ line. Tap Adjust or Not this time, or just build.",
+        "It works in Regular, Simple, Guide me and Cards, all on your phone.",
+        "Sliders are now for one prompt. They go back to the middle on a new prompt, so an old setting never sneaks into your next one. Undo brings them back."
+      ],
+      "checks": [
+        {
+          "say": "In Regular, type: ok so I need to email my landlord, the heater's out again, third time this month, um, want it fixed by friday",
+          "see": "Under the box: Tone: polished, just for this one. Sounds official. Build, and the prompt says Tone: polished"
+        },
+        {
+          "say": "Tap ↻ New, type it again, tap Adjust, slide Tone all the way to Formal, then build",
+          "see": "The prompt says Tone: formal and professional"
+        },
+        {
+          "say": "Tap ↻ New, type it again, tap Not this time, then build",
+          "see": "The line goes away and no Tone line goes in"
+        },
+        {
+          "say": "In Regular, open ⚙️ and move Detail to In depth. Then tap Guide me and say the landlord note",
+          "see": "Here's what I heard shows the Tone line, and the prompt says nothing about Detail"
+        },
+        {
+          "say": "In Cards, tap None of these, type email my landlord, and go to the last screen",
+          "see": "The Tone line sits above Write my prompt"
+        },
+        {
+          "say": "Type: need a gift for my teacher by friday",
+          "see": "No line shows"
+        }
+      ]
+    },
+    {
+      "version": "2.1.219",
+      "date": "2026-12-29",
+      "title": "✏️ New answers replace the old ones",
+      "items": [
+        "Answering a Quick Find's questions again now swaps out your old answers in the words box, instead of adding a second set.",
+        "Go Back and change one answer, and only that line changes. Anything you typed yourself stays."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, 🛣️ Road trip, Guide me, and answer everything with 🍔 Food. Go Back to the start and answer again with ⛽ Gas",
+          "see": "The words box has only the new answers, each one once"
+        },
+        {
+          "say": "Type a line of your own in the words box, then tap Back and change the last answer",
+          "see": "That answer changes, and your line is still there"
+        }
+      ]
+    },
+    {
+      "version": "2.1.218",
+      "date": "2026-12-29",
+      "title": "🧭 A live compass in Road trip",
+      "items": [
+        "Road trip's compass is now a real dial. It turns as you turn, with your direction and degrees in the middle. You still tap the button to confirm.",
+        "Fixed: your own Guide me and Quick Find answers no longer set off the \"Looks like a group chat\" card."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, 🛣️ Road trip, 📍 Use my location, 🍔 Food. While parked, tap 🧭 Not sure? Use my compass and turn around slowly",
+          "see": "The dial turns with you, N keeps pointing north, and the matching button lights up. Nothing is picked until you tap"
+        },
+        {
+          "say": "Go through Road trip's questions, then go back and answer them again",
+          "see": "No Looks like a group chat card shows up"
+        }
+      ]
+    },
+    {
+      "version": "2.1.217",
+      "date": "2026-12-29",
+      "title": "🛣️ Road trip stops",
+      "items": [
+        "New Quick Find: 🛣️ Road trip looks for bathrooms, food, gas and rest areas ahead of you, not behind. Tell it your highway, direction and the next town on the signs, and it opens Google Maps with the right search.",
+        "Only know the exit numbers? Tap going up or going down. It suggests a direction and asks you to check the sign.",
+        "📍 Use my location, if you want it. It works out which way you're going, then looks 10 to 20 miles ahead. Google Maps gets a spot down the road, not your exact location, and we never save it. The other Quick Finds still never ask.",
+        "🧭 Parked and not sure which way you're facing? Your phone's compass lights up the direction, and you tap it to confirm."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find, 🛣️ Road trip, Guide me, 🅿️ Rest area. Type 80, tap Going up, then Yes, East, and type Blakeslee PA",
+          "see": "It searches for I-80 East rest area near Blakeslee PA, and Open in Maps opens that search"
+        },
+        {
+          "say": "Do it again with 🚻 Bathroom",
+          "see": "It asks Still on I-80? and ends with two buttons: rest areas and gas stations"
+        },
+        {
+          "say": "While parked, open Road trip and tap 📍 Use my location, then 🍔 Food",
+          "see": "The location question shows only after the tap. A few seconds later you get North, South, East and West buttons"
+        },
+        {
+          "say": "Tap 🧭 Not sure? Use my compass, hold the phone flat and turn around slowly",
+          "see": "The direction button that lights up changes as you turn. Nothing is picked until you tap it"
+        },
+        {
+          "say": "As a passenger on a real drive, tap 📍 Use my location, then what you need",
+          "see": "It says which way you're heading, and the first 3 stops in Maps are ahead of you"
+        },
+        {
+          "say": "Open 🍜 Food and find something near you",
+          "see": "It never asks for your location"
+        }
+      ]
+    },
+    {
+      "version": "2.1.216",
+      "date": "2026-12-29",
+      "title": "🌙 Readable in the dark",
+      "items": [
+        "The cream heads-up note in Pal's Pocket is readable in Night desk and Classic. Its words were cream on cream.",
+        "🔧 Under the hood opens under the cooking text on iPhone and scrolls there. It no longer covers the title, the timer or what Pal is doing.",
+        "White words on light coral (the Pocket count, Go in Quick Find, Next in Pal's tour and the clips) are dark in Night desk and Classic now, so they're easier to read."
+      ],
+      "checks": [
+        {
+          "say": "Switch to Night desk, then open 🗂️ Pocket. Do the same in Classic",
+          "see": "The cream note about 7 days has dark words you can read, with Pocket on or off"
+        },
+        {
+          "say": "In Night desk, tap 🛂 Tour in the footer",
+          "see": "Next has dark words on coral"
+        },
+        {
+          "say": "Start a build, then tap 🔧 Under the hood while the pot cooks",
+          "see": "The list opens below the title, the timer and the act line, all still readable, and it scrolls"
+        }
+      ]
+    },
+    {
+      "version": "2.1.215",
+      "date": "2026-12-29",
+      "title": "⚡ First load (AGT-149)",
+      "items": [
+        "The JumblePal title and words box show up almost right away, even on slow signal. On a slow phone it went from about 3 seconds of blank page to under half a second.",
+        "Nothing jumps when the rest of the page arrives, and your theme's colors are there from the first moment.",
+        "The app is lighter to open: Pocket, Move, Field Notes, Pal's tour, Save as context, X-ray and the guide load after the page does.",
+        "If one of those can't load, it says so and gives you Try again.",
+        "The title still does its jumble when you open the page, but now the letters start in place, hop apart, then snap back.",
+        "If JumblePal itself can't load, the page says so instead of staying blank."
+      ],
+      "checks": [
+        {
+          "say": "Close the tab, then open staging fresh on your phone",
+          "see": "The title and box are there almost right away, and nothing jumps when the rest shows up"
+        },
+        {
+          "say": "Switch to Night desk, close the tab and open it again",
+          "see": "Dark from the first moment, no light flash. Same for Classic"
+        },
+        {
+          "say": "Open the page with #walk on the end",
+          "see": "The title in the middle for a moment, then Guide me. Never an empty box first"
+        },
+        {
+          "say": "Right after opening, tap 🗂️ Pocket, then 📲 Move, then 📓 Field Notes",
+          "see": "Each opens on the first tap"
+        },
+        {
+          "say": "Open a page, turn on Airplane mode right away, then tap 📓 Field Notes",
+          "see": "It opens if it was already fetched. If not, it says it couldn't open, with Try again"
+        }
+      ]
+    },
+    {
+      "version": "2.1.214",
+      "date": "2026-12-29",
+      "title": "👆 Feel pass (AGT-299)",
+      "items": [
+        "Ideas change in place now. No more spin, and a swipe is a plain slide.",
+        "In Guide me, Pal pops the emoji you picked, or a 👍 when it has none, then goes back to his asking face.",
+        "Skip and I've got this mean it: nothing dims, glows or scrolls after you leave the tutorial.",
+        "Taps feel cleaner: no gray flash, no stuck highlight on the bottom buttons, and no zooming in when you tap a text box.",
+        "New in the cooking show: 🔧 Under the hood. Tap it to see each step, the AI model on it and how long it took. It's closed until you open it, and it never shows your words.",
+        "The cooking screen holds still: no small jump on tall phones, and the links no longer hide behind the bottom bar on small ones. The pot is a bit smaller on short screens."
+      ],
+      "checks": [
+        {
+          "say": "Tap the arrows on the idea strip, then swipe it",
+          "see": "The next idea slides or swaps in straight. It never spins"
+        },
+        {
+          "say": "Tap Guide me, then Plan something, then A trip",
+          "see": "Pal pops 🗓️, then 👍, then he's back to his asking face"
+        },
+        {
+          "say": "Open the page with #fresh on the end, then tap Skip and wait 10 seconds",
+          "see": "Nothing dims, glows or scrolls"
+        },
+        {
+          "say": "Tap a few buttons on the bottom bar, then tap into a text box and edit a card in Pal's Pocket",
+          "see": "No gray flash, no stuck color, and the page doesn't zoom in"
+        },
+        {
+          "say": "With your key in, build with Cooking show on and tap 🔧 Under the hood",
+          "see": "The pot stays put and a list shows each step, its model and its time"
+        },
+        {
+          "say": "When it's done, open the recipe card under the prompt",
+          "see": "The same finished list, with none of your words in it"
+        }
+      ]
+    },
+    {
       "version": "2.1.213",
       "date": "2026-12-28",
       "title": "✨ Cards about your own ask, on by default (AGT-159)",

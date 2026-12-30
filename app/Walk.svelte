@@ -4,7 +4,6 @@
      Pal himself stands at the top of each screen (lib/pal.js hops him to #walkPal) with a mood he already has. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { ui } from './lib/ui.svelte.js';
   import { walk } from './lib/walk.svelte.js';
   import { recents } from './lib/recents.svelte.js';
   import { MAX_PINS } from './lib/recents.js';
@@ -16,7 +15,11 @@
   import { hasSpeech } from './lib/voice.js';
   import { ms, SPEED } from './lib/motion.js';
   import MicButton from './MicButton.svelte';
-  import WalkKey from './WalkKey.svelte';
+  import Lazy from './Lazy.svelte';
+  import LastSwitch from './LastSwitch.svelte';
+  import { walkKeyPart } from './lib/walkkeypart.js';   /* opened once, by a helper: not in the first load (AGT-149) */
+  import AutoTune from './AutoTune.svelte';
+  import { walkEndPart } from './lib/walkendpart.js';
 
   const OPEN = /^(ask|tell|more)$/;   // the box is open from the start here
   let text = $state('');       // this question's box
@@ -29,11 +32,11 @@
   const said = $derived(!!text.trim());
   const title = $derived({ home: 'Hi! Let\'s take this one step at a time.', kind: 'What do you need?', tell: walk.begins.q, more: walk.last.q, ask: walk.ask?.q || '', heard: 'Here\'s what I heard',
     key: walk.checked ? 'All set!' : 'Set it up for them',
-    pocket: 'Pick up where you left off', which: 'What kind of thing is it?', found: 'Here\'s your search' }[walk.step]);
+    pocket: walk.lasts.length ? 'My last prompts' : 'Pick up where you left off', which: 'What kind of thing is it?', found: 'Here\'s your search' }[walk.step]);
   const sub = $derived({ home: 'Pal goes first, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: 'Tap one, or use your own words below.', more: walk.last.sub, ask: walk.ask?.where ? 'Tap it, or say the town.' : walk.ask?.why || 'Tap one, or use your own words below.', heard: 'Does this look right?',
-    key: walk.checked ? 'Google said yes. Everything here starts on. Tap to change it.' : 'This part is for you, the helper, on their phone.',
+    key: walk.checked ? 'Google said yes. Tap anything to change it.' : 'This part is for you, the helper, on their phone.',
     pocket: 'Newest first. Tap one.', which: 'Tap the closest one, or say it another way.', found: 'Tap the big button to open it.' }[walk.step]);
-  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (!OPEN.test(walk.step) || said) ? 'pal-listen' : walk.step === 'more' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : 'pal-ask');
+  const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (!OPEN.test(walk.step) || said) ? 'pal-listen' : walk.step === 'more' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : walk.step === 'kind' ? 'pal-idle' : 'pal-ask');
   const mine = $derived(walk.step === 'ask' && walk.ask ? walk.answers[walk.ask.key] || '' : '');   // the answer already given here
 
   /* A new screen: its own words come back into the box, and the reader lands on the question. */
@@ -63,26 +66,23 @@
   }
   function choose(c) { walk.hush(); walk.answer(c); }
 
-  /* A quick prompt (no cooking screen): app.js aims its scroll while the words box is still up, so on a small phone it
-     lands too far down. Aim again once the prompt's own screen is up. After a cook, CookPot does the landing. */
-  function land() {
-    if (!walk.on || walk.phase !== 'build' || ui.cookScreen || ui.cookPill) return;
-    let tries = 30;
-    const look = () => {
-      if (!walk.on || walk.phase !== 'build') return;
-      if (document.documentElement.dataset.big !== 'done') { if (tries--) requestAnimationFrame(look); return; }
-      requestAnimationFrame(() => document.getElementById('result')?.scrollIntoView({ block: 'start', behavior: 'auto' }));
-    };
-    setTimeout(look, 0);
+  /* Pal reacts to a tap (AGT-299): the pick's own emoji pops over him once the next screen is up, or a plain 👍. Which
+     favorite to swap is housekeeping, so that one stays quiet. */
+  function react(e) {
+    const b = e.target.closest?.('#walk .picks button, #walk .tiles button');
+    if (!b || b.closest('#walkSwap')) return;
+    const own = [...b.querySelectorAll('[aria-hidden="true"]')].map((s) => s.textContent.trim()).find((t) => /\p{Extended_Pictographic}/u.test(t));
+    tick().then(() => window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: own || '👍', walk: true } })));
   }
 
   onMount(() => {
+    document.addEventListener('click', react, true);   /* on the way down, while the tapped button is still there to read */
     const reset = document.getElementById('reset');
-    const cleared = () => walk.cleared(), undone = () => walk.undone();
+    const cleared = () => walk.cleared(), undone = () => walk.undone(), done = () => walk.asked();
     reset?.addEventListener('click', cleared);
-    window.addEventListener('stp-undo', undone); window.addEventListener('stp-ready', land);
+    window.addEventListener('stp-undo', undone); window.addEventListener('stp-ready', done);
     walk.keepBox = () => { if (steps) walk.keep(text.trim()); };   /* the phone's own Back (lib/back.svelte.js) and Exit */
-    return () => { walk.keepBox = null; reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); window.removeEventListener('stp-ready', land); };
+    return () => { document.removeEventListener('click', react, true); walk.keepBox = null; reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); window.removeEventListener('stp-ready', done); };
   });
   $effect(() => {
     const root = document.documentElement;
@@ -126,6 +126,8 @@
     <button type="button" class="exit" id="walkExit" onclick={() => walk.onleave?.()}>Exit</button>
   </nav>
 {/if}
+<!-- Slice 9: its own ending, fetched while the prompt cooks. If it can't load, the normal dock and its Copy prompt stay. -->
+{#if walk.on && walk.phase === 'build'}<div id="walkEnd"><Lazy load={walkEndPart} /></div>{/if}
 {#if steps}
   <section class="walk" id="walk" data-step={walk.step} aria-labelledby="walkTitle">
     <span class="walkpal" id="walkPal" data-mood={mood} aria-hidden="true"></span>
@@ -135,16 +137,25 @@
         <p class="sub" id="walkSub">{sub}</p>
         {#if walk.step === 'home'}
           <button type="button" class="big go" id="walkStart" onclick={() => walk.begin()}>Start something new</button>
-          <!-- Only with something in Pal's Pocket. Off or empty, the walk never brings the Pocket up. -->
-          {#if walk.cards.length}<button type="button" class="big" id="walkPickUp" onclick={() => walk.pickUp()}>Pick up where I left off</button>{/if}
+          <!-- My last prompts once there is one (only with its switch on). With only Pocket things, it's Pick up where I left off; with neither, nothing. -->
+          {#if walk.lasts.length || walk.cards.length}<button type="button" class="big" id="walkPickUp" onclick={() => walk.pickUp()}>{walk.lasts.length ? 'My last prompts' : 'Pick up where I left off'}</button>{/if}
           <!-- Every visit opens here while it's on, like Big and simple mode's Keep it on. The same switch is in More options > Look. -->
           <button type="button" class="every" id="walkEvery" role="switch" aria-checked={walk.kept} onclick={() => walk.keepOn(!walk.kept)}><span class="tick" aria-hidden="true">{walk.kept ? '✓' : ''}</span> Open this way every time</button>
+          {#if walk.offer}<LastSwitch id="walkLast" big />{/if}
           <!-- Only until there's a key (slice 5). One quiet line for whoever is setting this phone up. -->
           {#if walk.setup}<button type="button" class="skip" id="walkSetup" onclick={() => walk.openSetup()}><span aria-hidden="true">🔑</span> Helping someone? Set it up for them</button>{/if}
         {:else if walk.step === 'key'}
-          <WalkKey />
+          <Lazy load={walkKeyPart} waiting="One moment…" />
         {:else if walk.step === 'pocket'}
-          <div class="picks" id="walkCards" role="group" aria-labelledby="walkTitle">
+          {#if walk.lasts.length}
+            <div class="picks" id="walkLasts" role="group" aria-labelledby="walkTitle">
+              {#each walk.lasts as c (c.id)}
+                <button type="button" class="big saved" data-card="last" onclick={() => walk.resume(c)}><small><span aria-hidden="true">✨</span> {ago(c.at)}</small><span class="name">{c.title}</span></button>
+              {/each}
+            </div>
+            {#if walk.cards.length}<p class="sub more" id="walkPocketLbl">Also saved in your Pocket</p>{/if}
+          {/if}
+          <div class="picks" id="walkCards" role="group" aria-labelledby={walk.lasts.length ? 'walkPocketLbl' : 'walkTitle'} hidden={!walk.cards.length}>
             {#each walk.cards as c (c.id)}
               <button type="button" class="big saved" data-card={c.kind} onclick={() => walk.resume(c)}><small><span aria-hidden="true">{c.kind === 'thought' ? '💭' : '✨'}</span> {c.kind === 'thought' ? 'Your words' : 'A finished prompt'} · {ago(c.at)}</small><span class="name">{c.title}</span></button>
             {/each}
@@ -161,9 +172,10 @@
             <p class="kind"><span aria-hidden="true">⚡</span> Quick Find: {walk.findInfo.label}</p>
             <p id="walkSearch">{walk.search}</p>
           </div>
-          {#each walk.findInfo.links(walk.search) as l, i (l.id)}
+          {#each walk.findInfo.links(walk.search, walk.taps) as l, i (l.id)}
             <a class="big" class:go={!i} id={i ? 'walkLink' + (i + 1) : 'walkLink'} href={l.url} target="_blank" rel="noopener noreferrer" onclick={() => walk.opened()}>{l.label}</a>
           {/each}
+          {#if walk.findInfo.after}<p class="sub" id="walkAfter">{walk.findInfo.after}</p>{/if}
           <button type="button" class="big" id="walkDeeper" onclick={() => walk.build()}><span aria-hidden="true">✨</span> Make it a prompt for my AI</button>
           <button type="button" class="skip" id="walkElsewhere" onclick={() => walk.elsewhere()}>Look somewhere else</button>
           {@render keepIt()}
@@ -197,6 +209,7 @@
         {:else if walk.step === 'more'}
           {@render soFar(walk.asks)}
         {:else if walk.step === 'ask' && walk.ask}
+          {#if walk.findInfo?.safety}<p class="sub" id="walkSafety">{walk.findInfo.safety}</p>{/if}
           {@render soFar(walk.asks.slice(0, walk.at), true)}
           <div class="picks" id="walkChoices" role="group" aria-labelledby="walkTitle">
             {#each walk.ask.choices as c (c)}
@@ -211,6 +224,7 @@
             {#each walk.asks as a (a.key)}{#if walk.answers[a.key]}<p><b>{a.say}:</b> {walk.answers[a.key]}</p>{/if}{/each}
             {#if walk.tapped && walk.later && !walk.words}<p id="walkLaterNote">Your AI will ask you for the {walk.last.need}. You can paste it or send a photo there.</p>{/if}
           </div>
+          <AutoTune text={walk.text} own={walk.own} />
           <button type="button" class="big go" id="walkBuild" onclick={() => walk.build()}>Build my prompt</button>
           <button type="button" class="big" id="walkFix" onclick={() => walk.fix()}><span aria-hidden="true">✏️</span> Fix it</button>
           {@render keepIt()}
@@ -265,7 +279,7 @@
   .notes li:nth-child(even) { transform: rotate(1deg); }
   .walkpal { justify-self: center; width: 104px; height: 104px; margin-top: 8px; }
   .ask, .picks, .own-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
-  .own-words[hidden] { display: none; }
+  .own-words[hidden], .picks[hidden] { display: none; }
   h2 { margin: 0; font-family: var(--font-head); font-size: 30px; line-height: 1.2; font-weight: 600; text-align: center; overflow-wrap: anywhere; outline: none; }
   .sub { margin: 0; font-size: 20px; line-height: 1.4; text-align: center; color: var(--ink); }
   .big { width: 100%; min-height: 68px; padding: 10px 20px; border-radius: 34px; border: 2.5px solid var(--ink); background: var(--card); color: var(--ink);

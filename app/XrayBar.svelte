@@ -86,7 +86,7 @@
   .rbelt :global(.tool:active), .rbelt :global(#hearBtn:active), .rbelt :global(#glowBtn:active) { transform: scale(0.96); }
   .rbelt :global(#rememberTool) { padding-inline: 6px; }
   .dot { position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
-    border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: #fff; background: var(--coral, var(--accent)); }
+    border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: var(--on-coral); background: var(--coral, var(--accent)); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (max-width: 359px) { .rbelt { gap: 3px; } .rbelt :global(.tool), .rbelt :global(#hearBtn), .rbelt :global(#glowBtn) { padding: 6px 0; font-size: 11px; letter-spacing: -0.3px; } .rbelt :global(#rememberTool) { padding-inline: 4px; } }
   @media (prefers-reduced-motion: reduce) { .rbelt :global(.tool:active), .rbelt :global(#hearBtn:active), .rbelt :global(#glowBtn:active) { transform: none; } }

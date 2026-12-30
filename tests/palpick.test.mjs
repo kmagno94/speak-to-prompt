@@ -1,7 +1,8 @@
 /* Pal's pick (app/lib/palpick.js, AGT-297 slice 2): the word rules, first match wins, and the order of the four AIs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { palPick, orderAIs, RULES, ANYTHING_ELSE, AI_NAMES } from '../app/lib/palpick.js';
+import { palPick, RULES, ANYTHING_ELSE } from '../app/lib/palpick.js';
+import { orderAIs, AI_NAMES, AIS, appLink } from '../app/lib/ais.js';
 import { tidyAIs } from '../app/lib/walkkeep.js';
 
 const picks = (ai, list) => { for (const t of list) assert.equal(palPick(t).ai, ai, t); };
@@ -40,4 +41,10 @@ test('only the AIs they use: a rule for one they do not is passed over', () => {
   for (const n of AI_NAMES) for (const t of ['', 'draw me a cake', 'a letter', 'iPad vs Kindle']) assert.equal(palPick(t, [n]).ai, n);
   assert.deepEqual(tidyAIs('Perplexity,ChatGPT,Nope'), ['ChatGPT', 'Perplexity']);
   for (const all of ['', null, 'Nope']) assert.deepEqual(tidyAIs(all), AI_NAMES);
+});
+
+test('app links (AGT-302): only ChatGPT and Perplexity, only on iPhone, only from the Home Screen icon', () => {
+  const iPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', all = (ua, home) => AIS.map((a) => appLink(a, ua, home));
+  assert.deepEqual(all(iPhone, true), ['chatgpt://', '', '', 'perplexity-app://']);
+  for (const [ua, home] of [[iPhone, false], ['Mozilla/5.0 (Linux; Android 15)', true], ['Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)', true], ['Mozilla/5.0 (Macintosh)', true], ['', true]]) assert.deepEqual(all(ua, home), ['', '', '', ''], ua + home);
 });

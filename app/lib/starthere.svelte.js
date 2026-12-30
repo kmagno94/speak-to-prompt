@@ -61,9 +61,6 @@ class StartHereState {
 
 export const startHere = new StartHereState();
 
-/* D2: the first-run tutorial is over. Skipped: Start here's halo plays now, as it would have. Finished: they just
-   learned it, so it counts as the first action. */
-firstRun.onEnd((how, wasFirst) => {
-  if (!wasFirst) return;
-  if (how === 'done') startHere.started(); else startHere.resume();
-});
+/* D2: the first-run tutorial is over, finished or skipped: that counts as the first action. AGT-299: a skip means skip,
+   so Start here's halo no longer plays after one. */
+firstRun.onEnd((how, wasFirst) => { if (wasFirst) startHere.started(); });

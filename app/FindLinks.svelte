@@ -10,8 +10,8 @@
   import { ms, SPEED } from './lib/motion.js';
 
   const q = $derived(food.active && xray.prompt ? (xray.run, food.query(xray.raw)) : '');
-  const links = $derived(q ? food.find.links(q) : []);
-  const head = { food: '🗺️ Find it on the map', amazon: '🛒 Find it on Amazon', activity: '🗺️ Find it on the map', nearby: '🏪 Find it nearby', youtube: '▶️ Find it on YouTube' };
+  const links = $derived(q ? food.links(q, xray.raw) : []);
+  const head = { food: '🗺️ Find it on the map', amazon: '🛒 Find it on Amazon', activity: '🗺️ Find it on the map', nearby: '🏪 Find it nearby', youtube: '▶️ Find it on YouTube', road: '🛣️ Find it up ahead' };
 </script>
 
 {#if q}
@@ -22,6 +22,7 @@
     {#each links as l, i (l.id)}
       <a class={i ? 'also' : 'primary go'} id={i ? 'findLinksGo' + (i + 1) : 'findLinksGo'} data-link={l.id} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>
     {/each}
+    {#if food.find.after}<p id="findLinksAfter">{food.find.after}</p>{/if}
   </section>
 {/if}
 

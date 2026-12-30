@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tidyNote, empty, addThought, addPart, editThought, editText, thoughtText, keepPrompt, touch, toss, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
-  MAX_THOUGHTS, MAX_PROMPTS, PIECE_MAX, WRINKLE_MS, BALL_MS } from '../app/lib/pocket.js';
+  addLast, parseLast, tidyLast, mergeLast, MAX_LAST, MAX_THOUGHTS, MAX_PROMPTS, PIECE_MAX, WRINKLE_MS, BALL_MS } from '../app/lib/pocket.js';
 import { collect, accept, merge, putIn, summary, hasStuff, sealDrop, openDrop, newDrop, toCode, fromCode, newPin, CARRY_KEYS, NEVER } from '../app/lib/carry.js';
 
 const T0 = Date.UTC(2026, 11, 14, 13, 5);   // Mon Dec 14, 8:05 AM Eastern
@@ -169,4 +169,43 @@ test('Add to it, v2.1.180: the thought goes back in the box as words only, and s
   assert.equal(editThought(r.pk, id, 'x'.repeat(6001)).why, 'long');
   const sec = editThought(r.pk, id, 'wifi password: Tiger!2291 for the sitter');
   assert.ok(sec.secret === 'a password' && !JSON.stringify(sec.pk).includes('Tiger!2291'), 'runs through the Secret spotter');
+});
+
+/* ---- 🕒 Keep my last 3 prompts (AGT-297 slice 9) ---- */
+const lastOf = (...names) => names.reduce((l, n, i) => addLast(l, { prompt: 'Prompt ' + n, title: n }, '', T0 + i * 1000).last, { on: true, prompts: [] });
+
+test('last 3: the 4th pushes out the oldest, the same prompt shows once, a rewrite takes its own place, with its note', () => {
+  const four = lastOf('A', 'B', 'C', 'D');
+  assert.deepEqual(four.prompts.map((p) => p.title), ['D', 'C', 'B']);
+  assert.deepEqual(Object.keys(four.prompts[0]).sort(), ['at', 'id', 'note', 'prompt', 'title'], 'nothing else is kept');
+  assert.deepEqual(addLast(four, { prompt: 'Prompt B', title: 'B' }, '', T0 + 9000).last.prompts.map((p) => p.title), ['B', 'D', 'C'], 'made again: once, on top');
+  const first = addLast({ on: true, prompts: [] }, { prompt: 'weak', title: 'T' }, '', T0);
+  const better = addLast(first.last, { prompt: 'strong', title: 'T' }, first.id, T0 + 5);
+  assert.deepEqual(better.last.prompts.map((p) => p.prompt), ['strong'], 'a stronger rewrite of the same build is not a second one');
+  assert.equal(addLast(four, { prompt: '  ' }).id, ''); assert.equal(addLast(four, { prompt: 'x'.repeat(PIECE_MAX + 1) }).id, '', 'never a cut prompt');
+});
+
+test('last 3: the Secret spotter runs on the prompt, the title and the note, and a broken or crafted list is rebuilt or dropped', () => {
+  const r = addLast({ on: true, prompts: [] }, { prompt: 'Write a note. wifi password: Tiger!2291 for the sitter', title: 'password: Tiger!2291', note: { headline: 'Sitter', words: 'the wifi password: Tiger!2291 ok' } }, '', T0);
+  assert.equal(r.last.prompts[0].note.headline, 'Sitter', 'its note is kept with it');
+  assert.ok(r.id && !JSON.stringify(r.last).includes('Tiger!2291'), JSON.stringify(r.last));
+  assert.equal(parseLast(''), null); assert.equal(parseLast('nope'), null); assert.equal(tidyLast([1]), null); assert.equal(tidyLast({ on: true }), null);
+  const l = tidyLast({ evil: 1, prompts: [{ prompt: 'p', title: 5, at: 'x', hack: 1 }, { prompt: '' }, 'x', { prompt: 'q' }, { prompt: 'r' }, { prompt: 's' }] });
+  assert.deepEqual(l.prompts.map((p) => [p.title, p.prompt, p.at]), [['', 'p', 0], ['', 'q', 0], ['', 'r', 0]]);
+});
+
+test('last 3 and Move: they come along, Merge keeps the newest 3 of both, Replace mirrors, and a full Pocket plus 3 still fits the QR drop', async () => {
+  const a = lastOf('A', 'B'), b = { on: true, prompts: lastOf('C', 'D').prompts.map((p) => ({ ...p, at: p.at + 500 })) }, js = JSON.stringify;
+  assert.deepEqual(mergeLast(a, b).prompts.map((p) => p.title), ['D', 'B', 'C']);
+  assert.deepEqual(JSON.parse(merge({}, { 'stp-last3': js(b) })['stp-last3']).prompts.length, 2);
+  assert.ok(!('stp-last3' in merge({}, {})), 'off on both stays off');
+  const store = { 'stp-last3': js(a) }; putIn({}, (k, v) => { store[k] = v; }, (k) => { delete store[k]; }); assert.deepEqual(store, {});
+  assert.ok(hasStuff({ 'stp-last3': js(a) }) && !hasStuff({ 'stp-last3': js({ on: true, prompts: [] }) }));
+  assert.match(summary({ 'stp-last3': js(a) }), /your last 3 prompts/);
+  assert.deepEqual(accept({ 'stp-last3': js({ ...a, evil: 1 }) }), { 'stp-last3': js(a) }); assert.deepEqual(accept({ 'stp-last3': '[1]' }), {});
+  const src = readFileSync(new URL('../app/lib/app.js', import.meta.url), 'utf8').slice(-40000);   /* real text, and none of what fullPocket uses */
+  let l = { on: true, prompts: [] }; for (let i = 0; i < 3; i++) l = addLast(l, { prompt: src.slice(i * PIECE_MAX, (i + 1) * PIECE_MAX - 10), title: 't' + i, note: { headline: 'h' + i, words: src.slice(18000 + i * 5900, 18000 + (i + 1) * 5900) } }, '', T0 + i).last;
+  assert.ok(l.prompts.length === 3 && l.prompts.every((p) => p.prompt.length > 5800 && p.note.words.length > 5000), 'really full');
+  const blob = await sealDrop({ 'stp-pocket': js(fullPocket()), 'stp-last3': js(l) }, newDrop());
+  assert.ok(blob.length < 120000, 'fits: ' + blob.length);
 });

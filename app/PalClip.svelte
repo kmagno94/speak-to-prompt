@@ -185,14 +185,14 @@
   .mchip.on { border-color: var(--coral, var(--accent)); color: var(--ink); font-weight: 700; background: color-mix(in srgb, var(--coral, var(--accent)) 14%, transparent); }
   .steps .mchip { border-radius: 4px; padding: 3px 5px; }
   .mout { padding: 6px 9px; border-radius: 8px; background: var(--accent-soft, color-mix(in srgb, var(--coral) 12%, transparent)); border: 1.5px solid var(--accent, var(--coral)); line-height: 1.3; overflow-wrap: anywhere; }
-  .mbtn { justify-self: stretch; text-align: center; padding: 7px 10px; border-radius: 999px; background: var(--coral, var(--accent)); color: #fff; font-weight: 700; }
+  .mbtn { justify-self: stretch; text-align: center; padding: 7px 10px; border-radius: 999px; background: var(--coral, var(--accent)); color: var(--on-coral); font-weight: 700; }
   .paw { position: absolute; right: -4px; bottom: -12px; font-style: normal; font-size: 18px; line-height: 1; pointer-events: none; animation: paw 0.9s ease-in-out infinite; }
   .playbtn { position: absolute; inset: 0; width: 100%; min-height: 44px; border: 0; border-radius: 0; padding: 0; background: color-mix(in srgb, var(--ink) 18%, transparent); color: #fff; font-size: 30px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); }
   .hit { position: absolute; inset: 0; width: 100%; min-height: 44px; border: 0; padding: 0; background: none; }
   .cap { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.3; min-height: 1.3em; color: var(--ink); }
   .ctl { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .pp, .replay { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 999px; border: 1.5px solid var(--card-edge, var(--line)); background: var(--card, var(--surface)); color: var(--ink); font-size: 18px; line-height: 1; }
-  .pp { background: var(--coral, var(--accent)); border-color: var(--coral, var(--accent)); color: #fff; }
+  .pp { background: var(--coral, var(--accent)); border-color: var(--coral, var(--accent)); color: var(--on-coral); }
   .scrub { flex: 1 1 auto; min-width: 0; width: 100%; height: 44px; margin: 0; background: none; accent-color: var(--coral, var(--accent)); cursor: pointer; }
   .time { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: inherit; opacity: 0.8; white-space: nowrap; }
   .foot { display: flex; align-items: center; gap: 8px; }

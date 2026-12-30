@@ -7,11 +7,12 @@
      more   one last screen after a tapped tile or start: anything else, or the letter or message itself. One tap to pass
      heard  Here's what I heard: Fix it, Build my prompt
    Slice 3: 'pocket' (Pick up where I left off, only with something in Pal's Pocket), and Find something goes to ⚡ Quick
-   Find: 'which' when your words fit none of the five, its questions on 'ask', then 'found' with the search to open.
+   Find: 'which' when your words fit none of the six, its questions on 'ask', then 'found' with the search to open.
    Slice 5: 'key' (Set it up for them, WalkKey.svelte) talks to whoever is setting up the phone, never to the person who'll
    use it. Opens from the first screen when there's no key, or from the #walk=key link. Nothing is saved until Hand it over.
    Slice 7: ⭐ Your usuals on 'kind' is the 🧭 Start Launchpad's list (lib/recents.js), and Show all starters is under the tiles.
    A tapped choice is saved at Build my prompt or when its search opens. What you say or type never is.
+   Slice 9: its own ending (WalkEnd.svelte): Copy it, then a Copied screen that stays until Back, Exit or Make another.
    After Build (phase 'build') the questions, the pot and the prompt wear Big and simple mode's look: this adds the
    same "simple" class, but never its saved flags, so Big and simple mode itself is untouched.
    Ways in: the #walk link, and the door in 🧭 Start. Saved: one on flag for this tab,
@@ -23,12 +24,14 @@ import { pocket } from './pocket.svelte.js';
 import { recents } from './recents.svelte.js';
 import { finds } from './finds.svelte.js';
 import { findOf } from './finds.js';
-import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash } from './walkkeep.js';
+import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash, lastOffer, endOffer } from './walkkeep.js';
 import { rememberKey } from './keypaste.js';
-import { homeCard } from './homecard.svelte.js';
+import { tune } from './tune.svelte.js';
+import { titleWords } from './notetitle.js';
+import { homeCard, standalone } from './homecard.svelte.js';
 import { starterOf } from './walkroute.js';
 import { STARTS, moreFor } from './walkstart.js';
-import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards, usualOf, choiceOf, usuals } from './walk.js';
+import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards, lastCards, usualOf, choiceOf, usuals } from './walk.js';
 
 const KEY = 'stp-walk';   // this tab (sessionStorage)
 const byId = (id) => document.getElementById(id);
@@ -58,6 +61,7 @@ class Walk {
   all = $state(false);       // Show all starters is open
   saved = $state('');        // the Pocket thought you picked up
   from = $state('');         // 'pocket': the prompt on screen came from the Pocket
+  copied = $state(false);    // the ending is on its second screen, Copied! Now go paste it.
   door = $state(false);      // opened from 🧭 Start, so the phone's Back on the first screen returns to the page
   ais = $state(keptAIs());   // the AIs they use: the after Copy buttons and Pal's pick, in the walk only
   unsaved = $state(false);   // a key passed the check in setup, but Hand it over wasn't tapped yet
@@ -66,6 +70,7 @@ class Walk {
   #link = false;             // came in on #walk=key
   keepBox = null;            // set by Walk.svelte: saves what's in the open box before going back or out
   onleave = null;            // set by App.svelte: leaves the mode and brings the normal page back
+  offer = $state(false);     // 🕒 Keep my last 3 prompts on the first screen: a first visit by link, until a prompt finishes
   #kept = '';                // Keep this one handy put it on the list, before any Build
   #carried = '';             // words already in the normal box when the walk opened
   #before = null;            // the walk behind a cleared prompt, for Undo
@@ -78,7 +83,11 @@ class Walk {
   tapped = $derived(!!(this.topic || this.start));   // taps first, so 'more' comes before 'heard'
   text = $derived(compose({ kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers }));
 
-  cards = $derived(savedCards(pocket.data));
+  /* For the 🎚️ line (AGT-31): what the last screen asked them to paste (a letter, a message) isn't them talking. */
+  own = $derived(this.tapped && this.last.need && this.words ? compose({ kind: this.kind, topic: this.topic, start: this.start, picked: this.picked, words: '', asks: this.asks, answers: this.answers }) : null);
+
+  lasts = $derived(lastCards(pocket.last));   // 🕒 My last prompts, newest first (off until the switch is on)
+  cards = $derived(savedCards(pocket.data, pocket.last));   // the Pocket's, under them
   taps = $derived(this.find ? findTaps(this.known, this.asks, this.answers) : {});
   search = $derived(this.find ? findSearch(this.find, this.taps, this.words) : '');
   findInfo = $derived(findOf(this.find));
@@ -87,7 +96,7 @@ class Walk {
   handy = $derived(!!this.choice && recents.list.some((r) => r.id === this.choice.id && r.pin));
   end = $derived(this.from === 'pocket' ? 'pocket' : this.find ? 'found' : 'heard');   // the screen a build started from
 
-  #clear() { this.byTap = false; this.usual = false; this.all = false; this.#kept = ''; this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.start = ''; this.later = false; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
+  #clear() { this.copied = false; this.byTap = false; this.usual = false; this.all = false; this.#kept = ''; this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.start = ''; this.later = false; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
 
   enter(door = false) {
     const link = this.#link;
@@ -99,6 +108,7 @@ class Walk {
     const box = byId('thoughts');
     this.#carried = box && byId('result')?.hidden && byId('qa')?.hidden ? box.value.trim() : '';
     this.words = this.#carried;
+    this.offer = lastOffer();
     firstRun.pending = false; firstRun.open = false;   /* never starts Pal's tour */
     try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
     document.documentElement.classList.add('simple', 'walk');
@@ -108,15 +118,18 @@ class Walk {
     if ((link || setupStep()) && !hasSavedKey()) this.openSetup(); else keepSetup('');
     window.scrollTo({ top: 0 });
   }
+  asked() { if (this.offer) { this.offer = false; endOffer(); } }
   openSetup() { this.hush(); if (!setupStep()) keepSetup('key'); this.step = 'key'; }
   #leaveSetup() { keepSetup(''); if (location.hash === KEY_HASH) setHash(''); }
   notNow() { this.#leaveSetup(); this.step = 'home'; }
-  /* The only place setup saves anything: the two switches and the AIs they use, then the walk's clean first screen. */
-  handOver(remember, every, ais) {
+  /* The only place setup saves anything: the three switches and the AIs they use, then the walk's clean first screen. */
+  handOver(remember, every, ais, last) {
     rememberKey(remember);
     homeCard.close();   /* setup already covered the Home Screen, and that card names the key */
     this.keepOn(every);
     this.useAIs(ais);
+    pocket.keepLast(last);
+    this.asked();
     this.unsaved = false;
     this.#leaveSetup();
     this.#clear();
@@ -129,6 +142,8 @@ class Walk {
   /* The link (#walk), a reload while it was on, or every visit if you chose that (only as the page loads). Any other link
      wins, and a reload after it stays on the page it opened. */
   wanted(load = false) {
+    /* The Home Screen icon keeps #walk=key for good. Once there's a key it's a normal opening, so Open this way every time decides (AGT-302). */
+    if (load && location.hash === KEY_HASH && standalone() && hasSavedKey()) setHash('');
     if (location.hash === '#walk' || location.hash === KEY_HASH) {
       this.#link = location.hash === KEY_HASH;
       setHash('');
@@ -161,32 +176,37 @@ class Walk {
 
   begin() {
     if (this.saved) { this.words = this.#carried; this.saved = ''; }   /* a saved thought isn't something new */
+    this.#otherNote();
     this.step = 'kind';
   }
-  /* Pick up where I left off: a thought comes back as what Pal heard; a kept prompt comes back finished. */
+  /* Nothing said yet, so what you picked on the 🎚️ line was for some other note. */
+  #otherNote() { if (!this.words.trim()) tune.renew(); }
+  /* My last prompts, or Pick up where I left off with only the Pocket's things: a thought comes back as what Pal heard; a kept prompt comes back finished. */
   pickUp() { this.step = 'pocket'; }
   resume(card) {
     if (card.kind === 'thought') {
+      if (this.saved !== card.id) tune.renew();
       this.#dropFind(); this.usual = false;
       this.saved = card.id; this.words = card.words; this.kind = 'else'; this.topic = ''; this.start = ''; this.picked = false; this.asks = []; this.answers = {}; this.at = 0;
       this.step = 'heard';
       return;
     }
-    const kept = pocket.data?.prompts.find((p) => p.id === card.id)?.prompt;
-    this.phase = 'build'; this.from = 'pocket';
+    const kept = (card.kind === 'last' ? pocket.last : pocket.data)?.prompts.find((p) => p.id === card.id)?.prompt;
+    this.phase = 'build'; this.from = 'pocket'; this.copied = false;
     pocket.useAgain(card.id);
     if (!kept || byId('output')?.value !== kept) { this.phase = 'steps'; this.from = ''; }   /* still busy with the last one: stay on the cards */
   }
-  pick(id) { if (this.kind !== id) this.start = ''; this.usual = false; this.kind = id; this.topic = ''; this.picked = true; this.step = 'tell'; }
+  pick(id) { if (this.kind !== id) { this.start = ''; this.#otherNote(); } this.usual = false; this.kind = id; this.topic = ''; this.picked = true; this.step = 'tell'; }
   /* Tapped what it is. Words already in the box come along. */
   pickStart(label, text = '') { if (text) this.words = text; this.start = label; this.topic = ''; this.picked = true; this.#dropFind(); this.#ask(); }
   pickFind(id, text = '') { this.words = text; this.start = ''; this.picked = true; this.chose = false; this.#startFind(findFor(text, id), true); }
   /* A real-life starter: straight to its own questions, and its own ask at the end of the prompt. */
-  pickMoment(id) { this.usual = false; this.kind = 'else'; this.topic = id; this.start = ''; this.picked = true; this.#dropFind(); this.#ask(); }
+  pickMoment(id) { if (this.topic !== id) this.#otherNote(); this.usual = false; this.kind = 'else'; this.topic = id; this.start = ''; this.picked = true; this.#dropFind(); this.#ask(); }
   /* ⭐ A usual opens fresh at its first question: none of last time's answers. */
   openUsual(id) {
     const u = usualOf(id);
     if (!u) return;
+    tune.renew();
     this.answers = {}; this.later = false; this.saved = ''; this.words = this.#carried;
     if (u.type === 'starter') this.pickMoment(u.pick);
     else if (u.type === 'find') { this.kind = 'find'; this.topic = ''; this.pickFind(u.pick); }
@@ -219,7 +239,7 @@ class Walk {
   }
   which(id) { this.chose = true; this.#startFind(findFor(this.words, id), true); }
   elsewhere() { this.step = 'which'; }
-  notFind() { this.#dropFind(); this.#ask(); }   /* none of the five: a normal prompt */
+  notFind() { this.#dropFind(); this.#ask(); }   /* none of the six: a normal prompt */
   opened() { finds.remember(this.find, false); this.#remember(); }
   #afterTell() {
     if (this.kind === 'find' && this.picked) {
@@ -263,14 +283,17 @@ class Walk {
     else this.step = 'home';
   }
   #backFromBuild() {
+    if (this.copied) { this.copied = false; window.scrollTo({ top: 0 }); return; }   /* Copied: back to the prompt */
     if (big() === 'ask') {
       if (chat.busy) return;
       const prev = (chat.done ? chat.questions.length : chat.current) - 1;
       if (prev >= 0) { const was = chat.answers[prev] || ''; chat.edit(prev); chat.draft = was; return; }
       /* Before the first question: call the build off (the same reset as New prompt) and show what Pal heard. */
+      const had = tune.snap();   /* it's still this note, so an Adjust or a Not this time stays */
       this.#quiet = true;
       byId('reset')?.click();
       this.#quiet = false;
+      tune.restore({ ...had, settled: null });
       document.documentElement.classList.add('walk-quiet');   /* nothing was lost, so no "Prompt cleared" */
       setTimeout(() => document.documentElement.classList.remove('walk-quiet'), 6500);
     }
@@ -288,11 +311,13 @@ class Walk {
   /* The normal words box, then the normal Build. */
   build() {
     this.hush();
-    this.from = '';
+    this.from = ''; this.copied = false;
+    pocket.hint = titleWords(this.words) || this.start || this.moment?.label || '';
     this.#remember();
     this.#carried = '';   /* built, so a usual opened next doesn't bring those words along */
     finds.clear();
     let text = this.text;
+    tune.handOver(text, this.own);   /* before finds.use, which writes slider lines of its own */
     if (this.find) {   /* Go deeper: the normal Build, in that find's own mode, with what you said and picked */
       finds.begin(this.find, false);
       finds.taps = { ...this.taps }; finds.search = this.search;
@@ -306,9 +331,13 @@ class Walk {
   /* ↻ New prompt clears the walk too; its Undo brings both back. */
   cleared() {
     if (!this.on || this.#quiet || this.phase !== 'build') return;
-    this.#before = { kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from, byTap: this.byTap, usual: this.usual, all: this.all };
+    this.#before = { kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from, byTap: this.byTap, usual: this.usual, all: this.all, copied: this.copied };
     this.#clear();
+    if (this.#more) { this.#carried = ''; this.step = 'kind'; }
   }
+  /* Make another, after copying: start again right at "What do you need?" (never a page reload). Undo still works. */
+  #more = false;
+  another() { this.#more = true; byId('reset')?.click(); this.#more = false; }
   undone() {
     if (!this.on || !this.#before) return;
     Object.assign(this, this.#before);

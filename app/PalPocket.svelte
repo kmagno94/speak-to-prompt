@@ -7,7 +7,9 @@
      Cards crumple with age (round 4); Reduce Motion gets the same states with no movement. */
   import { tick } from 'svelte';
   import { pocket } from './lib/pocket.svelte.js';
-  import { ageOf, ago, MAX_THOUGHTS, MAX_PROMPTS } from './lib/pocket.js';
+  import { ui } from './lib/ui.svelte.js';
+  import { ageOf, ago, MAX_THOUGHTS, MAX_PROMPTS, MAX_LAST } from './lib/pocket.js';
+  import LastSwitch from './LastSwitch.svelte';
   import NoteCard from './NoteCard.svelte';
   import { platform, standalone } from './lib/homecard.svelte.js';
 
@@ -30,7 +32,7 @@
     }
     if (!pocket.open && dialog.open) dialog.close();
   });
-  function close() { pocket.open = false; }
+  function close() { pocket.open = pocket.lasts = false; }
   /* Close the sheet right away (not a tick later), so the box can take focus inside this tap and iPhone shows the keyboard. */
   function addTo(id) { if (dialog?.open) dialog.close(); pocket.startAdd(id); }
   function backdrop(e) { if (e.target === dialog) close(); }
@@ -46,18 +48,64 @@
 </script>
 
 
+<!-- A finished prompt with its note: a kept one or one of the last 3. -->
+{#snippet full(p, toss)}
+    <p class="title">{p.title || 'Prompt'}</p>
+    <p class="meta">{ago(p.at, now) === 'just now' ? 'Just now' : 'Built or used ' + ago(p.at, now)}</p>
+    {#if p.note}
+      <!-- v2.1.175: the same 📝 note card the finished prompt shows (title, summary, to-dos, your answers, your words). -->
+      <NoteCard note={p.note} />
+    {/if}
+    <!-- v2.1.176: the full prompt, in a fold that works like the 📝 note card: closed to a preview, tap to read it all. -->
+    <div class="pfold">
+      <button type="button" class="phead" aria-expanded={reading === p.id} aria-controls="pfold-{p.id}" onclick={() => (reading = reading === p.id ? '' : p.id)}>
+        <span class="ic" aria-hidden="true">✨</span>
+        <span class="pw"><b>Your prompt</b><small>{reading === p.id ? 'Tap to close' : first(p.prompt, 90)}</small></span>
+        <span class="chev" class:up={reading === p.id} aria-hidden="true">›</span>
+      </button>
+      {#if reading === p.id}
+        <div class="pbody" id="pfold-{p.id}">
+          {#if seeing === p.id}
+            <textarea readonly rows="8" value={p.prompt} aria-label="The kept prompt" onfocus={(e) => e.currentTarget.select()}></textarea>
+          {:else}
+            <p class="full">{p.prompt}</p>
+          {/if}
+        </div>
+      {/if}
+    </div>
+    <div class="btns">
+      <button type="button" class="go" onclick={() => copy(p)}>{copied === p.id ? '✓ Copied' : '📋 Copy'}</button>
+      <button type="button" onclick={() => pocket.useAgain(p.id)}>↩ Use again</button>
+      <button type="button" class="toss" aria-label="Delete this prompt" onclick={toss}>🗑️ Delete</button>
+    </div>
+{/snippet}
+
 {#if pocket.toast}
   <p class="ptoast" id="pocketToast" role="status">{pocket.toast}</p>
 {/if}
 
-<dialog class="pocket" id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => { pocket.open = false; pocket.keepAsk = false; }} aria-labelledby="pocketTitle">
+<dialog class="pocket" class:bigger={ui.simple} id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => { if (dialog?.open) return; /* opened again already */ pocket.open = pocket.lasts = pocket.keepAsk = false; }} aria-labelledby="pocketTitle">
   <div class="sheet" bind:this={sheet}>
     <div class="top">
-      <h2 id="pocketTitle">🗂️ Pocket</h2>
+      <h2 id="pocketTitle">{pocket.lasts ? '🕒 My last prompts' : '🗂️ Pocket'}</h2>
       <button type="button" class="x" id="pocketClose" onclick={close} aria-label="Close">✕</button>
     </div>
 
-    {#if !pocket.on}
+    <!-- 🕒 Keep my last 3 prompts (slice 9): its home, Pocket on or off. They sit above Thoughts and don't count toward the 12. -->
+    <section id="pocketLast" aria-label="Last 3 prompts">
+      {#if !pocket.lasts}<LastSwitch id="pocketLastSwitch" />{/if}
+      {#if pocket.last?.prompts.length}
+        {#if !pocket.lasts}<h3 id="pocketLastHead">🕒 Last 3 <small>{pocket.last.prompts.length}/{MAX_LAST}</small></h3>{/if}
+        {#each pocket.last.prompts as p (p.id)}
+          <article class="card" data-kind="last">{@render full(p, () => pocket.tossLast(p.id))}</article>
+        {/each}
+        <p class="hint">A new one pushes out the oldest.</p>
+      {:else if pocket.lasts}
+        <p class="empty">Nothing here now. Your next finished prompt will be.</p>
+      {/if}
+    </section>
+    {#if pocket.lasts}<!-- just the last 3 -->
+    {:else if !pocket.on}
       <p>Save thoughts for later, and keep the prompts you build, right here on this phone. No rush to use them right away.</p>
       <p class="line">🔒 Nothing leaves your phone unless you move it.</p>
       <p class="heads" id="pocketHeadsOn">📌 Your Pocket lives on this phone only. Heads up: if you don't open JumblePal for 7 days, Safari might empty it. Pop by once a week, or add JumblePal to your Home Screen and it stays put.</p>
@@ -119,34 +167,7 @@
                 <button type="button" class="toss" onclick={() => pocket.toss('prompt', p.id)}>Toss</button>
               </div>
             {:else}
-              <p class="title">{p.title || 'Prompt'}</p>
-              <p class="meta">{ago(p.at, now) === 'just now' ? 'Just now' : 'Built or used ' + ago(p.at, now)}</p>
-              {#if p.note}
-                <!-- v2.1.175: the same 📝 note card the finished prompt shows (title, summary, to-dos, your answers, your words). -->
-                <NoteCard note={p.note} />
-              {/if}
-              <!-- v2.1.176: the full prompt, in a fold that works like the 📝 note card: closed to a preview, tap to read it all. -->
-              <div class="pfold">
-                <button type="button" class="phead" aria-expanded={reading === p.id} aria-controls="pfold-{p.id}" onclick={() => (reading = reading === p.id ? '' : p.id)}>
-                  <span class="ic" aria-hidden="true">✨</span>
-                  <span class="pw"><b>Your prompt</b><small>{reading === p.id ? 'Tap to close' : first(p.prompt, 90)}</small></span>
-                  <span class="chev" class:up={reading === p.id} aria-hidden="true">›</span>
-                </button>
-                {#if reading === p.id}
-                  <div class="pbody" id="pfold-{p.id}">
-                    {#if seeing === p.id}
-                      <textarea readonly rows="8" value={p.prompt} aria-label="The kept prompt" onfocus={(e) => e.currentTarget.select()}></textarea>
-                    {:else}
-                      <p class="full">{p.prompt}</p>
-                    {/if}
-                  </div>
-                {/if}
-              </div>
-              <div class="btns">
-                <button type="button" class="go" onclick={() => copy(p)}>{copied === p.id ? '✓ Copied' : '📋 Copy'}</button>
-                <button type="button" onclick={() => pocket.useAgain(p.id)}>↩ Use again</button>
-                <button type="button" class="toss" aria-label="Delete this prompt" onclick={() => pocket.toss('prompt', p.id)}>🗑️ Delete</button>
-              </div>
+              {@render full(p, () => pocket.toss('prompt', p.id))}
             {/if}
           </article>
         {/each}
@@ -189,7 +210,7 @@
   section { display: grid; gap: 10px; }
   .x { min-height: var(--tap); min-width: var(--tap); padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); flex: none; }
   .line { font-size: 14px; font-weight: 700; color: var(--ok); }
-  .heads { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--spark-soft, var(--bg)); color: var(--ink); }
+  .heads { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--spark-soft, var(--bg)); color: var(--note-ink); }   /* the note is cream in every theme, so its words stay dark */
   .how { font-size: 14px; font-weight: 600; }
   .hint, .empty, .meta { font-size: 13px; color: var(--muted); }
   .note { font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--bg); }
@@ -215,7 +236,7 @@
   .pbody textarea { width: 100%; box-sizing: border-box; }
   .card .words { width: 100%; min-height: var(--tap); margin: 0; padding: 2px 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-weight: 400; text-align: left; cursor: pointer;
     font-size: 15px; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  .card textarea { font: inherit; font-size: 14px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .card textarea { font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   .card.wrinkled { transform: rotate(-0.6deg);
     background-image: linear-gradient(118deg, transparent 46%, rgba(0, 0, 0, 0.05) 48%, transparent 50%), linear-gradient(62deg, transparent 60%, rgba(0, 0, 0, 0.045) 62%, transparent 64%), linear-gradient(160deg, transparent 28%, rgba(0, 0, 0, 0.04) 30%, transparent 32%); }
   .card.ball { justify-items: center; text-align: center; padding: 14px 12px; border-radius: 44% 52% 46% 54% / 30% 34% 28% 36%; transform: rotate(1.2deg);
@@ -226,6 +247,13 @@
   .btns button { flex: 1 1 auto; min-height: var(--tap); padding: 6px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; }
   .btns .go, .btns .keep { background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); }
   .btns .toss { color: var(--muted); }
+  /* Simple: big text and big buttons. */
+  .bigger h2 { font-size: 28px; }
+  .bigger p, .bigger .pbody .full, .bigger .pw b, .bigger .card textarea { font-size: 20px; }
+  .bigger .hint, .bigger .empty, .bigger .meta, .bigger .pw small { font-size: 17px; color: var(--ink); }
+  .bigger .x { min-width: 64px; min-height: 64px; font-size: 22px; }
+  .bigger .phead { min-height: 64px; }
+  .bigger .btns button { min-height: 64px; font-size: 20px; }
   @media (prefers-reduced-motion: no-preference) {
     .pocket[open] { animation: rise var(--dur-reveal) var(--ease); }
     @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }

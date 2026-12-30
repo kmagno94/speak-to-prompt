@@ -15,7 +15,8 @@
    closes, the page lifts so the bottom of the box sits at least 12px above the dock. The box never shrinks for it: if it's
    taller than the space, the bottom wins and the top slides up. Scrolling by hand is never fought, and nothing
    moves on page load. Typing lifts at once; everything else waits for the dock, the keyboard and any other
-   scroll to come to rest first, so there's one move, not two.
+   scroll to come to rest first, so there's one move, not two. Something that loads late above the box (fonts, staging's
+   bar) while you're in it lifts it again.
    Short screens: when the empty box can't fit over the dock at load (or after a turn), it rests at the whole lines
    that do fit, 4 at least, and the idea notes wait behind 💡 Show ideas (data-short; app.js ideasSync). */
 import { ms } from './motion.js';
@@ -100,7 +101,12 @@ export function growBox(box) {
     if (was !== 'short' in box.dataset) box.dispatchEvent(new Event('stp:short'));   /* app.js puts the idea notes away, or brings them back */
   }
   /* 💡 Show ideas on a short screen (or the notes were measured again): the empty box takes its full height. */
-  const onRoom = () => { if (!touched) planned = false; if (!box.value) atRest(); };   /* still loading (the fonts, staging's bar): decide again */
+  const onRoom = () => {
+    if (!touched) planned = false;   /* still loading (the fonts, staging's bar): decide again */
+    if (!box.value) atRest();
+    /* It landed after you tapped in and pushed the box down: lift it back, unless you've scrolled by hand since. */
+    if (touched && !byHand && document.activeElement === box) settle(smooth());
+  };
 
   /* 🎮 A path tab (ModeTabs.svelte) brought another layout: decide the short-screen height again, like a fresh page. */
   const onPath = () => { rest = 0; planned = false; fit(); };
@@ -123,7 +129,8 @@ export function growBox(box) {
 
   /* ---- Clear the dock ---- */
   let waitT = 0;
-  const touch = () => { touched = true; };
+  let byHand = false;    /* the last move was your own scroll, so something loading late leaves the page alone */
+  const touch = () => { touched = true; byHand = false; };
   /* Lift once everything that could still move has come to rest: the dock's slide, the keyboard, another scroll. */
   function settle(behavior, least = 80) {
     clearTimeout(waitT);
@@ -139,10 +146,10 @@ export function growBox(box) {
     look();
   }
   const smooth = () => (ms(1) ? 'smooth' : 'auto');
-  const letGo = () => clearTimeout(waitT);   /* a finger or a wheel on the page: that scroll is yours */
+  const letGo = () => { byHand = true; clearTimeout(waitT); };   /* a finger or a wheel on the page: that scroll is yours */
   /* A phone keyboard takes about 300ms to report in, so a tap waits for it and the page moves once. */
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const onTap = () => { touched = true; settle(smooth(), coarse && !kb.open ? 400 : 80); };
+  const onTap = () => { touch(); settle(smooth(), coarse && !kb.open ? 400 : 80); };
   /* A long paste brings its helper card a moment later (PasteCard.svelte), and that scroll goes first. */
   const onPasted = () => settle(smooth(), 400);
   const onInput = (e) => {

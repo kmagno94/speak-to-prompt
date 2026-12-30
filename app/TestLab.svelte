@@ -222,7 +222,7 @@
   button.bad.on { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
   .nav { justify-content: space-between; }
   .nav .link { min-height: 44px; }
-  .report { font-size: 13px; min-height: 140px; }
+  .report { font-size: 16px; min-height: 140px; }
   textarea { width: 100%; min-height: 64px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
   .okmsg { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok); font-weight: 700; font-size: 14px; }
   .build { display: grid; gap: 6px; }

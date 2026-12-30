@@ -1,9 +1,10 @@
-/* ⚡ Quick Find (#103, SPEC LOCKED 12/10). One shared engine pulled out of 🍜 Find food, with five
-   finds on it: 🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby and ▶️ YouTube. Every find keeps the
+/* ⚡ Quick Find (#103, SPEC LOCKED 12/10). One shared engine pulled out of 🍜 Find food, with six
+   finds on it: 🍜 Food, 🛒 Amazon, 🎯 Activity, 🏪 Find it nearby, ▶️ YouTube and 🛣️ Road trip (AGT-300). Every find keeps the
    Find food pattern: 🎤 Talk it out or 👆 Guide me, ✏️ Type your own on every step, the words box
    fills as you tap, a one-tap link is the main button and ✨ Go deeper with AI is the second.
-   Plain JS, nothing sent, nothing saved here, so the tests can use it too. JumblePal never asks for
-   location: "near me" goes in the search, and Google works out where you are on its side.
+   Plain JS, nothing sent, nothing saved here, so the tests can use it too. These finds never ask
+   for location: "near me" goes in the search, and Google works out where you are on its side. The one
+   exception is 🛣️ Road trip, only when you tap 📍 Use my location (road.svelte.js).
 
    A find is:
      id, emoji, label (the chip), title (the card), sub (under the title)
@@ -13,11 +14,14 @@
      answer(step, tap)  how a tap reads in the box (a step's say + this)
      query(taps)        the search from the taps alone
      spot(words)        the search from your own words, on the phone
-     links(q)           [{ id, label, url }]: the first is the main button
+     links(q, taps, aim) [{ id, label, url }]: the first is the main button. aim: Road trip's spot down the road
+     exact              the search is used word for word: no request ever rewrites it (Road trip)
+     read(step, said)   a typed answer, tidied into taps (Road trip: "80 east" answers two steps)
      what               what the search request writes, in a few words (for the request and Read)
      example            two sample searches, so every request writes alike
      cap                Go deeper prompts stay under this many characters (Amazon only, round 2) */
 import { FOOD_STEPS, FOOD_ASK, tapAnswers as foodAnswers, tapQuery as foodQuery, spotFood, phoneQuery as foodPhone, covered as foodCovered, withFoodRead, mapsSearchPrompt, mapsUrl } from './food.js';
+import { NEEDS, dirWord, gasQuery, mapsAt, needKind, plain, roadQuery, splitHighway, spotRoad } from './road.js';
 
 /* A search kept short and plain, whoever wrote it (the taps, the spotter, or the request). */
 export function clean(q, max = 80) {
@@ -162,6 +166,39 @@ export const FINDS = [
     links: (q) => [{ id: 'youtube', label: '▶️ Open in YouTube', url: youtubeUrl(q) }],
     what: 'YouTube search for the video they want', example: 'easy weeknight pasta for beginners, or 15 minute beginner yoga',
     fallback: 'how to', fine: 'YouTube opens a search for these words.'
+  },
+  /* 🛣️ Road trip (AGT-300): the stops ahead of you. The rules are in road.js. */
+  {
+    id: 'road', emoji: '🛣️', label: 'Road trip', title: 'Road trip stops', sub: 'Find a stop ahead of you, not behind. Say it, or answer from the highway signs.',
+    safety: 'For passengers, or when you\'re parked.',
+    phrase: 'finding a stop on my road trip',
+    ask: 'What I want back: 3 stops ahead of me that fit, each with its exit number, going by my highway, my direction and the next town. Nothing behind me or on the other side. If you don\'t know where I am, ask me first. If you can\'t look places up, say so. Never make up a stop or an exit number.',
+    heard: 'Road trip mode is on. Say what you need, your highway and direction, and the next town on the signs, then tap Write my prompt.',
+    steps: [
+      { key: 'need', q: 'What do you need?', say: 'Need', choices: NEEDS, type: 'Or type it, like EV charger' },
+      { key: 'highway', q: 'Which highway are you on?', say: 'Highway', choices: [], type: 'Type it, like I-80', optional: true, skip: 'Not sure' },
+      { key: 'direction', q: 'Which direction does the highway sign say?', say: 'Direction', choices: ['North', 'South', 'East', 'West'], type: 'Or type it, like westbound', optional: true, skip: 'Not sure' },
+      { key: 'town', q: 'What town is on the next sign?', say: 'Next town', choices: [], type: 'Type it, like Blakeslee PA' }
+    ],
+    answer: (s, a) => plain(a), exact: true,
+    read: (step, said) => {
+      if (step.key === 'direction') return { direction: dirWord(said) || said };
+      if (step.key !== 'highway') return { [step.key]: said };
+      const h = splitHighway(said);
+      return h.direction ? h : { highway: h.highway };
+    },
+    query: (t) => clean(roadQuery(t)),
+    spot: (w) => clean(roadQuery(spotRoad(w))),
+    links: (q, taps, aim) => {
+      const url = (s) => aim ? mapsAt(clean(s), aim.at) : mapsUrl(s), both = needKind(taps?.need) === 'bathroom';
+      return [{ id: 'maps', label: both ? '🅿️ Rest areas in Maps' : '🗺️ Open in Maps', url: url(q) },
+        ...(both ? [{ id: 'gas', label: '⛽ Gas stations in Maps', url: url(clean(gasQuery({ ...taps, ahead: !!aim }))) }] : []),
+        ...(aim ? [{ id: 'far', label: '🔭 Look farther ahead', url: mapsAt(clean(q), aim.far) }] : [])];
+    },
+    locate: true,
+    after: 'Check it\'s still ahead of you before you go.',
+    what: 'Google Maps search for a stop ahead on the highway', example: 'I-80 East rest area near Blakeslee PA, or food near Blakeslee PA',
+    fallback: 'rest area near me', fine: 'Maps opens Google Maps with this search.'
   }
 ];
 
@@ -225,7 +262,7 @@ export function withFindRead(analyze, find, done) {
   const said = done && done.length ? 'They already picked ' + done.join(', ') + ' with taps, so never ask about those. ' : '';
   return analyze.replace('RAW THOUGHTS:',
     'This person is using ' + find.emoji + ' ' + find.title + '. ' + said + 'Ask only what would really change the answer, often nothing. ' +
-    'Also add "maps" to your JSON: a short ' + find.what + ', built only from what they said, 2 to 7 plain words (for example: ' + find.example + '). No quotes, no punctuation.\n\nRAW THOUGHTS:');
+    (find.exact ? '\n\nRAW THOUGHTS:' : 'Also add "maps" to your JSON: a short ' + find.what + ', built only from what they said, 2 to 7 plain words (for example: ' + find.example + '). No quotes, no punctuation.\n\nRAW THOUGHTS:'));
 }
 
 /* Amazon only (round 2): Go deeper prompts stay under 500 characters. The writer is told; a prompt that
@@ -271,7 +308,11 @@ export const SIGNALS = {
     [/\b(?:batteries|charger|cable|medicine|ink|bandages|tylenol|advil|birthday card|light ?bulbs?)\b/, 2]],
   activity: [[/\b(?:things? to do|something (?:fun )?to do|activit(?:y|ies)|date night|day out|hang ?out|outing)\b/, 3],
     [/\b(?:bowling|hike|hiking|museum|park|concert|movie theater|escape room|arcade|mini golf|zoo|beach|trampoline|skating|karaoke|trivia)\b/, 2]],
-  food: [[/\b(?:eat|food|restaurants?|dinner|lunch|breakfast|brunch|hungry|takeout|take out|delivery|craving|snack)\b/, 3]]
+  food: [[/\b(?:eat|food|restaurants?|dinner|lunch|breakfast|brunch|hungry|takeout|take out|delivery|craving|snack)\b/, 3]],
+  /* Last, so a tie goes to the find you named: only words about the road itself weigh more than food. */
+  road: [[/\b(?:rest (?:stop|area)s?|service plaza|next exit|off the (?:highway|interstate)|(?:on|along) the (?:highway|interstate|turnpike|thruway))\b/, 5],
+    [/\b(?:i-?\d{1,3}|i \d{2,3}|interstate \d{1,3}|road ?trip|turnpike|thruway)\b/, 2],
+    [/\b(?:bathrooms?|restrooms?|toilet|gas station|(?:for|get|need) gas|ev charg(?:er|ing))\b/, 2]]
 };
 const TRIGGERS = /\b(?:on youtube|youtube|yt|videos?|on amazon|amazon|buy|buying|order(?:ing)? online|shop(?:ping)? for|in stock|nearby|near me|things? to do|something (?:fun )?to do|activit(?:y|ies)|restaurants?|food|hungry|craving|watch|find me|find|search for|search|show me|i want|i need|i'?m looking for|looking for|please)\b/g;
 
@@ -287,6 +328,7 @@ export function matchFind(text) {
   const find = findOf(best);
   const term = clean(noPlace(raw).toLowerCase().replace(TRIGGERS, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(?:(?:a|an|the|some|to|for|me|i)\s+)+/, '').replace(/(?:\s+(?:for|on|to|of|a|the))+$/, ''), 60);
+  if (best === 'road') { const taps = spotRoad(raw); return { id: best, term: taps.need ? plain(taps.need) : '', key: 'need', taps, words: raw.trim() }; }
   const what = find.steps.find((s) => s.key === 'what' || s.key === 'craving');
   return { id: best, term: what ? (best === 'food' && foodWord && !term ? foodWord : term) : '', key: what ? what.key : '', words: raw.trim() };
 }

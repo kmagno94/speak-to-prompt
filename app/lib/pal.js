@@ -209,15 +209,17 @@ function onTalk(e) {
 /* Pal reacts to the idea notes (Part B): a new note unfolds while he's at the title, so he peeks at
    it with wide eyes and a little bubble with that note's emoji pops over him for about a second. */
 function onIdea(e) {
-  /* #124: he peeks from the box too, once he's followed you down to it. */
-  if (!pal || intro || (stop !== 'title' && stop !== 'box') || !mascotFull() || pal.hidden) return;
+  /* #124: he peeks from the box too, once he's followed you down to it. AGT-299: and in Guide me, but only at your own
+     taps there: idea notes and This or That (the same stop) never move him. */
+  const fits = e.detail && e.detail.walk ? stop === 'walk' && shown($('walkPal')) : stop === 'title' || stop === 'box';
+  if (!pal || intro || !fits || !mascotFull() || pal.hidden) return;
   const emoji = e.detail && e.detail.emoji;
   if (!emoji) return;
   clearTimeout(reacting);
   setMood('pal-peek');
   bubble.textContent = emoji;
   bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
-  reacting = setTimeout(() => { reacting = 0; bubble.classList.remove('pop'); if (stop === 'title') setMood('pal-idle'); else if (stop === 'box') setMood('pal-listen'); check(); }, 1000);
+  reacting = setTimeout(() => { reacting = 0; bubble.classList.remove('pop'); if (stop === 'title') setMood('pal-idle'); else if (stop === 'box') setMood('pal-listen'); else if (stop === 'walk' && $('walkPal')) setMood($('walkPal').dataset.mood); check(); }, 1000);
 }
 
 /* #114 round 5 (SPEC LOCKED 12/11): on 📝 Save, Pal folds into a little note and slides into the Save button

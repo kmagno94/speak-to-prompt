@@ -9,6 +9,9 @@
   import WriterPicker from './WriterPicker.svelte';
   import ReportIssue from './ReportIssue.svelte';
   import GhostCoach from './GhostCoach.svelte';
+  import AutoTune from './AutoTune.svelte';
+  import { walkKeyPart } from './lib/walkkeypart.js';
+  import { walkEndPart } from './lib/walkendpart.js';
   import ThreadCard from './ThreadCard.svelte';
   import SecretCard from './SecretCard.svelte';
   import PasteCard from './PasteCard.svelte';
@@ -18,9 +21,8 @@
   import KeyboardCoach from './KeyboardCoach.svelte';
   import CookPot from './CookPot.svelte';
   import CookStyle from './CookStyle.svelte';
-  import PalTour from './PalTour.svelte';
-  import FieldNotes from './FieldNotes.svelte';
   import FirstRun from './FirstRun.svelte';
+  import { playPart } from './lib/firstrunpart.js';
   import { firstRun } from './lib/firstrun.svelte.js';
   /* D3: 🛂 Tour in the footer, next to 🛟 Help, opens Pal's tour (Door 1) any time, with its stamps until 7/7 (8/8 since #117). */
   import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
@@ -34,11 +36,8 @@
   import { watchKeyboard, kb } from './lib/keyboard.svelte.js';
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
-  import PromptXray from './PromptXray.svelte';
-  import Tutorial from './Tutorial.svelte';
   import HomeCard from './HomeCard.svelte';
   import { recents } from './lib/recents.svelte.js';
-  import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
   import { core } from './lib/core.svelte.js';
   import { ms } from './lib/motion.js';
@@ -46,6 +45,10 @@
   import MemorySuggest from './MemorySuggest.svelte';
   import TipBanner from './TipBanner.svelte';
   import Lazy from './Lazy.svelte';
+  import LazyPart from './LazyPart.svelte';
+  import { warm } from './lib/warm.js';
+  import { savectx } from './lib/savectx.svelte.js';
+  import { xray } from './lib/xray.svelte.js';
   import { lab } from './lib/testlab.svelte.js';
   import Notice from './Notice.svelte';
   import JourneyStrip from './JourneyStrip.svelte';
@@ -68,7 +71,6 @@
   import QuickSwitch from './QuickSwitch.svelte';
   import ContextNudge from './ContextNudge.svelte';
   import UsedFacts from './UsedFacts.svelte';
-  import SaveContext from './SaveContext.svelte';
   import { ui, setMoreTab } from './lib/ui.svelte.js';
   import { fromHash, exitSimple, isKept } from './lib/simple.js';
   import { walk } from './lib/walk.svelte.js';
@@ -86,13 +88,11 @@
   import KeyCatcher from './KeyCatcher.svelte';
   import MicButton from './MicButton.svelte';
   import FirstTime from './FirstTime.svelte';
-  import MoveDevice from './MoveDevice.svelte';
   import NoteCard from './NoteCard.svelte';
   import PocketKeep from './PocketKeep.svelte';
   import CopyBoth from './CopyBoth.svelte';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
-  import PalPocket from './PalPocket.svelte';
   import PocketSave from './PocketSave.svelte';
   import { pocket, watchPocket } from './lib/pocket.svelte.js';
   import { watchDraft } from './lib/draft.svelte.js';
@@ -105,12 +105,25 @@
   import { startPal, palState } from './lib/pal.js';
   let privacy, share, moveDev, fieldNotes, pocketUi;
   /* 📖 User's guide (v2.1.160): the written guide, mounted the first time it's asked for. */
-  let guideOn = $state(false), tutorial = $state();
-  async function openGuide() { guideOn = true; await tick(); tutorial?.open(); }
+  let tutorial = $state();
+  const openGuide = () => tutorial?.open();
+  /* Screens most visits never open (AGT-149): not in the first load, see LazyPart.svelte. */
+  const tourPart = () => import('./PalTour.svelte');
+  const notesPart = () => import('./FieldNotes.svelte');
+  const xrayPart = () => import('./PromptXray.svelte');
+  const guidePart = () => import('./Tutorial.svelte');
+  const savePart = () => import('./SaveContext.svelte');
+  const privacyPart = () => import('./PrivacyCard.svelte');
+  const privacyHere = location.hash === '#privacy';   /* a shared privacy link: the card opens itself */
+  const movePart = () => import('./MoveDevice.svelte');
+  const pocketPart = () => import('./PalPocket.svelte');
+  const findPart = () => import('./FindCard.svelte');   /* ⚡ Quick Find, opened by ToolBelt.svelte */
+  const sentHere = location.hash.startsWith('#sendto=');   /* a scanned Move code: that screen reads the link itself */
   /* Loaded on first use (Lazy.svelte). The Test lab is staging only, so the live page never fetches it;
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
   const micLogPart = () => import('./MicLog.svelte');
+  const linkLabPart = () => import('./LinkLab.svelte');
   /* The Ideas tab is opt in (More options > Show my Ideas tab), so its code is fetched only once it is on. */
   const ideasPart = () => import('./IdeasTab.svelte');
   let labWanted = $state(false);
@@ -179,13 +192,14 @@
     await tick();
     document.getElementById('factsFold')?.scrollIntoView({ block: 'start', behavior: ms(1) ? 'smooth' : 'auto' });
   }
-  /* v2.1.76: the first screen's door to big mode opens More options at its card (Preview it, Copy link). */
-  function simpleDoor() {
-    const more = document.getElementById('moreOpts'), card = document.getElementById('simplePick');
-    setMoreTab('look', false);
-    more.open = true;
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
+  /* 🧪 The benches (lib/bench.js, dev tools only) come in the first time dev tools are on. */
+  let benches = $state.raw(null), benchLate = false;
+  if (DEV) $effect(() => {
+    if (!core.dev) { benchLate = false; return; }
+    if (!benches || benchLate) return;
+    const go = benches; benches = null;
+    go().catch(() => { benchLate = true; benches = go; const i = document.getElementById('benchInfo'); if (i) i.textContent = "The benches didn't load. Check your connection, then turn Show my dev tools off and on."; });
+  });
   onMount(() => {
     syncWalk(true);   /* before syncSimple and startApp, which read and clear other links */
     syncSimple();
@@ -194,7 +208,12 @@
     startTrail();   /* the Ideas tab's place trail starts for everyone, as before the tab became a lazy part */
     window.addEventListener('hashchange', syncSimple);
     window.addEventListener('hashchange', syncPlay);
-    startApp();
+    const app = startApp();
+    if (DEV) benches = app.bench;
+    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart]);
+    /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
+    const moveOpen = () => moveDev?.open('pick');
+    window.addEventListener('stp-move-open', moveOpen);
     watchKeyboard();   /* lib/keyboard.svelte.js: --kb, so bars can sit on top of the keyboard */
     const stopBack = watchBack();   /* C3 Back means back: Back closes a pouch, then steps back a stage (lib/back.svelte.js) */
     const stopPal = startPal();   /* Crumple Pal (v2.1.125): hops to the active step */
@@ -215,15 +234,15 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
+    return () => { stopWarm(); window.removeEventListener('stp-move-open', moveOpen); stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
   });
 </script>
 
 <PalSprite />
 <CookPot />
-<PalTour />
+<LazyPart load={tourPart} name="the tour" want={tour.active} drop={() => tour.end()} />
 <!-- F2: 📓 Pal's Field Notes, one page per tour stop, opened next to 🛂 Tour in the footer. -->
-<FieldNotes bind:this={fieldNotes} />
+<LazyPart bind:this={fieldNotes} load={notesPart} name="Field Notes" />
 <!-- D2: Pal's first-run tutorial, first visit only; 🛟 Help in the footer replays it. F1 (12/10): it's the only front door now,
      so First time? Start here and 👋 First time? Take the tour in 🧭 Start open it too (the old scroll-and-read sheet retired). -->
 <FirstRun />
@@ -243,6 +262,9 @@
       {:else if pocket.on}
         <!-- #121: with Pal's Pocket on, something is kept, so the chip says where it stays. -->
         <button type="button" class="chip tailored pocketon" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing leaves your phone unless you move <span class="nw">it <span class="chipgo" aria-hidden="true">›</span></span></button>
+      {:else if pocket.last}
+        <!-- 🕒 The last 3 prompts are kept, so it never says nothing is saved. -->
+        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">🕒 Last 3 prompts ·</span> <span class="nw">this phone only <span class="chipgo" aria-hidden="true">›</span></span></button>
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
@@ -292,6 +314,7 @@
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
       <MicButton />
       {#if ui.simple}<button type="button" class="bigtype" id="bigType" onclick={bigType}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7.5 14h9"/></svg>Type it</button>{/if}
+      {#if ui.simple && pocket.last?.prompts.length}<button type="button" class="biglast" id="simpleLast" aria-haspopup="dialog" onclick={() => pocket.showLasts()}>My last prompts</button>{/if}
       <!-- #129 follow-up: Paste sits beside Talk it out; this break only shows with File voice note (app.css). -->
       <span class="vbreak" aria-hidden="true"></span>
       <!-- The Voice Memos shortcut: the main way to talk where there's no speech-to-text, otherwise behind dev tools. -->
@@ -324,6 +347,9 @@
     </div>
     <!-- 👻 Prompt strength sits just under the box again (12/10 fold-in): its own slim row, kept even when empty, so the belt never moves. -->
     <div class="sx"><GhostCoach /></div>
+    <!-- ✂️ Sliders set themselves (AGT-31). Right under the box, above the belt: lower down, the dock covers it and the guess
+         would go in unseen. Not in an .sx: Simple shows it too. -->
+    <AutoTune />
     <!-- 🗂️ Pal's Pocket (#121): 📌 Save for later while it's on, or the drop-in link's turn-on nudge. -->
     <div class="sx"><PocketSave onopen={() => pocketUi.open('heads')} /></div>
     <!-- 🧰 Tool belt (Package B1, #29): 🧭 Start · ⚡ Find · ✨ Boost · 📎 Context · ⚙️ Auto right under the box, one pouch open at a time. -->
@@ -342,10 +368,9 @@
     </div>
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
-      <!-- 🧰 Quiet footer row (Package B2, #29): Big, Move, Privacy, Share and Something went wrong? as one row of
-           symbol + one word. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
+      <!-- 🧰 Quiet footer row (Package B2, #29): Move, Privacy, Share and Something went wrong? as one row of
+           symbol + one word. Simple left it 12/29: it's a tab on top of the words box now. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
       <div class="quietlinks" id="quietRow" role="group" aria-label="More on this page">
-        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Simple" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Simple</b></button>
         <button type="button" class="getlink qtool" id="moveDeviceBtn" aria-label="Move to another device" onclick={() => moveDev.open()}><span aria-hidden="true">📲</span><b>Move</b></button>
         <button type="button" class="getlink qtool" id="privacyLink" aria-label="Your privacy" onclick={() => privacy.open()}><span aria-hidden="true">🛡️</span><b>Privacy</b></button>
         <button type="button" class="getlink qtool" id="shareLinkBtn" aria-label="Share JumblePal" onclick={() => share.open()}><span aria-hidden="true">📤</span><b>Share</b></button>
@@ -438,7 +463,7 @@
         <button type="button" id="rememberOn" onclick={() => memory.setOn(true)}>Turn on Remember</button>
       {/if}
     </div>
-    <div class="sx"><PromptXray /></div>
+    <div class="sx"><LazyPart load={xrayPart} name="X-ray" want={xray.show} drop={() => { xray.show = false; }} /></div>
     <textarea id="output" readonly aria-label="Your prompt"></textarea>
     <div class="sx"><OutputMore /></div>
     <!-- 🗂️ Pocket row (v2.1.179): 🗂️ Pocket · N and 📌 Keep in Pocket on every finished prompt; kept only on a tap (v2.1.176). -->
@@ -641,6 +666,7 @@
           <p class="hint" id="bbInfo">Makes new grader bench cases: 6 notes get Read, Clean, and the fact ledger here, then one tap hands every write to the STP Bench Runner shortcut (ChatGPT, Cloud, On-Device). Paste results brings them back for Polish, the phone adds 2 seeded flaws, and Copy for answer key shows up at 8 of 8.</p>
           <div id="bbOut" class="benchout" hidden></div>
         </div>
+        {#if DEV && core.dev}<Lazy load={linkLabPart} />{/if}
         {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
         {@render mineRow()}
       </div>
@@ -672,11 +698,11 @@
   </details>
   {/if}
 
-  {#if guideOn}<Tutorial bind:this={tutorial} />{/if}
-  <MoveDevice bind:this={moveDev} />
-  <PrivacyCard bind:this={privacy} />
+  <LazyPart bind:this={tutorial} load={guidePart} name="the guide" />
+  <LazyPart bind:this={moveDev} load={movePart} name="Move to another device" want={sentHere} />
+  <LazyPart bind:this={privacy} load={privacyPart} name="Your privacy" want={privacyHere} />
   <ShareCard bind:this={share} />
-  <SaveContext />
+  <LazyPart load={savePart} name="Save as context" want={savectx.open} drop={() => savectx.close()} />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
   {#if __CHANNEL__ === 'staging' && pulseWanted}<Lazy load={pulsePart} waiting="Taking Pal's pulse…" />{/if}
@@ -684,12 +710,12 @@
   <HomeCard />
   <KeyboardCoach />
   <!-- 🗂️ Pocket (#121): the sheet and its toast. Its door is in the bottom dock since v2.1.178 (NextDock.svelte). -->
-  <PalPocket bind:this={pocketUi} />
+  <LazyPart bind:this={pocketUi} load={pocketPart} name="Pocket" want={pocket.open || !!pocket.toast} drop={() => { pocket.open = pocket.lasts = false; }} />
   <NextDock />
 
   {#if ui.simple}<button type="button" class="getlink" id="bigOver" onclick={bigOver}>Start over</button>{/if}
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit Simple</button>{/if}
 
   <TipBanner place="foot" />
-  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in ⚙️ Options, Facts about you.</span>{/if}{#if core.has || core.old.length}{' '}<span id="footerStyle">Your style is saved on this browser only.</span>{/if}</footer>
+  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">{#if ui.statsOn}Run stats are on: timings and counts (never your words) are saved on this device until you turn them off. {/if}{#if pocket.last}Your last 3 prompts and their notes stay on this phone only. Turn that off at the top of 🗂️ Pocket and they're deleted. Words you haven't built yet stay in this tab for up to 30 minutes.{:else if ui.statsOn}Your words are gone when you close the tab.{:else}This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.{/if}</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in ⚙️ Options, Facts about you.</span>{/if}{#if core.has || core.old.length}{' '}<span id="footerStyle">Your style is saved on this browser only.</span>{/if}</footer>
 </div>

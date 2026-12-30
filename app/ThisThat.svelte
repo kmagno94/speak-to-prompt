@@ -5,9 +5,11 @@
   import { duel } from './lib/duel.svelte.js';
   import { ENOUGH } from './lib/duels.js';
   import { ui } from './lib/ui.svelte.js';
+  import { pocket } from './lib/pocket.svelte.js';
   import PalIcon from './PalIcon.svelte';
   import { hasSpeech } from './lib/voice.js';
   import MicButton from './MicButton.svelte';
+  import AutoTune from './AutoTune.svelte';
   let head = $state();
   /* A new screen: top of the page, and the reader lands on the question. */
   let was = '', since = 0;
@@ -24,9 +26,9 @@
   function shuffle() { duel.shuffle(); dealt = `New cards, hand ${++hands + 1}.`; }
   onMount(() => {
     const reset = document.getElementById('reset');
-    const cleared = () => setTimeout(() => duel.cleared(), 0), undone = () => duel.undone();   /* after app.js has emptied the box */
-    reset?.addEventListener('click', cleared); window.addEventListener('stp-undo', undone);
-    return () => { reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); };
+    const cleared = () => setTimeout(() => duel.cleared(), 0), undone = () => duel.undone(), reused = () => duel.reused();   /* after app.js has emptied the box */
+    reset?.addEventListener('click', cleared); window.addEventListener('stp-undo', undone); window.addEventListener('jp:pocket-use', reused, true);
+    return () => { reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); window.removeEventListener('jp:pocket-use', reused, true); };
   });
 </script>
 
@@ -63,7 +65,7 @@
         {/each}
         <button type="button" class="moment none" id="duelNone" onclick={() => tap(() => duel.mine())}><span class="em" aria-hidden="true">✍️</span><b>None of these. I'll say mine.</b></button>
       </div>
-      <div class="row"><button type="button" class="soft" id="duelShuffle" onclick={shuffle}><span aria-hidden="true">🔀</span> Shuffle</button></div>
+      <div class="row"><button type="button" class="soft" id="duelShuffle" onclick={shuffle}><span aria-hidden="true">🔀</span> Shuffle</button>{#if pocket.last?.prompts.length}<button type="button" class="soft" id="duelLast" aria-haspopup="dialog" onclick={() => pocket.showLasts()}><span aria-hidden="true">🕒</span> My last prompts</button>{/if}</div>
       <span class="vh" role="status">{dealt}</span>
       {@render ai()}
     {:else if duel.step === 'start'}
@@ -109,6 +111,7 @@
       <label class="sub" for="duelMust">{#if duel.moment}<b>{duel.moment.ask}</b> Skip it, and your AI will ask.{:else}Anything Pal can't get wrong? Names, dates, budget.{/if}</label>
       <input id="duelMust" bind:value={g.must} autocomplete="off" placeholder={duel.moment ? 'A few words is plenty' : 'Saturday, 12 people, under $150'}>
       {@render talk('duelMust')}
+      <AutoTune text={duel.built} />
       <button type="button" class="go" id="duelBuild" disabled={!g.line.trim()} onclick={() => duel.build()}>Write my prompt</button>
       <div class="row">
         <button type="button" class="soft" id="duelBack" onclick={() => duel.back()}><span aria-hidden="true">←</span> Back</button>

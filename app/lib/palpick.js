@@ -1,7 +1,9 @@
 /* 🚶 Walk with Pal (AGT-297 slice 2, SPEC LOCKED 12/26): Pal's pick, the AI he'd paste this one into.
    Word rules on the phone, top to bottom, first match wins. No AI call, nothing sent, nothing saved.
-   Only Walk with Pal shows it. Everywhere else the AI you used last stays first.
+   Only Guide me's ending (WalkEnd.svelte) shows it. Everywhere else the AI you used last stays first.
    To change a rule or its wording, change it here and nowhere else. */
+import { AI_NAMES } from './ais.js';
+
 const PICTURE_WORD = '(?:pictures?|images?|drawings?|logos?|cartoons?|illustrations?|posters?|artwork|paintings?|photos?|coloring pages?)';
 const LIVE = 'You want today\'s facts with links to check';
 const GOOGLE = 'You want a picture, or you live in Google apps';
@@ -24,7 +26,6 @@ export const RULES = [
     /\b(?:contracts?|leases?|polic(?:y|ies)|documents?|pdfs?|paperwork|fine print|terms and conditions|legal|medical bill|read (?:through|over))\b/,
     /\b(?:javascript|python|html|css|sql|programming|(?<!(?:dress|zip|promo|area|gift|discount|bar|qr|door|gate) )code|coding|spreadsheet formula)\b/] }
 ];
-export const AI_NAMES = ['ChatGPT', 'Claude', 'Gemini', 'Perplexity'];
 export const ANYTHING_ELSE = { ai: 'ChatGPT', why: 'You\'re not sure. It\'s a good all-rounder' };
 
 /* When none of the rules fit and ChatGPT isn't one they use: the first one they do. */
@@ -36,9 +37,4 @@ export function palPick(text, use = AI_NAMES) {
   const hit = RULES.find((r) => use.includes(r.ai) && r.words.some((w) => w.test(t)));
   if (hit) return { ai: hit.ai, why: hit.why };
   return use.includes(ANYTHING_ELSE.ai) || !use.length ? { ...ANYTHING_ELSE } : { ai: use[0], why: THEIRS };
-}
-/* Pal's pick first, then the AI used last, then the usual order. */
-export function orderAIs(list, last = '', pick = '') {
-  const rank = (a) => (a.name === pick ? 0 : a.name === last ? 1 : 2);
-  return list.map((a, i) => [a, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
 }

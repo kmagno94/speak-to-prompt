@@ -110,7 +110,8 @@ test('tidy: a crafted or broken drop is rebuilt in the shape the app saves, or d
   assert.deepEqual(ideas, [{ id: 'i1', text: 'hi', context: { trail: [], signals: [] } }]);
   assert.equal(tidy('stp-memory', '{"on":"yes","facts":[{"t":"Ohio","at":"x"},{"t":""},7]}'), '{"on":false,"facts":[{"t":"Ohio","at":0}]}');
   assert.equal(tidy('stp-core', '[1]'), null);
-  assert.equal(tidy('stp-tune', '{"depth":4,"tone":9,"x y":3}'), '{"depth":4}');
+  assert.equal(tidy('stp-tune', '{"tone":4}'), null, 'sliders are for one prompt now (AGT-31), so an older copy never brings its own');
+  assert.ok(!CARRY_KEYS.includes('stp-tune'));
   assert.equal(tidy('stp-started', 'true'), null);
   assert.equal(tidy('stp-started', '1'), '1');
   assert.equal(tidy('stp-mode', 'auto'), 'auto');

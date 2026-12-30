@@ -25,6 +25,9 @@ function browserPath() {
 const server = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
 await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ executablePath: browserPath() });
+/* The Simple card in More options > Look (its button under the box left on 12/29). */
+const simpleCard = (p) => p.evaluate(() => { document.getElementById('moreOpts').open = true; document.querySelector('#moreTabLook').click(); document.getElementById('simplePick').scrollIntoView({ block: 'center' }); });
+
 
 const results = [];
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
@@ -53,9 +56,14 @@ const CORE = [
   'walk with pal (AGT-297 slice 5)',
   'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
+  'phone fixes (AGT-302)', 'guide me ending (AGT-297 slice 9)', 'last 3 for everyone (AGT-297 slice 9)',
   'pick your path (AGT-298)',
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
+  'feel pass (AGT-299)',
+  'first load (AGT-149)',
+  'road trip (AGT-300)',
+  'sliders set themselves (AGT-31)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -89,6 +97,11 @@ async function factsOpen(p) {
   if (!(await p.isVisible('#optionsPanel'))) await p.click('#optionsChip');
   if (!(await p.evaluate(() => document.getElementById('factsFold').open))) await p.click('#factsFold > summary');
   await p.waitForSelector('#memoryPanel');
+}
+/* The My context editor scrolls itself into place when it opens. A tap lands once that's done, the way a person's would. */
+async function guidedTap(p) {
+  await p.waitForFunction(() => { const y = Math.round(document.getElementById('contextGuided').getBoundingClientRect().y); window.__still = window.__stillY === y ? (window.__still || 0) + 1 : 0; window.__stillY = y; return window.__still >= 3; }, null, { polling: 100, timeout: 5000 });
+  await p.click('#contextGuided');
 }
 function lsRead(p, k) { return p.evaluate((k) => localStorage.getItem(k) ?? localStorage.getItem('stg:' + k), k); }
 async function frClose(p) { await p.click('#frGot'); await p.waitForFunction(() => !document.getElementById('firstRun').open); }
@@ -156,7 +169,7 @@ async function ctxTexts(p) {
 }
 
 async function page(opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'], timezoneId: 'America/New_York', ...(opts.ua ? { userAgent: opts.ua } : {}), ...(opts.reduced ? { reducedMotion: 'reduce' } : {}) });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'], timezoneId: 'America/New_York', ...(opts.ua ? { userAgent: opts.ua } : {}), ...(opts.touch ? { hasTouch: true, isMobile: true } : {}), ...(opts.reduced ? { reducedMotion: 'reduce' } : {}) });
   /* Start here plays on a first visit only; tests start as a returning visitor unless they ask for a fresh one. */
   if (opts.hooks) await ctx.addInitScript((h) => { Object.assign(window, h); }, opts.hooks);   /* test-only timing hooks, like __checkMaxMs */
   /* R4 (v2.1.42): the Options chip starts closed for real visitors. Checks written before R4 tap Mode and
@@ -440,10 +453,20 @@ await check('privacy card: the link shows on the first screen without scrolling,
   await p.click('#privacyLink');
   await p.waitForSelector('#privacyCard[open]');
   const t = await p.textContent('#privacyText');
-  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We also count which site sent you and your country, never who you are', 'We never see or save your words', 'public bug list'])
+  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We also count which site sent you and your country, never who you are', 'We never see or save your words', 'public bug list', 'never sent in plain text', 'over HTTPS'])
     expect(t.includes(part), 'privacy paragraph says: ' + part);
   expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
-  expect(t.split(/\s+/).length < 160, 'one short paragraph (155 or less since the Pal\'s Pulse line, 12/15)');
+  expect(t.split(/\s+/).length < 420, 'every line is still short, titles included');
+  /* Folded rows (AGT-246 round 2): short at first, one tap opens a row, Open all and Close all work, a fresh visit starts folded */
+  const openRows = () => p.$$eval('#privacyCard .row', (r) => r.filter((d) => d.open).length), count = (await p.$$('#privacyCard .row')).length;
+  expect(count === 9 && await openRows() === 0, 'nine rows, all folded at first');
+  expect(await p.$$eval('#privacyCard .row', (l) => l.every((d) => d.clientWidth - d.firstElementChild.offsetWidth <= 1 && d.firstElementChild.offsetHeight >= 44)), 'the whole row is the tap area');
+  expect(await p.isVisible('#privacyCard .pic') && await p.isVisible('#privacyCard .lead'), 'the picture and the promise show without opening anything');
+  await p.click('#privacyCard .row summary'); expect(await openRows() === 1 && /up to 30 minutes/.test(await p.innerText('#privacyCard .row[open] p')), 'a tap opens one row');
+  await p.click('#privacyCard .row summary'); expect(await openRows() === 0, 'a second tap folds it');
+  await p.click('#privacyAll'); expect(await openRows() === count && /Close all/.test(await p.textContent('#privacyAll')), 'Open all opens every row');
+  expect(await p.$eval('#privacyCard .sheet', (e) => e.scrollWidth <= e.clientWidth), 'nothing runs off the side');
+  await p.click('#privacyDone'); await p.click('#privacyLink'); await p.waitForSelector('#privacyCard[open]'); expect(await openRows() === 0, 'it starts folded again next time');
   await p.click('#privacyDone');
   expect(!(await p.$('#privacyCard[open]')), 'Got it closes it');
   await p.click('#privacyFooter');
@@ -2172,7 +2195,7 @@ await check('result extras stay in view (Test lab 11/15): they are all still sho
 });
 
 /* ---- R2 Feel (v2.1.14): #21 + #23 remembered mode, #22 last AI first, #31 result reveal, #32 auto-grow box ---- */
-await check('R2 feel (#21, #23): Quick or Normal is remembered on this device, New prompt keeps it and the sliders, and no words are saved', async () => {
+await check('R2 feel (#21, #23): Quick or Normal is remembered on this device, New prompt keeps it but not the sliders (AGT-31), and no words are saved', async () => {
   const p = await page();
   expect(await p.evaluate(() => localStorage.getItem('stp-mode')) === null, 'nothing about the mode should be saved before it is picked');
   await p.check('#normalMode');
@@ -2185,13 +2208,16 @@ await check('R2 feel (#21, #23): Quick or Normal is remembered on this device, N
   /* A saved pick stays even once a key shows up, because the person chose it. */
   await withKey(p);
   expect(await p.isChecked('#quickMode'), 'a typed key should not undo the mode you picked');
-  /* New prompt keeps the mode and the saved sliders. */
+  /* New prompt keeps the mode. Sliders are for one prompt (AGT-31, reverses #23), and what an older version saved is cleared. */
   await p.evaluate(() => localStorage.setItem('stp-tune', JSON.stringify({ detail: 5, tone: 1, level: 2, creative: 3 })));
+  await p.reload(); await withKey(p);
+  expect(await lsRead(p, 'stp-tune') === null && await p.inputValue('#opt-tune-detail') === '3', 'old saved sliders should be cleared, not used');
+  await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.fill('#thoughts', 'plan a surprise party for maya, lemon bakery on 5th, about 12 people'); await p.click('#build'); await done(p);
   await menuTap(p, '#reset'); await p.waitForTimeout(300);
   expect(await p.isChecked('#quickMode'), 'New prompt should keep Quick');
   expect(await p.evaluate(() => localStorage.getItem('stp-mode')) === 'quick', 'New prompt should keep the saved mode');
-  expect(await p.evaluate(() => JSON.parse(localStorage.getItem('stp-tune')).detail) === 5, 'New prompt should keep the saved sliders');
+  expect(await p.inputValue('#opt-tune-detail') === '3' && await lsRead(p, 'stp-tune') === null, 'New prompt should put the sliders back in the middle, with nothing saved');
   const saved = await p.evaluate(() => { const v = []; for (let i = 0; i < localStorage.length; i++) v.push(localStorage.getItem(localStorage.key(i))); return v.join('|'); });
   expect(!/surprise party|lemon bakery|maya/i.test(saved), 'no words may be saved, only the setting');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -3250,8 +3276,8 @@ await check('not sure where to start: pick a category, tap and type answers, get
   expect(await p.inputValue('#tune-detail') === '5' && await p.inputValue('#tune-tone') === '1' && await p.inputValue('#tune-level') === '2', 'sliders should open where they were left');
   await p.click('#starterBuild'); await done(p);
   const out = await p.inputValue('#output');
-  expect(/What it's about: my car makes a weird noise\./.test(out) && /What I want: Fix a problem\./.test(out) && !/Also:/.test(out) && /Detail: go deep and cover everything\./.test(out), 'build did not use the starting text with the remembered sliders');
-  // Remembered after a reload; Reset puts them back in the middle and forgets them
+  expect(/What it's about: my car makes a weird noise\./.test(out) && /What I want: Fix a problem\./.test(out) && !/Also:/.test(out) && /Detail: go deep and cover everything\./.test(out), 'build did not use the starting text with the sliders');
+  // Back in the middle after a reload (AGT-31); Reset puts them there sooner
   await p.reload();
   await starterDoor(p); await p.waitForSelector('#starter .cats button');
   await p.click('#starter .cats button >> text=Money and budgeting');
@@ -3259,10 +3285,11 @@ await check('not sure where to start: pick a category, tap and type answers, get
   await p.click('#starter button.skip'); await p.waitForSelector('#starter .msg.ai >> text=What makes it hard?');
   await p.click('#starter button.skip'); await p.waitForSelector('#starter .msg.ai >> text=Anything else');
   await p.click("#starter .chips button >> text=That's it");
-  await p.waitForSelector('#tuneReset');
-  expect(await p.inputValue('#tune-detail') === '5', 'sliders should survive a reload');
+  await p.waitForSelector('#tune-detail');
+  expect(await p.inputValue('#tune-detail') === '3' && await p.inputValue('#tune-tone') === '3', 'sliders should be back in the middle after a reload');
+  await slide('#tune-detail', 5); await p.waitForSelector('#tuneReset');
   await p.click('#tuneReset');
-  expect(await p.inputValue('#tune-detail') === '3' && await p.evaluate(() => localStorage.getItem('stp-tune')) === null, 'Reset should center the sliders and forget them');
+  expect(await p.inputValue('#tune-detail') === '3' && await p.evaluate(() => localStorage.getItem('stp-tune')) === null, 'Reset should center the sliders, with nothing saved');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -3374,7 +3401,9 @@ await check('your style (#125 Build 2): anyone can set it in Fine-tune, it saves
   await p.click('#optionsChip');
   await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   expect(/Detail slider wins, so Short answers sits this one out/.test(await p.textContent('#styleClash')), 'the clash is said out loud');
-  await menuTap(p, '#reset'); await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
+  await menuTap(p, '#reset');   /* sliders are for one prompt (AGT-31), so it moves again for this one */
+  await p.$eval('#opt-tune-detail', (el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.fill('#thoughts', 'help me plan my week'); await p.click('#build'); await done(p);
   out = await p.inputValue('#output');
   expect(/Detail: go deep/.test(out) && !/Short answers/.test(out) && /Tables and lists/.test(out), 'only the clashing chip sits out: ' + out.slice(-400));
   // Off, then on with a key
@@ -4003,13 +4032,13 @@ await check('one relay address: no answer goes to the share sheet, never a secon
 });
 
 await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wordmark with coral Pal, coral Build bar, cream pill', async () => {
-  // 🔍 Big (#simpleDoor) is a quiet footer tool since B2 (v2.1.144), so it uses the muted token (--muted), not ink.
+  // 🛡️ Privacy (#privacyLink) is a quiet footer tool since B2 (v2.1.144), so it uses the muted token (--muted), not ink.
   const p = await page();
   const look = () => p.evaluate(() => {
     const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'missing'; };
     const v = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase();
     return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), pal: cs('h1 .palword', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
-      dock: cs('#build', 'backgroundColor'), link: cs('#simpleDoor', 'color'), font: cs('h1', 'fontFamily'), body: cs('body', 'fontFamily'), soft: v('--spark-soft'), warn: v('--warn-soft'), mascot: v('--mascot') };
+      dock: cs('#build', 'backgroundColor'), link: cs('#privacyLink', 'color'), font: cs('h1', 'fontFamily'), body: cs('body', 'fontFamily'), soft: v('--spark-soft'), warn: v('--warn-soft'), mascot: v('--mascot') };
   });
   const light = await look();
   expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(91, 98, 117)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
@@ -5437,7 +5466,8 @@ await check('crumple pal notes: cream notes with Pal\'s pick, each idea keeps it
   expect(bg === 'rgb(255, 248, 231)', 'notes are cream paper: ' + bg);
   expect(await p.$$eval('#ideasTrack .idea', (l) => l.every((d) => d.querySelector('b').textContent.trim().length > 0)), 'every note keeps its emoji');
   await p.waitForFunction(() => window.__palState().mood === 'pal-idle', null, { timeout: 4000 });
-  await p.click('#ideasPause');   /* pause, then a tap on Pause again plays; drive one note forward by hand */
+  /* Pause, then drive one note forward by hand. Pressed without scrolling: a scroll sends Pal down to the box, which cuts his peek short. */
+  await p.evaluate(() => document.getElementById('ideasPause').click());
   await p.evaluate(() => { const t = document.getElementById('ideasTrack'); t.scrollLeft = t.clientWidth; });
   await p.waitForFunction(() => window.__palState().mood === 'pal-peek', null, { timeout: 3000 });
   const emoji = await p.evaluate(() => document.querySelector('#pal .palbubble').textContent);
@@ -6427,7 +6457,7 @@ await check('my context: only picked pieces reach the prompt and the writer, not
   /* No key: the picked piece goes inside the quick prompt, before the thoughts, never tacked on after it. */
   expect(!/MY CONTEXT/.test(out) && /Tuesday and Friday/.test(out) && !/D522/.test(out), 'only the picked context should be used: ' + out.slice(-300));
   expect(out.indexOf('Tuesday and Friday') < out.indexOf('MY RAW THOUGHTS:') && out.trim().endsWith('"'.repeat(3)), 'the copied prompt should end with the prompt itself: ' + out.slice(-200));
-  await p.click('#xrayBtn');
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
   expect(await p.$('#xray [aria-label^="Added to help: Your context"]'), 'X-ray should label the context part as Your context');
   expect(!/SECRET-NOTE/.test(await p.evaluate(() => localStorage.getItem('stp-context'))), 'the thoughts box must never be saved');
   const q = await page();
@@ -6982,7 +7012,7 @@ await check('next step dock: one main button per moment, the ⋯ menu, back to B
   await p.check('#quickMode'); await p.waitForTimeout(100);
   expect(await p.isVisible('#build'), 'changing Quick or Normal after a build should bring back Build my prompt too');
   await p.check('#normalMode'); await p.click('#build'); await p.waitForSelector('#qaList .chips button'); await writeNow(p); await done(p);
-  await p.click('#xrayBtn');
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
   expect(await p.evaluate(() => document.getElementById('nextDock').classList.contains('away')) && !(await p.evaluate(() => document.body.classList.contains('dock-on'))), 'the dock should tuck away while X-ray is open');
   await p.click('#xrayBtn'); await p.waitForTimeout(100);
   expect(!(await p.evaluate(() => document.getElementById('nextDock').classList.contains('away'))), 'the dock should come back after X-ray Done');
@@ -7785,8 +7815,8 @@ await check('reset link: #fresh replays a first visit on the open page and keeps
   expect(await p.inputValue('#gkey') === 'SAVEDKEY', 'the saved key is still in');
   expect(!/#fresh/.test(await p.evaluate(() => location.href)), 'the link takes itself out of the address');
   await frClose(p);
-  await p.waitForSelector('.sh-halo', { timeout: 8000 });
-  expect(true, 'then Start here plays');
+  await p.waitForTimeout(3000);
+  expect(!(await p.$('.sh-halo')) && await p.isVisible('#thoughts'), 'skipping it goes straight to the words box, no glow (AGT-299)');
   expect(await p.evaluate((k) => localStorage.getItem(k + 'stp-ideas-on'), stg) === '1', 'settings like the Ideas tab are left alone');
   /* #freshnokey: the key sits out this one load, so the no-key card shows; a reload brings it back. */
   await p.evaluate(() => { location.hash = '#freshnokey'; });
@@ -8013,6 +8043,23 @@ await check('snap to cooking: Build closes the keyboard and brings the cooking i
   expect(await soon('#cookScreen .stage', 4000), 'while it writes, the cooking screen should be on screen (FIX 12/08)');
   for (let t = 0; !p.release && t < 8000; t += 100) await p.waitForTimeout(100);   /* the cooking screen shows while it reads too (FIX 12/08), so wait for the write to be held */
   p.release(); await done(p);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('coach clear of the box (12/29): the meter under the box starts below the focus ring, and a phone that shrinks the page for its keyboard still gets the keyboard bar', async () => {
+  const p = await page({ touch: true });
+  await p.fill('#thoughts', 'help me plan a yard sale'); await p.focus('#thoughts'); await p.waitForSelector('#coach'); await p.waitForTimeout(300);
+  const gap = await p.evaluate(() => { const b = document.querySelector('.ideabox'), cs = [getComputedStyle(b), getComputedStyle(document.getElementById('thoughts'))].find((c) => c.outlineStyle !== 'none'); return document.getElementById('coach').getBoundingClientRect().top - b.getBoundingClientRect().bottom - (cs ? parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset) : 0); });
+  expect(gap >= 3, 'the meter clears the ring by 3px or more: ' + gap);
+  expect(!(await p.isVisible('#kbCoach')), 'no keyboard, no bar');
+  await p.setViewportSize({ width: 390, height: 500 });
+  await p.waitForSelector('#kbCoach'); await p.waitForTimeout(400);
+  const at = await p.evaluate(() => ({ bar: Math.round(document.getElementById('kbCoach').getBoundingClientRect().bottom), h: innerHeight, away: !!document.querySelector('#coach.kbaway'), fabs: document.body.classList.contains('fabs-away-kb') }));
+  expect(Math.abs(at.bar - at.h) <= 2 && at.away && at.fabs, 'the bar sits on the keyboard, the meter under the box and the floating buttons step aside: ' + JSON.stringify(at));
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('#kbCoach', { state: 'detached' });
+  expect(await p.isVisible('#coach'), 'keyboard gone: the meter is back under the box');
+  await p.setViewportSize({ width: 390, height: 760 }); await p.waitForTimeout(300);
+  expect(!(await p.isVisible('#kbCoach')), 'an address bar sliding in is not a keyboard');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -8582,7 +8629,7 @@ await check('save as context: an ironed note with a number you never said falls 
   // 3. No key, from the My context editor: five fixed questions, your own words under the labels
   const q = await page();
   await q.click('#contextNew');
-  await q.click('#contextGuided');
+  await guidedTap(q);
   await q.waitForSelector('#saveCtx[open] #ctxQuestion:has-text("what is this")');
   expect(await q.isDisabled('#ctxSaveNow'), 'nothing to save before the first answer');
   await q.fill('#ctxTitleIn', 'Soccer team');
@@ -8604,7 +8651,7 @@ await check('save as context: an ironed note with a number you never said falls 
   await q.waitForSelector('#contextRow .ctxchip[aria-pressed="true"]:has-text("Soccer team")');
   // 4. The same title again with different words: old vs new, and nothing changes until you pick
   const again = async (words) => {
-    await q.click('#contextGuided');
+    await guidedTap(q);
     await q.waitForSelector('#saveCtx[open] #ctxQuestion');
     await q.fill('#ctxTitleIn', 'soccer team');
     await q.fill('#ctxAnswer', words); await q.click('#ctxNext');
@@ -8634,7 +8681,7 @@ await check('save as context: suggests a name right after your first answer, bef
   // 1. No key, from the My context editor: the name comes from your first answer, no call
   const q = await page();
   await q.click('#contextNew');
-  await q.click('#contextGuided');
+  await guidedTap(q);
   await q.waitForSelector('#saveCtx[open] #ctxQuestion:has-text("what is this")');
   expect(await q.inputValue('#ctxTitleIn') === '' && /first answer/.test(await q.getAttribute('#ctxTitleIn', 'placeholder')) && !(await q.isVisible('#ctxTitleHint')), 'no name yet before the first answer, and the box says one is coming');
   await q.fill('#ctxAnswer', 'um so it\'s the U10 Rockets, the team I coach'); await q.click('#ctxNext');
@@ -8659,7 +8706,7 @@ await check('save as context: suggests a name right after your first answer, bef
   ] });
   await withKey(p);
   await p.click('#contextNew');
-  await p.click('#contextGuided');
+  await guidedTap(p);
   await p.waitForSelector('#saveCtx[open] #ctxQuestion:has-text("what is this")');
   await p.fill('#ctxAnswer', 'the kids soccer team I coach on weekends'); await p.click('#ctxNext');
   await p.waitForSelector('#ctxQuestion:has-text("Who is on the team")');
@@ -9954,8 +10001,8 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 360, height: 740 });
   /* the first screen door opens More options at the card */
-  expect(await vis(p, '#simpleDoor'), 'the first screen shows the Big and simple mode link');
-  await p.click('#simpleDoor');
+  expect(!(await p.$('#simpleDoor')), 'no second Simple button under the box (12/29): the tab on top has it');
+  await simpleCard(p);
   expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'More options opens');
   for (const sel of ['#simplePick .simprev', '#simplePreviewBtn', '#simpleLinkBtn']) expect(await vis(p, sel), 'card shows ' + sel);
   /* Preview it, then Go back: nothing kept, back at the card */
@@ -10476,7 +10523,7 @@ await check('food wizard 12/08 (v2.1.128): the box fills in as you tap and keeps
 
 await check('quick find (#103, 12/10 slice 1): one engine, five finds; each builds its own search and links on the phone, Amazon holds Go deeper to 500 characters, and the last used find goes first', async () => {
   const q = await import('../app/lib/finds.js');
-  expect(q.FINDS.map((f) => f.emoji + ' ' + f.label).join(' | ') === '🍜 Food | 🛒 Amazon | 🎯 Activity | 🏪 Find it nearby | ▶️ YouTube', 'the five finds in order');
+  expect(q.FINDS.map((f) => f.emoji + ' ' + f.label).join(' | ') === '🍜 Food | 🛒 Amazon | 🎯 Activity | 🏪 Find it nearby | ▶️ YouTube | 🛣️ Road trip', 'the six finds in order');
   const A = q.findOf('amazon'), Y = q.findOf('youtube'), N = q.findOf('nearby'), T = q.findOf('activity');
   expect(q.phoneSearch(A, { what: 'Headphones', budget: 'Under $50', musts: 'Highly rated', who: 'Me' }) === 'headphones top rated under $50', 'Amazon taps: ' + q.phoneSearch(A, { what: 'Headphones', budget: 'Under $50', musts: 'Highly rated' }));
   expect(A.links('wireless earbuds').map((l) => l.label + ' ' + l.url).join(' | ') === '🛒 Open in Amazon https://www.amazon.com/s?k=wireless%20earbuds | 🔍 Compare on Google Shopping https://www.google.com/search?tbm=shop&q=wireless%20earbuds', 'Amazon finishes with Open in Amazon plus Compare on Google Shopping');
@@ -10488,16 +10535,16 @@ await check('quick find (#103, 12/10 slice 1): one engine, five finds; each buil
   const long = 'I want three great picks. '.repeat(40);
   expect(q.capText(A, long).length <= 500 && /\.$/.test(q.capText(A, long)) && q.capText(Y, long) === long, 'Amazon only: cut at the last full sentence under 500');
   expect(q.compactPrompt(A, 'I need help with finding the right thing to buy on Amazon.\nLooking for: Headphones.\nBudget: Under $50.\nWhat I want back: 3 products.').length <= 500, 'no key, Amazon: the short request fits');
-  expect(q.ordered('youtube').map((f) => f.id).join() === 'youtube,food,amazon,activity,nearby' && q.ordered('').map((f) => f.id).join() === 'food,amazon,activity,nearby,youtube', 'last used first, the rest keep their order');
+  expect(q.ordered('youtube').map((f) => f.id).join() === 'youtube,food,amazon,activity,nearby,road' && q.ordered('').map((f) => f.id).join() === 'food,amazon,activity,nearby,youtube,road', 'last used first, the rest keep their order');
   expect(q.FINDS.every((f) => f.steps.every((st) => st.where || st.type)), 'Type your own on every step');
   expect(!/—/.test(JSON.stringify(q.FINDS.map((f) => [f.title, f.sub, f.ask, f.heard, f.fine, f.steps]))), 'no em dashes');
 });
 
-await check('quick find (#103, 12/10 slice 1): the ⚡ Find tool opens five chips; Amazon Guide me with your own words fills the box and ends on Open in Amazon plus Compare; 🧭 Start shows the same chips; the last used goes first and is remembered', async () => {
+await check('quick find (#103, 12/10 slice 1): the ⚡ Find tool opens six chips; Amazon Guide me with your own words fills the box and ends on Open in Amazon plus Compare; 🧭 Start shows the same chips; the last used goes first and is remembered', async () => {
   const p = await page({ calm: true });
   await p.click('#findBtn'); await p.waitForSelector('#findSheet');
   const chips = await p.$$eval('#findSheet [data-find]', (l) => l.map((b) => b.dataset.find + ':' + Math.round(b.getBoundingClientRect().height)));
-  expect(chips.map((c) => c.split(':')[0]).join() === 'food,amazon,activity,nearby,youtube' && chips.every((c) => Number(c.split(':')[1]) >= 44), 'five chips, 44px taps: ' + chips);
+  expect(chips.map((c) => c.split(':')[0]).join() === 'food,amazon,activity,nearby,youtube,road' && chips.every((c) => Number(c.split(':')[1]) >= 44), 'six chips, 44px taps: ' + chips);
   expect(/Quick Find/.test(await p.textContent('#findSheet')) && await p.getAttribute('#findBtn', 'aria-label') === 'Quick Find', 'named ⚡ Quick Find');
   await p.click('#findSheet [data-find="amazon"]'); await p.waitForSelector('#findCard[data-find="amazon"]');
   expect(/Shop Amazon/.test(await p.textContent('#findCard')) && await p.isVisible('#findTalk') && await p.isVisible('#findGuide'), 'Amazon keeps the Talk it out or Guide me pattern');
@@ -10523,11 +10570,11 @@ await check('quick find (#103, 12/10 slice 1): the ⚡ Find tool opens five chip
   await menuTap(p, '#reset');
   /* Last used goes first, and stays first after a reload */
   await p.click('#findBtn'); await p.waitForSelector('#findSheet');
-  expect((await p.$$eval('#findSheet [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube', 'Amazon moved to the front');
+  expect((await p.$$eval('#findSheet [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube,road', 'Amazon moved to the front');
   expect(await lsRead(p, 'jp.quickfind.last') === 'amazon', 'only the find\'s id is saved');
   await p.reload();
   await p.click('#startTool'); await p.waitForSelector('#startFinds');
-  expect((await p.$$eval('#startFinds [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube', '🧭 Start shows the same chips, last used first');
+  expect((await p.$$eval('#startFinds [data-find]', (l) => l.map((b) => b.dataset.find))).join() === 'amazon,food,activity,nearby,youtube,road', '🧭 Start shows the same chips, last used first');
   await p.click('#startFinds [data-find="youtube"]'); await p.waitForSelector('#findCard[data-find="youtube"]');
   expect(!(await p.isVisible('#startPouch')), 'a Start chip opens the find straight away');
   expect(!/—/.test(await p.textContent('#findCard')), 'no em dashes');
@@ -10801,7 +10848,8 @@ await check('cooking screen (FIX 12/08, mockup 12): only Chef Pal, the pot, Simm
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });   /* after Scrunch! and Into the pot! */
   const t = (await p.textContent('#cookScreen')).replace(/\s+/g, ' ').trim();
   /* Package E1 (12/08): the cooking show adds one act line under the timer (props like spotted tiles sit by the pot). */
-  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Quiet pot$/.test(t), 'only the title, the timer, the act line, Explore and the pot switch: ' + t);
+  expect(/Simmering your prompt \d+:\d\d (Into the pot|Fish out the junk|Steam rises|Taste test) · [^\n]+ Explore the app while you wait 🍲 Quiet pot( 🔧 Under the hood.*)?$/.test(t), 'only the title, the timer, the act line, Explore, the pot switch and the closed Under the hood row (AGT-299): ' + t);
+  expect(!(await p.$eval('#cookHood', (d) => d.open)), 'Under the hood starts closed');
   expect(!/Almost there|picky|Stirring|Tasting|👨‍🍳|Order up/.test(t), 'no old lines');
   const box = await p.$eval('#cookScreen', (e) => { const r = e.getBoundingClientRect(); return [r.top, r.left, Math.round(r.width), Math.round(r.height)]; });
   expect(box[0] === 0 && box[1] === 0 && box[2] === 390 && box[3] === 844, 'it covers the whole screen: ' + box);
@@ -10862,7 +10910,7 @@ await check('cooking screen explore (FIX 12/08): Explore brings the page back wh
 await check('cooking screen in big and simple mode (FIX 12/08): the same screen as regular mode, no Exit big mode or Start over while it cooks, and Explore brings the page back', async () => {
   const p = await page({ intake: COOK_INTAKE, slow: SLOW });
   await withKey(p);
-  await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
+  await simpleCard(p); await p.click('#simplePreviewBtn');
   await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
   await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
@@ -11042,7 +11090,8 @@ async function stampAll(p) { await p.evaluate((k) => { localStorage.setItem('stp
 async function footerTourText(p) { return (await p.textContent('#tourFooter')).replace(/\s+/g, ' ').trim(); }
 /* The tour card never sits on the footer or the 💡 Ideas button: scrolled all the way down, the footer ends above the card. */
 async function tourClear(p) {
-  await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(250);
+  /* The tour is still scrolling to its own stop at first, which would pull the page back up: go down again until it stays there. */
+  await p.waitForFunction(() => { const d = document.documentElement, low = d.scrollHeight - innerHeight - scrollY <= 2; if (!low) { window.__low = 0; scrollTo({ top: d.scrollHeight, behavior: 'instant' }); } else window.__low = (window.__low || 0) + 1; return window.__low >= 3; }, null, { polling: 100, timeout: 5000 });
   return p.evaluate(() => {
     const c = document.getElementById('tourCard').getBoundingClientRect(), f = document.getElementById('footer').getBoundingClientRect();
     const tab = document.getElementById('ideaTab'), t = tab && getComputedStyle(tab);
@@ -11079,7 +11128,7 @@ await check('pal tour (D3): in big and simple mode 🛂 Tour opens the tour and 
 });
 
 await check('pal tour (D3): a question mid-tour shows inside the tour card (Quick one so I can keep cooking), no screen takeover; answering it keeps the tour going and the prompt cooking', async () => {
-  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 2500, slow: SLOW, calm: true });
+  const p = await page({ intake: TOUR_ASK_INTAKE, intakeDelay: 6000, slow: SLOW, calm: true });   /* long enough to open the tour first, even on a busy machine */
   await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 15000 });
   await p.click('#cookExplore'); await p.waitForSelector('#tourCard');
@@ -11453,14 +11502,14 @@ await check('first run (D2): a first visit opens Pal\'s tutorial after the title
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('first run (D2): Skip and I\'ve got this end it for good and Start here plays after; Escape too; returning visitors and starter links never see it; 🛟 Help replays it; big and simple mode gets 3 levels', async () => {
+await check('first run (D2): Skip and I\'ve got this end it for good and nothing plays after (AGT-299); Escape too; returning visitors and starter links never see it; 🛟 Help replays it; big and simple mode gets 3 levels', async () => {
   const p = await page({ fresh: true, firstRun: true });
   await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
   await p.click('#frSkip');
   expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && await lsGet(p, 'stp-firstrun') === '1', 'Skip closes it for good');
-  await p.waitForSelector('#startHere', { timeout: 6000 });
+  expect(await lsGet(p, 'stp-started') === '1' && !(await p.$('#startHere')), 'AGT-299: a skip counts as the first action, so no Start here glow');
   await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(1500);
-  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)), 'it never comes back by itself');
+  expect(!(await p.evaluate(() => document.getElementById('firstRun').open)) && !(await p.$('#startHere')), 'it never comes back by itself');
   /* I've got this mid-way, and Escape. */
   const g = await page({ fresh: true, firstRun: true });
   await g.waitForSelector('#firstRun[open]', { timeout: 4000 });
@@ -11742,7 +11791,7 @@ await check('shapeshifting dock (B3): one dock at the bottom in every stage, Wri
   expect(apart(await spot('#ideaTab'), await bar()), '💡 Ideas never sits on the dock ' + JSON.stringify([await spot('#ideaTab'), await bar()]));
   /* The footer row scrolled down to the dock: a little more scroll always clears it (the page keeps room under its last row). */
   await p.evaluate(() => { const r = document.getElementById('quietRow'); r.scrollIntoView({ block: 'end' }); window.scrollBy(0, document.querySelector('#nextDock .bar').getBoundingClientRect().height + 24); }); await p.waitForTimeout(400);
-  for (const id of ['#simpleDoor', '#privacyLink', '#shareLinkBtn', '#reportIssue']) { const f = await spot(id); if (id === '#reportIssue' && !f) continue; expect(f && f.onTop && apart(f, await bar()), id + ' in the footer row clears the dock ' + JSON.stringify(f)); }
+  for (const id of ['#moveDeviceBtn', '#privacyLink', '#shareLinkBtn', '#reportIssue']) { const f = await spot(id); if (id === '#reportIssue' && !f) continue; expect(f && f.onTop && apart(f, await bar()), id + ' in the footer row clears the dock ' + JSON.stringify(f)); }
   await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(300);
   const lastRow = await p.evaluate(() => { const els = [...document.querySelectorAll('.wrap > *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 0); const last = els[els.length - 1].getBoundingClientRect(); return { b: last.bottom, top: document.querySelector('#nextDock .bar').getBoundingClientRect().top }; });
   expect(lastRow.b <= lastRow.top + 1, 'at the very bottom of the page nothing is left under the dock ' + JSON.stringify(lastRow));
@@ -11878,7 +11927,7 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   /* Meter just under the box (12/10 fold-in): reserved space, so the belt never moves when it shows. */
   const beltY = () => p.evaluate(() => Math.round(document.getElementById('toolBelt').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom));   /* the belt's place under the box */
   const y0 = await beltY();
-  await p.fill('#thoughts', 'help me plan a birthday party for my mom'); await p.waitForSelector('#coach');
+  await p.fill('#thoughts', 'help me plan a birthday dinner for my mom'); await p.waitForSelector('#coach');   /* no party: that shows the 🎚️ line (AGT-31) */
   const edge = await p.evaluate(() => { const c = document.getElementById('coach').getBoundingClientRect(), t = document.getElementById('thoughts').getBoundingClientRect(), b = document.getElementById('toolBelt').getBoundingClientRect(); return { gap: Math.round(c.top - t.bottom), h: Math.round(c.height), under: c.bottom <= b.top }; });
   expect(edge.gap >= 0 && edge.gap <= 14 && edge.h <= 18 && edge.under, 'the meter is a slim bar just under the box, off the words: ' + JSON.stringify(edge));
   const y1 = await beltY();
@@ -11891,7 +11940,7 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   for (const w of [390, 320]) {
     await p.setViewportSize({ width: w, height: 800 });
     const row = await p.$$eval('#quietRow button', (l) => l.map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.replace(/\s+/g, ''), y: Math.round(r.top), h: Math.round(r.height), fit: b.scrollWidth <= b.clientWidth + 1 }; }));
-    expect(row.map((b) => b.t).join('|') === '🔍Simple|📲Move|🛡️Privacy|📤Share|🆘Report', 'the footer holsters in order: ' + JSON.stringify(row.map((b) => b.t)));
+    expect(row.map((b) => b.t).join('|') === '📲Move|🛡️Privacy|📤Share|🆘Report', 'the footer holsters in order, no Simple (12/29): ' + JSON.stringify(row.map((b) => b.t)));
     expect(row.every((b) => b.y === row[0].y && b.h >= 44 && b.fit), 'one row, 44px taps, nothing cut off at ' + w + ': ' + JSON.stringify(row));
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at ' + w);
   }
@@ -12031,14 +12080,24 @@ await check('jump fixes (#129): a build scrolls the page once, under the cooking
 
 /* #129 follow-up, build 1 (12/27): the words box clears the dock. */
 const boxDock = (p) => p.evaluate(() => { const b = document.getElementById('thoughts').getBoundingClientRect(), d = document.getElementById('nextDock').getBoundingClientRect(); return { gap: Math.round((d.top - b.bottom) * 10) / 10, y: Math.round(scrollY), h: Math.round(b.height), scrolls: (window.__scrolls || []).length }; });
+/* A slow machine takes longer than any fixed wait, so once the usual wait is over, keep looking until the box is clear and the
+   page has held still for 300ms (6 seconds at most). A box that never clears still fails, with the numbers it stopped at. */
+const boxRests = async (p, wait, clear = (s) => s.gap >= 11.5) => {
+  await p.waitForTimeout(wait);
+  let s = await boxDock(p), still = Date.now(); const end = Date.now() + 6000;
+  while (Date.now() < end && !(clear(s) && Date.now() - still >= 300)) {
+    await p.waitForTimeout(50);
+    const n = await boxDock(p); if (JSON.stringify(n) !== JSON.stringify(s)) { still = Date.now(); s = n; }
+  }
+  return s;
+};
 const LONG_NOTE = Array.from({ length: 30 }, (_, i) => 'thing ' + i + ' about the move on saturday').join('\n');
 await check('clear the dock (#129): at every phone size the box ends at least 12px above the dock after a tap, a short note, a long note, a paste and dictation, one scroll per change, and a hand scroll is left alone', async () => {
   await Promise.all([[320, 568], [375, 667], [390, 664], [390, 844], [430, 932]].map(async ([width, height]) => {
     const p = await page({ calm: true }), at = width + 'x' + height + ' ';
     await p.setViewportSize({ width, height }); await p.addInitScript(FAKE_SPEECH); await p.reload(); await p.waitForTimeout(500);
     const step = async (what, act, wait = 900) => {
-      await p.evaluate(() => { window.__scrolls = []; }); await act(); await p.waitForTimeout(wait);
-      const s = await boxDock(p);
+      await p.evaluate(() => { window.__scrolls = []; }); await act(); const s = await boxRests(p, wait);
       expect(s.gap >= 11.5, at + what + ': only ' + s.gap + 'px over the dock');
       expect(s.scrolls <= 1, at + what + ': ' + JSON.stringify(await p.evaluate(() => window.__scrolls)));
       return s;
@@ -12054,9 +12113,12 @@ await check('clear the dock (#129): at every phone size the box ends at least 12
     await p.evaluate(() => { window.scrollTo(0, 0); window.__scrolls = []; }); await p.waitForTimeout(700);
     const hand = await boxDock(p); expect(hand.y === 0 && hand.scrolls === 0, at + 'a hand scroll was fought: ' + JSON.stringify(hand));
     await p.fill('#thoughts', ''); await p.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); }); await p.evaluate((t) => navigator.clipboard.writeText(t), LONG_NOTE);
-    await step('paste', () => p.click('#bannerPaste'), 1200);
+    await step('paste', async () => { await p.click('#bannerPaste'); await p.waitForFunction(() => document.getElementById('thoughts').value); }, 1200);
     await p.fill('#thoughts', ''); await p.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
-    await p.evaluate(() => document.getElementById('micBtn').click()); await p.waitForTimeout(700);
+    await p.evaluate(() => document.getElementById('micBtn').click()); await p.waitForSelector('#micStop');
+    /* starting a take lifts the page once by itself (clear of Tap to stop), so that has to land before the words are counted */
+    const pill = await p.evaluate(() => document.getElementById('nextDock').getBoundingClientRect().top - document.getElementById('micStop').getBoundingClientRect().top);
+    await boxRests(p, 700, (s) => s.gap >= pill + 11);
     await step('dictation', () => p.evaluate((t) => window.__say([t, false]), LONG_NOTE));
     expect(await p.evaluate(() => document.getElementById('micStop').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom) >= 11, at + 'your words stay above Tap to stop too');
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + 'no sideways scroll');
@@ -12067,14 +12129,36 @@ await check('clear the dock (#129): on the phone keyboard the box ends above the
   for (const [width, height, kbd] of [[390, 844, 336], [375, 667, 260]]) {
     const p = await page({ calm: true }); await p.setViewportSize({ width, height }); await p.reload(); await p.waitForTimeout(400);
     await p.fill('#thoughts', LONG_NOTE); await p.waitForTimeout(500);
-    await fakeKeyboard(p, kbd); await p.waitForTimeout(900);
+    await fakeKeyboard(p, kbd); await boxRests(p, 900);
     expect(await p.$eval('#nextDock', (d) => d.classList.contains('kb')), 'the dock rides the keyboard');
     const up = await boxDock(p); expect(up.gap >= 11.5, width + ': keyboard up, ' + JSON.stringify(up));
     await p.keyboard.type(' plus one more'); expect((await boxDock(p)).gap >= 11.5, 'still clear while typing on the keyboard');
-    await fakeKeyboard(p, 0); await p.waitForTimeout(700);
-    expect((await boxDock(p)).gap >= 11.5, width + ': keyboard down');
+    await fakeKeyboard(p, 0);
+    expect((await boxRests(p, 700)).gap >= 11.5, width + ': keyboard down');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   }
+});
+await check('clear the dock (#129): something that loads late above the box after you tap in lifts it back over the dock, once, and a hand scroll or an untouched page is left alone', async () => {
+  /* what staging's bar does when its file lands late: the page grows above the box, then stp:room. Live has no bar, so its box
+     starts with more room: whatever lands is always tall enough to push the box behind the dock, or there's nothing to lift. */
+  const late = (p) => p.evaluate(() => { const room = document.getElementById('nextDock').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom; const d = document.createElement('div'); d.style.height = Math.max(0, Math.round(room)) + 60 + 'px'; document.querySelector('.ideabox').before(d); document.getElementById('thoughts').dispatchEvent(new Event('stp:room')); });
+  await Promise.all(['tap', 'words', 'hand', 'untouched'].map(async (how) => {
+    const p = await page({ calm: true }); await p.reload(); await p.waitForTimeout(500);
+    if (how !== 'untouched') await p.focus('#thoughts');
+    if (how === 'words') await p.keyboard.type('help me plan the move');
+    await p.waitForTimeout(500);
+    if (how === 'hand') { await p.mouse.move(195, 300); await p.mouse.wheel(0, 40); await p.waitForTimeout(300); }
+    await scrollLog(p); await late(p);
+    if (how === 'tap' || how === 'words') {
+      const s = await boxRests(p, 600); expect(s.gap >= 11.5 && s.scrolls === 1, how + ': ' + JSON.stringify(s));
+    } else { await p.waitForTimeout(900); const s = await boxDock(p); expect(s.scrolls === 0, how + ': the page moved by itself, ' + JSON.stringify(s)); }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+  if (process.env.APP_CHANNEL !== 'staging') return;
+  const p = await page({ calm: true }); await p.route(/StageBar-.*\.js/, async (r) => { await new Promise((f) => setTimeout(f, 1200)); await r.continue(); });
+  await p.reload(); await p.waitForTimeout(300); expect(!(await p.$('#stageBar')), 'the tap has to come before the bar');
+  await p.focus('#thoughts'); await p.waitForSelector('#stageBar');
+  const s = await boxRests(p, 400); expect(s.gap >= 11.5, 'the real staging bar, late: only ' + s.gap + 'px over the dock');
 });
 await check('clear the dock (#129): Paste sits beside Talk it out, the tagline is for first visits only, and a short screen rests the box at whole lines with the notes behind Show ideas', async () => {
   const p = await page({ calm: true }); await p.addInitScript(FAKE_SPEECH); await p.reload(); await p.waitForTimeout(400);
@@ -12157,7 +12241,7 @@ await check('pick your pot (#129): switching while it cooks keeps the same run a
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   const r = await page({ intake: ASK_INTAKE, intakeDelay: 1500, reduced: true }); await withKey(r); await r.click('#cookStyle'); await r.fill('#thoughts', 'plan my roast week'); await r.click('#build'); await r.waitForSelector('#cookPot');
   expect(await r.evaluate(() => document.getElementById('cookPot').getAnimations({ subtree: true }).filter((x) => x.playState === 'running').length) === 0, 'Reduce Motion: nothing moves');
-  const b = await page(); await b.click('#simpleDoor'); await b.click('#simplePreviewBtn'); await b.waitForFunction(() => document.documentElement.classList.contains('simple')); expect(!(await b.isVisible('#boxStrip')), 'big mode has no chip');
+  const b = await page(); await simpleCard(b); await b.click('#simplePreviewBtn'); await b.waitForFunction(() => document.documentElement.classList.contains('simple')); expect(!(await b.isVisible('#boxStrip')), 'big mode has no chip');
   if (process.env.APP_CHANNEL === 'staging') {
     const d = await page(); await d.click('#cookStyle'); await d.setViewportSize({ width: 320, height: 568 }); await d.evaluate(() => { location.hash = 'cookdemo'; }); await d.waitForSelector('#cookPot');
     await d.waitForFunction(() => /Boiled over!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 13000 });
@@ -12325,7 +12409,7 @@ await check('questions inside the cooking screen (12/08): after Build my prompt 
 await check('questions inside the cooking screen in big and simple mode (12/08): the same window, big answers, and no drop back to the page', async () => {
   const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
   await withKey(p);
-  await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
+  await simpleCard(p); await p.click('#simplePreviewBtn');
   await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
   await p.click('#bigType'); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
   await p.waitForSelector('#cookScreen.asking', { timeout: 8000 });
@@ -12345,7 +12429,7 @@ await check('Big Crumple on the cooking screen (12/08, mockup 08): Scrunch! with
   for (const big of [false, true]) {
     const p = await page({ intake: COOK_INTAKE, slow: SLOW });
     await withKey(p);
-    if (big) { await p.click('#simpleDoor'); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
+    if (big) { await simpleCard(p); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
     await p.waitForFunction(() => window.__palState().mood !== 'pal-ball');   /* his opening title act first */
     await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
     await p.waitForSelector('#cookScrunch', { timeout: 2000 });
@@ -12898,6 +12982,23 @@ await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+/* Night desk and Classic, 12/29: the cream heads-up note had the theme's light words on it. Every pairing here has to stay readable. */
+await check("pal's pocket: the cream heads-up note and the coral count are readable in Paper, Night desk and Classic", async () => {
+  await Promise.all(['paper', 'night', 'classic'].map(async (theme) => {
+    const p = await page(); await p.evaluate((t) => localStorage.setItem('jp-theme', t), theme); await p.reload();
+    const ratio = (sel) => p.$eval(sel, (e) => {
+      const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const s = getComputedStyle(e), a = lum(s.color), b = lum(s.backgroundColor); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    await p.click('#pocketChip'); await p.waitForSelector('#pocketHeadsOn');
+    const off = await ratio('#pocketHeadsOn'); expect(off >= 4.5, theme + ', Pocket off: ' + off.toFixed(2));
+    await p.click('#pocketOn'); await p.waitForSelector('#pocketHeads');
+    const on = await ratio('#pocketHeads'); expect(on >= 4.5, theme + ', Pocket on: ' + on.toFixed(2));
+    const n = await ratio('#pocketCount'); expect(theme === 'paper' || n >= 4.5, theme + ', the count: ' + n.toFixed(2));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+});
+
 await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets, never the key)", async () => {
   const a = await page(), c = await page();
   const none = (route) => route.fulfill({ status: 404, body: '{}' });
@@ -13048,7 +13149,7 @@ await check('walk with pal (AGT-297): #walk with no key at 320: one question a s
   await p.click('#walkBuild'); await served(p);
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(/I need help with writing something\.\na thank you card to my neighbor Dana for watching the cat/.test(await p.inputValue('#thoughts')), 'the normal words box has it: ' + await p.inputValue('#thoughts'));
-  expect(/watching the cat/.test(await p.inputValue('#output')) && await p.isVisible('#copy') && !(await p.isVisible('#walkCard')), 'the normal Build made the prompt, with Copy and no Walk me through it card');
+  expect(/watching the cat/.test(await p.inputValue('#output')) && await p.isVisible('#walkCopy') && !(await p.isVisible('#walkCard')), 'the normal Build made the prompt, with Copy it and no Walk me through it card');
   await walkOk(p, 'the prompt');
   await p.waitForTimeout(900);
   const top = await p.evaluate(() => [document.getElementById('output').getBoundingClientRect().top, document.getElementById('walkBar').getBoundingClientRect().bottom]);
@@ -13096,9 +13197,10 @@ await check('walk with pal (AGT-297): from 🧭 Start with a key, talked out: Pa
   expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'the prompt is Gemini\'s: ' + await p.inputValue('#output'));
   expect(p.calls.filter((c) => c.intake).length <= 2 && p.calls.filter((c) => !c.intake).length === 1, 'only the normal calls, one Read per Build and one Write: ' + p.calls.map((c) => c.intake ? 'read' : 'write'));
   await walkOk(p, 'the keyed prompt');
-  /* ↻ New goes back to the walk's first screen, and Undo brings the prompt back */
-  await p.click('#reset'); await walkStep(p, 'home');
-  await p.click('#undoToast button'); await p.waitForFunction(() => document.documentElement.dataset.walk === 'build');
+  /* Make another goes straight to What do you need?, and Undo brings the Copied screen and the prompt back */
+  await p.click('#walkCopy'); await p.waitForSelector('#walkCopied');
+  await p.click('#walkAnother'); await walkStep(p, 'kind');
+  await p.click('#undoToast button'); await p.waitForFunction(() => document.documentElement.dataset.walk === 'build'); await p.waitForSelector('#walkCopied');
   expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'Undo brings the prompt back');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -13376,37 +13478,87 @@ await check('walk with pal every time (AGT-297): a switch on the first screen an
   await p.context().close();
 });
 
-await check('walk with pal (AGT-297 slice 2): after Copy, four AIs 2 by 2 with Pal\'s pick first and why, in the walk only; the ⋯ list matches; links stay plain; the normal page keeps last used first', async () => {
+/* Guide me's own ending (slice 9). Everything you could tap on it, top to bottom. */
+const endTaps = (p) => p.evaluate(() => [...document.querySelectorAll('button, a, input, textarea, summary')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('#walkBar')).map((e) => e.id || e.dataset.ai || e.textContent.trim()).join(','));
+async function endFits(p, where, main) {
+  await walkOk(p, where);
+  const v = await p.evaluate((main) => { const r = document.querySelector(main).getBoundingClientRect(), all = [...document.querySelectorAll('#walkReady button, #walkCopied button, #walkCopied a, #walkBar button')].filter((e) => e.getClientRects().length);
+    return { in: r.top >= 0 && r.bottom <= innerHeight, y: scrollY, small: all.filter((e) => e.getBoundingClientRect().height < 63.5).map((e) => e.id), mute: all.filter((e) => !/[a-z]{3}/i.test(e.textContent)).map((e) => e.id), cut: all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.id), go: [...document.querySelectorAll('.go')].filter((e) => e.getClientRects().length).length }; }, main);
+  expect(v.in && !v.y, where + ': the main button is on screen without scrolling: ' + JSON.stringify(v)); expect(!v.small.length && !v.mute.length && !v.cut.length && v.go === 1, where + ': 64px, words on every button, one main button: ' + JSON.stringify(v));
+}
+const endPrompt = async (p, kind, words) => { if (await p.isVisible('#walkStart')) await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); };
+const endReady = async (p) => { await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done' && !document.getElementById('cookScreen'));   /* the cooking screen has stepped aside */
+  await p.waitForTimeout(700); };
+
+await check('guide me ending (AGT-297 slice 9): no key and with a key, at 375x635 and 320x568: only the prompt and Copy it, then Copied with one AI first, Use a different AI, Copy it again and Make another straight to What do you need?; Back and Exit stay; the normal page keeps its own ending', async () => {
+  await Promise.all([[375, 635, false], [320, 568, false], [375, 635, true], [320, 568, true]].map(async ([width, height, key]) => {
+    const at = width + (key ? ' with a key' : ' no key');
+    const p = await page({ calm: true, ...(key ? { auto: true, intake: { title: 'T', need: 'N', category: 'Writing', complexity: 'standard', questions: [] } } : {}) });
+    await p.setViewportSize({ width, height });
+    if (key) await withKey(p);
+    await p.evaluate(() => { window.__clip = ''; navigator.clipboard.writeText = async (t) => { window.__clip = t; }; location.hash = '#walk'; }); await walkStep(p, 'home');   /* these pages run side by side and share one clipboard */
+    await endPrompt(p, 'write', 'a letter to my landlord about the broken heater'); await endReady(p);
+    const said = await p.inputValue('#output'); expect(said && (!key || said.trim() === 'THE PROMPT'), at + ': the prompt: ' + said);
+    expect(await endTaps(p) === 'walkCopy,output' || await endTaps(p) === 'output,walkCopy', at + ': only the prompt and Copy it: ' + await endTaps(p));
+    expect((await p.textContent('#bigSay')) === 'Ta-da! Last step: copy it.' && await p.isVisible('#bigSay') && !(await p.isVisible('#footer')) && !(await p.isVisible('#nextDock')) && !(await p.isVisible('.tipbanner')), at + ': says the last step, no footer, tip card or dock');
+    await endFits(p, at + ' ready', '#walkCopy');
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.waitForTimeout(300);
+    expect(await p.evaluate(() => window.__clip) === said, at + ': copied');
+    expect(await endTaps(p) === 'walkOpen,walkOthers,walkCopyAgain,walkAnother' && !(await p.isVisible('#output')) && !(await p.isVisible('#bigGuide')), at + ': the Copied screen takes over: ' + await endTaps(p));
+    expect((await p.textContent('#walkEndTitle')) === 'Copied! Now go paste it.' && (await p.textContent('#walkEndSub')) === 'In Claude, press and hold the box, then tap Paste.' && /^Open Claude\s*Pal's pick$/.test((await p.textContent('#walkOpen')).trim()), at + ': the words: ' + await p.textContent('#walkCopied'));
+    expect(await p.evaluate(() => document.activeElement.id) === 'walkEndTitle', at + ': a screen reader lands on Copied');
+    await endFits(p, at + ' copied', '#walkOpen');
+    await p.click('#walkOthers'); expect(await p.$$eval('#walkOtherList a', (l) => l.map((a) => a.dataset.ai).join(',')) === 'ChatGPT,Gemini,Perplexity', at + ': the other three'); await endFits(p, at + ' the other AIs', '#walkOpen');
+    expect((await p.$$eval('#walkCopied a', (l) => l.map((a) => a.getAttribute('href')))).every((h) => !/[?#]/.test(h)), at + ': the prompt is never in the address');
+    await p.evaluate(() => { document.querySelectorAll('#walkCopied a').forEach((a) => { a.removeAttribute('href'); a.removeAttribute('target'); }); });
+    await p.click('#walkOtherList a[data-ai=Gemini]'); await p.waitForFunction(() => document.getElementById('walkOpen').dataset.ai === 'Gemini');
+    expect(/^In Gemini,/.test(await p.textContent('#walkEndSub')) && !(await p.isVisible('#walkOtherList')), at + ': back from Gemini, still Copied, and it says Gemini');
+    await p.evaluate(() => { window.__clip = ''; }); await p.click('#walkCopyAgain'); await p.waitForFunction(() => /Copied again/.test(document.getElementById('walkCopyAgain').textContent));
+    expect(await p.evaluate(() => window.__clip) === said, at + ': Copy it again');
+    await p.click('#walkBack'); await p.waitForSelector('#walkCopy'); expect(await p.isVisible('#output') && await p.inputValue('#output') === said, at + ': Back is the prompt');
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.goBack(); await p.waitForSelector('#walkCopy'); expect(await p.isVisible('#output'), at + ': so is the phone\'s Back');
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied');
+    await p.evaluate(() => { window.__same = true; }); await p.click('#walkAnother'); await walkStep(p, 'kind');
+    expect(await p.evaluate(() => window.__same === true && scrollY === 0) && !(await p.inputValue('#thoughts')) && !(await p.isVisible('#walkCopied')), at + ': Make another starts again, no reload');
+    /* a second prompt starts on the first screen of the ending, and prices go to Perplexity */
+    if (!key) {
+      await endPrompt(p, 'understand', 'compare two phone plans, what do the prices mean'); await endReady(p);
+      await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); expect(/^Open Perplexity/.test(await p.textContent('#walkOpen')), at + ': prices: ' + await p.textContent('#walkOpen'));
+      await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
+      expect(!(await p.$('#afterCopy')) && await p.isVisible('#copy') && await p.isVisible('#dockSave') && await p.isVisible('#footer'), at + ': Exit: the normal ending');
+      await p.waitForTimeout(2300); expect((await p.textContent('#copy')).trim() === 'Copy prompt', at + ': Copy prompt keeps its name'); await p.click('#copy'); await p.waitForSelector('#afterCopy');
+      expect(await p.$$eval('#afterCopy a', (l) => l.map((a) => a.textContent.trim()).join(',')) === 'Gemini,ChatGPT,Claude,Perplexity', at + ': the normal page: last used first, no pick');
+      expect(!p.calls.length, 'no AI calls');
+    }
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
+await check('guide me ending (AGT-297 slice 9): a copy that fails or hangs stays on the prompt with the words selected and says how, copying by hand moves on, and one AI means no Use a different AI', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 });
-  const toPrompt = async (kind, words) => { await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); };
-  const list = (sel) => p.$$eval(sel, (l) => l.map((a) => a.dataset.ai + (/Pal's pick/.test(a.textContent) ? '*' : '')).join(','));
-  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
-  await toPrompt('write', 'a letter to my landlord about the broken heater');
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await list('#afterCopy a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'a letter: Claude first: ' + await list('#afterCopy a'));
-  expect(/Pal's pick: Claude\. You want careful writing or help with a long document\./.test(await p.textContent('#palWhy')), 'the reason: ' + await p.textContent('#palWhy'));
-  expect(await p.evaluate(() => navigator.clipboard.readText()) === await p.inputValue('#output'), 'copied first');
-  await p.waitForTimeout(400);
-  const g = await p.$$eval('#afterCopy a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), h: r.height, cut: a.scrollWidth > a.clientWidth }; }));
-  expect(g[0].y === g[1].y && g[2].y === g[3].y && g[2].y > g[0].y && g[0].x === g[2].x && g[1].x === g[3].x, '2 by 2 at 320: ' + JSON.stringify(g));
-  expect(g.every((x) => x.h >= 63.5 && !x.cut), '64px and nothing cut off: ' + JSON.stringify(g));
-  await walkOk(p, 'the strip');
-  expect((await p.$$eval('#afterCopy a, #dockMenu .openrow a', (l) => l.map((a) => a.getAttribute('href')))).every((h) => !/[?#]/.test(h)), 'the prompt is never in the address');
-  await p.click('#dockMore');
-  expect(await list('#dockMenu .openrow a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'the ⋯ list matches: ' + await list('#dockMenu .openrow a'));
-  await p.evaluate(() => { document.querySelectorAll('.openrow a').forEach((a) => a.removeAttribute('href')); });
-  await p.click('.openrow a[data-ai=Claude]');
-  await p.waitForFunction(() => /Opening Claude: paste it there/.test(document.body.innerText));
-  /* The AI just used comes second: Pal's pick still leads in here. */
-  await p.click('#reset'); await walkStep(p, 'home');
-  await toPrompt('understand', 'compare two phone plans, what do the prices mean');
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await list('#afterCopy a') === 'Perplexity*,Claude,ChatGPT,Gemini', 'prices: Perplexity, then the last one used: ' + await list('#afterCopy a'));
-  await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await list('#afterCopy a') === 'Claude,ChatGPT,Gemini,Perplexity' && !(await p.$('#palWhy')), 'the normal page: last used first, no pick: ' + await list('#afterCopy a'));
-  expect(!p.calls.length, 'no AI calls'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.evaluate(() => { for (const k of ['stp-walk-ais', 'stg:stp-walk-ais']) localStorage.setItem(k, 'Gemini'); location.hash = '#walk'; }); await p.reload(); await walkStep(p, 'home');
+  await endPrompt(p, 'write', 'a letter to my landlord about the broken heater'); await endReady(p);
+  const note = () => p.evaluate(() => { const o = document.getElementById('output'); return [document.getElementById('walkCopyNote')?.textContent, document.activeElement === o, o.selectionStart === 0 && o.selectionEnd === o.value.length && o.value.length > 20].join('|'); });
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+  await p.click('#walkCopy'); await p.waitForFunction(() => document.getElementById('walkCopyNote')?.textContent);
+  expect(await note() === 'Press and hold the words, then tap Copy.|true|true' && !(await p.$('#walkCopied')), 'refused: ' + await note()); await walkOk(p, 'copy by hand'); expect(!(await walkSmall(p, '#walkReady')).length && await p.evaluate(() => document.getElementById('walkCopy').getBoundingClientRect().bottom <= innerHeight), 'the note and the button fit');
+  await p.evaluate(() => { getSelection().removeAllRanges(); navigator.clipboard.writeText = () => new Promise(() => {}); });
+  await p.click('#walkBack'); await walkStep(p, 'heard'); await p.click('#walkBuild'); await endReady(p);
+  expect(!(await p.textContent('#walkCopyNote')), 'a new prompt starts without the note');
+  await p.click('#walkCopy'); await p.waitForFunction(() => document.getElementById('walkCopyNote')?.textContent, null, { timeout: 4000 });
+  expect(await note() === 'Press and hold the words, then tap Copy.|true|true', 'hanging: ' + await note());
+  await p.keyboard.press('Control+c'); await p.waitForSelector('#walkCopied');
+  expect(/^Open Gemini/.test(await p.textContent('#walkOpen')) && !(await p.$('#walkOthers')), 'copied by hand moves on; only Gemini: ' + await p.textContent('#walkCopied'));
+  /* Copy it again failing goes back to the prompt */
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }); await p.click('#walkCopyAgain'); await p.waitForSelector('#walkCopy');
+  await p.waitForTimeout(100); expect(await note() === 'Press and hold the words, then tap Copy.|true|true', 'again: ' + await note());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* the ending's code can't load: the normal ending stays, so there is always a way to copy */
+  const q = await page({ calm: true }); await q.setViewportSize({ width: 320, height: 568 }); await q.route(/WalkEnd-[^/]+\.js/, (r) => r.abort());
+  await q.evaluate(() => { location.hash = '#walk'; }); await q.reload(); await walkStep(q, 'home');
+  await endPrompt(q, 'write', 'a letter to my landlord about the broken heater'); await endReady(q);
+  expect(!(await q.$('#walkReady')) && await q.isVisible('#copy') && !(await q.isVisible('[data-lazyfail]')), 'no ending: the dock stays'); await q.click('#copy'); await q.waitForSelector('#afterCopy');
 });
 
 await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows only with something in the Pocket, cards newest first; a thought builds and leaves, a kept prompt comes back; with the Pocket off nothing brings it up', async () => {
@@ -13432,7 +13584,7 @@ await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows onl
   const s = await walkSmall(p, '#walk'); expect(!s.length, 'cards under 64px: ' + s.join(', ')); await walkOk(p, 'the cards');
   /* a kept prompt comes back finished, and Back is the cards */
   await p.click('[data-card=prompt]'); await p.waitForFunction(() => document.documentElement.dataset.big === 'done' && document.documentElement.dataset.walk === 'build');
-  expect(await p.inputValue('#output') === 'Help me plan a book club night.' && await p.isVisible('#copy'), 'the kept prompt is back, ready to copy');
+  expect(await p.inputValue('#output') === 'Help me plan a book club night.' && await p.isVisible('#walkCopy'), 'the kept prompt is back, ready to copy');
   await p.click('#walkBack'); await walkStep(p, 'pocket');
   /* a thought: what Pal heard, then Back is the cards, then Start something new starts clean */
   await p.click('#walkCards button:has-text("Biscuit")'); await walkStep(p, 'heard');
@@ -13472,7 +13624,7 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   /* no match: pick one by hand, or make it a prompt */
   await p.click('#walkBack'); await walkStep(p, 'tell'); expect(await p.inputValue('#walkBox') === 'spicy ramen', 'and your words');
   await p.fill('#walkBox', 'a good book for my mom'); await p.click('#walkNext'); await walkStep(p, 'which'); await walkOk(p, 'which one');
-  expect((await p.$$('#walkFinds [data-find]')).length === 5 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the five finds, with talk and type');
+  expect((await p.$$('#walkFinds [data-find]')).length === 6 && await p.isVisible('#walkMicBtn') && await p.isVisible('#walkType'), 'the six finds, with talk and type');
   await p.click('#walkFinds [data-find=amazon]'); await walkStep(p, 'ask'); await p.click('#walkSkip'); await p.waitForFunction(() => /must-haves/.test(document.getElementById('walkTitle').textContent)); await p.click('#walkSkip'); await walkStep(p, 'found');
   expect(await p.textContent('#walkSearch') === 'good book for my mom' && /amazon\.com/.test(await p.getAttribute('#walkLink', 'href')) && await p.isVisible('#walkLink2'), 'Amazon with your words, and Compare: ' + await p.textContent('#walkSearch'));
   await p.click('#walkElsewhere'); await walkStep(p, 'which'); await p.click('#walkNotFind'); while (await p.$('#walk[data-step="ask"]')) await p.click('#walkSkip'); await walkStep(p, 'heard');
@@ -13486,6 +13638,202 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(!/What I want back|somewhere to eat/.test(await p.inputValue('#thoughts')) && !(await p.$('#findMode')), 'a plain prompt after a find is plain: ' + await p.inputValue('#thoughts'));
   await p.click('#walkExit'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🛣️ Road trip (AGT-300). The rules themselves are in tests/road.test.mjs. */
+async function roadDoor(p) { await p.click('#findBtn'); await p.click('#findSheet [data-find="road"]'); await p.waitForSelector('#findCard[data-find="road"]'); }
+await check('road trip (AGT-300) part 1: the sign questions build the search word for word, the exits only suggest a direction, Bathroom has two links, Find anything opens it, and no AI is called before Go deeper', async () => {
+  const p = await page({ calm: true, intake: noQ, mapsSearch: 'something else entirely' });
+  await withKey(p); p.calls.length = 0;
+  await p.setViewportSize({ width: 320, height: 700 });
+  const wide = async (at) => {
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + ': no sideways scroll at 320');
+    const small = await p.$$eval('#findCard button, #findCard a, #findCard input', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.textContent)); expect(!small.length, at + ': under 44px: ' + small);
+    expect(!/\u2014/.test(await p.textContent('#findCard')), at + ': no em dashes');
+  };
+  await roadDoor(p);
+  expect(await p.textContent('#findSafety') === 'For passengers, or when you\'re parked.', 'the safety line is on top');
+  await wide('start'); await p.click('#findGuide');
+  expect((await p.$$eval('#findCard [data-tap]', (l) => l.map((b) => b.dataset.tap))).join() === '🚻 Bathroom,🍔 Food,⛽ Gas,🅿️ Rest area', 'the four needs');
+  await wide('need'); await p.click('#findCard [data-tap="🅿️ Rest area"]');
+  await p.fill('#findSaid', '80'); await wide('highway'); await p.click('#findSend');
+  await p.waitForSelector('#findExits'); await wide('direction');
+  await p.click('[data-exits=up]'); await p.waitForSelector('#findGuess');
+  expect((await p.textContent('#findGuess p')) === 'Going up on I-80 usually means East. Does the sign say East?', 'the guess is a question: ' + await p.textContent('#findGuess p'));
+  await wide('guess'); await p.click('#findGuessNo');
+  await p.fill('#findSaid', 'Blakeslee PA'); await p.click('#findSend'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'I-80 West rest area near Blakeslee PA', 'It says West flips the search: ' + await p.textContent('#findSearch'));
+  await p.click('#findBack'); await p.waitForSelector('#findSaid'); await p.click('#findBack'); await p.waitForSelector('#findExits');
+  await p.click('[data-exits=up]'); await p.click('#findGuessYes'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'I-80 East rest area near Blakeslee PA' && await p.getAttribute('#findGo', 'href') === 'https://www.google.com/maps/search/?api=1&query=I-80%20East%20rest%20area%20near%20Blakeslee%20PA', 'the rest area search, word for word: ' + await p.getAttribute('#findGo', 'href'));
+  expect(!(await p.$('#findGo2')) && /still ahead of you/.test(await p.textContent('#findAfter')), 'one link, and the check line');
+  await wide('finish'); await p.waitForTimeout(1500);
+  expect(!p.calls.length && !(p.maps || []).length && await p.textContent('#findSearch') === 'I-80 East rest area near Blakeslee PA', 'no AI call, even with a key, and the words stay');
+  const box = await p.inputValue('#thoughts');
+  expect(/Need: Rest area\./.test(box) && /Highway: I-80\./.test(box) && /Direction: East\./.test(box) && /Next town: Blakeslee PA\./.test(box) && /3 stops ahead of me/.test(box) && /Never make up a stop/.test(box), 'the box: ' + box);
+  await p.click('#findDeeper'); await done(p); await p.waitForSelector('#findLinks[data-find="road"]');
+  expect(p.calls.length > 0 && await p.textContent('#findLinksQuery') === 'I-80 East rest area near Blakeslee PA', 'Go deeper builds, and keeps the search');
+  await menuTap(p, '#reset');
+  /* Find anything, the highway remembered, a road with no rule, and Bathroom's two links */
+  await p.click('#findBtn'); await p.fill('#findAny', 'bathroom off the highway'); await p.press('#findAny', 'Enter');
+  await p.waitForSelector('#findCard[data-find="road"] #findStill');
+  expect(/Still on I-80\?/.test(await p.textContent('#findCard .q')), 'the highway is remembered'); await wide('still');
+  await p.fill('#findSaid', 'Garden State Parkway'); await p.click('#findSend'); await p.waitForSelector('#findCard [data-tap="North"]');
+  expect(!(await p.$('#findExits')), 'no guess for a parkway');
+  await p.click('#findCard [data-tap="North"]'); await p.fill('#findSaid', 'Toms River NJ'); await p.click('#findSend'); await p.waitForSelector('#findGo2');
+  expect(/Garden%20State%20Parkway%20North%20rest%20area%20near%20Toms%20River%20NJ$/.test(await p.getAttribute('#findGo', 'href')) && /gas%20station%20near%20Toms%20River%20NJ$/.test(await p.getAttribute('#findGo2', 'href')), 'Bathroom: rest areas, then gas stations');
+  await wide('bathroom'); await p.click('#findClose');
+  await p.click('#findBtn'); await p.fill('#findAny', 'ramen near me'); await p.press('#findAny', 'Enter'); await p.waitForSelector('#findCard[data-find="food"]');
+  expect(!(await p.$('#findSafety')), 'ramen is still Food'); await p.click('#findClose');
+  /* 🚶 Walk with Pal: the same find, in its two questions */
+  const w = await page({ calm: true }); await w.goto('about:blank'); await w.goto(BASE + '#walk'); await walkStep(w, 'home');
+  await w.click('#walkStart'); await w.click('[data-kind=find]'); await walkStep(w, 'tell'); await w.click('#walkStarts [data-find=road]'); await walkStep(w, 'ask');
+  expect(/For passengers/.test(await w.textContent('#walkSafety')), 'the safety line in the walk too');
+  await w.click('#walkChoices button >> nth=3'); await w.waitForFunction(() => /highway/.test(document.getElementById('walkTitle').textContent));
+  if (!(await w.isVisible('#walkBox'))) await w.click('#walkType');
+  await w.fill('#walkBox', 'I-80 East, Blakeslee PA'); await w.click('#walkNext'); await walkStep(w, 'found');
+  expect(await w.textContent('#walkSearch') === 'I-80 East rest area near Blakeslee PA', 'the walk builds the same search: ' + await w.textContent('#walkSearch'));
+  /* answering twice puts Need: in the box twice: those lines are yours, not a group chat */
+  await w.close(); const t = await page({ calm: true }); await t.fill('#thoughts', 'Need: Food.\nDirection: East.\nNeed: Gas.\nNext town: Blakeslee PA.'); await t.waitForTimeout(400); expect(!(await t.$('#threadCard')), 'no group chat card for your own answers');
+  expect(!p.errors.length && !w.errors.length, 'page errors: ' + p.errors.concat(w.errors).join('; '));
+});
+
+/* 📍 A pretend phone GPS: window.__geo.send(lat, lng, more) is a reading, .fail(code) an error, .live the watches still on. */
+const FAKE_GPS = () => {
+  const g = window.__geo = { live: 0, asked: 0, subs: {} };
+  let n = 0;
+  const fake = { watchPosition: (ok, no) => { g.asked++; g.live++; g.subs[++n] = [ok, no]; return n; }, clearWatch: (id) => { if (g.subs[id]) { delete g.subs[id]; g.live--; } }, getCurrentPosition: () => { g.asked++; } };
+  g.send = (latitude, longitude, more) => Object.values(g.subs).forEach(([ok]) => ok({ coords: { latitude, longitude, accuracy: 10, heading: null, speed: null, ...more } }));
+  g.fail = (code) => Object.values(g.subs).forEach(([, no]) => no({ code }));
+  Object.defineProperty(navigator, 'geolocation', { value: fake, configurable: true });
+};
+async function gpsPage(opts = {}) { const p = await page({ calm: true, ...opts }); await p.addInitScript(FAKE_GPS); await p.reload(); return p; }
+const geo = (p) => p.evaluate(() => ({ live: window.__geo.live, asked: window.__geo.asked }));
+await check('road trip (AGT-300) part 2: location is asked only on the tap; two readings give the direction and a spot ahead; the highway is asked once; your spot is in the Maps link and nowhere else', async () => {
+  const p = await gpsPage();
+  await p.setViewportSize({ width: 320, height: 700 });
+  const wide = async (at) => {
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + ': no sideways scroll at 320');
+    const small = await p.$$eval('#findCard button, #findCard a, #findCard input', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.textContent)); expect(!small.length, at + ': under 44px: ' + small);
+    expect(!/\u2014/.test(await p.textContent('#findCard')), at + ': no em dashes');
+  };
+  for (const id of ['food', 'amazon', 'activity', 'nearby', 'youtube']) { await p.click('#findBtn'); await p.click(`#findSheet [data-find="${id}"]`); await p.click('#findGuide'); expect(!(await p.$('#findLocate')), id + ' has no location button'); await p.click('#findClose'); }
+  await roadDoor(p); await wide('start'); await p.click('#findGuide');
+  expect((await geo(p)).asked === 0 && await p.isVisible('#findLocate'), 'nothing asks for location before the tap');
+  await p.click('#findLocate'); expect((await geo(p)).asked === 1, 'the tap asks');
+  await p.evaluate(() => window.__geo.send(41.0612, -75.5534));
+  await p.click('#findCard [data-tap="🅿️ Rest area"]'); await p.waitForSelector('#findLocateOn'); await wide('highway');
+  await p.evaluate(() => window.__geo.send(41.0612, -75.5510));   /* about 200 meters east */
+  expect((await geo(p)).live === 0, 'an answer stops the reading');
+  await p.fill('#findSaid', 'I-80'); await p.click('#findSend'); await p.waitForSelector('#findHeadingYes');
+  expect(/Looks like you're heading east\. Right\?/.test(await p.textContent('#findCard .q')) && (await p.$$('#findWays [data-way]')).length === 3, 'the direction, with a one-tap fix'); await wide('heading');
+  await p.click('#findHeadingYes'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'I-80 East rest area' && await p.getAttribute('#findGo', 'href') === 'https://www.google.com/maps/search/I-80+East+rest+area/@41.06,-75.17,11z', '20 miles ahead: ' + await p.getAttribute('#findGo', 'href'));
+  expect(await p.getAttribute('#findGo2', 'href') === 'https://www.google.com/maps/search/I-80+East+rest+area/@41.06,-74.78,11z' && /Look farther ahead/.test(await p.textContent('#findGo2')), 'farther is about twice as far: ' + await p.getAttribute('#findGo2', 'href')); await wide('finish');
+  const out = await p.evaluate(() => { const c = document.documentElement.cloneNode(true); c.querySelectorAll('a').forEach((a) => a.removeAttribute('href')); return c.outerHTML + [...document.querySelectorAll('textarea, input')].map((b) => b.value).join(' ') + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }); });
+  expect(!/41\.0[56]|75\.(?:55|17)|74\.78/.test(out), 'the spot is in the links only');
+  /* moved on: check again asks for the direction again */
+  await p.click('#findAgain'); expect((await geo(p)).live === 1, 'check again reads again');
+  await p.click('#findWays [data-way="West"]');   /* no reading yet, so it falls back to the town */
+  expect((await geo(p)).live === 0, 'picking it yourself stops the reading'); await p.waitForSelector('#findSaid');
+  expect(/town/.test(await p.textContent('#findCard .q')), 'no spot: the town is asked, never a dead end');
+  await p.click('#findLocate'); await p.evaluate(() => { window.__geo.send(41.0612, -75.5534); window.__geo.send(41.0612, -75.5510); });
+  await p.click('#findWays [data-way="West"]'); await p.waitForSelector('#findFinish');
+  expect(/I-80\+West\+rest\+area\/@41\.06,-75\.93,11z$/.test(await p.getAttribute('#findGo', 'href')), 'the one-tap fix turns the map around: ' + await p.getAttribute('#findGo', 'href'));
+  await p.click('#findDeeper'); await done(p); await p.waitForSelector('#findLinks');
+  expect(/@41\.06,-75\.93,11z$/.test(await p.getAttribute('#findLinksGo', 'href')) && !/41\.0[56]|75\.\d\d/.test(await p.inputValue('#output') + await p.inputValue('#thoughts')), 'the prompt has no spot in it, its Maps link does');
+  await menuTap(p, '#reset');
+  await roadDoor(p); await p.click('#findGuide'); await p.click('#findCard [data-tap="🅿️ Rest area"]');
+  expect(/Still on I-80\?/.test(await p.textContent('#findCard .q')), 'the highway is asked once'); 
+  await p.reload(); await roadDoor(p); await p.click('#findGuide'); await p.click('#findCard [data-tap="🅿️ Rest area"]');
+  expect(!(await p.$('#findStill')), 'and gone in a fresh page');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('road trip (AGT-300) part 2: parked shows four big buttons and keeps the spot; out of time asks; closing the card, a denial and no signal all stop the reading, never a dead end', async () => {
+  const p = await gpsPage(), q = await gpsPage();
+  await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="🍔 Food"]');
+  expect(/Checking which way/.test(await p.textContent('#findCard .q')), 'food skips the highway and says it is checking');
+  await p.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40.0001, -75); });
+  await p.waitForSelector('#findWays[data-state="ask"]', { timeout: 8000 });
+  expect((await geo(p)).live === 0 && (await p.$$('#findWays [data-way]')).length === 4 && /Which way are you heading/.test(await p.textContent('#findCard .q')), 'parked: four buttons, and it stops reading');
+  await p.click('#findWays [data-way="East"]'); await p.waitForSelector('#findFinish');
+  expect(await p.getAttribute('#findGo', 'href') === 'https://www.google.com/maps/search/food/@40.00,-74.81,11z', 'the spot is kept: ' + await p.getAttribute('#findGo', 'href'));
+  /* closing the card */
+  await p.click('#findAgain'); expect((await geo(p)).live === 1, 'reading again'); await p.click('#findClose'); expect((await geo(p)).live === 0, 'closing the card stops it');
+  /* denied */
+  await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="⛽ Gas"]'); await p.evaluate(() => window.__geo.fail(1));
+  await p.waitForSelector('#findLocateNote'); expect((await geo(p)).live === 0 && !(await p.$('#findLocate')) && /Which highway/.test(await p.textContent('#findCard .q')), 'denied: a kind line, then the sign questions');
+  await p.click('#findSkip'); await p.click('#findSkip'); await p.fill('#findSaid', 'Blakeslee PA'); await p.click('#findSend'); await p.waitForSelector('#findFinish');
+  expect(await p.textContent('#findSearch') === 'gas station near Blakeslee PA', 'and it still ends in a search');
+  /* no signal, then too slow to tell */
+  await roadDoor(q); await q.click('#findLocate'); await q.evaluate(() => window.__geo.fail(2)); await q.waitForSelector('#findLocateNote'); expect(await q.isVisible('#findLocate') && await q.isVisible('#findCard [data-tap="⛽ Gas"]'), 'no signal: try again, or answer');
+  await q.click('#findLocate'); await q.click('#findCard [data-tap="⛽ Gas"]'); await q.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40.0005, -75); });
+  await q.waitForTimeout(6000); expect((await geo(q)).live === 1, 'crawling: still checking after 6 seconds');
+  await q.waitForSelector('#findWays[data-state="ask"]', { timeout: 12000 }); expect((await geo(q)).live === 0, '15 seconds: it stops and asks');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('road trip (AGT-300) answering again: new answers replace the old ones in the box, a changed answer never doubles, and your own words stay', async () => {
+  const p = await page({ calm: true }), box = () => p.inputValue('#thoughts'), count = (b, w) => b.split(w).length - 1;
+  const tap = (t) => p.click(`#findCard [data-tap="${t}"]`), say = async (t) => { await p.fill('#findSaid', t); await p.click('#findSend'); };
+  const toStart = async () => { while (!(await p.$('#findGuide'))) await p.click('#findBack'); await p.click('#findGuide'); };
+  const once = (b, at) => { for (const l of ['Need: ', 'Highway: ', 'Direction: ', 'Next town: ', 'I need help with', 'What I want back:']) expect(count(b, l) <= 1, at + ': ' + l + 'is there twice: ' + b); };
+  await p.fill('#thoughts', 'the kids are cranky\nand we have a dog');
+  await roadDoor(p); await p.click('#findGuide'); await tap('🍔 Food'); await say('I-80'); await tap('East'); await say('Blakeslee PA');
+  let b = await box(); once(b, 'first time'); expect(/Need: Food\./.test(b) && /the kids are cranky\nand we have a dog/.test(b), 'first time: ' + b);
+  await toStart(); await tap('⛽ Gas'); await p.click('#findStill'); await tap('West'); await say('Milton PA');
+  b = await box(); once(b, 'second time');
+  expect(/Need: Gas\./.test(b) && /Direction: West\./.test(b) && /Next town: Milton PA\./.test(b) && !/Food|East|Blakeslee/.test(b) && count(b, 'the kids are cranky\nand we have a dog') === 1 && count(b, 'In my own words:') === 1, 'only the new answers, your words once: ' + b);
+  /* you typed in the box: your words are never touched, and Back then a new answer swaps its line */
+  await p.fill('#thoughts', b.replace('Direction: West.', 'Direction: West.\nno fast food please')); await p.click('#findBack'); await say('Danville PA');
+  b = await box(); once(b, 'after an edit'); expect(/Next town: Danville PA\./.test(b) && !/Milton/.test(b) && /no fast food please/.test(b), 'the changed line only: ' + b);
+  await p.click('#findBack'); await p.click('#findBack'); await p.click('#findSkip'); b = await box(); expect(!/Direction:/.test(b) && /no fast food please/.test(b), 'Not sure takes the old answer out: ' + b);
+  await toStart(); await tap('🅿️ Rest area'); await p.click('#findStill'); await tap('North'); await say('Hazleton PA');
+  b = await box(); once(b, 'third time'); expect(/Need: Rest area\./.test(b) && !/Gas|Danville/.test(b) && count(b, 'no fast food please') === 1 && count(b, 'the kids are cranky') === 1, 'your typed line survives starting over: ' + b);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('road trip (AGT-300) part 3: the compass asks for motion only on its tap, lights a direction and never picks it, stops after a pick or closing the card, and hides when denied or silent', async () => {
+  const FAKE_COMPASS = () => {
+    const c = window.__compass = { asked: 0, say: 'granted', live: 0 };
+    window.DeviceOrientationEvent.requestPermission = () => { c.asked++; return Promise.resolve(c.say); };
+    const add = window.addEventListener, del = window.removeEventListener, on = new Set();
+    window.addEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.add(f); c.live = on.size; } return add.call(window, n, f, o); };
+    window.removeEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.delete(f); c.live = on.size; } return del.call(window, n, f, o); };
+    c.point = (deg, acc = 10) => { const e = new Event('deviceorientation'); e.webkitCompassHeading = deg; e.webkitCompassAccuracy = acc; window.dispatchEvent(e); };
+  };
+  const open = async (p) => { await roadDoor(p); await p.click('#findGuide'); await p.click('#findCard [data-tap="🅿️ Rest area"]'); if (await p.$('#findStill')) await p.click('#findStill'); else { await p.fill('#findSaid', 'I-80'); await p.click('#findSend'); } await p.waitForSelector('#findCard [data-tap="East"]'); };
+  const state = (p) => p.evaluate(() => ({ asked: window.__compass.asked, live: window.__compass.live }));
+  const start = async () => { const p = await page({ calm: true }); await p.addInitScript(FAKE_GPS); await p.addInitScript(FAKE_COMPASS); await p.reload(); await p.setViewportSize({ width: 320, height: 700 }); return p; };
+  const p = await start(); await open(p);
+  expect((await state(p)).asked === 0 && await p.isVisible('#findCompass'), 'motion is not asked before the tap');
+  await p.click('#findCompass'); expect((await state(p)).asked === 1, 'the tap asks'); await p.waitForFunction(() => window.__compass.live === 1);
+  expect(/Hold your phone flat/.test(await p.textContent('#findNeedle')), 'how to hold it');
+  await p.evaluate(() => window.__compass.point(80)); await p.waitForSelector('#findCard [data-tap="East"].lit');
+  const dial = () => p.evaluate(() => { const at = (e) => { const r = e.getBoundingClientRect(), d = document.getElementById('findDial').getBoundingClientRect(); return [Math.round(r.x + r.width / 2 - d.x - d.width / 2), Math.round(r.y + r.height / 2 - d.y - d.height / 2)]; }; return { says: document.querySelector('#findDial .read').textContent, n: at(document.querySelector('#findDial .north')), front: at(document.querySelector('#findDial .front')) }; });
+  await p.waitForTimeout(200); let d = await dial(); expect(d.says === 'East80°' && d.n[0] < -40 && Math.abs(d.n[1]) < 25 && d.front[1] < -70, 'facing east: north is on the left, the arrow stays on top: ' + JSON.stringify(d));
+  await p.waitForTimeout(200); await p.evaluate(() => window.__compass.point(190)); await p.waitForSelector('#findCard [data-tap="South"].lit');
+  await p.waitForTimeout(200); d = await dial(); expect(d.says === 'South190°' && d.n[1] > 40 && d.front[1] < -70, 'facing south: north is at the bottom: ' + JSON.stringify(d));
+  expect((await p.$$('#findCard .lit')).length === 1 && !(await p.$('#findCard [data-tap="South"] >> xpath=self::*[@disabled]')) && /direction/.test(await p.textContent('#findCard .q')), 'one lit, live, and nothing picked for them');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !/\u2014/.test(await p.textContent('#findCard')) && !(await p.$$eval('#findCard button', (l) => l.filter((b) => b.getBoundingClientRect().height < 43.5).length)), '320 wide, 44px, no em dashes');
+  await p.waitForTimeout(200); await p.evaluate(() => window.__compass.point(190, 60)); await p.waitForFunction(() => /jumpy/.test(document.getElementById('findNeedle').textContent));
+  expect(!(await p.$('#findCard .lit')) && await p.$eval('#findDial', (d) => d.classList.contains('off')), 'jumpy: nothing lit, and the dial fades');
+  await p.click('#findCard [data-tap="West"]'); await p.waitForFunction(() => window.__compass.live === 0); expect(/town/.test(await p.textContent('#findCard .q')), 'a pick stops it');
+  await p.click('#findBack'); await p.click('#findCompass'); await p.waitForFunction(() => window.__compass.live === 1); await p.click('#findClose'); await p.waitForFunction(() => window.__compass.live === 0);
+  /* two good readings win: the compass isn't even offered */
+  await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="🍔 Food"]'); expect(!(await p.$('#findCompass')), 'not while the readings are coming in');
+  await p.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40, -74.997); }); await p.waitForSelector('#findHeadingYes'); expect(!(await p.$('#findCompass')), 'nor once they gave a direction');
+  await p.click('#findClose'); await roadDoor(p); await p.click('#findLocate'); await p.click('#findCard [data-tap="🍔 Food"]'); await p.evaluate(() => window.__geo.send(40, -75));
+  await p.waitForSelector('#findWays[data-state="ask"]', { timeout: 8000 }); await p.click('#findCompass'); await p.waitForFunction(() => window.__compass.live === 1);
+  await p.evaluate(() => window.__compass.point(350)); await p.waitForSelector('#findWays [data-way="North"].lit'); await p.click('#findWays [data-way="North"]'); await p.waitForSelector('#findFinish');
+  expect(/food\/@40\.14,-75\.00,11z$/.test(await p.getAttribute('#findGo', 'href')), 'parked, then the compass: ' + await p.getAttribute('#findGo', 'href'));
+  /* denied, or a compass that never answers */
+  const q = await start(); await q.evaluate(() => { window.__compass.say = 'denied'; }); await open(q); await q.click('#findCompass'); await q.waitForSelector('#findNeedle', { state: 'detached' });
+  expect(!(await q.$('#findCompass')) && (await q.$$('#findCard [data-tap]')).length === 4 && (await state(q)).live === 0, 'denied: the button goes, the four directions stay');
+  const s = await start(); await open(s); await s.click('#findCompass'); await s.waitForSelector('#findNeedle', { state: 'detached', timeout: 5000 });
+  expect(!(await s.$('#findCompass')) && (await state(s)).live === 0, 'no reading in 3 seconds: the same');
+  expect(!p.errors.length && !q.errors.length && !s.errors.length, 'page errors: ' + p.errors.concat(q.errors, s.errors).join('; '));
 });
 
 /* 📱 QR codes for the two easy modes (v2.1.206), read back from a screenshot the way a camera would. */
@@ -13738,6 +14086,111 @@ await check('this or that (AGT-159): no cards call with no key, the switch off, 
   for (const p of [k, s, o]) expect(!p.errors.length, p.errors.join());
 });
 
+/* ---- ✂️ Sliders set themselves (AGT-31): a guess for Tone and Ideas, for this prompt only ---- */
+const HEATER = "ok so I need to email my landlord, the heater's out again, third time this month, um, want it fixed by friday";
+const setRange = (p, sel, v) => p.$eval(sel, (el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+const tuneLine = async (p) => (await p.$('#autoTuneLine')) ? (await p.textContent('#autoTuneLine')).replace(/\s+/g, ' ').trim() : '';
+const noTuneLine = (p) => p.waitForSelector('#autoTune', { state: 'detached', timeout: 3000 });
+/* Every button and slider on the line is at least 44px (64 in big), and nothing runs off the side. */
+const tuneFits = async (p, min, where) => {
+  const bad = await p.evaluate((min) => [...document.querySelectorAll('#autoTune button, #autoTune input')].filter((e) => { const r = e.getBoundingClientRect(); return r.height && (r.height < min - 0.5 || r.right > innerWidth + 0.5 || r.left < 0); }).map((e) => e.id).concat(document.documentElement.scrollWidth > innerWidth ? ['page'] : []), min);
+  expect(!bad.length, where + ': too small or off the side: ' + bad.join(', '));
+};
+await check('sliders set themselves (AGT-31): Regular: the line waits for 5 words, Adjust and Not this time work, a moved slider wins even in the middle, New resets, Undo brings it back', async () => {
+  const p = await page({ calm: true });
+  await p.setViewportSize({ width: 320, height: 664 });
+  await p.fill('#thoughts', 'email my landlord'); await p.waitForTimeout(300); expect(!(await tuneLine(p)), 'not before 5 words');
+  await p.fill('#thoughts', 'need a gift for my teacher by friday'); await p.waitForTimeout(300); expect(!(await tuneLine(p)), 'a gift for a teacher is no guess');
+  await p.fill('#thoughts', HEATER); await p.waitForSelector('#autoTuneLine');
+  expect(await tuneLine(p) === '🎚️ Tone: polished, just for this one. Sounds official.', 'the line: ' + await tuneLine(p));
+  await p.waitForTimeout(400); await tuneFits(p, 44, 'regular');
+  await p.click('#build'); await done(p);
+  expect(/Tone: polished\./.test(await p.inputValue('#output')) && await p.inputValue('#thoughts') === HEATER, 'built with the guess, box untouched');
+  // New, then Undo
+  await menuTap(p, '#reset'); await noTuneLine(p);
+  await p.fill('#thoughts', HEATER); await p.click('#autoTuneAdjust');
+  expect(await p.isVisible('#auto-tune-tone') && !(await p.$('#auto-tune-creative')), 'Adjust opens only the guessed slider'); await p.waitForTimeout(400); await tuneFits(p, 44, 'adjust');
+  await setRange(p, '#auto-tune-tone', 5); expect(await p.isVisible('#auto-tune-tone') && /Tone: formal and professional, just for this one\.$/.test(await tuneLine(p)), 'adjusted: ' + await tuneLine(p));
+  await p.click('#build'); await done(p); expect(/Tone: formal and professional\./.test(await p.inputValue('#output')), 'the adjusted spot is built');
+  await menuTap(p, '#reset'); expect(await p.inputValue('#opt-tune-tone') === '3', 'New: the middle');
+  await p.click('#undoReset'); await p.waitForFunction(() => /formal and professional/.test(document.getElementById('autoTuneLine')?.textContent || ''), null, { timeout: 3000 });
+  expect(await p.inputValue('#opt-tune-tone') === '5', 'Undo brings the sliders back');
+  // Not this time sticks through an edit, a new prompt clears it
+  await menuTap(p, '#reset'); await p.fill('#thoughts', HEATER); await p.click('#autoTuneNo'); await noTuneLine(p);
+  await p.fill('#thoughts', HEATER + ' please'); await p.waitForTimeout(300); expect(!(await tuneLine(p)), 'an edit does not bring it back');
+  await p.click('#build'); await done(p); expect(!/Tone:/.test(await p.inputValue('#output')), 'no Tone line goes in');
+  await menuTap(p, '#reset'); await p.fill('#thoughts', HEATER); await p.waitForSelector('#autoTuneLine');
+  // A slider moved in Options beats it, and so does one put back in the middle
+  await setRange(p, '#opt-tune-tone', 2); await noTuneLine(p); await setRange(p, '#opt-tune-tone', 3); await p.waitForTimeout(200); expect(!(await tuneLine(p)), 'back in the middle on purpose');
+  await p.click('#build'); await done(p); expect(!/Tone:/.test(await p.inputValue('#output')), 'the middle adds nothing');
+  // Nothing sticks through a reload
+  await setRange(p, '#opt-tune-detail', 5); await p.reload(); expect(await p.inputValue('#opt-tune-detail') === '3' && await lsRead(p, 'stp-tune') === null, 'a reload is back to the middle');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('sliders set themselves (AGT-31): Guide me and Simple show the line, ignore Regular\'s sliders, and Back to what Pal heard keeps an Adjust', async () => {
+  const p = await page({ calm: true, auto: true });
+  await withKey(p); await setRange(p, '#opt-tune-detail', 5); await setRange(p, '#opt-tune-tone', 1);
+  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await p.click('#walkStart'); await walkStep(p, 'kind'); await p.click('#walkType'); await p.fill('#walkBox', HEATER); await p.click('#walkNext');
+  for (let i = 0; i < 4 && !(await p.$('#walk[data-step=heard]')); i++) { await p.click('#walkSkip'); await p.waitForTimeout(300); }
+  await walkStep(p, 'heard'); await p.waitForSelector('#walk #autoTuneLine');
+  expect(/Tone: polished/.test(await tuneLine(p)) && await p.evaluate(() => document.querySelectorAll('#autoTune').length === 1), 'one line, on Here\'s what I heard');
+  await p.click('#autoTuneAdjust'); await setRange(p, '#auto-tune-tone', 5); await p.waitForTimeout(400); await tuneFits(p, 64, 'walk');
+  await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { state: 'visible' });
+  await p.click('#walkBack'); await walkStep(p, 'heard'); await p.waitForSelector('#walk #autoTuneLine');
+  expect(/formal and professional/.test(await tuneLine(p)), 'the Adjust is still there: ' + await tuneLine(p));
+  const before = p.calls.length; await p.click('#walkBuild'); await p.waitForSelector('#qaList .chips button', { state: 'visible' });
+  const read = p.calls.slice(before).find((c) => c.intake);
+  expect(read && /Tone: formal and professional\./.test(read.text) && !/go deep and cover everything|very casual, like a friend/.test(read.text), 'only the adjusted Tone goes in');
+  const s = await page({ calm: true }); await s.setViewportSize({ width: 320, height: 664 });
+  await setRange(s, '#opt-tune-detail', 5);
+  await s.evaluate(() => { location.hash = '#simple'; }); await s.waitForSelector('#bigGuide'); await s.click('#bigType');
+  await s.fill('#thoughts', HEATER); await s.waitForSelector('#autoTuneLine', { state: 'visible' }); await s.waitForTimeout(400); await tuneFits(s, 64, 'simple');
+  await s.click('#build'); await done(s); const out = await s.inputValue('#output');
+  expect(/Tone: polished\./.test(out) && !/go deep and cover everything/.test(out), 'Simple: the guess, not the hidden slider');
+  for (const x of [p, s]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+await check('sliders set themselves (AGT-31): Cards shows the line on its last screen, and what it built stays the same after Cards closes', async () => {
+  const p = await page({ calm: true }); await setRange(p, '#opt-tune-detail', 5);
+  await p.evaluate(() => { location.hash = '#play'; }); await p.waitForSelector('#duel');
+  await duelMine(p, 'email my landlord');
+  for (let i = 0; i < 4 && !(await p.$('#duel[data-step=sheet]')); i++) { await p.waitForTimeout(320); await p.click('#duelSkip'); }
+  await p.waitForSelector('#duel #autoTuneLine'); expect(/Tone: polished/.test(await tuneLine(p)), 'on the last screen: ' + await tuneLine(p));
+  await p.waitForTimeout(400); await p.click('#duelBuild'); await done(p);
+  expect(/Tone: polished\./.test(await p.inputValue('#output')) && !/go deep and cover everything/.test(await p.inputValue('#output')), 'the guess goes in, Regular\'s slider stays out');
+  await p.evaluate(() => document.getElementById('form').requestSubmit()); await p.waitForTimeout(400); await done(p);
+  expect(/Tone: polished\./.test(await p.inputValue('#output')), 'built again from Regular, the same set (3 words, so only what Cards passed along keeps it)');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('sliders set themselves (AGT-31): Try again and Rework keep the same set, Your style reads it, and a starter\'s own sliders or a Quick Find get no guess', async () => {
+  const writers = { 'gemini-3.8-flash': 500, 'gemini-3.65-flash': 500, 'gemini-3.6-flash': 500, 'gemini-3.5-flash-lite': 500 };
+  const opts = { auto: true, write: 'RETRIED PROMPT' }, p = await page(opts);
+  await p.evaluate(() => localStorage.setItem('stp-core', JSON.stringify({ picks: ['casual'], own: [], on: true }))); await p.reload();
+  await withKey(p); await p.fill('#thoughts', HEATER); await p.click('#build'); await p.click('#qaList .chips button:has-text("iPhone")');
+  opts.fail = writers; await p.click('#qaGoCard'); await p.waitForSelector('#notice-result button:has-text("Try again")', { timeout: 15000 }); delete opts.fail;
+  const before = p.calls.length; await p.click('#notice-result button:has-text("Try again")');
+  await p.waitForFunction(() => document.getElementById('output').value.includes('RETRIED PROMPT'), null, { timeout: 15000 });
+  const after = p.calls.slice(before); expect(!after.some((c) => c.intake) && /Tone: polished\./.test(after[0].text), 'Try again: the same set, no new questions');
+  expect(!/Casual, like a friend/.test(after[0].text), 'Casual sits out when the guess says polished');
+  /* The guess went to the AI, but it's not something you said, so your saved note leaves it out. */
+  await done(p); await notesPouch(p); await p.click('#copyNoteOnly'); await p.waitForTimeout(300);
+  const kept = await p.evaluate(() => navigator.clipboard.readText()); expect(kept.includes(HEATER) && !/Tone:/.test(kept), 'your note is only your words: ' + kept);
+  const low = { craft: 2, rearranged: true, invented: false, missing: [] }, high = { craft: 5, rearranged: false, invented: false, missing: [] };
+  const r = await reworkPage({ writeFn: (ask) => (/ROUND 2: THE PERSON REWORKED|PROMPT TO FIX:[\s\S]*REWORKED PROMPT/.test(ask) ? 'REWORKED PROMPT' : 'First prompt'), gradeFn: (ask) => (/REWORKED PROMPT/.test(ask) ? high : low) });
+  await menuTap(r, '#reset'); await r.fill('#thoughts', HEATER); await r.click('#build'); await r.waitForSelector('#reworkBtn', { timeout: 15000 });
+  await r.click('#reworkBtn'); await r.waitForFunction(() => document.getElementById('output').value === 'REWORKED PROMPT', null, { timeout: 15000 });
+  const w = r.calls.find((c) => /ROUND 2: THE PERSON REWORKED/.test(c.text));
+  expect(/Tone: polished\./.test(w.text) && !/What I changed when reworking/.test(w.text), 'Rework keeps the set, and it is not counted as an edit');
+  /* A starter built from its own card: its sliders were on screen, so where they sit is the answer. */
+  const f = await page({ calm: true }); await starterDoor(f); await f.click('#starter .cats button >> text=Writing and messages');
+  await f.fill('#starterOwn', 'an email about the heater'); await f.press('#starterOwn', 'Enter'); await f.waitForSelector('#starter .msg.ai >> text=for?');
+  await f.fill('#starterOwn', 'my landlord'); await f.press('#starterOwn', 'Enter'); await f.waitForSelector('#starter .msg.ai >> text=Anything else');
+  await f.click("#starter .chips button >> text=That's it"); await f.click('#starterBuild'); await done(f);
+  expect(/my landlord\./.test(await f.inputValue('#output')) && !/Tone:/.test(await f.inputValue('#output')), 'no unseen guess on a starter');
+  await menuTap(f, '#reset'); await foodDoor(f); await f.click('#foodCard button:has-text("Talk it out"), #findCard button:has-text("Talk it out")');
+  await f.fill('#thoughts', 'text my friends some ideas for a party dinner'); await f.waitForTimeout(400); expect(!(await tuneLine(f)), 'no guess in Quick Find');
+  for (const x of [p, r, f]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
 await check('mode QR codes (AGT-297): the Big and simple and Walk with Pal cards each show a QR code that scans to their own link, the walk one switches to key setup, it fits at 320 in the dark, and opening what it scanned lands in that mode', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 }); await p.emulateMedia({ colorScheme: 'dark' });
@@ -13860,12 +14313,78 @@ await check('walk with pal (AGT-297 slice 5): #walk=key opens setup with no key 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('phone fixes (AGT-302): the Home Screen icon opens setup only until there is a key; after that it follows Open this way every time', async () => {
+  for (const every of [false, true]) {
+    const a = await page({ calm: true, fresh: true, ua: setupIPhone });
+    await a.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    await setupOpen(a); await walkStep(a, 'key');
+    await a.evaluate(([k, e]) => { localStorage.setItem('stp-gemini-key', k); if (e) localStorage.setItem('stp-walk-keep', '1'); sessionStorage.clear(); }, [SETUP_KEY, every]);
+    await a.goto('about:blank'); await a.goto(BASE + '#walk=key'); await a.waitForSelector('#thoughts', { state: 'attached' }); await a.waitForTimeout(600);
+    expect((await a.evaluate(() => document.documentElement.classList.contains('walk'))) === every, 'switch ' + (every ? 'on: Guide me' : 'off: the normal page'));
+    expect(await a.evaluate(() => location.hash === ''), 'plain address');
+    expect(!a.errors.length, 'page errors: ' + a.errors.join('; '));
+  }
+});
+
+await check('phone fixes (AGT-302): the Link lab in dev tools has three plain links for each AI, none with a prompt in it, and it goes away with dev tools', async () => {
+  const p = await page({ calm: true, ua: setupIPhone });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await devOn(p); await moreTab(p, 'dev'); await p.waitForSelector('#linkLab');
+  const l = await p.$$eval('#linkLab a', (all) => all.map((a) => [a.dataset.ai, a.dataset.way, a.getAttribute('href'), a.target, a.getBoundingClientRect().height >= 43.5]));
+  expect(l.length === 12 && l.every((x) => x[4] && !/[?#]/.test(x[2])), 'twelve plain links: ' + JSON.stringify(l));
+  for (const n of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity']) {
+    const [a, b, c] = ['A', 'B', 'C'].map((w) => l.find((x) => x[0] === n && x[1] === w));
+    expect(a[3] === '_blank' && !b[3] && a[2] === b[2] && !/^https/.test(c[2]), n + ': ' + JSON.stringify([a, b, c]));
+    expect(a[2] === await p.getAttribute(`#dockMenu a[data-ai=${n}]`, 'href'), n + ': A is the link the app uses today');
+  }
+  expect(/browser tab/.test(await p.textContent('#linkLabWhere')), 'says where you are');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits at 320');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('phone fixes (AGT-302): on iPhone the Home Screen icon opens the ChatGPT and Perplexity apps, Safari keeps website links, and a missing app offers the website', async () => {
+  const open = async (home) => {
+    const p = await page({ calm: true, ua: setupIPhone });
+    if (home) await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    await p.addInitScript(() => { navigator.clipboard.writeText = async () => {}; document.addEventListener('click', (e) => { if (e.target.closest?.('a[data-ai], #walkMissed, #appMissed a')) e.preventDefault(); }); });
+    await p.setViewportSize({ width: 320, height: 568 }); await p.reload(); return p;
+  };
+  const links = (p, where) => p.$$eval(where, (l) => Object.fromEntries(l.map((a) => [a.dataset.ai, a.getAttribute('href') + ' ' + a.target])));
+  const web = { ChatGPT: 'https://chatgpt.com/ _blank', Claude: 'https://claude.ai/new _blank', Gemini: 'https://gemini.google.com/app/download/mobile _blank', Perplexity: 'https://www.perplexity.ai/ _blank' };
+  const right = (got, home, at) => { const want = home ? { ...web, ChatGPT: 'chatgpt:// ', Perplexity: 'perplexity-app:// ' } : web; for (const n in want) expect(got[n] === want[n], at + ' ' + n + ': ' + got[n]); };
+  await Promise.all([true, false].map(async (home) => {
+    const at = home ? 'icon' : 'Safari', p = await open(home);
+    right(await links(p, '#dockMenu a[data-ai]'), home, at + ' menu');
+    await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+    await endPrompt(p, 'write', 'a letter to my landlord about the broken heater'); await endReady(p);
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); right(await links(p, '#walkCopied a[data-ai]'), home, at + ' Guide me');
+    await p.click('#walkOthers'); await p.click('#walkOtherList a[data-ai=ChatGPT]');
+    if (home) { await p.waitForSelector('#walkMissed'); expect(await p.getAttribute('#walkMissed', 'href') === 'https://chatgpt.com/', 'offers the website'); await p.evaluate(() => scrollTo(0, 0)); await endFits(p, 'no app', '#walkOpen'); }
+    else { await p.waitForTimeout(3000); expect(!(await p.$('#walkMissed')), 'Safari never offers it'); }
+    await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar')); expect(!(await p.$('#appMissed')), at + ': Exit clears it');
+    await p.waitForTimeout(2300); await p.click('#copy'); await p.waitForSelector('#afterCopy'); right(await links(p, '#afterCopy a[data-ai]'), home, at + ' after Copy');
+    if (home) {
+      /* the app opened: the page went out of sight, so nothing shows on the way back */
+      await p.click('#afterCopy a[data-ai=Perplexity]'); await p.evaluate(() => { const v = (s) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); }; v('hidden'); v('visible'); });
+      await p.waitForTimeout(3000); expect(!(await p.$('#appMissed')), 'the app opened: no line');
+      await p.click('#copy'); await p.waitForSelector('#afterCopy'); await p.click('#afterCopy a[data-ai=Perplexity]'); await p.waitForSelector('#appMissed');
+      const g = await p.evaluate(() => { const r = document.getElementById('appMissed').getBoundingClientRect(), d = document.querySelector('#nextDock .bar').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= d.top && document.documentElement.scrollWidth <= innerWidth; });
+      expect(g && /Perplexity didn't open/.test(await p.textContent('#appMissed')) && await p.getAttribute('#appMissed a', 'href') === 'https://www.perplexity.ai/', 'sits above the dock and offers the website');
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+      await p.click('#appMissed a'); await p.waitForSelector('#appMissed', { state: 'detached' });
+    }
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
 await check('walk with pal (AGT-297 slice 5): on iPhone the Home Screen comes first and the address carries setup to the new icon; inside the app it is checked off; More options copies the setup link', async () => {
   const p = await page({ calm: true, ua: setupIPhone });
   await p.setViewportSize({ width: 320, height: 568 });
   await setupOpen(p, '#walk'); await p.click('#walkSetup'); await walkStep(p, 'key'); await setupFits(p, 'iPhone setup');
-  expect(/Add to Home Screen/.test(await p.textContent('#setupHome')) && /tap Paste on the little bubble/.test(await p.textContent('#setupSteps')) && !(await p.$('#setupGet.go')), 'Home Screen first, and the bubble is explained');
+  expect(/Add to Home Screen/.test(await p.textContent('#setupHome')) && /the key goes in there, once/.test(await p.textContent('#setupWhy')) && !(await p.$('#setupGet')) && !(await p.$('#setupPaste')), 'only the Home Screen step, and why');
   await p.waitForFunction(() => location.hash === '#walk=key');
+  await p.click('#setupHere'); await p.waitForSelector('#setupGet.go'); await setupFits(p, 'iPhone setup, all steps');
+  expect(/tap Paste on the little bubble/.test(await p.textContent('#setupSteps')) && !(await p.$('#setupHere')) && await p.evaluate(() => document.activeElement.id === 'setupGet'), 'Set up here instead: the key steps, and the bubble is explained');
   await p.click('#walkBack'); await walkStep(p, 'home'); await p.waitForTimeout(800);
   expect(await p.evaluate(() => location.hash === ''), 'the address goes back to plain');
   await p.click('#walkStart'); await walkStep(p, 'kind'); await p.goBack(); await walkStep(p, 'home'); await p.goBack().catch(() => {}); await p.waitForTimeout(300);
@@ -13883,7 +14402,7 @@ await check('walk with pal (AGT-297 slice 5): on iPhone the Home Screen comes fi
   for (const x of [p, a, m]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
-await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with Hand it over, then after Copy and under ⋯ only those show in the walk, Pal\'s pick is one of them, the normal page keeps all four, and the card in More options changes it', async () => {
+await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with Hand it over, then after Copy only those show in the walk, Pal\'s pick is one of them, the normal page keeps all four, and the card in More options changes it', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 });
   const used = () => p.evaluate(() => localStorage.getItem('stp-walk-ais') || localStorage.getItem('stg:stp-walk-ais') || '');
@@ -13900,17 +14419,441 @@ await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with 
   await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.fill('#walkBox', 'a letter to my landlord about the broken heater'); await p.click('#walkNext');
   while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); }
   await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await names('#afterCopy a') === 'ChatGPT*,Gemini,Perplexity' && !/Claude/.test(await p.textContent('#afterCopy')), 'no Claude, and the pick is one of theirs: ' + await names('#afterCopy a'));
-  await p.waitForTimeout(400); await walkOk(p, 'the strip with three');
-  const g = await p.$$eval('#afterCopy a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), r.height >= 63.5, a.scrollWidth <= a.clientWidth]; }));
-  expect(g[1][0] === g[2][0] && g[0][0] < g[1][0] && g[0][1] > g[1][1] * 1.8 && g.every((x) => x[2] && x[3]), 'the pick is full width, two under it: ' + JSON.stringify(g));
-  await p.click('#dockMore'); expect(await names('#dockMenu .openrow a') === 'ChatGPT*,Gemini,Perplexity' && !(await p.isVisible('#dockMenu [data-ai=Claude]')), 'the ⋯ list matches');
-  await p.click('#dockMore'); await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
+  await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.click('#walkOthers');
+  expect(await names('#walkCopied a') === 'ChatGPT*,Gemini,Perplexity' && !/Claude/.test(await p.textContent('#walkCopied')), 'no Claude, and the pick is one of theirs: ' + await names('#walkCopied a'));
+  await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
   await p.click('#copy'); await p.waitForSelector('#afterCopy'); expect(await names('#afterCopy a') === 'ChatGPT,Claude,Gemini,Perplexity', 'the normal page still has all four');
   await moreTab(p, 'look');
   expect(await p.getAttribute('#walkPick [data-ai-use=Claude]', 'aria-checked') === 'false', 'the card shows the choice');
   await p.click('#walkPick [data-ai-use=Claude]'); expect(!(await used()), 'all four again: nothing kept');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 🕒 Keep my last 3 prompts: one switch in four places (AGT-297 slice 9, "Last 3 for everyone", 12/29). */
+const lastRead = async (p) => JSON.parse((await lsRead(p, 'stp-last3')) || 'null');
+const lastTitles = async (p) => ((await lastRead(p))?.prompts || []).map((x) => x.title).join('|');
+const lastOn = (p, id) => p.getAttribute('#' + id, 'aria-checked');
+const ownClip = async (p) => { const f = () => { if (navigator.clipboard) navigator.clipboard.writeText = async (t) => { window.__clip = t; }; }; await p.context().addInitScript(f); await p.evaluate(f); };   /* pages side by side share one clipboard */
+const lastPocket = async (p) => { await p.evaluate(() => (document.getElementById('pocketChip') || document.getElementById('pocketResult')).click()); await p.waitForSelector('#pocketSheet[open] #pocketLastSwitch'); };
+const says = (p) => p.evaluate(() => [document.getElementById('saveChip').textContent, document.getElementById('footer').textContent].join(' ').replace(/\s+/g, ' '));
+await check('last 3 for everyone (AGT-297 slice 9): Pal\'s hello card offers it, off, and fits at 320x568; Skip alone keeps nothing; turned on there, a Regular prompt and its note are in the Pocket after closing, with the Pocket still off; the practice prompt never is; off asks, then deletes', async () => {
+  await Promise.all([[375, 635], [320, 568]].map(async ([width, height]) => {
+    const at = String(width);
+    const hello = async () => { const p = await page({ fresh: true, firstRun: true, viewport: { width, height } }); await p.setViewportSize({ width, height }); await p.waitForSelector('#firstRun[open] #frHello', { timeout: 6000 }); return p; };
+    /* leaving it alone is a no */
+    const n = await hello();
+    expect(await lastOn(n, 'frLast') === 'false' && /Keep my last 3 prompts A safety net in case you lose a prompt or note by accident\. They stay on this phone\./.test((await n.textContent('#frLast')).replace(/\s+/g, ' ')), at + ': on the hello card, off, with the why');
+    const fit = await n.evaluate(() => { const d = document.getElementById('firstRun'), b = document.getElementById('frGo').getBoundingClientRect(); return { tall: d.scrollHeight - d.clientHeight, wide: d.scrollWidth - d.clientWidth, go: b.bottom <= innerHeight, above: document.getElementById('frLast').getBoundingClientRect().bottom <= b.top }; });
+    expect(fit.tall <= 0 && fit.wide <= 0 && fit.go && fit.above, at + ': the hello card fits without scrolling, the switch above Skip and Let\'s go: ' + JSON.stringify(fit));
+    await n.click('#frSkip'); await n.fill('#thoughts', 'plan a picnic for six people'); await n.click('#build'); await served(n); await n.reload(); await n.waitForTimeout(500);
+    expect((await lastRead(n)) === null && /Nothing is saved/.test(await says(n)) && /This site saves nothing/.test(await says(n)), at + ': skipped without touching it: nothing was saved');
+    /* on, right there, then the practice run */
+    const p = await hello(); await p.click('#frLast'); expect(await lastOn(p, 'frLast') === 'true', at + ': on with one tap');
+    await p.click('#frGo'); await p.waitForSelector('#frWrite', { timeout: 6000 }); await p.click('#frWrite'); await p.click('#frAsk .frchip.pick'); await p.waitForSelector('#frPlate', { timeout: 15000 }); await p.click('#frCopy'); await p.click('#frGot');
+    expect(JSON.stringify((await lastRead(p)).prompts) === '[]', at + ': the practice prompt is never kept');
+    await p.fill('#thoughts', 'plan a road trip to Maine with my sister'); await p.click('#build'); await served(p); await p.waitForTimeout(150);
+    const l = await lastRead(p); expect(l.prompts.length === 1 && l.prompts[0].prompt === (await p.inputValue('#output')).trim() && /road trip to Maine/.test(l.prompts[0].note?.words || ''), at + ': kept, with its note: ' + JSON.stringify(l).slice(0, 400));
+    expect(!/nothing is saved|saves nothing/i.test(await says(p)) && /Last 3 prompts · this phone only/.test(await says(p)) && /last 3 prompts and their notes stay on this phone only/.test(await says(p)), at + ': the chip and footer say so: ' + await says(p));
+    const q = await p.context().newPage(); await p.close(); await q.setViewportSize({ width, height }); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.goto(BASE); await q.waitForSelector('#pocketChip'); await ownClip(q);
+    await lastPocket(q); expect(await lastOn(q, 'pocketLastSwitch') === 'true' && await q.isVisible('#pocketOn') && !(await lsRead(q, 'stp-pocket')), at + ': in the Pocket, with the Pocket itself still off');
+    expect(/road trip/i.test(await q.textContent('#pocketLast [data-kind=last] .title')) && await q.$('#pocketLast [data-kind=last] .phead'), at + ': its title, its note and the prompt');
+    expect(await q.evaluate(() => { const d = document.querySelector('#pocketSheet .sheet'); return d.scrollWidth <= d.clientWidth; }), at + ': no sideways scroll');
+    await q.click('#pocketLast .go'); expect(/road trip to Maine/.test(await q.evaluate(() => window.__clip)), at + ': Copy');
+    await q.click('#pocketLast button:has-text("Use again")'); await q.waitForFunction(() => /Maine/.test(document.getElementById('output').value)); expect((await lastRead(q)).prompts.length === 1, at + ': Use again makes no copy');
+    /* off asks first */
+    await lastPocket(q); await q.click('#pocketLastSwitch'); expect(await lastOn(q, 'pocketLastSwitch') === 'true' && (await lastRead(q)).prompts.length === 1, at + ': off asks first');
+    await q.click('#pocketLastSwitchStay'); expect((await lastRead(q)).prompts.length === 1, at + ': Keep it on keeps it');
+    await q.click('#pocketLastSwitch'); await q.click('#pocketLastSwitchOff'); expect((await lastRead(q)) === null && !(await q.$('#pocketLast [data-kind=last]')) && /Nothing is saved/.test(await says(q)), at + ': then deletes');
+    await q.click('#pocketClose'); await q.evaluate(() => document.getElementById('helpFooter').click()); await q.waitForSelector('#firstRun[open] #frHello'); expect(await lastOn(q, 'frLast') === 'false', at + ': the hello card shows the same switch'); await q.click('#frGot');
+    expect(!n.errors.length && !p.errors.length && !q.errors.length, at + ' page errors: ' + [...n.errors, ...p.errors, ...q.errors].join('; '));
+  }));
+});
+
+await check('last 3 for everyone (AGT-297 slice 9): Guide me: a first visit by link shows the switch until the first finished prompt; the setup switch starts off and waits for Hand it over; four prompts leave the newest 3 next to the kept ones; close, reopen and copied in 3 taps', async () => {
+  await Promise.all([[375, 635], [320, 568]].map(async ([width, height]) => {
+    const at = String(width), make = async (p, words) => { await endPrompt(p, 'plan', words); await endReady(p); };
+    /* a first visit by #walk */
+    const f = await page({ fresh: true, firstRun: true, hash: '#walk', calm: true }); await f.setViewportSize({ width, height }); await walkStep(f, 'home');
+    expect(await lastOn(f, 'walkLast') === 'false', at + ': on the first screen, off'); await walkOk(f, at + ' first visit'); const s0 = await walkSmall(f, '#walk'); expect(!s0.length, at + ': 64px: ' + s0);
+    expect(await f.evaluate(() => { const b = document.getElementById('walkStart').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), at + ': Start something new stays on screen');
+    await f.reload(); await walkStep(f, 'home'); expect(await f.$('#walkLast'), at + ': still there after a reload');
+    await make(f, 'a picnic for six people'); expect((await lastRead(f)) === null, at + ': left alone, nothing is kept'); await f.click('#walkCopy'); await f.waitForSelector('#walkCopied'); await f.click('#walkAnother'); await walkStep(f, 'kind'); await f.click('#walkBack'); await walkStep(f, 'home');
+    expect(!(await f.$('#walkLast')) && !(await f.$('#walkPickUp')), at + ': gone after the first finished prompt, and no My last prompts');
+    /* setup */
+    const p = await page({ calm: true }); await p.setViewportSize({ width, height }); await ownClip(p);
+    await setupOpen(p); expect(!(await p.$('#walkLast')), at + ': someone who has been here is not asked');
+    await p.evaluate((k) => { navigator.clipboard.readText = async () => k; }, SETUP_KEY); await p.click('#setupPaste'); await p.waitForSelector('#setupDone'); await setupFits(p, at + ' all set');
+    expect(await lastOn(p, 'setupLast') === 'false' && /Keep their last 3 prompts/.test(await p.textContent('#setupLast')) && !/starts on/.test(await p.textContent('#walkSub')), at + ': setup\'s switch says their and starts off');
+    await p.click('#setupLast'); expect(await lastOn(p, 'setupLast') === 'true' && (await lastRead(p)) === null, at + ': nothing saved before Hand it over');
+    await p.click('#setupDone'); await walkStep(p, 'home'); expect((await lastRead(p))?.prompts.length === 0 && !(await p.$('#walkPickUp')), at + ': handed over with it on, nothing to show yet');
+    await p.evaluate(() => document.getElementById('removeKey').click());   /* no key for the rest, so prompts are instant */
+    await pocketSeed(p, { on: true, thoughts: [], prompts: [{ id: 'k1', title: 'Kept on purpose', prompt: 'Keep me.', made: 5, at: 5, note: null }] }); await p.reload(); await walkStep(p, 'home');
+    expect((await p.textContent('#walkPickUp')) === 'Pick up where I left off', at + ': no last prompt yet, so the Pocket\'s own button');
+    await p.click('#walkStart');
+    for (const w of ['a birthday party for Leo', 'a garage sale in May', 'a road trip to Maine']) { await make(p, w); await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.click('#walkAnother'); await walkStep(p, 'kind'); }
+    await endPrompt(p, 'plan', 'a quiet dinner, wifi password: Tiger!2291'); await p.waitForSelector('#secretKeep'); await p.waitForTimeout(600); await p.click('#secretKeep'); await endReady(p);
+    expect(/Tiger!2291/.test(await p.inputValue('#output')), at + ': they chose to keep it in the prompt');
+    const mine = 'Quiet dinner|Road trip to Maine|Garage sale in May'; expect(await lastTitles(p) === mine, at + ': the newest 3: ' + await lastTitles(p));
+    expect(!/Tiger!2291/.test(JSON.stringify(await lastRead(p))), at + ': secrets are left out of what is kept');
+    expect((await pocketRead(p)).prompts.map((x) => x.id).join() === 'k1', at + ': the kept one is untouched and nothing joined the 12');
+    /* close, reopen, three taps to copied */
+    const q = await p.context().newPage(); await p.close(); await q.setViewportSize({ width, height }); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.goto(BASE + '#walk'); await walkStep(q, 'home');
+    const s1 = await walkSmall(q, '#walk'); expect((await q.textContent('#walkPickUp')) === 'My last prompts' && !s1.length, at + ': My last prompts under Start something new'); await walkOk(q, at + ' home');
+    await q.click('#walkPickUp'); await walkStep(q, 'pocket');
+    expect((await q.textContent('#walkTitle')) === 'My last prompts' && await q.$$eval('#walk .saved .name', (l) => l.map((e) => e.textContent).join('|')) === mine + '|Kept on purpose' && await q.isVisible('#walkPocketLbl'), at + ': the 3, then the Pocket\'s: ' + await q.textContent('#walk'));
+    const s2 = await walkSmall(q, '#walk'); expect(!s2.length, at + ': cards 64px: ' + s2); await walkOk(q, at + ' my last prompts');
+    await q.click('#walkLasts button:has-text("Maine")'); await q.waitForSelector('#walkCopy', { state: 'visible' }); await q.waitForTimeout(500); await endFits(q, at + ' an old one', '#walkCopy');
+    await q.click('#walkCopy'); await q.waitForSelector('#walkCopied'); expect(/road trip to Maine/.test(await q.evaluate(() => window.__clip)), at + ': three taps: open, tap, copied');
+    expect(await lastTitles(q) === mine && (await pocketRead(q)).prompts.length === 1, at + ': opening one makes no copy');
+    /* off in the Pocket shows here too */
+    await q.click('#walkExit'); await q.waitForFunction(() => !document.getElementById('walkBar')); await lastPocket(q);
+    expect((await q.$$('#pocketLast [data-kind=last]')).length === 3 && /Kept prompts 1\/12/.test((await q.textContent('#pocketPromptsHead')).replace(/\s+/g, ' ')), at + ': their own group above the rest, not counted');
+    await q.click('#pocketLastSwitch'); await q.click('#pocketLastSwitchOff'); expect((await lastRead(q)) === null && (await pocketRead(q)).prompts.length === 1, at + ': off deletes the 3, the kept one stays');
+    await q.click('#pocketClose'); await q.evaluate(() => { location.hash = '#walk'; }); await walkStep(q, 'home'); expect((await q.textContent('#walkPickUp')) === 'Pick up where I left off', at + ': and My last prompts is gone');
+    expect(!f.errors.length && !p.errors.length && !q.errors.length, at + ' page errors: ' + [...f.errors, ...p.errors, ...q.errors].join('; '));
+  }));
+});
+
+await check('last 3 for everyone (AGT-297 slice 9): with a key a stronger rewrite takes its own place and the note comes along; Simple and Cards prompts count too; a browser that can\'t keep things says so; the privacy card says so', async () => {
+  const on = async (p) => { await p.evaluate((k) => localStorage.setItem(k, '{"on":true,"prompts":[]}'), 'stp-last3'); await p.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'stp-last3' }))); };
+  const k = await page({ auto: true, intake: { title: 'Landlord heater letter', need: 'N', category: 'Writing', complexity: 'standard', questions: [] } }); await on(k);
+  await withKey(k); await k.fill('#thoughts', 'a letter to my landlord about the broken heater'); await k.click('#build'); await served(k); await k.waitForTimeout(200);
+  const a = await lastRead(k); expect(a.prompts.length === 1 && a.prompts[0].prompt === (await k.inputValue('#output')).trim() && a.prompts[0].title === 'Landlord heater letter' && a.prompts[0].note, 'one prompt, named, with its note: ' + JSON.stringify(a).slice(0, 300));
+  await k.evaluate(() => { document.getElementById('output').value = 'A better prompt'; window.dispatchEvent(new Event('stp-ready')); });
+  expect((await lastRead(k)).prompts.map((x) => x.prompt).join('|') === 'A better prompt', 'a rewrite of the same build takes its place');
+  const s = await page({ hash: '#simple' }); await on(s); await s.click('#bigType'); await s.fill('#thoughts', 'help me plan a 5k'); await s.click('#build'); await served(s); await s.waitForTimeout(200); expect((await lastRead(s)).prompts.length === 1, 'Simple: ' + JSON.stringify(await lastRead(s)).slice(0, 200));
+  const c = await page({ hash: '#play' }); await on(c); await c.evaluate(() => { document.getElementById('thoughts').value = 'cards words about a gift'; document.getElementById('form').requestSubmit(); }); await done(c); await c.waitForTimeout(200); expect((await lastRead(c)).prompts.length === 1, 'Cards: ' + JSON.stringify(await lastRead(c)).slice(0, 200));
+  await k.click('#saveChip'); expect(/Keep my last 3 prompts is off until you turn it on\. .*Turning it off deletes them\./.test(await k.textContent('#privacyLast')), 'the privacy card'); await k.click('#privacyDone');
+  const b = await page(); await b.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; }); await b.reload(); await lastPocket(b);
+  expect(await b.isDisabled('#pocketLastSwitch') && await lastOn(b, 'pocketLastSwitch') === 'false' && /can't keep things/.test(await b.textContent('#pocketLastSwitch')), 'private browsing: off, and it says so');
+  expect(![k, s, c, b].some((x) => x.errors.length), 'page errors: ' + [k, s, c, b].flatMap((x) => x.errors).join('; '));
+});
+
+await check('last 3 for everyone (AGT-297 slice 9): Simple and Cards have My last prompts on their first screen only once there is one; it shows just the 3, big in Simple, with Copy, Use again and Delete', async () => {
+  const three = JSON.stringify({ on: true, prompts: [['c', 'Trip to Maine'], ['b', 'Garage sale'], ['a', 'Party for Leo']].map(([id, title], i) => ({ id, title, prompt: 'Help me with ' + title, made: 9 - i, at: 9 - i, note: null })) });
+  const seed = async (p, v) => p.evaluate((v) => { if (v) localStorage.setItem('stp-last3', v); else localStorage.removeItem('stp-last3'); window.dispatchEvent(new StorageEvent('storage', { key: 'stp-last3' })); }, v);
+  await Promise.all([['simple', 320, 568], ['simple', 393, 760], ['play', 320, 568], ['play', 393, 760]].map(async ([mode, width, height]) => {
+    const at = mode + ' ' + width, btn = mode === 'simple' ? '#simpleLast' : '#duelLast';
+    const p = await page({ hash: '#' + mode, calm: true }); await p.setViewportSize({ width, height }); await ownClip(p);
+    await p.waitForSelector(mode === 'simple' ? '#bigType' : '#duelHand');
+    expect(!(await p.$(btn)), at + ': switch off, no button');
+    await seed(p, '{"on":true,"prompts":[]}'); await p.waitForTimeout(100); expect(!(await p.$(btn)), at + ': nothing kept yet, no button');
+    await seed(p, three); await p.waitForSelector(btn, { state: 'visible' });
+    const b = await p.evaluate((s) => { const e = document.querySelector(s); return { h: e.getBoundingClientRect().height, wide: document.documentElement.scrollWidth - innerWidth, name: e.textContent.trim() }; }, btn);
+    expect(b.h >= (mode === 'simple' ? 63.5 : 47.5) && b.wide <= 0 && /My last prompts$/.test(b.name), at + ': the button: ' + JSON.stringify(b));
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + at.replace(' ', '') + 'a.png' });
+    await p.click(btn); await p.waitForSelector('#pocketSheet[open]');
+    const s = await p.evaluate(() => { const d = document.querySelector('#pocketSheet .sheet'), up = [...d.querySelectorAll('button')].filter((e) => e.getClientRects().length); return { title: document.getElementById('pocketTitle').textContent.trim(), cards: [...d.querySelectorAll('[data-kind=last] .title')].map((e) => e.textContent).join('|'), wide: d.scrollWidth - d.clientWidth, min: Math.min(...up.map((e) => e.getBoundingClientRect().height)), extra: !!d.querySelector('#pocketOn, #pocketLastSwitch, #pocketThoughtsHead') }; });
+    expect(/My last prompts/.test(s.title) && s.cards === 'Trip to Maine|Garage sale|Party for Leo' && s.wide <= 0 && !s.extra && s.min >= (mode === 'simple' ? 63.5 : 43.5), at + ': just the 3: ' + JSON.stringify(s));
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + at.replace(' ', '') + 'b.png' });
+    await p.click('#pocketLast .go'); expect(await p.evaluate(() => window.__clip) === 'Help me with Trip to Maine', at + ': Copy');
+    await p.click('#pocketLast .toss'); expect((await lastRead(p)).prompts.length === 2, at + ': Delete');
+    await p.click('#pocketLast button:has-text("Use again")'); await p.waitForSelector('#output', { state: 'visible' }); await p.waitForSelector(btn, { state: 'hidden' });   /* the button hides a moment after the prompt shows; a slow machine sees both */
+    expect(await p.inputValue('#output') === 'Help me with Garage sale' && !(await p.$('#pocketSheet[open]')) && !(await p.isVisible(btn)) && (await lastRead(p)).prompts.length === 2, at + ': Use again shows it, no copy made');
+    /* starting over is the same mode's first screen */
+    await p.evaluate(() => document.getElementById('reset').click()); await p.waitForSelector(btn, { state: 'visible' });
+    await p.click(btn); await p.waitForSelector('#pocketSheet[open]'); for (let i = 0; i < 2; i++) await p.click('#pocketLast .toss');
+    expect(/Nothing here now/.test(await p.textContent('#pocketLast')), at + ': all deleted'); await p.click('#pocketClose'); expect(!(await p.$(btn)), at + ': and the button goes');
+    /* the Pocket itself is still the whole Pocket */
+    await p.evaluate(() => document.getElementById('pocketChip').click()); await p.waitForSelector('#pocketSheet[open] #pocketLastSwitch'); expect(/Pocket/.test(await p.textContent('#pocketTitle')), at + ': the Pocket is unchanged');
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
+/* ✋ Feel pass (AGT-299, SPEC LOCKED 12/29). One group per part, each also with Reduce Motion where it moves. */
+/* Every lean the idea strip shows, frame by frame, in degrees (its own paper tilt is on the panel, outside this). */
+async function filmIdeas(p) {
+  await p.evaluate(() => {
+    window.__lean = []; window.__swaps = 0;
+    const turn = (e) => { const c = getComputedStyle(e), m = c.transform === 'none' ? null : new DOMMatrix(c.transform); return Math.max(m ? Math.max(Math.abs(Math.atan2(m.b, m.a)), Math.abs(m.c), Math.abs(m.a - 1), Math.abs(m.d - 1), m.is2D ? 0 : 1) : 0, c.rotate === 'none' ? 0 : Math.abs(parseFloat(c.rotate))); };
+    const tr = document.getElementById('ideasTrack');
+    const tick = () => { if (tr.classList.contains('swap')) window.__swaps++; window.__lean.push(Math.max(turn(tr), ...[...tr.children].map(turn))); requestAnimationFrame(tick); };
+    tick();
+  });
+}
+await check('feel pass (AGT-299): idea words never rotate, squash or tilt, on an automatic change or a swipe, and Pal still peeks at the new one; Reduce Motion too', async () => {
+  for (const reduced of [false, true]) {
+    const p = await page({ reduced });
+    await p.setViewportSize({ width: 390, height: 932 }); await p.reload(); await p.waitForSelector('#ideas:not(.gone)');
+    await filmIdeas(p);
+    if (!reduced) { await p.waitForFunction(() => window.__swaps > 0, null, { timeout: 20000 }); await p.waitForTimeout(700); }
+    const w = await p.$eval('#ideasTrack', (t) => t.clientWidth);
+    await p.evaluate(() => { document.getElementById('ideasTrack').dispatchEvent(new Event('wheel', { bubbles: true })); document.getElementById('ideasTrack').style.scrollSnapType = 'none'; });
+    const from = await p.$eval('#ideasTrack', (t) => t.scrollLeft);
+    for (let i = 1; i <= 10; i++) { await p.$eval('#ideasTrack', (t, x) => { t.scrollLeft = x; }, from + w * i / 10); await p.waitForTimeout(20); }
+    await p.waitForFunction(() => window.__palState().mood === 'pal-peek', null, { timeout: 3000 });
+    await p.waitForTimeout(500);
+    const lean = await p.evaluate(() => ({ n: window.__lean.length, max: Math.max(...window.__lean) }));
+    expect(lean.n > 15 && lean.max < 0.001, (reduced ? 'Reduce Motion: ' : '') + 'the words stay straight: ' + JSON.stringify(lean));
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
+await check('feel pass (AGT-299): Guide me opens on Pal\'s default face; Plan something pops 🗓️ and A trip pops 👍 over him, then his asking face; typing still listens; idea notes and Cards never move him; Reduce Motion too', async () => {
+  for (const reduced of [false, true]) {
+    const p = await page({ calm: true, reduced });
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto('about:blank'); await p.goto(BASE + '#walk'); await walkStep(p, 'home');
+    await p.click('#walkStart'); await walkStep(p, 'kind'); await palAt(p, 'walk', 'pal-idle');
+    const pop = () => p.$eval('#pal .palbubble', (b) => ({ on: b.classList.contains('pop'), t: b.textContent, size: parseFloat(getComputedStyle(b).fontSize) }));
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '🌮' } }))); await p.waitForTimeout(80);
+    expect(!(await pop()).on, 'an idea note behind the walk never moves him');
+    const plan = p.locator('#walkKinds button', { hasText: 'Plan something' });
+    const own = (await plan.locator('[aria-hidden]').textContent()).trim();
+    await plan.click(); await palAt(p, 'walk', 'pal-peek', 900);
+    let b = await pop(); expect(own === '🗓️' && b.on && b.t === '🗓️' && b.size >= 28, 'Plan something pops its own emoji, big: ' + JSON.stringify(b));
+    await p.waitForTimeout(260);   /* grown in */
+    const at = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), b = r('#pal .palbubble'), bar = r('#walkBar'), t = r('#walkTitle'); return { top: b.top, bar: bar.bottom, bottom: b.bottom, title: t.top, right: b.right }; });
+    expect(at.top >= at.bar - 1 && at.bottom <= at.title && at.right <= 390, 'in the clear: not under the Back bar, not over the question: ' + JSON.stringify(at));
+    if (process.env.SHOTDIR && !reduced) await p.screenshot({ path: process.env.SHOTDIR + '/feel-guide.png' });
+    await palAt(p, 'walk', 'pal-ask', 3000); expect(!(await pop()).on, 'then the emoji goes');
+    await p.locator('#walkStarts button', { hasText: 'A trip' }).click(); await palAt(p, 'walk', 'pal-peek', 900);
+    b = await pop(); expect(b.on && b.t === '👍', 'a pick with no emoji gets 👍: ' + JSON.stringify(b));
+    await palAt(p, 'walk', 'pal-ask', 3000);
+    if (await p.isVisible('#walkType')) await p.click('#walkType');
+    await p.fill('#walkBox', 'four days in October'); await palAt(p, 'walk', 'pal-listen', 3000);
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    /* 🃏 Cards shares the walk stop: a tap there and an idea note both leave him be. */
+    const c = await page({ calm: true, reduced }); await c.goto('about:blank'); await c.goto(BASE + '#play'); await c.waitForSelector('#duelNone'); await c.waitForTimeout(300); await c.click('#duelNone'); await c.waitForSelector('#duelPal'); await palAt(c, 'walk');
+    await c.evaluate(() => { window.__pops = 0; new MutationObserver(() => { if (document.querySelector('#pal .palbubble.pop')) window.__pops++; }).observe(document.getElementById('pal'), { subtree: true, attributes: true, attributeFilter: ['class'] }); window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: '🌮' } })); });
+    await c.waitForTimeout(400); await c.fill('#duelWords', 'plan a picnic'); await c.locator('button', { hasText: 'Deal the cards' }).click(); await c.waitForSelector('#duelWords', { state: 'detached' }); await c.waitForTimeout(400);
+    expect(await c.evaluate(() => window.__pops) === 0, 'Cards is unchanged');
+    expect(!c.errors.length, 'page errors: ' + c.errors.join('; '));
+  }
+});
+
+await check('feel pass (AGT-299): after Skip or I\'ve got this nothing dims, glows or scrolls for 10 seconds, and the words box is ready; Reduce Motion too', async () => {
+  const quiet = async (sel, reduced) => {
+    const p = await page({ fresh: true, firstRun: true, calm: true, reduced });
+    await p.waitForSelector('#firstRun[open]', { timeout: 4000 });
+    if (sel === '#frGot') await p.click('#frGo');
+    await p.click(sel);
+    await p.evaluate(() => { window.__bad = []; const y = scrollY; window.__iv = setInterval(() => { if (Math.abs(scrollY - y) > 1) window.__bad.push('scrolled to ' + scrollY); if (document.querySelector('.sh-scrim.on, .sh-halo, .sh-lift, #startHere')) window.__bad.push('glow'); }, 50); });
+    await p.waitForTimeout(10000);
+    const bad = await p.evaluate(() => { clearInterval(window.__iv); return [...new Set(window.__bad)]; });
+    expect(!bad.length, sel + (reduced ? ' (Reduce Motion)' : '') + ': ' + bad.join(', '));
+    await p.fill('#thoughts', 'hello'); expect(await p.isEnabled('#build'), 'the box is ready');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  };
+  await Promise.all([quiet('#frSkip'), quiet('#frGot'), quiet('#frSkip', true)]);
+});
+
+await check('feel pass (AGT-299): taps have no gray flash and no double-tap wait, the focus outline stays, and every text box on the page is 16px or more', async () => {
+  const p = await page({ intake: COOK_INTAKE });
+  await withKey(p); await p.fill('#thoughts', 'plan a potluck'); await p.click('#build'); await done(p);
+  for (const hash of ['', '#walk', '#play']) {
+    if (hash) { await p.goto('about:blank'); await p.goto(BASE + hash); await p.waitForTimeout(500); }
+    const bad = await p.evaluate(() => {
+      const out = [];
+      for (const e of document.querySelectorAll('a, button, summary')) { const c = getComputedStyle(e); if (c.touchAction !== 'manipulation' || !/rgba\(0, 0, 0, 0\)|transparent/.test(c.webkitTapHighlightColor)) out.push('tap ' + (e.id || e.className || e.tagName)); }
+      for (const e of document.querySelectorAll('textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])')) if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push('small ' + (e.id || e.className) + ' ' + getComputedStyle(e).fontSize);
+      return out;
+    });
+    expect(!bad.length, (hash || 'home') + ': ' + bad.join(', '));
+  }
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  expect(await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return document.activeElement !== document.body && c.outlineStyle !== 'none'; }), 'keyboard focus still shows');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+const HOOD_WORDS = "um so plan Zelda's birthday on Friday for 12 people, like, under $60 lol, with lemon cake and the garden tables, and remind me to call the bakery before noon on Thursday so nothing gets missed at all";
+for (const [phones, sizes] of [['short screens', [[320, 568, false], [375, 667, false], [393, 660, false], [393, 760, false]]], ['tall screens', [[390, 844, true], [402, 874, false], [430, 932, false]]]]) await check('feel pass (AGT-299): 🔧 Under the hood is closed by default in the cooking show; opening it never moves the pot, from 320 to 430 wide; each line is a real step, its model and its time, never your words or key; the finished list is on the recipe card ('+phones+')', async () => {
+  for (const [width, height, reduced] of sizes) {
+    const p = await page({ intake: COOK_INTAKE, slow: SLOW, reduced }); await p.setViewportSize({ width, height });
+    await withKey(p); await p.fill('#thoughts', HOOD_WORDS);
+    await p.evaluate(() => { window.__pots = []; const f = () => { const r = document.querySelector('#cookScreen .pot')?.getBoundingClientRect(); if (r) window.__pots.push([r.x, r.y]); requestAnimationFrame(f); }; f(); });
+    await p.click('#build');
+    await p.waitForSelector('#cookHood', { timeout: 8000 }); await p.waitForTimeout(150);
+    const film = await p.evaluate(() => window.__pots), far = Math.max(...film.map(([x, y]) => Math.abs(x - film[0][0]) + Math.abs(y - film[0][1])));
+    expect(reduced || far < 2, width + ': the pot stays put when the row first shows up: ' + far);
+    expect(!(await p.$eval('#cookHood', (d) => d.open)) && !(await p.isVisible('#cookHoodPanel')), 'closed by default');
+    await p.waitForSelector('#cookHood [data-step=write]', { state: 'attached', timeout: 8000 }); await p.waitForTimeout(1700);   /* the acts settle */
+    await p.waitForFunction(() => /Simmering/.test(document.getElementById('cookCap')?.textContent || ''));
+    const cap = () => p.textContent('#cookCap'), simmer = () => p.waitForFunction(() => /Simmering/.test(document.getElementById('cookCap')?.textContent || '') && !document.querySelector('.cookscreen.boil'));   /* Boiled over! has its own shake and a shorter title */
+    const spots = () => p.evaluate(() => ['.cookscreen .pot', '#cookCap', '#cookClock', '#cookAct', '#cookExplore', '#cookSwitch'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left)].join(); }).join(' | '));
+    let before, after, calm = false;
+    for (let go = 0; go < 4 && !calm; go++) {   /* a pair counts only when no boil-over landed in the middle of it */
+      if (await p.$eval('#cookHood', (d) => d.open)) await p.click('#cookHood summary');
+      await simmer(); before = await spots();
+      if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}x${height}-closed.png` });
+      await p.click('#cookHood summary'); await p.waitForSelector('#cookHoodPanel', { state: 'visible' }); await p.waitForTimeout(300);
+      after = await spots(); calm = /Simmering/.test(await cap()) && !(await p.$('.cookscreen.boil'));
+    }
+    expect(calm, width + ': no quiet moment to measure');
+    expect(before === after, width + ': nothing moves: ' + before + ' then ' + after);
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}x${height}-open.png` });
+    const box = await p.evaluate(() => { const st = document.querySelector('.cookscreen .stage').getBoundingClientRect(), row = document.querySelector('#cookHood summary'), q = row.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); const r = document.getElementById('cookHoodPanel').getBoundingClientRect(), s = document.querySelector('#cookHood summary').getBoundingClientRect(), d = document.getElementById('nextDock')?.getBoundingClientRect(); return { links: ['#cookExplore', '#cookSwitch'].every((s) => { const l = document.querySelector(s).getBoundingClientRect(); return l.bottom <= q.top + 1 || l.top >= q.bottom - 1 || l.right <= q.left + 1 || l.left >= q.right - 1; }), clear: r.top >= st.bottom - 1, said: ['#cookCap', '#cookClock', '#cookAct'].every((s) => { const w = document.createRange(); w.selectNodeContents(document.querySelector(s)); return w.getBoundingClientRect().bottom <= r.top + 1; }), reach: row.contains(hit), h: Math.round(r.height), bottom: r.bottom, floor: d && d.height ? d.top : innerHeight, left: r.left, right: r.right, tap: s.height }; });
+    expect(box.links && box.clear && box.said && box.reach && box.h >= (height < 600 ? 50 : 80) && box.bottom <= box.floor + 1 && box.left >= 0 && box.right <= width && box.tap >= 44, width + ': the list fits, clear of the dock, the title, the clock and the act line: ' + JSON.stringify(box));
+    const long = await p.evaluate(async () => { const n = document.getElementById('cookAct').lastChild, was = n.textContent; n.textContent = ' · Role, Task, Context, Format take shape'; await new Promise((ok) => setTimeout(ok, 700));
+      const w = document.createRange(); w.selectNodeContents(document.getElementById('cookAct')); const out = { words: Math.round(w.getBoundingClientRect().bottom), list: Math.round(document.getElementById('cookHoodPanel').getBoundingClientRect().top) }; n.textContent = was; return out; });
+    expect(height >= 860 || long.words <= long.list + 1, width + ': a longer act line gets its room back: ' + JSON.stringify(long));
+    const lines = await p.$$eval('#cookHoodPanel li', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    expect(lines.some((t) => /^Read your words · Gemini 3\.5 Flash-Lite · (under 1s|\d+s)$/.test(t)) && lines.some((t) => /^Clean up the filler · Gemini .+ · /.test(t)) && lines.some((t) => /^List the must-keep facts · Gemini .+ · /.test(t)) && lines.some((t) => /^Write your prompt · Gemini 3\.8 Flash · \d+s$/.test(t)), 'real steps, models, times: ' + lines.join(' / '));
+    expect(!/zelda|birthday|friday|lemon|bakery|garden|FAKE/i.test(lines.join(' ')), 'none of your words, no key: ' + lines.join(' / '));
+    await p.click('#cookHood summary');   /* past a minute a tip joins a long act line: the closed row must still be in reach */
+    const late = await p.evaluate(() => { const a = document.getElementById('cookAct'), t = document.createElement('p'); t.className = a.className.replace('act', 'tip'); t.textContent = "Tip: say who it's for and the AI aims better."; a.parentNode.append(t); a.lastChild.textContent = ' · Role, Task, Context, Format take shape';
+      const box = (e) => e.getBoundingClientRect(), row = document.querySelector('#cookHood summary'), q = box(row), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2), out = { reach: row.contains(hit), tip: Math.round(box(t).bottom), explore: Math.round(box(document.getElementById('cookExplore')).top), row: Math.round(q.bottom), dock: Math.round(box(document.getElementById('nextDock')).top) }; return out; });
+    if (process.env.SHOTDIR) await p.screenshot({ path: `${process.env.SHOTDIR}/hood-${width}x${height}-late.png` });
+    expect(late.reach && (height < 600 || height >= 860 || late.tip <= late.explore + 10) && late.row <= late.dock + 12, width + ': a tip past a minute leaves the row in reach: ' + JSON.stringify(late));
+    await p.evaluate(() => { document.querySelector('#cookScreen .show > p:last-child')?.remove(); }); await p.click('#cookHood summary');
+    const t0 = Date.now(); p.releaseSlow();
+    await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 7000 });
+    expect(Date.now() - t0 < 6500, 'an open list never holds the prompt: ' + (Date.now() - t0));
+    await p.click('#recipeHood summary');
+    const kept = await p.$$eval('#recipeSteps li', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+    expect(['Read your words', 'Clean up the filler', 'Write your prompt'].every((n) => kept.some((t) => t.startsWith(n))) && !kept.some((t) => /zelda|lemon|FAKE/i.test(t)), 'the recipe card keeps the list: ' + kept.join(' / '));
+    if (process.env.SHOTDIR && width === 390) { await p.locator('#recipeCard').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOTDIR + '/hood-recipe.png' }); }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+    await p.context().close();
+  }
+});
+
+await check('feel pass (AGT-299): a slow model shows Slow, so a backup joined, and a busy one says so; the winner is the model named; a new build starts a fresh, closed list', async () => {
+  const p = await page({ models: LANES_KEY, intake: LANES_Q, lag: { 'gemini-3.5-flash-lite': 4000 }, fail: { 'gemini-3.8-flash': 503 }, hooks: { __liteHedgeMs: 1500, __pingDelayMs: 999999 } });
+  await withKey(p); await p.fill('#thoughts', 'help me plan a small potluck'); await p.click('#build');
+  await p.waitForSelector('#cookHood', { timeout: 8000 });
+  await p.waitForFunction(() => /Slow, so a backup joined/.test(document.querySelector('#cookHoodPanel [data-step=read]')?.textContent || ''), null, { timeout: 8000 });
+  await p.click('#cookHood summary', { timeout: 1500 }).catch(() => {});
+  await done(p); await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 8000 }); await p.click('#recipeHood summary');
+  const text = await p.textContent('#recipeSteps'), read = await p.textContent('#recipeSteps [data-step=read]'), write = await p.textContent('#recipeSteps [data-step=write]');
+  expect(/Gemini 3\.1 Flash-Lite/.test(read) && /Slow, so a backup joined/.test(read), 'the backup that answered is named: ' + read);
+  expect(/Gemini 3\.6 Flash/.test(write) && /Busy, so a backup took over/.test(write), 'a busy writer hands off: ' + write);
+  expect(!/potluck/i.test(text), 'never your words');
+  await p.click('#reset'); await p.fill('#thoughts', 'help me plan a garage sale'); await p.click('#build');
+  await p.waitForSelector('#cookHood', { timeout: 8000 });
+  expect(!(await p.$eval('#cookHood', (d) => d.open)) && (await p.$$('#cookHoodPanel [data-step=read]')).length === 1 && !(await p.$('#cookHoodPanel [data-step=write] + [data-step=read]')), 'a new build: closed again, a fresh list');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('feel pass (AGT-299): Under the hood never counts as Tap to serve, and stays out of Simple mode, the quiet pot and builds with no key', async () => {
+  const p = await page({ intake: COOK_INTAKE, slow: SLOW }); await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
+  await p.waitForSelector('#cookHood'); await p.click('#cookHood summary'); await p.waitForTimeout(1500); p.releaseSlow();
+  await p.waitForFunction(() => /Tap to serve/.test(document.getElementById('cookServe')?.textContent || ''), null, { timeout: 4000 });
+  const still = await p.evaluate(() => { const l = document.querySelector('#cookHoodPanel li'), s = document.querySelector('#cookHood summary'); if (!l) return 'gone'; l.click(); document.getElementById('cookHoodPanel').click(); s.click(); return new Promise((ok) => setTimeout(() => ok(!!document.getElementById('cookScreen')), 60)); });
+  expect(still === true, 'taps on the list and its row are their own: ' + still);
+  await p.waitForSelector('#cookScreen', { state: 'detached', timeout: 6000 });
+  const big = await page({ intake: COOK_INTAKE, slow: SLOW, hash: '#simple' });
+  await big.evaluate(() => { document.getElementById('gkey').value = 'FAKE'; document.getElementById('gkey').dispatchEvent(new Event('input', { bubbles: true })); });
+  await big.click('#bigType'); await big.fill('#thoughts', 'plan my roast week'); await big.click('#build'); await big.waitForSelector('#cookAct', { timeout: 8000 }); await big.waitForTimeout(600);
+  expect(!(await big.$('.hood[id^=cook]')), 'Simple mode: no row'); big.releaseSlow();
+  const pot = await page({ intake: COOK_INTAKE, slow: SLOW }); await withKey(pot); await pot.fill('#thoughts', 'plan my roast week'); await pot.click('#build');
+  await pot.waitForSelector('#cookHood'); await pot.click('#cookSwitch'); await pot.waitForSelector('#cookPot');
+  expect(!(await pot.$('#cookHood')), 'the quiet pot: no row'); pot.releaseSlow();
+  const none = await page(); await none.fill('#thoughts', 'plan my roast week'); await none.click('#build'); await none.waitForSelector('#recipeCard', { timeout: 8000 });
+  expect(!(await none.$('#cookHood')) && !(await none.$('#recipeSteps')), 'no key: nothing ran, so no list');
+  for (const x of [p, big, pot, none]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+
+/* AGT-149, first load. bootPage opens the app the way a phone does, with nothing set for tests, and can hold the app's script back.
+   Layout shift is counted from the first paint until a bit after the real page took over. */
+async function bootPage({ keys = { 'stp-started': '1', 'stp-firsttime-got': '1' }, hash = '', hold = 0, w = 390, h = 844, dark = false, setup } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: dark ? 'dark' : 'light' });
+  await ctx.addInitScript(([keys, stg]) => {
+    try { for (const [k, v] of Object.entries({ 'stp-firstrun': '1', 'jp.homecard.v1': '1', ...keys })) localStorage.setItem((stg ? 'stg:' : '') + k, v); } catch (e) {}
+    window.__cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+  }, [keys, process.env.APP_CHANNEL === 'staging']);
+  const p = await ctx.newPage(); p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message));
+  await p.route((u) => !u.href.startsWith(new URL(BASE).origin), (r) => r.abort());
+  if (setup) await setup(p);
+  if (hold) await p.route(/\/assets\/index-[^/]*\.js/, async (r) => { await new Promise((ok) => setTimeout(ok, hold)); return r.continue().catch(() => {}); });
+  await p.goto(BASE + hash, { waitUntil: 'commit' });
+  return p;
+}
+const bootSpots = (p) => p.evaluate(() => { const r = (q) => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return [b.x, b.y, b.width].map(Math.round); };
+  const css = (q, k) => { const e = document.querySelector(q); return e ? getComputedStyle(e)[k] : ''; };
+  return { title: r('#bootTitle'), box: r('#bootBox'), h1: r('h1.wordmark'), form: r('#form'), bg: css('#boot', 'backgroundColor'), card: css('#bootBox', 'backgroundColor'), ink: css('#bootTitle', 'color'), pal: css('#bootTitle span', 'color'),
+    pageBg: css('body', 'backgroundColor'), pageCard: css('#form', 'backgroundColor'), pageInk: css('h1.wordmark', 'color'), pagePal: css('h1 .palword', 'color') }; });
+
+await check('first load (AGT-149): with the app held back 3 seconds the title and box already show, and nothing jumps when the real page takes over', async () => {
+  const p = await bootPage({ hold: 3000 });
+  await p.waitForSelector('#bootTitle');
+  const painted = await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime).then((x) => x.jsonValue());
+  expect(painted < 2500 && !(await p.$('.wrap')) && await p.isVisible('#bootBox') && (await p.textContent('#bootTitle')) === 'JumblePal', 'painted before the app arrived: ' + painted);
+  await p.waitForSelector('#boot', { state: 'detached', timeout: 8000 }); await p.waitForTimeout(1200);
+  const cls = await p.evaluate(() => window.__cls);
+  expect(cls < 0.01, 'layout shift stays under 0.01: ' + cls);
+  expect(await p.isVisible('#thoughts') && !p.errors.length, 'the real page is up: ' + p.errors.join('; '));
+});
+
+await check('first load (AGT-149): the title and box sit where the real ones land, phone to computer, first visit or not', async () => {
+  await Promise.all([[320, 568, 1], [375, 667, 1], [390, 844, 0], [390, 844, 1], [430, 932, 1], [820, 1180, 1], [1280, 800, 1]].map(async ([w, h, used]) => {
+    const p = await bootPage({ hold: 4000, w, h, keys: { 'stp-firsttime-got': '1', ...(used ? { 'stp-started': '1' } : {}) } });
+    await p.waitForSelector('#bootTitle');
+    await p.waitForFunction(() => [...document.fonts].some((f) => /Fredoka/.test(f.family) && f.status === 'loaded'), null, { timeout: 5000 });   /* the title is wider until its font lands */
+    await p.waitForTimeout(100); const a = await bootSpots(p);
+    await p.waitForSelector('#boot', { state: 'detached' }); await p.waitForTimeout(500); const b = await bootSpots(p);
+    const near = (x, y) => x && y && x.every((v, i) => Math.abs(v - y[i]) <= 3);
+    expect(near(a.title, b.h1) && near(a.box, b.form), `${w} wide, used ${used}: ${JSON.stringify([a.title, b.h1, a.box, b.form])}`);
+  }));
+});
+
+await check('first load (AGT-149): no flash of the wrong colors in Paper, Night desk or Classic, saved or following the phone', async () => {
+  await Promise.all([['paper', true], ['night', false], ['classic', false], ['', false], ['', true]].map(async ([theme, dark]) => {
+    const p = await bootPage({ hold: 2500, dark, keys: { 'stp-started': '1', 'stp-firsttime-got': '1', ...(theme ? { 'jp-theme': theme } : {}) } });
+    await p.waitForSelector('#bootTitle'); const a = await bootSpots(p);
+    await p.waitForSelector('#boot', { state: 'detached' }); await p.waitForTimeout(400); const b = await bootSpots(p), at = (theme || 'phone') + (dark ? ', dark phone' : ', light phone') + ': ';
+    for (const [x, y] of [['bg', 'pageBg'], ['card', 'pageCard'], ['ink', 'pageInk'], ['pal', 'pagePal']]) expect(a[x] === b[y], at + x + ' ' + a[x] + ' then ' + b[y]);
+  }));
+});
+
+await check('first load (AGT-149): a link or saved mode that opens another screen shows only the title first, never an empty words box', async () => {
+  await Promise.all([['#walk'], ['#simple'], ['#play'], ['#start=hi'], ['', { 'stp-simple-keep': '1' }], ['', { 'stp-walk-keep': '1' }], ['', { 'stp-play-keep': '1' }]].map(async ([hash, more]) => {
+    const p = await bootPage({ hold: 2500, hash, keys: { 'stp-started': '1', 'stp-firsttime-got': '1', ...more } });
+    await p.waitForSelector('#bootTitle'); const a = await bootSpots(p), at = hash || JSON.stringify(more);
+    expect(a.title && !a.box, at + ': only the title');
+    await p.waitForSelector('#boot', { state: 'detached' }); await p.waitForTimeout(200);
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
+await check('first load (AGT-149): when the app can\'t load at all, the page says so and offers try again', async () => {
+  const p = await bootPage({ setup: (p) => p.route(/\/assets\/index-[^/]*\.js/, (r) => r.abort()) });
+  await p.waitForSelector('#bootLate:not([hidden])', { timeout: 4000 });
+  expect(/didn't load/.test(await p.textContent('#bootLate')) && await p.isVisible('#bootLate a'), 'says so, with a way to retry');
+});
+
+/* Data saver on: the quiet fetch is off, so each tap has to bring its own screen in. */
+const noWarm = () => { Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }); };
+const MOVED = /\/assets\/(FindCard|PalPocket|FieldNotes|MoveDevice|SaveContext|PromptXray|PalTour|Tutorial)-[^/]*\.js/;
+await check('first load (AGT-149): the moved screens stay out of the first load and each opens on the first tap', async () => {
+  const got = [], p = await page({ intake: COOK_INTAKE, hooks: {} }); await p.context().addInitScript(noWarm);
+  p.on('request', (r) => { const m = MOVED.exec(r.url()); if (m) got.push(m[1]); });
+  await p.reload(); await p.waitForSelector('#thoughts'); await p.waitForTimeout(2500);
+  expect(!got.length, 'nothing extra at first: ' + got.join());
+  await p.click('#findBtn'); await p.waitForSelector('#findSheet', { timeout: 4000 }); await p.click('#findSheetClose');
+  await p.click('#pocketChip'); await p.waitForSelector('#pocketSheet[open]', { timeout: 4000 }); await p.click('#pocketClose');
+  await p.evaluate(() => document.getElementById('moveDeviceBtn').click()); await p.waitForSelector('#moveDevice[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('moveDevice').close());
+  await p.evaluate(() => document.getElementById('notesFooter').click()); await p.waitForSelector('#fieldNotes[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('fieldNotes').close());
+  await p.click('#startTool'); await p.click('#startGuide'); await p.waitForSelector('#tutorial[open]', { timeout: 4000 }); await p.evaluate(() => document.getElementById('tutorial').close());
+  await p.evaluate(() => document.getElementById('contextEdit').click()); await p.waitForSelector('#contextGuided'); await p.evaluate(() => document.getElementById('contextGuided').click());
+  await p.waitForSelector('#saveCtx[open]', { timeout: 4000 });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await p.evaluate(() => document.getElementById('tourFooter').click()); await p.waitForSelector('#tourCard', { timeout: 4000 });
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await withKey(p); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build'); await p.waitForSelector('#recipeCard', { timeout: 15000 });
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray', { timeout: 4000 }); await p.click('#xrayBtn'); await p.waitForSelector('#xrayBar');
+  expect(['FindCard', 'PalPocket', 'MoveDevice', 'FieldNotes', 'Tutorial', 'SaveContext', 'PalTour', 'PromptXray'].every((n) => got.includes(n)), 'each came in on its tap: ' + got.join());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('first load (AGT-149): a moved screen that can\'t load says so, ✕ clears it, and Try again opens it', async () => {
+  const p = await page(); await p.context().addInitScript(noWarm);
+  let down = true; await p.route(MOVED, (r) => (down ? r.abort() : r.continue()));
+  await p.reload(); await p.waitForSelector('#thoughts');
+  await p.click('#pocketChip'); await p.waitForSelector('[data-part=failed]', { timeout: 6000 });
+  expect(/Couldn't open Pocket/.test(await p.textContent('[data-part=failed]')), 'it names the screen');
+  await p.click('[data-partclose]'); await p.waitForSelector('[data-part]', { state: 'detached' });
+  await p.click('#pocketChip'); await p.waitForSelector('[data-part=failed]', { timeout: 6000 });
+  expect(/copy your words, then reload/.test(await p.textContent('[data-part=failed]')), 'a second miss points to a reload (a new version may have replaced the file)');
+  down = false; await p.click('[data-partretry]'); await p.waitForSelector('#pocketSheet[open]', { timeout: 6000 });
+  expect(!(await p.$('[data-part]')), 'the message goes away');
+});
+
+await check('first load (AGT-149): once the page is quiet the moved screens come in by themselves', async () => {
+  const got = new Set(), p = await bootPage({ setup: (p) => p.on('requestfinished', (r) => { const m = MOVED.exec(r.url()); if (m) got.add(m[1]); }) });
+  await p.waitForSelector('#thoughts');
+  for (let i = 0; i < 60 && got.size < 8; i++) await p.waitForTimeout(250);
+  expect(got.size === 8, 'all eight: ' + [...got].join());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 

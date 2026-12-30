@@ -2,23 +2,16 @@
    of tap-or-type questions, and get starting text for the main box. */
 import { recents } from './recents.svelte.js';
 import { CATEGORIES, EXTRA, SLIDERS } from './starters.js';
+import { saysSlider } from './autotune.js';
 import { ms } from './motion.js';
 import { rotating, SHOW } from './rotate.js';
 
 let nextId = 1;
 
-/* Slider settings are remembered on this device, so they open where you left
-   them. Only the four numbers are kept, nothing you typed. */
-const TUNE_KEY = 'stp-tune';
+/* Sliders are for this prompt only (AGT-31, reverses #23): in memory, back to the middle on a new prompt or a
+   reload. What older versions saved is cleared here, once. */
+try { localStorage.removeItem('stp-tune'); } catch (e) {}
 function middle() { return Object.fromEntries(SLIDERS.map((s) => [s.key, 3])); }
-function savedTune() {
-  const t = middle();
-  try {
-    const got = JSON.parse(localStorage.getItem(TUNE_KEY) || '{}');
-    SLIDERS.forEach((s) => { const v = Number(got[s.key]); if (v >= 1 && v <= 5) t[s.key] = Math.round(v); });
-  } catch (e) {}
-  return t;
-}
 
 class StarterSession {
   open = $state(false);
@@ -28,7 +21,8 @@ class StarterSession {
   current = $state(-1);      // -1 = choosing a category; then the question index
   typing = $state(false);
   page = $state(0);          // taps on "More options" for the current question
-  tune = $state(savedTune());   // fine-tune sliders, 1 to 5, remembered on this device
+  tune = $state(middle());   // fine-tune sliders, 1 to 5, for this prompt only
+  touched = $state({});      // the ones moved for this prompt, so one put back in the middle on purpose counts too
   pasted = $state('');       // a starter with its own paste box (the letter): held in memory only
   ideas = $state(false);     // Give me some ideas (the old Not sure what to ask? card, merged in v2.1.113) is open
 
@@ -42,10 +36,6 @@ class StarterSession {
     return this.cat.dev || q.all ? q.choices.slice() : rotating(q.choices, this.cat.id + ':' + this.current, this.page);
   });
   tuned = $derived(SLIDERS.some((s) => Number(this.tune[s.key]) !== 3));
-  /* #29 (v2.1.42): the sliders also sit in Options under the box, so they shape any build, not
-     only a starting point. Each slider off the middle is one plain line, the same line the
-     starter writes. */
-  tuneLines = $derived(SLIDERS.map((s) => { const said = s.steps[this.tune[s.key] - 1]; return said ? { say: s.say, line: s.say + ': ' + said + '.' } : null; }).filter(Boolean));
   canRotate = $derived(!!this.cat && !this.cat.dev && !this.questions[this.current]?.all && (this.questions[this.current]?.choices.length || 0) > SHOW);
   /* The starting text, rebuilt as answers change. */
   text = $derived.by(() => {
@@ -112,29 +102,29 @@ class StarterSession {
     this.#hold();
     this.open = true; this.ideas = false; this.cat = null; this.answers = []; this.messages = [];
     this.current = -1; this.typing = false; this.pasted = '';
-    const t = savedTune();
-    SLIDERS.forEach((s) => { this.tune[s.key] = t[s.key]; });
     this.#say('ai', 'No problem. What do you want help with?', 'q');
     this.#say('ai', 'Pick one, or describe it in your own words.', 'help');
   }
 
-  saveTune() {
-    const t = Object.fromEntries(SLIDERS.map((s) => [s.key, Number(this.tune[s.key])]));
-    try {
-      if (SLIDERS.every((s) => t[s.key] === 3)) localStorage.removeItem(TUNE_KEY);
-      else localStorage.setItem(TUNE_KEY, JSON.stringify(t));
-    } catch (e) {}
+  /* Each slider off the middle is one plain line, the same line the starter writes (#29, v2.1.42).
+     values: the four spots, which tune.svelte.js works out (yours, or a guess from your words). */
+  linesFor(values) {
+    return SLIDERS.map((s) => { const said = s.steps[values[s.key] - 1]; return said ? { say: s.say, line: s.say + ': ' + said + '.' } : null; }).filter(Boolean);
   }
-
-  /* Your words plus one line per slider off the middle. A slider your words already speak to
-     (a starting point carries its own Detail: line) is left alone, so nothing is said twice. */
-  withTune(raw) {
+  /* Your words plus those lines. A slider your words already speak to (a starting point carries its
+     own Detail: line) is left alone, so nothing is said twice. */
+  withTune(raw, values) {
     const text = String(raw || '');
-    const add = this.tuneLines.filter((t) => !new RegExp('^\\s*' + t.say + ':', 'im').test(text)).map((t) => t.line);
+    const add = this.linesFor(values).filter((t) => !saysSlider(text, t.say)).map((t) => t.line);
     return add.length ? text + '\n' + add.join('\n') : text;
   }
 
-  resetTune() { SLIDERS.forEach((s) => { this.tune[s.key] = 3; }); }
+  move(key, v) { this.tune[key] = Number(v); this.touched[key] = true; }
+  resetTune() { SLIDERS.forEach((s) => { if (Number(this.tune[s.key]) !== 3) this.move(s.key, 3); }); }
+  /* Built straight from this card, with its sliders on screen: where they sit is the answer. */
+  settleHere() { SLIDERS.forEach((s) => { this.touched[s.key] = true; }); }
+  /* A new prompt, or a build from a path that hides these sliders. */
+  dropMoved() { this.tune = middle(); this.touched = {}; }
 
   close() { clearTimeout(this.#timer); this.#hold(); this.open = false; }
 
@@ -186,7 +176,7 @@ class StarterSession {
   more() { if (!this.typing) this.page++; }
 
   /* "Paste for Improve this app" (dev tools, shortcut banner): wrap a transcript in
-     the Improve this app background and your saved sliders, no questions. */
+     the Improve this app background and your sliders, no questions. */
   improveText(transcript) {
     const app = CATEGORIES.find((c) => c.id === 'app');
     const lines = ['I need help with ' + app.phrase + '.'].concat(app.context || []);

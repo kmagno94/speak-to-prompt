@@ -421,7 +421,7 @@
   .fix { display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1px dashed var(--line); background: var(--bg); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .openclaude { color: var(--accent); font-weight: 700; padding: 10px 4px; text-underline-offset: 3px; }
-  .fixbox { min-height: 160px; font: 13px/1.45 var(--mono); }
+  .fixbox { min-height: 160px; font: 16px/1.45 var(--mono); }
   .list { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
   .item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
   .item .ic { font-size: 18px; line-height: 1.4; }

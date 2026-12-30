@@ -4,9 +4,9 @@
      belt; one pouch open at a time. Tools say their state while closed (⚙️ Auto, 📎 Context · 2).
      The pieces inside are the same ones as before (My context, Mode and the sliders), so every id and
      behavior carries over. B2 moves the rest of the first screen into Start and Boost.
-     ⚡ Quick Find (#103, 12/10) replaces the 🍜 Food tool: ⚡ Find opens the five-chip sheet, and the same
+     ⚡ Quick Find (#103, 12/10) replaces the 🍜 Food tool: ⚡ Find opens the six-chip sheet, and the same
      chips show in 🧭 Start (two doors). */
-  import { tick, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { fly } from 'svelte/transition';
   import { ui } from './lib/ui.svelte.js';
   import { context } from './lib/context.svelte.js';
@@ -17,7 +17,8 @@
   import { assess } from './lib/coach.js';
   import { ms, SPEED } from './lib/motion.js';
   import OptionsChip from './OptionsChip.svelte';
-  import FindCard from './FindCard.svelte';
+  import LazyPart from './LazyPart.svelte';
+  import { isFoodLink } from './lib/startlink.js';
   import Launchpad from './Launchpad.svelte';
   import { tour, takeTour, EXPLORE_STOPS } from './lib/tour.svelte.js';
 
@@ -87,6 +88,7 @@
      lands below the screen, the page scrolls so the belt sits near the top and the pouch is in view. */
   async function snap(id) {
     await tick();
+    for (let i = 0; i < 40 && !document.getElementById(id) && (food.open || food.sheet); i++) await new Promise((r) => setTimeout(r, 50));   /* Quick Find still loading */
     const el = document.getElementById(id);
     if (!el || !beltEl) return;
     const r = el.getBoundingClientRect();
@@ -101,6 +103,14 @@
     food.openSheet();
     snap('findSheet');
   }
+  const findPart = () => import('./FindCard.svelte');
+  /* #start=eat opens the Find food card (the starter's #start=food is Food and cooking). The hash is cleared after. */
+  function fromLink() {
+    if (!isFoodLink(location.hash)) return;
+    setTimeout(() => { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }, 0);
+    food.begin('food');
+  }
+  onMount(() => { fromLink(); addEventListener('hashchange', fromLink); return () => removeEventListener('hashchange', fromLink); });
   /* 🧭 Start's Quick Find row: straight into that find's card. */
   function startFind(id) { startOpen = false; food.begin(id); snap('findCard'); }
   function tapBoost() {
@@ -198,7 +208,8 @@
 {/if}
 
 <OptionsChip />
-<FindCard />
+<!-- Not in the first load since Road trip (AGT-300): it comes in quietly right after (App.svelte), or on the first tap. -->
+<LazyPart load={findPart} name="Quick Find" want={food.open || food.sheet || food.active} drop={() => { food.close(); food.closeSheet(); }} />
 
 <style>
   /* Five fixed holsters, equal width, symbol over one word: fits a 320 phone with nothing cut off. */
@@ -216,7 +227,7 @@
   /* State badge on the symbol's corner: 📎 Context · 2, ⚡ Find · on. */
   .dot {
     position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
-    border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: #fff; background: var(--coral, var(--accent));
+    border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 800; color: var(--on-coral); background: var(--coral, var(--accent));
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (max-width: 359px) { .belt { gap: 3px; } .tool { padding: 6px 0; font-size: 11px; letter-spacing: -0.3px; } }

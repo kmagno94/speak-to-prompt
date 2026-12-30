@@ -85,7 +85,7 @@
   .line span { display: block; }   /* the punchline gets its own line (Kevin 12/05) */
   .line { margin: 0; font-family: var(--font-head); font-size: 18px; line-height: 1.3; font-weight: 600; color: var(--note-ink); overflow-wrap: anywhere; }
   .tipbtn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 18px; border-radius: 999px; background: var(--coffee); color: var(--on-dark); font-weight: 700; font-size: 16px; text-decoration: none; }
-  .tipbtn:hover { filter: brightness(1.08); }
+  @media (hover: hover) { .tipbtn:hover { filter: brightness(1.08); } }
   .tipbtn:focus-visible { outline: 3px solid var(--note-ink); outline-offset: 2px; }
   .tipbtn { position: relative; }
   .tipbtn.wait { opacity: 0.8; pointer-events: none; }

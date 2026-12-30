@@ -1,5 +1,5 @@
 <script>
-  /* ⚡ Quick Find chips (#103, 12/10): the five finds as one row, last used first (round 5). The same
+  /* ⚡ Quick Find chips (#103, 12/10): the six finds as one row, last used first (round 5). The same
      row shows in the ⚡ Quick Find sheet and in 🧭 Start (two doors); Slice 2's Launchpad reuses it. */
   import { food } from './lib/food.svelte.js';
 

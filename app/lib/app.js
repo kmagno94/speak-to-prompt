@@ -10,15 +10,15 @@ import { numberTokens, normalizeSpokenTimes, numberIssuesFor, numberFlags, flagT
 import { PREFILL_ON, prefillLink } from './openlink.js';
 import { assess } from './coach.js';
 import { IDEAS as IDEA_LIST } from './ideas.js';
-import { ui, notify, saveMode, manualModes, setMoreTab } from "./ui.svelte.js";
+import { ui, notify, saveMode, manualModes } from "./ui.svelte.js";
 import { startHere } from './starthere.svelte.js';
 import { inApp } from './inapp.svelte.js';   /* AGT-147 */
-import { cook, cookStart, cookStop, cookClock } from './cook.svelte.js';
+import { cook, cookStart, cookStop, cookClock, cookLog, cookLine } from './cook.svelte.js';
 import { recipeFor } from './show.js';
 import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
 import { factList, numbered, pickFacts, skippedPieces, sameFact } from './relevance.js';   /* #125: style always, facts only when the prompt needs them */
-import { PASS_LINE, WRITER_MAX, SHORT_FACTS, pieceTexts, toEmbed, scoreAll, closest, isStylePiece, noRoom, capText, shortList, refRequest, refGrade, addFactsPrompt, withoutAdded } from './referee.js';   /* 📌 Context referee (Build 4) */
+import { WRITER_MAX, SHORT_FACTS, pieceTexts, toEmbed, scoreAll, closest, isStylePiece, noRoom, capText, shortList, refRequest, refGrade, addFactsPrompt, withoutAdded } from './referee.js';   /* 📌 Context referee (Build 4) */
 import { prints } from './prints.js';
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
 import { context, blockTokens } from './context.svelte.js';   /* My context: main app, opt-in save, see context.svelte.js */
@@ -26,13 +26,14 @@ import { report, RELAY, relayPost } from './report.svelte.js';
 import { xray } from './xray.svelte.js';
 import { myNote } from './note.svelte.js';   /* Your note, on screen under the prompt (v2.1.118) */
 import { starter } from './starter.svelte.js';
+import { tune } from './tune.svelte.js';
 import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
 import { duel } from './duel.svelte.js';
 import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
 import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
 import { noteTitle, beltNote } from './notetitle.js';
-import { CB_ROWS, CB_RUNS, cbJobs, cbSummary, cbVerdict, cbReport, cbGraders, cbSpread, writerSlice, embedPick, pieceText, fullBlock, DG_MODEL, dgRequest, dgGrade } from './ctxbench.js';   /* 🧪 Context bench (dev tools, v2.1.183; row G v2.1.184) */   /* #114: the 📝 Save note, made on the phone */
+import { pieceText, DG_MODEL } from './ctxbench.js';   /* 🧪 Context bench (dev tools, v2.1.183; row G v2.1.184) */   /* #114: the 📝 Save note, made on the phone */
 
 export function startApp() {
   /* What you copy is the prompt only. Nothing is tacked onto the end any more: the writer
@@ -250,8 +251,6 @@ export function startApp() {
       document.getElementById("testLog").hidden = !on;
       document.getElementById("statsToggle").checked = on;
       if (typeof updateQuickLabel === "function") updateQuickLabel();
-      var f = document.getElementById("footerLead");
-      if (f) f.textContent = on ? "Run stats are on: timings and counts (never your words) are saved on this device until you turn them off. Your words are gone when you close the tab." : "This site saves nothing. What you type stays in this tab only, for up to 30 minutes, so a reload doesn't lose it. Close the tab and it's gone.";
       if (!on) return;
       document.getElementById("usageReset").textContent = "(resets 3 AM Eastern)";
       renderUsage();
@@ -430,15 +429,17 @@ export function startApp() {
     var key = gemini.key || gkey.value.trim();
     /* #29 (v2.1.42): the sliders sit in Options under the box now, so they shape any build. Each one
        off the middle goes in as one plain line with your words (the same line a starting point
-       carries). In the middle they add nothing, so the words are sent as typed. */
-    var sent = food.withFood(starter.withTune(raw));   /* #103: food mode asks for picks */
+       carries). In the middle they add nothing, so the words are sent as typed.
+       AGT-31: which spots is settled here, once per build (tune.svelte.js). A Rework keeps its round's. */
+    var rework = ui.round && ui.round.stage === "edit" && rounds.length && key;
+    var sent = food.withFood(starter.withTune(raw, rework ? tune.again(rounds[reworkFrom].session.tuned) : tune.settle(raw)));   /* #103: food mode asks for picks */
     food.newBuild();
-    if (ui.round && ui.round.stage === "edit" && rounds.length && key) { roundNext(sent); return; }   /* Rework: the next round */
+    if (rework) { roundNext(sent); return; }   /* Rework: the next round */
     if (ui.round || rounds.length || reworkDraft) clearRounds();
     rememberUsed(raw);
     inputHint(raw);
     if (key) { geminiFlow(sent, key); return; }
-    session = { raw: sent, quick: true, known: knownText() };
+    session = { raw: sent, tuned: tune.settled, guessed: tune.guessed, quick: true, known: knownText() };
     showQuick(sent, "");
     logRun({ outcome: "ok", words_out: words(output.value) });
   });
@@ -515,7 +516,7 @@ export function startApp() {
   function retryBuild() {
     notify("result");
     var r = session && session.retryWrite;
-    if (r && !busy && ui.hasKey && food.withFood(starter.withTune(thoughts.value.trim())) === session.raw && currentMode() === r.mode) {
+    if (r && !busy && ui.hasKey && food.withFood(starter.withTune(thoughts.value.trim(), tune.plan(thoughts.value.trim()).values)) === session.raw && currentMode() === r.mode) {
       window.dispatchEvent(new Event("stp-build-start"));   /* same as a Build tap: calls off the full-version countdown */
       ui.switched = false;
       delete session.writeError;
@@ -586,6 +587,7 @@ export function startApp() {
   function stripAfter(how) { window.dispatchEvent(new CustomEvent("stp-copied", { detail: { how: how } })); }
   function selectFallback() {
     signal("copy-failed", "Copy prompt");
+    window.dispatchEvent(new Event("stp-copy-failed"));   /* Guide me says it its own way (WalkEnd.svelte) */
     output.focus();
     output.select();
     output.setSelectionRange(0, output.value.length);
@@ -647,13 +649,18 @@ export function startApp() {
     out.push("", "PROMPT", output.value);
     return out.join("\n");
   }
+  /* Your own words for a note: the lines the app guessed (AGT-31) went to the AI, but you never said them. */
+  function saidWords(s) {
+    var t = String((s && s.note && s.note.transcript) || (s && s.raw) || ""), g = (s && s.guessed) || [];
+    return g.length ? t.split("\n").filter(function (l) { return g.indexOf(l.trim()) === -1; }).join("\n") : t;
+  }
   /* Your note on screen (v2.1.118): the same note Save to Notes makes, in parts, for NoteCard.svelte. */
   function noteSync() {
     usedSync();
     var s0 = session || { raw: thoughts.value.trim() }, n = s0.note || {};
     var list = function (v) { return Array.isArray(v) ? v.filter(Boolean).map(String) : []; };
     myNote.set({ headline: n.headline || s0.title || "", summary: n.summary || "", keyIdeas: list(n.keyIdeas), actionItems: list(n.actionItems), unknowns: list(n.unknowns),
-      answers: (s0.answers || []).map(function (a) { return { q: a.question, a: a.answer }; }), words: n.transcript || s0.raw || "", clean: !!n.transcript });
+      answers: (s0.answers || []).map(function (a) { return { q: a.question, a: a.answer }; }), words: saidWords(s0), clean: !!n.transcript });
   }
   document.getElementById("copyNoteOnly").addEventListener("click", function () {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) { selectFallback(); return; }
@@ -685,7 +692,7 @@ export function startApp() {
      with your words under it, behind the same line that says the prompt wins. */
   function withOriginal() {
     var box = document.getElementById("copyBoth");
-    var words = (session && session.raw) || (myNote.parts && myNote.parts.words) || "";
+    var words = saidWords(session && { raw: session.raw, guessed: session.guessed }) || (myNote.parts && myNote.parts.words) || "";
     if (!box || !box.checked || !String(words).trim()) return "";
     return output.value + "\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nMy original note:\n" + WHICH + "\n\n" + String(words).trim();
   }
@@ -723,6 +730,7 @@ export function startApp() {
   }
   function startOver() {
     food.clear();   /* #103: New prompt ends food mode */
+    tune.fresh();   /* AGT-31: sliders are for one prompt */
     memory.suggestions = [];
     pastedPrint = ""; pendingPaste = null;
     xray.clear(); myNote.clear();
@@ -782,7 +790,7 @@ export function startApp() {
     var resultUp = !result.hidden && !busy && !!output.value;
     var qaUp = !qa.hidden && !busy && chat.questions.length > 0;
     if (!thoughts.value.trim() && !resultUp && !qaUp) return;
-    undoSnap = { box: thoughts.value, session: resultUp || qaUp ? session : null };
+    undoSnap = { box: thoughts.value, tune: tune.snap(), session: resultUp || qaUp ? session : null };
     if (resultUp) undoSnap.result = { output: output.value, dom: snapResult(), grade: ui.grade, round: ui.round, rounds: rounds.slice(), reworkFrom: reworkFrom, reworkSeed: reworkSeed, reworkDraft: reworkDraft, compare: ui.compare,
       mem: memory.suggestions.slice(), status: status.textContent, keep: keepStatus.textContent, noteSaved: noteSaved, promptCopied: promptCopied };
     if (qaUp) undoSnap.qa = JSON.parse(JSON.stringify({ title: chat.title, need: chat.need, readGoal: chat.readGoal, goalEdited: chat.goalEdited, plan: chat.plan, questions: chat.questions,
@@ -798,6 +806,7 @@ export function startApp() {
     setBusy(false);
     stopTicker();
     setBuild("");
+    tune.restore(u.tune);   /* before the box, so the 🎚️ line comes back right */
     thoughts.value = u.box;
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
     if (u.qa) {
@@ -1062,10 +1071,8 @@ export function startApp() {
     var it = DECK[ideasIdx];
     ideasCat.textContent = it[3] ? "\u{1F3A9} " + it[3] : (it[0] === "home" ? "\u{1F3E0} Home life" : "\u23F0 Money and time");
     ideasTry.setAttribute("aria-label", "Try this idea: " + it[2]);
-    /* Pal's crumpled notes (v2.1.125): a new note unfolds in, and Pal (lib/pal.js) glances at it. */
+    /* A new note snaps straight in (AGT-299), and Pal (lib/pal.js) glances at it. */
     if (ideasLast !== -1 && ideasLast !== ideasIdx && !ideasEl.classList.contains("gone")) {
-      var note = ideasTrack.children[ideasIdx];
-      if (note && !ideasCalm) { note.classList.remove("unfold"); void note.offsetWidth; note.classList.add("unfold"); }
       window.dispatchEvent(new CustomEvent("jp:idea", { detail: { emoji: it[1] } }));
     }
     ideasLast = ideasIdx;
@@ -1175,21 +1182,6 @@ export function startApp() {
     if (e.target.closest(".ideabox, input, textarea, select, label[for='thoughts']")) return;
     thoughts.blur();
   });
-  /* Swipe (v2.1.125): the note you push away scrunches up and tilts off as it goes, and the next one
-     unfolds as it comes in. Follows the finger; Reduce Motion keeps the plain slide. */
-  var crumpleRaf = 0;
-  ideasTrack.addEventListener("scroll", function () {
-    if (ideasCalm || crumpleRaf) return;
-    crumpleRaf = requestAnimationFrame(function () {
-      crumpleRaf = 0;
-      var w = ideasTrack.clientWidth || 1, at = ideasTrack.scrollLeft / w, kids = ideasTrack.children;
-      for (var k = Math.max(0, Math.floor(at) - 1); k <= Math.min(kids.length - 1, Math.ceil(at) + 1); k++) {
-        var d = k - at, a = Math.min(1, Math.abs(d));
-        kids[k].style.transform = a < 0.01 ? "" : d < 0 ? "scale(" + (1 - a * 0.45) + ") rotate(" + (-a * 22) + "deg)" : "scaleX(" + (1 - a * 0.4) + ")";
-        kids[k].style.opacity = a < 0.01 ? "" : String(1 - a * 0.7);
-      }
-    });
-  }, { passive: true });
   ideasTrack.addEventListener("scroll", function () {
     clearTimeout(ideasScrollT);
     ideasScrollT = setTimeout(function () {
@@ -1597,8 +1589,8 @@ export function startApp() {
      - hedgeAfter (writes only): if the model hasn't answered after that many ms,
        the next model starts too and the first good answer wins (the other is
        stopped). One busy model can't hold you hostage for minutes.
-     level sets how much the model thinks first. onModel(name) reports which
-     model is working. handle (optional): askGemini puts handle.stop() on it, which
+     level sets how much the model thinks first. onModel(name, why) reports which
+     model is working; why ("slow", "busy", "again") says a backup is stepping in. handle (optional): askGemini puts handle.stop() on it, which
      stops every model still working and rejects with status "stopped". It returns
      false if an answer already came back (too late to stop). */
   /* Time away: iPhone pauses the page while you're in another app, so a run's
@@ -1695,6 +1687,13 @@ export function startApp() {
     if (!laneKey() || lane.timer || lane.pinging || Date.now() - lane.at < LANE_TRUST) return;
     lane.timer = setTimeout(function () { lane.timer = null; lanePing(); }, PING_DELAY);
   });
+  /* 🔧 Under the hood, live (AGT-299): puts one step on the cooking show's list, runs it, and reports the model that's really
+     on it. tell: anyone else who wants the model name (the tracker). log: the build's own list, for a step that can land late. */
+  function hood(step, send, tell, log) {
+    var line = cookLine(step, log);
+    return send(function (m, why) { if (tell) tell(m); line.model(m, why); }).then(function (r) { line.end(r && r.model, r && r.ms); return r; },
+      function (e) { line.fail(e && e.status === "stopped" ? "stopped" : "failed"); throw e; });
+  }
   function askGemini(text, asJson, models, level, onModel, limit, hedgeAfter, handle) {
     var started = Date.now();
     var history = [];
@@ -1721,7 +1720,7 @@ export function startApp() {
     }
     return new Promise(function (resolve, reject) {
       var next = 0, running = 0, done = false, lastErr = null, live = [], awayTried = {};
-      var dead = {}, waitUntil = {}, pass = 1, pauseT = null, raced = false;
+      var dead = {}, waitUntil = {}, pass = 1, pauseT = null, raced = false, why = "";
       function finish(ok, value) {
         if (done) return;
         done = true;
@@ -1769,7 +1768,7 @@ export function startApp() {
           pass++;
           var t = Date.now();
           list = alive.filter(function (m) { return (waitUntil[m] || 0) <= t; }).concat(alive.filter(function (m) { return (waitUntil[m] || 0) > t; }));
-          next = 0;
+          next = 0; why = "again";
           cookSwitch();
           startNext();
         }, wait);
@@ -1777,7 +1776,8 @@ export function startApp() {
       function run(i, withThinking) {
         var model = list[i];
         running++;
-        if (onModel) onModel(model);
+        if (onModel) onModel(model, why);
+        why = "";
         var ctrl = window.AbortController ? new AbortController() : null;
         if (ctrl) live.push(ctrl);
         var tAttempt = Date.now();
@@ -1787,6 +1787,7 @@ export function startApp() {
           if (done || next !== i + 1) return;
           history.push(model + " was slow, so " + list[next] + " started too after " + Math.round((Date.now() - tAttempt - awayMs(tAttempt)) / 1000) + "s");   /* time away in another app is left out */
           cookSwitch();
+          why = "slow";
           startNext();
         }, hAfter) : null;
         var settled = false;
@@ -1853,7 +1854,7 @@ export function startApp() {
           if (e.status === 400 && withThinking && !isGemma(model)) return run(i, false);
           /* A Gemma model that turns the request down (400) just hands it to the next model. */
           if (e.status === 400 && isGemma(model)) history.push(model + " turned the request down, so the next model took it");
-          if (RETRY.indexOf(e.status) !== -1 || (e.status === 400 && isGemma(model))) { lastErr = e; if (!running) { if (next < list.length) cookSwitch(); startNext(); } return; }
+          if (RETRY.indexOf(e.status) !== -1 || (e.status === 400 && isGemma(model))) { lastErr = e; if (!running) { if (next < list.length) { cookSwitch(); why = "busy"; } startNext(); } return; }
           finish(false, e);
         });
       }
@@ -1961,551 +1962,8 @@ export function startApp() {
     }, function () { info.textContent = "Couldn't read the clipboard."; });
   });
   }
-  /* Grader bench (dev tools): bench.json holds fixed prompts with Claude's answer
-     key. One tap grades them all with the current grader (Live or Draft) and shows
-     how often it agrees. Same prompts every time, so a change in agreement comes
-     from the grader, not from the writer. Results stay on this device. */
-  var BENCH_KEY = "stp-bench", benchText = "", BENCH_RETRY_MS = window.__benchRetryMs || 4000;
+  /* Shared with the benches (lib/bench.js) */
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function sameSet(a, b) { a = (a || []).slice().sort(); b = (b || []).slice().sort(); return a.join() === b.join(); }
-  function benchLabel() { return (lessons.src === "draft" ? "Draft " + lessons.id : "Live") + " g" + lessons.gv; }
-  function benchRun() {
-    var info = document.getElementById("benchInfo"), btn = document.getElementById("benchRun");
-    var key = gemini.key || gkey.value.trim();
-    if (!key) { info.textContent = "Add your Gemini key first (Unlock smarter prompts, at the bottom)."; return; }
-    btn.disabled = true;
-    var ready = gemini.plan ? Promise.resolve() : verifyKey(key);
-    ready.then(function () { return fetch("bench.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("bench.json"); return r.json(); }); })
-      .then(function (b) {
-        /* spare cases (#54, 11/14) stay in bench.json for reference but are never graded or scored */
-        var cases = ((b && b.cases) || []).filter(function (c) { return c && !c.spare; }), items = lessons.items, grader = lessons.grader, label = benchLabel(), done = 0, out = [];
-        info.textContent = "Grading 0 of " + cases.length + " with " + label + "...";
-        /* A busy server (503) or a full per-minute limit gets one retry after a short wait. */
-        function ask(c, retried) {
-          return askGemini(gradePrompt(c.prompt, c.raw, c.answers || [], grader, items, c.today), true, route("grade"), "low", null, 45000).catch(function (e) {
-            var busy = e && (e.status === 503 || e.status === 500 || (e.status === 429 && e.perMinute) || /high demand|overloaded/i.test(e.message || ""));
-            if (retried || !busy) throw e;
-            return new Promise(function (res) { setTimeout(res, BENCH_RETRY_MS); }).then(function () { return ask(c, true); });
-          });
-        }
-        /* Same dock as a live run: the phone's number check on the case's own note and answers. */
-        function caseFlags(c) { return numberFlags(c.prompt, [c.raw].concat((c.answers || []).map(function (a) { return a.answer; })).join("\n"), c.today); }
-        function once(c) { return function () { return ask(c, false).then(function (r) { var g = gradeFrom(r.text, items); if (!g) throw new Error("Couldn't read the grade."); g = numberDock(g, caseFlags(c)); g.model = r.model; g.history = r.history || []; return g; }); }; }
-        function one(c, i) {
-          return gradeConfirmed(once(c)).then(function (g) {
-            out[i] = { c: c, g: g, model: g.model };
-          }, function (e) { out[i] = { c: c, g: null, err: (e && e.message) || "failed" }; }).then(function () {
-            done++; info.textContent = "Grading " + done + " of " + cases.length + " with " + label + "...";
-          });
-        }
-        /* Four at a time, so a free key's per-minute limit isn't hit all at once. */
-        var chain = Promise.resolve(), step = 4;
-        for (var i = 0; i < cases.length; i += step) (function (start) {
-          chain = chain.then(function () { return Promise.all(cases.slice(start, start + step).map(function (c, k) { return one(c, start + k); })); });
-        })(i);
-        return chain.then(function () { showBench(out, label); });
-      })
-      .catch(function (e) { info.textContent = "Couldn't run the bench: " + ((e && e.message) || "unknown"); })
-      .then(function () { btn.disabled = false; });
-  }
-  function showBench(out, label) {
-    var ok = out.filter(function (o) { return o.g; }), n = ok.length;
-    var agree = ok.filter(function (o) { return (o.g.craft >= GRADE_PASS) === (o.c.key.score >= GRADE_PASS); }).length;
-    var inv = ok.filter(function (o) { return o.g.invented === !!o.c.key.invented; }).length;
-    var lab = ok.filter(function (o) { return sameSet(o.g.missing, o.c.key.missing); }).length;
-    var gap = n ? ok.reduce(function (t, o) { return t + Math.abs(o.g.craft - o.c.key.score); }, 0) / n : 0;
-    var pct = n ? Math.round(100 * agree / n) : 0;
-    var hist = {}; try { hist = JSON.parse(lsGet(BENCH_KEY) || "{}") || {}; } catch (e) {}
-    var prev = Object.keys(hist).filter(function (k) { return k !== label; }).map(function (k) { return k + ": " + hist[k].pct + "%"; });
-    hist[label] = { pct: pct, gap: Math.round(gap * 100) / 100, at: new Date().toISOString() };
-    lsSet(BENCH_KEY, JSON.stringify(hist));
-    var sum = label + ": " + agree + " of " + n + " pass/fail agree (" + pct + "%) \u00b7 avg gap " + gap.toFixed(2) + " \u00b7 invented " + inv + "/" + n + " \u00b7 labels exact " + lab + "/" + n;
-    /* Who graded (v2.1.25): a count per model, and how many cases landed far from the key. */
-    var by = {}; ok.forEach(function (o) { var m = String(o.g.model || "?").replace(/^gemini-/, ""); by[m] = (by[m] || 0) + 1; });
-    var far = ok.filter(function (o) { return Math.abs(o.g.craft - o.c.key.score) > 0.5; }).length;
-    var whoLine = "Graded by: " + Object.keys(by).map(function (m) { return m + " " + by[m]; }).join(", ") +
-      " \u00b7 " + far + " of " + n + " more than half a point off the key";
-    var rows = out.map(function (o) {
-      var k = o.c.key, g = o.g, hold = o.c.holdout ? " class=\"hold\"" : "";
-      if (!g) return "<tr" + hold + "><td>" + esc(o.c.id) + "</td><td>" + k.score.toFixed(2) + "</td><td>error</td><td>\u26a0\ufe0f<small>" + esc(o.err) + "</small></td></tr>";
-      var match = (g.craft >= GRADE_PASS) === (k.score >= GRADE_PASS);
-      var diff = [];
-      if (!sameSet(g.missing, k.missing)) diff.push("missing: " + (g.missing.join(", ") || "none") + " vs " + (k.missing.join(", ") || "none"));
-      if (g.invented !== !!k.invented) diff.push("invented " + (g.invented ? "yes" : "no") + " vs " + (k.invented ? "yes" : "no"));
-      if (g.rearranged !== !!k.rearranged) diff.push("rearranged " + (g.rearranged ? "yes" : "no") + " vs " + (k.rearranged ? "yes" : "no"));
-      if (confirmNote(g)) diff.push(confirmNote(g));
-      if (g.numCheck) diff.push("number check docked it from " + g.numBefore.toFixed(2));
-      var miss = handoffs(g.model, g.history).replace(/gemini-/g, "");
-      return "<tr" + hold + "><td>" + esc(o.c.id) + "<small>" + esc(o.c.name) + "</small></td><td>" + k.score.toFixed(2) + "</td><td>" + g.craft.toFixed(2) + "<small>" + esc(String(g.model || "").replace(/^gemini-/, "")) + (miss ? " (hand-off: " + esc(miss) + ")" : "") + "</small></td><td>" + (match ? "\u2705" : "\u274c") + (diff.length ? "<small>" + esc(diff.join("; ")) + "</small>" : "") + "</td></tr>";
-    }).join("");
-    var el = document.getElementById("benchOut");
-    el.innerHTML = "<p class=\"benchsum\">" + esc(sum) + "</p><p class=\"hint benchwho\">" + esc(whoLine) + "</p>" + (prev.length ? "<p class=\"hint\">Last runs: " + esc(prev.join(" \u00b7 ")) + "</p>" : "") +
-      "<table><thead><tr><th>Case</th><th>Claude</th><th>Grader</th><th>Match</th></tr></thead><tbody>" + rows + "</tbody></table>";
-    el.hidden = false;
-    document.getElementById("benchInfo").textContent = "Done. \ud83d\udd12 cases are the final check: don't tune rules to them.";
-    benchText = ["GRADER BENCH", sum, whoLine].concat(prev.length ? ["Last runs: " + prev.join(" \u00b7 ")] : []).concat(out.map(function (o) {
-      var k = o.c.key, g = o.g;
-      if (!g) return o.c.id + (o.c.holdout ? " (holdout)" : "") + ": error " + o.err;
-      return o.c.id + (o.c.holdout ? " (holdout)" : "") + ": Claude " + k.score.toFixed(2) + " / grader " + g.craft.toFixed(2) + " on " + String(g.model || "?").replace(/^gemini-/, "") + " \u00b7 missing " + (g.missing.join(", ") || "none") + " (key: " + (k.missing.join(", ") || "none") + ") \u00b7 invented " + (g.invented ? "yes" : "no") + " (key: " + (k.invented ? "yes" : "no") + ") \u00b7 broke " + (g.broke.join(", ") || "none") + " \u00b7 rearranged " + (g.rearranged ? "yes" : "no") + (g.confirm ? " \u00b7 pass check " + g.confirm + " (" + g.firstCraft.toFixed(2) + " then " + (g.secondCraft != null ? g.secondCraft.toFixed(2) : "none") + ")" : "") + (g.numCheck ? " \u00b7 number check docked " + g.numBefore.toFixed(2) + " to " + g.craft.toFixed(2) + " (" + g.numCheck.join("+") + ")" : "");
-    })).join("\n");
-    document.getElementById("benchCopy").disabled = false;
-  }
-  if (__DEV_OK__) {   /* grader bench: left out of the live build (AGT-251) */
-  document.getElementById("benchRun").addEventListener("click", benchRun);
-  }
-
-  /* Flow bench (dev tools, v2.1.20, #47): the 5 hardest notes in flowbench.json, each run
-     through the old flow (like live: Read, Write, Polish) and the new flow (Prep crew,
-     fact ledger, shape, Polish with the ledger, stand-in AI). One shared Read per note sets
-     the thinking depth for both, the answers come from the file, and your core, My context,
-     and memory stay out, so the flow is the only difference. The flows take turns going
-     first. Copy for Claude labels each pair A and B at random (the key stays in this browser
-     until Copy reveal), so Claude scores them blind. About 10 Flash writes. */
-  var FLOW_KEY = "stp-flowbench", FLOW_LAST = "stp-flowbench-last", flowText = "", flowReveal = "", flowLast = null, FLOW_RETRY_MS = window.__flowRetryMs || 10000;
-  /* Run 1 lost 3 of 5 pairs to busy errors: a busy flow gets one more try after a short wait,
-     and Rerun failed notes redoes only the halves that errored. The last run is kept on this
-     phone (bench notes and prompts only) so a reload doesn't lose it. */
-  try { flowLast = JSON.parse(lsGet(FLOW_LAST) || "null"); } catch (e) { flowLast = null; }
-  function busyErr(e) { return !!e && (e.status === 503 || e.status === 500 || e.status === "timeout" || e.status === "empty" || e.status === "network" || (e.status === 429 && e.perMinute) || /high demand|overloaded/i.test(e.message || "")); }
-  function flowTry(c, flow) {
-    return flowOne(c, flow).catch(function (e) {
-      if (!busyErr(e)) throw e;
-      return new Promise(function (res) { setTimeout(res, FLOW_RETRY_MS); }).then(function () { return flowOne(c, flow); });
-    });
-  }
-  function flowFailed() { return !!(flowLast && flowLast.results && flowLast.results.some(function (r) { return !r.old || r.old.err || !r.new || r.new.err; })); }
-  function flowOne(c, flow) {
-    var s = { raw: c.raw, known: "", today: c.today, memFacts: [], bench: true,
-      answers: (c.answers || []).map(function (a) { return { question: a.question, answer: a.answer }; }), questions: (c.answers || []).slice() };
-    session = s;
-    var t0 = Date.now(), steps = [];
-    function step(name, p) { var t = Date.now(); return p.then(function (v) { steps.push(name + " " + secsText((Date.now() - t) / 1000)); return v; }); }
-    var prep = flow === "new" ? step("prep", Promise.all([startClean(c.raw), startLedger(c.raw)])) : Promise.resolve();
-    var out = { flow: flow };
-    return prep.then(function () {
-      if (flow === "new") s.shape = c._shape || null;
-      return step("write", askGemini(writerText(true), false, fullWriters(), depthOf(c._complexity).level, null, WRITE_LIMIT, ROTATE_MS));
-    }).then(function (r) {
-      var check = flow === "new" ? fullCheck : qualityCheck, draft = cleanPrompt(r.text), before = check(draft);
-      out.model = r.model; out.prompt = draft; out.repair = "none";
-      if (!before.score) return;
-      return step("polish", askGemini(repairPrompt(draft, s.raw, withMem(s.answers), { dropped: before.dropped.concat(before.facts || []), stray: before.stray, missingNums: before.missingNums, strict: before.strict }), false, writeModels(true), "low", null, 60000)).then(function (r2) {
-        var fixed = cleanPrompt(r2.text), after = check(fixed);
-        if (isBetter(after, before, fixed, draft)) { out.prompt = fixed; out.repair = "fixed"; } else out.repair = "kept original";
-      }, function () { out.repair = "failed"; });
-    }).then(function () {
-      if (flow !== "new") return;
-      if (words(c.raw) < STANDIN_MIN_WORDS) { out.standin = "skipped (short note, like the app)"; out.open = 0; return; }
-      return step("stand-in", standIn(out.prompt)).then(function (st) { if (st.prompt) out.prompt = st.prompt; out.standin = st.status; out.open = st.open.length; });
-    }).then(function () {
-      var x = qualityCheck(out.prompt), nf = promptFlags(out.prompt);
-      out.secs = (Date.now() - t0) / 1000; out.steps = steps; out.words = words(out.prompt);
-      out.xray = x.pct; out.dropped = x.dropped.length; out.numflags = nf.extra.length + nf.missing.length + nf.dates.length; out.strict = (x.strict || []).length;
-      if (flow === "new") { out.clean = s.clean ? s.clean.status : ""; out.ledger = s.ledger && s.ledger.items ? s.ledger.items.length : 0; out.ledgerMissing = missingFacts(out.prompt).length; }
-      return out;
-    });
-  }
-  function flowRun(onlyFailed) {
-    var info = document.getElementById("flowInfo"), btn = document.getElementById("flowRun");
-    var key = gemini.key || gkey.value.trim();
-    if (!key) { info.textContent = "Add your Gemini key first (Unlock smarter prompts, at the bottom)."; return; }
-    if (busy) { info.textContent = "Finish the build that's running first."; return; }
-    var saved = session, results = [], prior = {}, redone = [];
-    if (onlyFailed === true && flowLast && flowLast.results) flowLast.results.forEach(function (r) { prior[r.c.id] = r; });
-    else onlyFailed = false;
-    /* Rerun redoes only the errored notes that are ticked in the table (all ticked by default), so
-       a note can sit out a rerun to save Gemini calls. */
-    var picked = onlyFailed ? Array.prototype.map.call(document.querySelectorAll("#flowOut .flowPick:checked"), function (b) { return b.getAttribute("data-id"); }) : null;
-    if (onlyFailed && !picked.length) { info.textContent = "Tick at least one note to rerun."; return; }
-    btn.disabled = true; document.getElementById("flowRetry").disabled = true;
-    setBusy(true, "Flow bench running...");
-    var ready = gemini.plan ? Promise.resolve() : verifyKey(key);
-    ready.then(function () { return fetch("flowbench.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("flowbench.json"); return r.json(); }); })
-      .then(function (b) {
-        var cases = (b && b.cases) || [], chain = Promise.resolve();
-        cases.forEach(function (c, i) {
-          var tag = "Note " + (i + 1) + " of " + cases.length + " (" + c.name + "): ", had = prior[c.id];
-          if (onlyFailed && had && had.old && !had.old.err && had.new && !had.new.err) { results[i] = had; return; }   /* this pair already worked */
-          if (onlyFailed && picked.indexOf(c.id) < 0) { results[i] = had || { c: c }; return; }   /* not ticked: sits this rerun out */
-          if (onlyFailed) redone.push(c.id);
-          chain = chain.then(function () {
-            if (had && had.c && had.c._complexity) { c._complexity = had.c._complexity; c._shape = had.c._shape; return; }
-            info.textContent = tag + "reading...";
-            session = { raw: c.raw, answers: [], today: c.today, known: "" };
-            return benchRead(c.raw).then(function (it) {
-              c._complexity = it ? it.complexity : "standard"; c._shape = it ? it.shape : null;
-            });
-          }).then(function () {
-            var res = { c: c }, order = i % 2 ? ["new", "old"] : ["old", "new"];
-            if (had) { res.old = had.old; res.new = had.new; res.label = had.label; }   /* a rerun keeps the pair's A/B letters */
-            return order.reduce(function (p, flow) {
-              return p.then(function () {
-                if (res[flow] && !res[flow].err) return;   /* rerun: keep the half that worked */
-                info.textContent = tag + (flow === "new" ? "new flow" : "old flow") + "...";
-                return flowTry(c, flow).then(function (o) { res[flow] = o; }, function (e) { res[flow] = { flow: flow, err: (e && e.message) || "failed" }; });
-              });
-            }, Promise.resolve()).then(function () { results[i] = res; });
-          });
-        });
-        return chain.then(function () { showFlow(results, onlyFailed ? redone : null); });
-      })
-      .catch(function (e) { info.textContent = "Couldn't run the flow bench: " + ((e && e.message) || "unknown"); })
-      .then(function () { session = saved; setBusy(false); btn.disabled = false; document.getElementById("flowRetry").disabled = !flowFailed(); });
-  }
-  /* redone: the note ids a rerun redid (null on a full run). A rerun's Copy for Claude has only
-     those notes, since Claude scored the rest already; Copy reveal always covers every note.
-     A pair keeps its A/B letters for the life of a run (r.label; older saved runs fall back to
-     the saved map), so the reveal still matches scores from before the rerun. restore: rebuild
-     the copies from the saved run after a reload, without re-running anything. */
-  function showFlow(results, redone, restore) {
-    var at = restore && flowLast && flowLast.at ? flowLast.at : new Date().toISOString();
-    var ids = redone && redone.length ? redone : null, oldMap = {};
-    if (ids || restore) { try { oldMap = JSON.parse(lsGet(FLOW_KEY) || "{}").map || {}; } catch (e) { oldMap = {}; } }
-    var map = {}, blind = [], reveal = [], when = new Date(at).toLocaleString("en-US"), ver = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
-    function sum(o) {
-      if (!o || o.err) return "error: " + (o && o.err);
-      return secsText(o.secs) + ", " + o.words + " words, X-ray " + o.xray + "%, " + o.dropped + " dropped, " + o.numflags + " number flags, " + (o.strict || 0) + " stricter words, repair " + o.repair +
-        (o.flow === "new" ? ", clean " + o.clean + ", ledger " + o.ledger + " items (" + o.ledgerMissing + " missing), stand-in " + (o.standin || "none") + (o.open ? " (" + o.open + " open)" : "") : "") +
-        " [" + (o.model || "").replace(/^gemini-/, "") + "; " + (o.steps || []).join(", ") + "]";
-    }
-    var howTo = "Score each pair against its key, without knowing which flow is which: how many key items each prompt keeps, anything invented or changed (dates, numbers, strictness), and which prompt would get the better answer from an AI. Then ask Kevin for the reveal.";
-    if (ids) blind.push("FLOW BENCH (blind, rerun) \u00b7 app " + ver + " \u00b7 " + when + " \u00b7 " + ids.length + " of " + results.length + " notes",
-      "Only the notes that errored last time. You scored the other pairs already, and every pair keeps its A and B letters, so a prompt you saw before is still under the same letter.", howTo);
-    else blind.push("FLOW BENCH (blind) \u00b7 app " + ver + " \u00b7 " + when, howTo);
-    results.forEach(function (r) {
-      r.label = r.label || oldMap[r.c.id] || (Math.random() < 0.5 ? "A=new, B=old" : "A=old, B=new");
-      var aNew = /^A=new/.test(r.label), A = aNew ? r.new : r.old, B = aNew ? r.old : r.new;
-      map[r.c.id] = r.label;
-      if (!ids || ids.indexOf(r.c.id) >= 0) blind.push("", "== " + r.c.id + " \u00b7 " + r.c.name + " ==", "Today: " + r.c.today, "Raw thoughts:", r.c.raw,
-        "Answers: " + ((r.c.answers || []).map(function (a) { return a.question + " " + a.answer; }).join(" | ") || "none"),
-        "Key:", "- " + r.c.key.join("\n- "),
-        "--- Prompt A ---", A && A.prompt ? A.prompt : "(error: " + (A && A.err) + ")",
-        "--- Prompt B ---", B && B.prompt ? B.prompt : "(error: " + (B && B.err) + ")");
-      reveal.push(r.c.id + ": " + map[r.c.id] + (ids && ids.indexOf(r.c.id) >= 0 ? " (rerun)" : ""), "  old: " + sum(r.old), "  new: " + sum(r.new));
-    });
-    flowLast = { at: at, results: results, redone: ids };
-    lsSet(FLOW_LAST, JSON.stringify(flowLast));
-    lsSet(FLOW_KEY, JSON.stringify({ at: at, map: map }));
-    flowText = blind.join("\n");
-    flowReveal = ["FLOW BENCH reveal \u00b7 app " + ver + " \u00b7 " + when + " \u00b7 all " + results.length + " notes"].concat(reveal).join("\n");
-    var rows = results.map(function (r) {
-      function cell(o) { return !o || o.err ? "\u26a0\ufe0f error" : secsText(o.secs) + "<small>" + o.dropped + " dropped \u00b7 " + o.numflags + " flags" + (o.flow === "new" ? " \u00b7 ledger " + o.ledgerMissing + "/" + o.ledger + " missing" : "") + "</small>"; }
-      var bad = !r.old || r.old.err || !r.new || r.new.err;
-      var pick = bad ? '<label class="flowpick"><input type="checkbox" class="flowPick" data-id="' + esc(r.c.id) + '" checked> rerun</label>' : "";
-      return "<tr><td>" + esc(r.c.id) + "<small>" + esc(r.c.name) + "</small>" + pick + "</td><td>" + cell(r.old) + "</td><td>" + cell(r.new) + "</td></tr>";
-    }).join("");
-    var el = document.getElementById("flowOut");
-    el.innerHTML = "<table><thead><tr><th>Note</th><th>Old flow</th><th>New flow</th></tr></thead><tbody>" + rows + "</tbody></table>";
-    el.hidden = false;
-    var sum = document.getElementById("flowSum");
-    if (sum) sum.textContent = "Last run " + String(when).split(",")[0] + (flowFailed() ? ", some notes failed" : "") + ". Tap to open.";
-    document.getElementById("flowInfo").textContent = restore
-      ? "Your last run (" + when + ") is loaded" + (flowFailed() ? ". Some halves errored: untick any note you want to skip, then tap Rerun failed notes." : ". Copy reveal covers all " + results.length + " notes.")
-      : ids
-      ? "Done. Copy for Claude has just the " + ids.length + " rerun note" + (ids.length === 1 ? "" : "s") + "; Copy reveal covers all " + results.length + ". Copy reveal only after Claude has scored."
-      : "Done. Tap Copy for Claude and paste it into a chat. Copy reveal only after Claude has scored.";
-    document.getElementById("flowCopy").disabled = false;
-    document.getElementById("flowReveal").disabled = false;
-  }
-  if (__DEV_OK__) {   /* flow bench: left out of the live build (AGT-251) */
-  document.getElementById("flowRun").addEventListener("click", function () { flowRun(false); });
-  document.getElementById("flowRetry").addEventListener("click", function () { flowRun(true); });
-  document.getElementById("flowRetry").disabled = !flowFailed();
-  if (flowLast && flowLast.results && flowLast.results.length && flowLast.results.every(function (r) { return r && r.c && r.c.id && Array.isArray(r.c.key); })) {
-    try { showFlow(flowLast.results, flowLast.redone, true); } catch (e) { /* a broken saved run just means no copies until the next run */ }
-  }
-  document.getElementById("flowCopy").addEventListener("click", function () {
-    if (!flowText || !navigator.clipboard) return;
-    navigator.clipboard.writeText(flowText).then(function () { document.getElementById("flowInfo").textContent = "Copied the blind pairs. Paste them to Claude."; }, function () {});
-  });
-  document.getElementById("flowReveal").addEventListener("click", function () {
-    if (!flowReveal || !navigator.clipboard) return;
-    navigator.clipboard.writeText(flowReveal).then(function () { document.getElementById("flowInfo").textContent = "Copied the reveal (which is which, times, and checks)."; }, function () {});
-  });
-  }
-  /* Read for a bench note (Flow bench and Bench builder, fix 11/14): the same Read call a real
-     build makes, with the same one retry on another model when the answer isn't clean JSON
-     (Flash-Lite sometimes drops a quote or leaves a trailing comma). If the retry is no good
-     either, the bench goes on without the suggested shape instead of the whole run stopping:
-     one bad answer used to end it with "JSON Parse error". Always resolves: intake or null. */
-  function benchRead(raw) {
-    var ask = ANALYZE + "\n" + raw + '\n"""';
-    return askGemini(ask, true, gemini.plan.intake, "auto", null).then(function (r) {
-      try { return parseIntake(r.text); } catch (e) {
-        var others = gemini.plan.intake.filter(function (m) { return m !== r.model; });
-        if (!others.length) others = gemini.plan.write.filter(function (m) { return m !== r.model; });
-        return askGemini(ask, true, others, "auto", null).then(function (r2) { return parseIntake(r2.text); });
-      }
-    }).catch(function () { return null; });
-  }
-  /* Bench builder (dev tools, #54, v2.1.41, SPEC LOCKED 11/13): makes new grader bench cases
-     with the fewest copy and pastes. benchbuild.json has 6 fictional notes, each tagged with a
-     writer (chatgpt, cloud, ondevice):
-       1. Build bench cases: each note gets Read, Clean, and the fact ledger on Flash-Lite (bare:
-          no core, My context, or memory, like the Flow bench), then the shortcut's job text.
-       2. Run bench shortcut (one tap, browsers only copy after a tap): every job goes on the
-          clipboard as blocks (a line @@@, a line like B10|chatgpt, then the job) and the STP
-          Bench Runner shortcut runs. It loops through them with the right Use Model choice,
-          copies the answers back in the same block shape after every case (so finished cases
-          survive a crash), and opens this page with #benchback.
-       3. Paste results: each answer goes through Polish like a real run. A missing, empty, or
-          cut-off answer is a failed case (Shortcuts can't catch a failed model call, so the app
-          spots it), and Rerun failed sends only those.
-       4. The phone makes the seeded flaws from another case's finished prompt, no AI call.
-       5. Copy for answer key (at 8 of 8): one block for Claude, headed "bench add".
-     The run is kept on this device ("stp-benchbuild": bench notes and prompts only) so the tab
-     the shortcut opens can pick it up. Cases join bench.json only after Kevin okays Claude's keys. */
-  var BB_KEY = "stp-benchbuild", BB_SC = "STP Bench Runner", BB_SLUG = { chatgpt: "chatgpt", cloud: "cloud", ondevice: "ondevice" };
-  var BB_TAG = { chatgpt: "shortcut-chatgpt", cloud: "shortcut-cloud", ondevice: "shortcut-on-device" };
-  var bbState = null;
-  try { bbState = JSON.parse(lsGet(BB_KEY) || "null"); } catch (e) { bbState = null; }
-  function bbSave() { lsSet(BB_KEY, JSON.stringify(bbState)); }
-  function bbOk(c) { return !!(c && c.prompt && !c.err); }
-  function bbAll() { return bbState ? bbState.cases.concat(bbState.seeded || []) : []; }
-  function bbFailed() { return bbState ? bbState.cases.filter(function (c) { return c.job && !bbOk(c); }) : []; }
-  /* What the shortcut's model reads: the same short writer text as the STP Flash Backup stand-in,
-     bare like the Flow bench, so only the writer differs between cases. */
-  function bbJob(c) {
-    var cleaned = session.clean && session.clean.status === "ok" ? session.clean.text : "";
-    var sh0 = c._shape || {};
-    return shortWriteText({ raw: cleaned || c.raw, answers: session.answers, goal: "",
-      shape: { success: sh0.success && !strictAdds(sh0.success).length ? sh0.success : "", format: sh0.format },
-      context: "", today: c.today, items: session.ledger && session.ledger.items || [], lessons: lessons.list, core: "", memory: [] });
-  }
-  function bbSession(c) {
-    session = { raw: c.raw, known: "", today: c.today, memFacts: [], bench: true,
-      answers: (c.answers || []).map(function (a) { return { question: a.question, answer: a.answer }; }), questions: (c.answers || []).slice() };
-    return session;
-  }
-  function bbBuild() {
-    var info = document.getElementById("bbInfo"), btn = document.getElementById("bbBuild");
-    var key = gemini.key || gkey.value.trim();
-    if (!key) { info.textContent = "Add your Gemini key first (Unlock smarter prompts, at the bottom)."; return; }
-    if (busy) { info.textContent = "Finish the build that's running first."; return; }
-    var saved = session;
-    btn.disabled = true; setBusy(true, "Bench builder running...");
-    var ready = gemini.plan ? Promise.resolve() : verifyKey(key);
-    ready.then(function () { return fetch("benchbuild.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("benchbuild.json"); return r.json(); }); })
-      .then(function (b) {
-        var cases = ((b && b.cases) || []).map(function (c) { return JSON.parse(JSON.stringify(c)); }), chain = Promise.resolve();
-        cases.forEach(function (c, i) {
-          chain = chain.then(function () {
-            var tag = "Prepping " + (i + 1) + " of " + cases.length + " (" + c.name + "): ";
-            info.textContent = tag + "reading...";
-            bbSession(c);
-            return benchRead(c.raw).then(function (it) {
-              c._shape = (it && it.shape) || null;
-            }).then(function () {
-              info.textContent = tag + "cleaning and listing must-keeps...";
-              var s = bbSession(c);
-              return Promise.all([startClean(c.raw), startLedger(c.raw)]).then(function () {
-                c.job = bbJob(c);
-                c.clean = s.clean ? s.clean.status : "";
-                c.ledger = s.ledger && s.ledger.items ? s.ledger.items.length : 0;
-              });
-            });
-          });
-        });
-        return chain.then(function () {
-          bbState = { at: new Date().toISOString(), phase: "prepped", cases: cases, seededSpec: (b && b.seeded) || [], seeded: [] };
-          bbSave();
-          bbShow();
-          info.textContent = cases.length + " jobs ready. Tap Run bench shortcut: it copies them all and runs " + BB_SC + ". Run it from outside the Shortcuts editor, and keep the screen on.";
-        });
-      })
-      .catch(function (e) { info.textContent = "Couldn't build the bench cases: " + ((e && e.message) || "unknown"); })
-      .then(function () { session = saved; setBusy(false); btn.disabled = false; bbButtons(); });
-  }
-  /* The clipboard the shortcut reads: one block per job. only: case ids to send (Rerun failed). */
-  function bbJobsText(only) {
-    return bbState.cases.filter(function (c) { return c.job && (!only || only.indexOf(c.id) >= 0); }).map(function (c) {
-      return "@@@\n" + c.id + "|" + BB_SLUG[c.writer] + "\n" + c.job;
-    }).join("\n");
-  }
-  function bbRunSc(onlyFailed) {
-    var info = document.getElementById("bbInfo");
-    if (!bbState) return;
-    var only = onlyFailed === true ? bbFailed().map(function (c) { return c.id; }) : null;
-    if (only && !only.length) { info.textContent = "Nothing failed, so there's nothing to rerun."; return; }
-    if (!navigator.clipboard || !navigator.clipboard.writeText) { info.textContent = "This browser didn't allow the copy. Try Safari."; return; }
-    var text = bbJobsText(only);
-    navigator.clipboard.writeText(text).then(function () {
-      bbState.phase = "sent"; bbState.sentText = text; bbState.sentIds = only; bbSave();
-      bbButtons();
-      info.textContent = "Copied " + (only ? only.length : bbState.cases.length) + " jobs. When " + BB_SC + " brings you back, tap Paste results.";
-      scLeaving = Date.now();
-      (window.__scOpen || function (u) { location.href = u; })("shortcuts://run-shortcut?name=" + encodeURIComponent(BB_SC));
-    }, function () { info.textContent = "This browser didn't allow the copy. Tap Run bench shortcut again."; });
-  }
-  /* The shortcut's answers: blocks headed by a line like B10|chatgpt, split on @@@ lines. */
-  function bbParse(t) {
-    var out = {};
-    /* @@@ may land at the end of the previous answer's line (Shortcuts joins text without a
-       line break unless one is typed), so any @@@ followed by a line break starts a block. */
-    String(t || "").replace(/\r\n?/g, "\n").split(/@@@[ \t]*\n/).forEach(function (part) {
-      var m = /^\s*(B\d+)\s*\|\s*(chatgpt|cloud|ondevice)\s*\n([\s\S]*)$/i.exec(part);
-      if (m) out[m[1].toUpperCase()] = m[3].trim();
-    });
-    return out;
-  }
-  function bbPaste() {
-    var info = document.getElementById("bbInfo");
-    if (!bbState) return;
-    if (!navigator.clipboard || !navigator.clipboard.readText) { info.textContent = "Couldn't read the clipboard."; return; }
-    navigator.clipboard.readText().then(function (t) { bbTake(t); }, function () { info.textContent = "Couldn't read the clipboard. Tap Paste results again."; });
-  }
-  function bbTake(t) {
-    var info = document.getElementById("bbInfo");
-    if (bbState.sentText && String(t || "").trim() === bbState.sentText.trim()) { info.textContent = "Your clipboard still has the jobs, not the answers. Run the shortcut again, then Paste results."; return; }
-    var got = bbParse(t), ids = Object.keys(got);
-    if (!ids.length) { info.textContent = "That didn't look like " + BB_SC + " answers (blocks that start with @@@ and a line like B10|chatgpt). Run the shortcut again, then Paste results."; return; }
-    var key = gemini.key || gkey.value.trim();
-    if (!key) { info.textContent = "Add your Gemini key first, so Polish can run."; return; }
-    if (busy) { info.textContent = "Finish the build that's running first."; return; }
-    var sent = bbState.sentIds, saved = session;
-    var todo = bbState.cases.filter(function (c) { return !sent || sent.indexOf(c.id) >= 0; });
-    setBusy(true, "Bench builder running...");
-    var ready = gemini.plan ? Promise.resolve() : verifyKey(key), chain = ready, done = 0;
-    todo.forEach(function (c) {
-      chain = chain.then(function () {
-        var out = cleanPrompt(got[c.id] || "");
-        c.writerTag = BB_TAG[c.writer];
-        if (!out) { c.prompt = ""; c.err = got[c.id] == null ? "no answer came back" : "empty answer"; return; }
-        if (words(out) < SC_MIN_WORDS || scCutOff(out)) { c.prompt = ""; c.err = "looks cut off (" + words(out) + " words)"; return; }
-        c.err = ""; c.prompt = out; c.repair = "none";
-        info.textContent = "Polishing " + (++done) + " of " + todo.length + " (" + c.id + ")...";
-        bbSession(c);
-        var before = qualityCheck(out);
-        if (!before.score) return;
-        return askGemini(repairPrompt(out, c.raw, withMem(session.answers), { dropped: before.dropped, stray: before.stray, missingNums: before.missingNums, strict: before.strict }), false, writeModels(true), "low", null, 60000).then(function (r2) {
-          var fixed = cleanPrompt(r2.text), after = qualityCheck(fixed);
-          if (isBetter(after, before, fixed, out)) { c.prompt = fixed; c.repair = "fixed"; } else c.repair = "kept original";
-        }, function () { c.repair = "failed"; });
-      });
-    });
-    chain.then(function () {
-      bbSeed();
-      bbState.phase = "back"; bbState.sentIds = null; bbSave();
-      bbShow();
-      var ok = bbAll().filter(bbOk).length, all = bbAll().length || bbState.cases.length + (bbState.seededSpec || []).length;
-      info.textContent = ok === all ? "All " + all + " ready. Tap Copy for answer key and paste it to Claude." : ok + " of " + all + " ready. Rerun failed sends only the ones that didn't come back.";
-    }).catch(function (e) { info.textContent = "Couldn't finish: " + ((e && e.message) || "unknown"); })
-      .then(function () { session = saved; setBusy(false); bbButtons(); });
-  }
-  /* Seeded flaws, made on the phone from a finished prompt. drop-format takes out the format and
-     length part (or the great-result line if there is none); invent adds a made-up line. */
-  function bbFlaw(prompt, spec) {
-    var paras = String(prompt).split(/\n\s*\n/);
-    if (spec.flaw === "drop-format") {
-      /* Fix 11/14: writers label it many ways (Format:, **Output format**, ## Response format,
-         Length:), often as a heading with bullets under it and no blank line before the next part.
-         Take out every format or length part: its label line plus the bullet or indented lines
-         right under it. Fall back to the great-result line when there is no such part. */
-      var lines = String(prompt).split("\n"), cut = false;
-      var LABEL = /^\W*(?:(?:output|response|answer|reply|preferred)\s+)?(?:format|length|structure|deliverable)s?\b(?!\s+(?:the|a|an|it|this|my|your)\b)/i;
-      var UNDER = /^\s*(?:[-*\u2022]|\d+[.)])\s+|^\s{2,}\S/;
-      for (var k = 0; k < lines.length; k++) {
-        if (!LABEL.test(lines[k])) continue;
-        var end = k + 1;
-        while (end < lines.length && UNDER.test(lines[end])) end++;
-        lines.splice(k, end - k); k--; cut = true;
-      }
-      if (cut) return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-      var i = -1;
-      paras.forEach(function (p, k) { if (i < 0 && /^\W*a great (answer|result)\b/i.test(p.trim())) i = k; });
-      if (i < 0) return null;
-      paras.splice(i, 1);
-      return paras.join("\n\n");
-    }
-    if (spec.flaw === "invent" && spec.line) {
-      var j = -1;
-      paras.forEach(function (p, k) { if (j < 0 && /^\W*context\b/i.test(p.trim())) j = k; });
-      if (j < 0) j = Math.min(1, paras.length - 1);
-      paras[j] = paras[j].replace(/\s*$/, "") + " " + spec.line;
-      return paras.join("\n\n");
-    }
-    return null;
-  }
-  function bbSeed() {
-    bbState.seeded = (bbState.seededSpec || []).map(function (sp) {
-      var src = bbState.cases.filter(function (c) { return c.id === sp.from; })[0];
-      var s = { id: sp.id, from: sp.from, flaw: sp.flaw, say: sp.say, name: (src ? src.name : sp.from) + " (seeded flaw)", writer: src ? src.writer : "", writerTag: (src ? BB_TAG[src.writer] : "") + "+seeded",
-        today: src ? src.today : "", raw: src ? src.raw : "", answers: src ? src.answers : [] };
-      if (!bbOk(src)) { s.err = "waiting on " + sp.from; return s; }
-      var p = bbFlaw(src.prompt, sp);
-      if (!p) { s.err = "couldn't find the part to change in " + sp.from; return s; }
-      s.prompt = p;
-      return s;
-    });
-  }
-  function bbShow() {
-    var el = document.getElementById("bbOut");
-    if (!bbState) { el.hidden = true; return; }
-    var all = bbAll().length ? bbAll() : bbState.cases;
-    var ok = all.filter(bbOk).length, total = bbState.cases.length + (bbState.seededSpec || []).length;
-    var rows = all.map(function (c) {
-      var state = bbOk(c) ? "✅<small>" + words(c.prompt) + " words" + (c.repair && c.repair !== "none" ? " · Polish " + esc(c.repair) : "") + "</small>" : c.err ? "⚠️<small>" + esc(c.err) + "</small>" : c.job ? "job ready" : "…";
-      return "<tr><td>" + esc(c.id) + "<small>" + esc(c.name) + "</small></td><td>" + esc(c.flaw ? "seeded" : (BB_TAG[c.writer] || "").replace("shortcut-", "")) + "</td><td>" + state + "</td></tr>";
-    }).join("");
-    /* The table folds under the count. It stands open while any case is working or failed; once all
-       are ready it closes, and from then on a re-render keeps it the way you left it. */
-    var done = total > 0 && ok === total, was = el.querySelector("details");
-    var open = !done || !!(was && was.hasAttribute("data-done") && was.open);
-    el.innerHTML = "<details class=\"benchfold benchres\"" + (done ? " data-done" : "") + (open ? " open" : "") + "><summary><span class=\"benchsum\">" + ok + " of " + total + " ready</span> <small>Show or hide cases</small></summary><table><thead><tr><th>Case</th><th>Writer</th><th>Status</th></tr></thead><tbody>" + rows + "</tbody></table></details>";
-    el.hidden = false;
-  }
-  function bbButtons() {
-    var has = !!bbState, all = bbAll(), total = has ? bbState.cases.length + (bbState.seededSpec || []).length : 0;
-    document.getElementById("bbRunSc").disabled = !has || !bbState.cases.some(function (c) { return c.job; });
-    document.getElementById("bbPaste").disabled = !has || bbState.phase !== "sent";
-    document.getElementById("bbCopy").disabled = !has || all.length !== total || !all.every(bbOk);
-    document.getElementById("bbRetry").disabled = !has || bbState.phase === "prepped" || !bbFailed().length;
-  }
-  function bbCopyText() {
-    var ver = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
-    var lines = ["bench add", "", "BENCH BUILDER · app " + ver + " · " + new Date(bbState.at).toLocaleString("en-US") + " · " + bbAll().length + " cases",
-      "Grade each prompt with the app's rubric, the writer lessons, and the grader rules (your answer key: score to the hundredth, missing labels, broke, invented, rearranged, and why). Seeded cases had a flaw put in on purpose; it's named so you can check the key catches it. Show one table, then wait for Kevin's keep before they join bench.json."];
-    bbAll().forEach(function (c) {
-      lines.push("", "== " + c.id + " · " + c.name + " · writer: " + c.writerTag + " ==");
-      if (c.flaw) lines.push("Seeded from " + c.from + ": " + c.say);
-      lines.push("Today: " + c.today, "Raw thoughts:", c.raw, "Answers: " + ((c.answers || []).map(function (a) { return a.question + " " + a.answer; }).join(" | ") || "none"));
-      if (!c.flaw) lines.push("Polish: " + (c.repair || "none") + " · clean " + (c.clean || "none") + " · ledger " + (c.ledger || 0) + " items");
-      lines.push("--- Prompt ---", c.prompt);
-    });
-    return lines.join("\n");
-  }
-  /* 🧪 Context bench (dev tools, v2.1.183, SPEC LOCKED 12/18, AGT-295 step 3 of 5). Rows, cuts,
-     the Embedding pick and the verdict are in lib/ctxbench.js; this runs the calls on your key.
-     contextbench.json has one made-up person's My context and 6 asks. Every Flash-Lite row runs
-     each ask 3 times, the Flash control row once, all graded by the same Flash-Lite (the other
-     lane, never the writer). Gemini Embedding fingerprints the 8 pieces and 6 asks in ONE call.
-     Calls go one at a time, at least 4.5s apart per model, so a free key's 15 a minute is never
-     hit. Results are kept on this phone (bench words only) after every run, so a reload or a
-     lock screen picks up where it stopped; Run again redoes only errors (timeouts are data).
-     Row G (v2.1.184, fold-in 12/19): every prompt the Flash-Lite grader scores also goes to Gemini
-     Decision 2 (Decisions API, same key) with the 6-item rubric and one yes/no per context fact the
-     ask needs. A Decision miss never fails the run: it's noted, and Run again fills it in later. */
-  var CB_KEY = "stp-ctxbench", CB_PACE = window.__ctxPaceMs != null ? window.__ctxPaceMs : 4500, CB_RETRY_MS = window.__ctxRetryMs || 10000, CB_WRITE_LIMIT = 45000;
-  var cbState = null, cbRunning = false, cbText = "", cbLast = {};
-  try { cbState = JSON.parse(lsGet(CB_KEY) || "null"); } catch (e) { cbState = null; }
-  function cbSave() { lsSet(CB_KEY, JSON.stringify(cbState)); }
-  function cbPace(model) {
-    var wait = Math.max(0, (cbLast[model] || 0) + CB_PACE - Date.now());
-    cbLast[model] = Date.now() + wait;
-    return new Promise(function (r) { setTimeout(r, wait); });
-  }
-  /* One call on exactly this model; a busy answer gets one more try after a short wait. A timeout is data, not retried. */
-  function cbAsk(text, asJson, model, limit, retried) {
-    return askGemini(text, asJson, [model], asJson ? "low" : "quick", null, limit).catch(function (e) {
-      if (retried || !busyErr(e) || e.status === "timeout") throw e;
-      return new Promise(function (r) { setTimeout(r, CB_RETRY_MS); }).then(function () { return cbAsk(text, asJson, model, limit, true); });
-    });
-  }
-  function cbEmbedModel(key) {
-    return callGoogle("models?pageSize=1000", key).then(function (body) {
-      return embedModelOf(body.models);
-    });
-  }
   function embedModelOf(models) {
     var ms = (models || []).filter(function (m) { return /embedding/.test(m.name || "") && (m.supportedGenerationMethods || m.supportedActions || []).some(function (x) { return /embedContent/.test(x); }); })
       .map(function (m) { return m.name.replace(/^models\//, ""); });
@@ -2526,170 +1984,6 @@ export function startApp() {
       else testLog.miss(model, st === "timeout" ? "timed out" : st === 429 ? "per-minute limit" : st === "network" ? "no connection" : st === 400 || st === 403 || st === 404 ? "not on this key" : "busy");
       throw e;
     });
-  }
-  /* Row G: Decision 2 grades one prompt the Flash-Lite grader already scored. Adds dg, dsecs, dfacts, dthin, dconf
-     (or dgErr). A key without Decision 2 (400, 403, 404) turns G off for this bench instead of failing every run. */
-  function cbDecide(r, c, bg) {
-    var model = cbState.meta.decision;
-    if (!model || !r.prompt) return Promise.resolve(r);
-    var key = gemini.key || gkey.value.trim(), t0 = 0;
-    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 30000);
-    return cbPace(model).then(function () {
-      t0 = Date.now();
-      return callGoogle("decisions", key, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dgRequest(r.prompt, c.raw, bg, c.facts)), signal: ctl.signal });
-    }).then(function (body) {
-      var g = dgGrade(body, bg ? (c.facts || []).length : 0);
-      if (!g) throw new Error("Couldn't read Decision 2's answers.");
-      delete r.dgErr;
-      return Object.assign(r, { dg: g.grade, dsecs: Math.round((Date.now() - t0) / 100) / 10, dfacts: g.facts, dthin: g.thin, dconf: g.conf, drubric: g.rubric });
-    }).catch(function (e) {
-      if (e && (e.status === 400 || e.status === 403 || e.status === 404) && !/quota/i.test(e.message || "")) {
-        cbState.meta.decision = ""; cbState.meta.decisionNote = "Decision 2 not on this key (" + e.status + "), G skipped";
-      }
-      return Object.assign(r, { dgErr: (e && e.message) || "Decision 2 failed" });
-    }).then(function (x) { clearTimeout(timer); return x; });
-  }
-  function cbOne(j, d) {
-    var row = CB_ROWS.filter(function (r) { return r.id === j.row; })[0], c = d.cases.filter(function (x) { return x.id === j.case; })[0];
-    var base = { row: row.id, case: c.id, run: j.run };
-    var slice = writerSlice(row, d.pieces, cbState.picks && cbState.picks[c.id]);
-    var writer = row.flash ? cbState.meta.flash : cbState.meta.writer;
-    if (slice === null || !writer) return Promise.resolve(Object.assign(base, { skipped: slice === null ? "no embedding" : "no Flash on this key" }));
-    session = { raw: c.raw, known: "", today: d.today, memFacts: [], bench: true, answers: [], questions: [] };
-    var text = writerText(true);
-    if (slice) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + slice;
-    var t0 = 0, secs = null;
-    return cbPace(writer).then(function () { t0 = Date.now(); return cbAsk(text, false, writer, CB_WRITE_LIMIT); }).then(function (w) {
-      secs = Math.round((Date.now() - t0) / 100) / 10;
-      var prompt = cleanPrompt(w.text), grader = cbState.meta.grader;
-      var bg = row.grader === "full" ? fullBlock(d.pieces) : "";
-      var g0 = 0;
-      return cbPace(grader).then(function () { g0 = Date.now(); return cbAsk(gradePrompt(prompt, c.raw, [], lessons.grader, lessons.items, d.today, bg), true, grader, 30000); }).then(function (g) {
-        var gr = gradeFrom(g.text, lessons.items);
-        if (!gr) throw new Error("Couldn't read the grade.");
-        var done = Object.assign(base, { grade: gr.craft, invented: gr.invented, missing: gr.missing, secs: secs, gsecs: Math.round((Date.now() - g0) / 100) / 10, chars: slice.length, writer: w.model, grader: g.model, prompt: prompt });
-        return cbDecide(done, c, bg);
-      });
-    }).catch(function (e) {
-      if (e && e.status === "timeout" && secs == null) return Object.assign(base, { timeout: true, err: "write timed out", secs: Math.round((Date.now() - t0) / 100) / 10 });
-      return Object.assign(base, { err: (e && e.message) || "failed", secs: secs });
-    });
-  }
-  /* A graded run that Decision 2 hasn't scored yet (a miss last time): Run again fills in only G. */
-  function cbNeedsG(r) { return !!(r && typeof r.grade === "number" && r.prompt && typeof r.dg !== "number" && cbState.meta && cbState.meta.decision); }
-  function cbShow() {
-    var el = document.getElementById("cbOut");
-    if (!cbState || !cbState.results || !Object.keys(cbState.results).length) { el.hidden = true; document.getElementById("cbCopy").disabled = true; return; }
-    var sum = cbSummary(cbState.results, GRADE_PASS), v = cbVerdict(sum), gv = cbGraders(cbState.results);
-    if (cbState.meta && cbState.meta.decisionNote) gv.why = cbState.meta.decisionNote + ". " + gv.why;
-    cbText = cbReport(sum, v, Object.assign({}, cbState.meta, { decision: cbState.meta && cbState.meta.decision || (cbState.meta && cbState.meta.decisionNote ? "off" : "") }), gv, cbSpread(cbState.results, PASS_LINE), PASS_LINE);
-    function f(x, n) { return x == null ? "-" : x.toFixed(n); }
-    el.innerHTML = "<table><thead><tr><th>Row</th><th>Runs</th><th>Grade</th><th>Pass</th><th>Write s</th><th>Timeouts</th><th>G</th></tr></thead><tbody>" + sum.map(function (s) {
-      return "<tr><td>" + esc(s.id) + "<small>" + esc(s.label) + "</small></td><td>" + s.n + "/" + s.tried + "</td><td>" + f(s.grade, 2) + "<small>invented " + s.invented + "</small></td><td>" + (s.pass == null ? "-" : Math.round(s.pass * 100) + "%") + "</td><td>" + f(s.secs, 1) + "</td><td>" + s.timeouts + (s.errors ? "<small>" + s.errors + " errors</small>" : "") + "</td><td>" + (s.dn ? f(s.dg, 2) + "<small>of 5</small>" : "-") + "</td></tr>";
-    }).join("") + "</tbody></table><p class=\"benchsum\" id=\"cbVerdict\">" + esc(v.embed.why) + "</p><p class=\"benchsum\" id=\"cbGrader\">" + esc(gv.why) + "</p>" + (v.brief ? "<p class=\"hint\">Best brief size on Flash-Lite so far: " + esc(v.brief.id) + "</p>" : "");
-    el.hidden = false;
-    document.getElementById("cbCopy").disabled = false;
-  }
-  function cbRun() {
-    if (cbRunning) return;
-    var info = document.getElementById("cbInfo"), btn = document.getElementById("cbRun");
-    var key = gkey.value.trim() || gemini.key;
-    if (!key) { info.textContent = "Add your Gemini key first."; return; }
-    cbRunning = true; btn.disabled = true;
-    var keep = session, data = null, total = 0, done = 0;
-    ensureModel(key).then(function () {
-      return fetch("contextbench.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("contextbench.json didn't load"); return r.json(); });
-    }).then(function (d) {
-      data = d;
-      var L = laneLites().length ? laneLites() : gemini.plan.intake.filter(function (m) { return /lite/.test(m); });
-      if (!L.length) throw new Error("No Flash-Lite model on this key.");
-      var F = gemini.plan.write.filter(function (m) { return !/lite/.test(m); });
-      if (!cbState || cbState.v !== d.updated) cbState = { v: d.updated, results: {}, picks: null };
-      var was = cbState.meta || {};
-      cbState.meta = { writer: L[0], grader: L[1] || L[0], flash: F[0] || "", embed: was.embed || "", when: new Date().toISOString().slice(0, 16).replace("T", " "),
-        decision: window.__ctxNoDecision ? "" : DG_MODEL, decisionNote: "" };   /* G: tried again on every Run, so a key that gains Decision 2 fills it in */
-      if (cbState.picks) return;
-      info.textContent = "Fingerprinting the context with Gemini Embedding (one call)...";
-      return cbEmbedModel(key).then(function (m) {
-        if (!m) { cbState.picks = {}; cbState.meta.embed = "none on this key"; return; }
-        var texts = d.pieces.map(pieceText).concat(d.cases.map(function (c) { return c.raw; }));
-        return cbEmbed(key, m, texts).then(function (vecs) {
-          if (vecs.length !== texts.length) throw new Error("Embedding sent back " + vecs.length + " of " + texts.length);
-          var pv = vecs.slice(0, d.pieces.length);
-          cbState.picks = {};
-          d.cases.forEach(function (c, i) { cbState.picks[c.id] = embedPick(d.pieces, pv, vecs[d.pieces.length + i], 1200); });
-          cbState.meta.embed = m;
-        });
-      }).catch(function (e) { cbState.picks = null; cbState.meta.embed = "failed (" + ((e && e.message) || "?") + "), C2 skipped this run"; });
-    }).then(function () {
-      cbSave();
-      var all = cbJobs(data.cases, window.__ctxRuns || CB_RUNS);
-      var todo = all.filter(function (j) { var r = cbState.results[j.id]; return !r || (r.err && !r.timeout) || (r.skipped && r.skipped === "no embedding" && cbState.picks && cbState.picks[j.case]) || cbNeedsG(r); });
-      total = todo.length; done = 0;
-      if (!total) { info.textContent = "Every run is done. Copy results, or Start over for a fresh bench."; return; }
-      info.textContent = "Running " + total + " of " + all.length + " (one at a time so your free limits stay safe). Keep this screen open; a reload picks up where it stopped.";
-      var chain = Promise.resolve();
-      todo.forEach(function (j) {
-        chain = chain.then(function () {
-          if (!cbState.picks && j.row === "C2") return;   /* Embedding failed this run: C2 waits for the next Run */
-          var had = cbState.results[j.id];
-          var step = had && typeof had.grade === "number" ? (cbNeedsG(had) ? cbDecide(had, data.cases.filter(function (x) { return x.id === j.case; })[0], CB_ROWS.filter(function (x) { return x.id === j.row; })[0].grader === "full" ? fullBlock(data.pieces) : "") : Promise.resolve(had)) : cbOne(j, data);
-          return step.then(function (r) {
-            cbState.results[j.id] = r; cbSave(); cbShow(); done++;
-            info.textContent = "Ran " + done + " of " + total + " \u00b7 row " + j.row + ", " + j.case + " run " + j.run + (r.err ? " (" + r.err + ")" : "") + ". Keep this screen open.";
-          });
-        });
-      });
-      return chain.then(function () { info.textContent = "Done. " + (document.getElementById("cbVerdict") || { textContent: "" }).textContent + " Copy results for Claude."; });
-    }).catch(function (e) { info.textContent = "Couldn't run the context bench: " + ((e && e.message) || "unknown"); })
-      .then(function () { session = keep; cbRunning = false; btn.disabled = false; cbSave(); cbShow(); });
-  }
-  if (__DEV_OK__) {   /* context bench: left out of the live build (AGT-251) */
-  document.getElementById("cbRun").addEventListener("click", cbRun);
-  document.getElementById("cbCopy").addEventListener("click", function () {
-    if (!cbText || !navigator.clipboard) return;
-    navigator.clipboard.writeText(cbText).then(function () { document.getElementById("cbInfo").textContent = "Copied. Paste it to Claude."; }, function () {});
-  });
-  document.getElementById("cbReset").addEventListener("click", function () {
-    if (cbRunning) return;
-    cbState = null; try { localStorage.removeItem(CB_KEY); } catch (e) {}
-    cbShow(); document.getElementById("cbInfo").textContent = "Cleared. Run context bench starts fresh.";
-  });
-  if (cbState) { try { cbShow(); } catch (e) { cbState = null; } }
-  }
-  if (__DEV_OK__) {   /* bench builder, bench and draft copies: left out of the live build (AGT-251) */
-  document.getElementById("bbBuild").addEventListener("click", bbBuild);
-  document.getElementById("bbRunSc").addEventListener("click", function () { bbRunSc(false); });
-  document.getElementById("bbRetry").addEventListener("click", function () { bbRunSc(true); });
-  document.getElementById("bbPaste").addEventListener("click", bbPaste);
-  document.getElementById("bbCopy").addEventListener("click", function () {
-    if (!bbState || !navigator.clipboard) return;
-    navigator.clipboard.writeText(bbCopyText()).then(function () { document.getElementById("bbInfo").textContent = "Copied all " + bbAll().length + " cases. Paste it to Claude."; }, function () {});
-  });
-  /* Back from the shortcut: #benchback opens More options at the Bench builder with Paste results ready. */
-  function bbReturn() {
-    if (!/^#benchback/.test(location.hash || "")) return;
-    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
-    if (!bbState) return;
-    if (bbState.phase !== "sent") { bbState.phase = "sent"; bbSave(); }
-    bbButtons();
-    setMoreTab("dev", false);   /* #114: the Bench builder lives on the 🛠️ Dev tab */
-    var more = document.getElementById("moreOpts"); if (more) more.open = true;
-    document.getElementById("bbInfo").textContent = BB_SC + " is back. Tap Paste results.";
-    setTimeout(function () { var p = document.getElementById("bbPaste"); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: "smooth", block: "center" }); }, 300);
-  }
-  window.addEventListener("hashchange", bbReturn);
-  if (bbState && bbState.cases) { try { bbShow(); } catch (e) { bbState = null; } }
-  bbButtons();
-  setTimeout(bbReturn, 0);
-  document.getElementById("benchCopy").addEventListener("click", function () {
-    if (!benchText || !navigator.clipboard) return;
-    navigator.clipboard.writeText("bench results\n\n" + benchText).then(function () { document.getElementById("benchInfo").textContent = "Copied. Paste it to Claude."; }, function () {});
-  });
-  document.getElementById("draftCopy").addEventListener("click", function () {
-    var d = savedDraft(); if (!d || !navigator.clipboard) return;
-    navigator.clipboard.writeText(location.origin + location.pathname + "#draft=" + d.b64).then(function () { document.getElementById("srcInfo").textContent = "Copied draft " + d.id + "'s link."; }, function () {});
-  });
   }
   /* The grader also gets the writer lessons, with their ids (L1, L2...), as the
      rubric of what not to do, and says which ones a prompt broke. */
@@ -2990,7 +2284,7 @@ export function startApp() {
     if (!context.over) return Promise.resolve();
     var sig = context.sig, before = context.rawTokens;
     setBusy(true, "Squeezing your context to fit...");
-    return askGemini(SQUEEZE + "\n\"\"\"\n" + context.body + "\n\"\"\"", false, route("squeeze"), "auto", onModel, 45000).then(function (r) {
+    return hood("squeeze", function (on) { return askGemini(SQUEEZE + "\n\"\"\"\n" + context.body + "\n\"\"\"", false, route("squeeze"), "auto", on, 45000); }, onModel).then(function (r) {
       var text = cleanPrompt(r.text);
       if (context.sig !== sig) return;
       var after = blockTokens(text);
@@ -3043,7 +2337,7 @@ export function startApp() {
     if (words(raw) < CLEAN_MIN_WORDS || !order.length) { mine.ledger = { status: "skipped" }; return Promise.resolve(); }
     mine.ledger = { status: "running" };
     return Promise.race([
-      askGemini(LEDGER + "\n" + raw + '\n"""', false, order, "auto", null, LEDGER_LIMIT, LEDGER_RACE_MS).then(function (r) {
+      hood("ledger", function (on) { return askGemini(LEDGER + "\n" + raw + '\n"""', false, order, "auto", on, LEDGER_LIMIT, LEDGER_RACE_MS); }).then(function (r) {
         var seen = {}, all = cleanPrompt(r.text).split("\n").map(function (l) { return l.replace(/^\s*[-*\u2022\d.)]+\s*/, "").trim(); }).filter(function (l) { return l && words(l) <= 16; });
         /* The phone keeps only items the raw words back up (every number, most of the meaning). */
         var items = all.filter(function (l) { var k = l.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return hasItem(l, raw, 0.5) && !strictAddsVs(l, raw).length; }).slice(0, 12);
@@ -3072,7 +2366,7 @@ export function startApp() {
     mine.clean = { status: "running" };
     var timer;
     return Promise.race([
-      askGemini(CLEAN + "\n" + raw + '\n"""', false, order, "auto", null, CLEAN_LIMIT).then(function (r) {
+      hood("clean", function (on) { return askGemini(CLEAN + "\n" + raw + '\n"""', false, order, "auto", on, CLEAN_LIMIT); }).then(function (r) {
         var text = cleanPrompt(r.text), why = cleanOk(raw, text);
         mine.clean = why ? { status: "kept raw", why: why, model: r.model, ms: r.ms } : { status: "ok", text: text, model: r.model, ms: r.ms, words: words(text) };
       }, function () { mine.clean = { status: "failed", ms: Date.now() - t0 }; }),
@@ -3104,7 +2398,7 @@ export function startApp() {
     prints.use(gemini.embed);
     var model = gemini.embed, texts = pieces.map(pieceText).concat(facts.map(function (f) { return f.t; }), pieces.reduce(function (a, p) { return a.concat(pieceTexts(p).slice(1)); }, []));
     var send = toEmbed(raw, texts, prints.has), ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, REF_EMBED_MS);
-    return cbEmbed(gemini.key, model, send, ctl.signal).then(function (vecs) {
+    return hood("match", function (on) { on(model); return cbEmbed(gemini.key, model, send, ctl.signal); }).then(function (vecs) {
       if (vecs.length !== send.length || !vecs[0].length) throw new Error("Embedding answer didn't match.");
       send.forEach(function (t, i) { if (i) prints.add(t, vecs[i]); });
       context.savePrints();
@@ -3123,7 +2417,7 @@ export function startApp() {
 
   function geminiFlow(raw, key) {
     ui.used = null;
-    session = { raw: raw, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
+    session = { raw: raw, tuned: tune.settled, guessed: tune.guessed, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
     forceAsk = false;
     result.hidden = true;
     setBusy(true, "Reading your thoughts...");
@@ -3135,6 +2429,7 @@ export function startApp() {
     ui.goQuick = false;
     ui.reading = currentMode() === "normal";   /* #56: Auto writes on Flash-Lite already, so there is no Switch to Quick */
     ui.build = "read"; ui.switched = false; ui.slow = null; ui.quickOn = currentMode() !== "normal";   /* #51: the chip stays from here to Ready */
+    cookLog();   /* 🔧 Under the hood starts a fresh list with each build */
     savectx.newBuild();   /* #50: last build's Save as context offer never carries over */
     var onIntakeModel = startEstimate(document.getElementById("buildProg"), "Reading your thoughts", session.estIntake, "read", false);
     snapTo(document.getElementById("buildTrack"));
@@ -3156,12 +2451,12 @@ export function startApp() {
       intakeText = (context.active ? withContext(base, context.block, pieces.map(function (c) { return c.title; }), session.scores && closest(pieces.map(function (c) { return session.scores.pieces[c.id]; }))) : base) + "\n" + raw + '\n"""';
       session.cleanP = Promise.all([startClean(raw), startLedger(raw)]);
       setSteps(document.getElementById("buildTrack"), "read", false);
-      return askGemini(intakeText, true, gemini.plan.intake, "auto", onIntakeModel);
+      return hood("read", function (on) { return askGemini(intakeText, true, gemini.plan.intake, "auto", on); }, onIntakeModel);
     }).then(function (r) {
       session.intakeModel = r.model; session.intakeMs = r.ms; session.intakeAway = r.away || 0; session.intakeTokens = r.tokens;
       try { return parseIntake(r.text); } catch (e) {
         var others = gemini.plan.write.filter(function (m) { return m !== r.model; });
-        return askGemini(intakeText, true, others, "auto", onIntakeModel).then(function (r2) {
+        return hood("reread", function (on) { return askGemini(intakeText, true, others, "auto", on); }, onIntakeModel).then(function (r2) {
           session.intakeModel = r2.model + " (retry)"; session.intakeMs += r2.ms; session.intakeTokens = (session.intakeTokens || 0) + (r2.tokens || 0);
           return parseIntake(r2.text);
         });
@@ -3342,7 +2637,7 @@ export function startApp() {
     var mine = session, cur = session.basePrompt, facts = g.add;
     function used() { return run !== writeRun || session !== mine || pendingRun !== target || session.basePrompt !== cur || (session.cooking ? false : output.value !== extras(cur)); }
     if (used()) return;
-    return askGemini(addFactsPrompt(cur, facts, session.raw, ownAnswers(session.answers)), false, liteCrew(0), "low", null, 12000).then(function (r) {
+    return hood("facts", function (on) { return askGemini(addFactsPrompt(cur, facts, session.raw, ownAnswers(session.answers)), false, liteCrew(0), "low", on, 12000); }).then(function (r) {
       var fixed = cleanPrompt(r.text);
       if (used() || !fixed || !onlyAdded(fixed, cur, facts.length)) return;
       var extra = fixed.split("\n").filter(function (l) { return cur.split("\n").indexOf(l) === -1; }).join("\n");
@@ -3444,13 +2739,14 @@ export function startApp() {
       return (Array.isArray(d.gaps) ? d.gaps : []).map(function (g) { return String((g && g.question) || (typeof g === "string" ? g : "")).trim(); }).filter(Boolean).slice(0, 4);
     } catch (e) { return null; }
   }
-  function standIn(prompt) {
+  function standIn(prompt, book) {   /* book: the build's Under the hood list; none for the bench */
+    function ask(step, send) { return book ? hood(step, send, null, book) : send(null); }
     var t0 = Date.now(), cur = prompt, timer;
     var st = { prompt: "", gaps: 0, added: 0, open: [], rounds: 0, status: "failed" };
     function lines(t) { return t.split("\n").filter(function (l) { return l.trim(); }).length; }
     function round() {
       st.rounds++;
-      return askGemini(STANDIN + "\n" + cur + '\n"""', true, liteCrew(1), "low", null, 7000).then(function (r) {
+      return ask("standin", function (on) { return askGemini(STANDIN + "\n" + cur + '\n"""', true, liteCrew(1), "low", on, 7000); }).then(function (r) {
         if (!st.model) st.model = r.model;
         var gaps = parseGaps(r.text);
         if (gaps === null) { st.status = st.added ? "added " + st.added : "failed"; return; }
@@ -3458,7 +2754,7 @@ export function startApp() {
         if (!gaps.length) { st.open = []; st.status = st.added ? "added " + st.added : "no gaps"; return; }
         st.open = gaps;   /* found gaps count even if the fill runs out of time */
         if (Date.now() - t0 > STANDIN_MAX * TIME_SCALE - STANDIN_FILL_MS * TIME_SCALE) { st.status = st.added ? "added " + st.added : "gaps only"; return; }   /* no time to fill: skip the call */
-        return askGemini(gapFillPrompt(cur, gaps, session.raw, withMem(session.answers)), false, liteCrew(0), "low", null, 15000).then(function (r2) {
+        return ask("fill", function (on) { return askGemini(gapFillPrompt(cur, gaps, session.raw, withMem(session.answers)), false, liteCrew(0), "low", on, 15000); }).then(function (r2) {
           var fixed = cleanPrompt(r2.text);
           if (!fixed || fixed === cur || !onlyAdded(fixed, cur, gaps.length)) { st.open = gaps; st.status = st.added ? "added " + st.added : "kept"; return; }
           st.added += Math.max(1, lines(fixed) - lines(cur));
@@ -3519,6 +2815,7 @@ export function startApp() {
     output.value = extras(text);
     noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
     showNumberCheck(text);
+    window.dispatchEvent(new Event("stp-better"));   /* the kept copy (last 3) gets it too */
   }
   function gapAdd(row) {
     var input = row.querySelector(".gapin"), q = row.getAttribute("data-q"), a = input.value.trim();
@@ -3860,6 +3157,7 @@ export function startApp() {
     if (!snap || busy || session) return notify("form", "info", "No build was waiting for the shortcut", "The shortcut came back, but there's no build here for its answer. It may have finished in another tab, or more than 30 minutes passed. Build again to send a new one.");
     scDrop();
     session = snap.session;
+    tune.settled = session.tuned || null;
     session.cleanP = null; session.scModel = model;
     thoughts.value = session.raw;
     thoughts.dispatchEvent(new Event("stp:changed"));
@@ -3936,6 +3234,8 @@ export function startApp() {
     hideGrade();
     setBuild("");
     qaStatus.textContent = "";
+    if (session.round >= 2 && session.hoodRound !== session.round) { session.hoodRound = session.round; cookLog(); }   /* 🔧 a Rework round has its own recipe card, so its own list */
+    var book = cook.log;
     var run = ++writeRun;
     var resultProg = document.getElementById("resultProg");
     showWriting(session.title);
@@ -3977,7 +3277,7 @@ export function startApp() {
     var failOnce = fakeWriteFail && !viaSc && session.answers.length > 0;
     if (failOnce) fakeWriteFail = false;
     return (failOnce ? new Promise(function (res, rej) { setTimeout(function () { var f = new Error("Staging test: the write failed."); f.status = 502; rej(f); }, 600); })
-      : viaSc ? askShortcut(scText(), run, onWriter) : askGemini(text, false, models, depth.level, onWriter, WRITE_LIMIT, hedgeAfter, handle)).then(function (r) {
+      : hood("write", function (on) { return viaSc ? askShortcut(scText(), run, on) : askGemini(text, false, models, depth.level, on, WRITE_LIMIT, hedgeAfter, handle); }, onWriter, book)).then(function (r) {
       if (slowWrite && slowWrite.run === run) { if (slowWrite.offered) notify("result"); stopSlowWrite(); }
       if (run !== writeRun) { setBusy(false); return; }
       ui.sideRoad = false;   /* ⚡ the side road chip fades once the prompt lands (v2.1.182) */
@@ -3993,7 +3293,7 @@ export function startApp() {
       document.getElementById("resultHead").textContent = "\ud83d\udd27 Fixing " + before.score + (before.score === 1 ? " thing" : " things") + " the check found...";
       var t0 = Date.now();
       var asks = { dropped: before.dropped.concat(before.facts), stray: before.stray, missingNums: before.missingNums, strict: before.strict };
-      return askGemini(repairPrompt(draft, session.raw, withMem(session.answers), asks), false, writeModels(true), "low", null, 60000).then(function (r2) {
+      return hood("polish", function (on) { return askGemini(repairPrompt(draft, session.raw, withMem(session.answers), asks), false, writeModels(true), "low", on, 60000); }, null, book).then(function (r2) {
         if (run !== writeRun) { setBusy(false); return; }
         var fixed = cleanPrompt(r2.text), after = fullCheck(fixed);
         var secs = Math.round((Date.now() - t0) / 100) / 10;
@@ -4033,7 +3333,7 @@ export function startApp() {
         var t0 = Date.now(), shown = false;
         var cap = setTimeout(go, CHECK_MAX * TIME_SCALE);
         if (doStand) eta.phase("Check \u00b7 a stand-in AI looks for gaps", STANDIN_SECS, techOn() ? liteCrew(1)[0] : "");
-        (doStand ? standIn(prompt) : Promise.resolve(null)).then(function (st) {
+        (doStand ? standIn(prompt, book) : Promise.resolve(null)).then(function (st) {
           if (shown || run !== writeRun) return;
           if (st) {
             session.standin = st;
@@ -4114,7 +3414,7 @@ export function startApp() {
           showResult(extras(finalPrompt), techOn()   /* core */
             ? (offset ? "Round " + session.round + " built" : "Built") + " with " + (bySc || "Gemini (" + r.model + ", " + depthWords(depth, r.model) + ")") + " in " + secs + total + detour + ". Your AI can start working right away."
             : (offset ? "Round " + session.round + " ready in " : "Ready in ") + secs + total + (bySc ? ", written by " + bySc : "") + ". Your AI can start working right away.", session.title);
-          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", secs: Math.max(1, Math.round(wall + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
+          if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", log: book, secs: Math.max(1, Math.round(wall + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
           if (session.round >= 2 && ui.round) roundBuilt(session.round);
           /* Left mid-build and came back before it finished: say it picked back up. */
           if (!doneAway("prompt") && (session.intakeAway || 0) + (r.away || 0) >= 3000) notify("result", "info", "Picked back up", "You left mid-build, so it paused and finished when you came back. Nothing was lost.");
@@ -4235,6 +3535,7 @@ export function startApp() {
   /* Puts a saved round back on screen: prompt, card, Quality check, and the box. */
   function restoreRound(r) {
     session = r.session;
+    tune.settled = session.tuned || null;
     thoughts.value = r.box;
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
     output.value = r.output;
@@ -4286,10 +3587,11 @@ export function startApp() {
     var n = rounds.length + 1;
     /* Lines the person typed or changed count as their own words, like an answer, so the
        number check and the grader don't treat them as made up. */
+    var kept = starter.linesFor(s1.tuned || {}).map(function (t) { return t.line; });   /* the round's own slider lines aren't an edit (AGT-31) */
     var added = text.split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) {
-      return l && seedLines.indexOf(l) === -1 && !/^what was weak:/i.test(l);
+      return l && seedLines.indexOf(l) === -1 && kept.indexOf(l) === -1 && !/^what was weak:/i.test(l);
     }).join("\n").slice(0, 2000);
-    session = Object.assign({}, s1, { answers: (s1.answers || []).slice(), grades: null, gradeFields: null, draftBefore: null, repair: null, numFlags: 0,
+    session = Object.assign({}, s1, { answers: (s1.answers || []).slice(), tuned: tune.settled, grades: null, gradeFields: null, draftBefore: null, repair: null, numFlags: 0,
       round: n, reworkOf: reworkFrom + 1, reworkText: text.slice(0, 12000), round1Secs: s1.workSecs || 0, mode: "Rework round " + n + (ui.hold ? " (auto, under " + AUTO_REWORK_BELOW + ")" : ""),
       heldFrom: ui.hold ? ui.hold.score : null, strongerAfterReveal: false, strongerNote: null, autoQuickNote: false }, scCarry(s1));
     if (added) session.answers.push({ question: "What I changed when reworking", answer: added, tapped: false });
@@ -4436,11 +3738,12 @@ export function startApp() {
   }
   /* 📌 Build 4: Gemini Decision 2 grades first (about 0.3s, its own free limits), with all of the picked
      context. Not on this key, slow, or an answer it can't read: null, and Flash-Lite grades on its own line. */
-  function decide(prompt, raw, answers, today, background, leftOut) {
+  function decide(prompt, raw, answers, today, background, leftOut, on) {
     var key = gemini.key;
     if (!key || !session || gemini.noDecision === key) return Promise.resolve(null);
     var facts = session.scores ? shortList(session.scores.thoughts, ctxOff(), session.noAdd, function (t) { return hasItem(t, prompt, 0.8); }) : [];
     var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, REF_GRADE_MS);
+    on(DG_MODEL);
     return callGoogle("decisions", key, { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctl.signal,
       body: JSON.stringify(refRequest({ prompt: prompt, raw: raw, answers: answers, today: today, background: background, leftOut: leftOut, facts: facts })) }).then(function (body) {
       testLog.request(DG_MODEL, body && body.usage && body.usage.total_tokens || 0, false);
@@ -4452,12 +3755,12 @@ export function startApp() {
     }).then(function (g) { clearTimeout(timer); return g; });
   }
   function gradeOnce(prompt, raw, answers, today, items, grader, writer) {
-    var background = gradeBackground(), leftOut = leftOutText();
+    var background = gradeBackground(), leftOut = leftOutText(), book = cook.log;
     return function () {
-      return decide(prompt, raw, answers, today, background, leftOut).then(function (g) { return g ? numberDock(g, session ? promptFlags(prompt) : null) : liteGrade(); });
+      return hood("grade", function (on) { return decide(prompt, raw, answers, today, background, leftOut, on).then(function (g) { return g ? numberDock(g, session ? promptFlags(prompt) : null) : liteGrade(on); }); }, null, book);
     };
-    function liteGrade() {
-      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today, background, leftOut), true, route("grade", writer), "low", null, 30000, GRADE_HEDGE_MS).then(function (r) {
+    function liteGrade(on) {
+      return askGemini(gradePrompt(prompt, raw, answers, grader, items, today, background, leftOut), true, route("grade", writer), "low", on, 30000, GRADE_HEDGE_MS).then(function (r) {
         var g = gradeFrom(r.text, items); if (!g) throw new Error("Couldn't read the grade.");
         g = numberDock(g, session ? promptFlags(prompt) : null);   /* the number check flagged: docked */
         g.model = r.model; g.history = r.history || []; return g;
@@ -4592,7 +3895,7 @@ export function startApp() {
   function fixList(g) { return g.missing.filter(function (m) { return LABEL_FIXES.indexOf(m) !== -1; }); }
   function canFix(g) { return !g.pass && !g.rearranged && !g.invented && !g.offtopic && fixList(g).length > 0; }
   function fixLabel(prompt, run, target, g, fields, items, el, writer) {
-    var t0 = Date.now(), first = g, best = g, cur = prompt, tries = 0, added = [], last = "", lastStatus = "kept original";
+    var book = cook.log, t0 = Date.now(), first = g, best = g, cur = prompt, tries = 0, added = [], last = "", lastStatus = "kept original";
     function secs() { return Math.round((Date.now() - t0) / 100) / 10; }
     function used() { return run !== writeRun || pendingRun !== target || (session && session.cooking ? false : output.value !== extras(cur)); }
     function end(status, note) {
@@ -4615,7 +3918,7 @@ export function startApp() {
       tries++;
       var list = fixList(best), what = andList(list);
       el.textContent = gradeText(best, fields, "\ud83d\udd27 adding " + what + (tries > 1 ? ", try 2" : "") + "...");
-      return askGemini(labelFixPrompt(cur, list, session.raw, withMem(session.answers)), false, route("labelfix"), "low", null, 30000).then(function (r) {
+      return hood("label", function (on) { return askGemini(labelFixPrompt(cur, list, session.raw, withMem(session.answers)), false, route("labelfix"), "low", on, 30000); }, null, book).then(function (r) {
         var fixed = cleanPrompt(r.text);
         if (!onlyAdded(fixed, cur, list.length)) return again("kept original", "tried adding " + what + ", but it changed other lines");
         if (used()) return end("skipped, already used", "skipped adding " + what + " because you already used this prompt");
@@ -4631,6 +3934,7 @@ export function startApp() {
           if (!session.cooking) {   /* while cooking, the reveal shows the fixed version */
             output.value = extras(fixed);
             noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
+            window.dispatchEvent(new Event("stp-better"));
           }
           var nc = session.cooking ? promptFlags(fixed) : showNumberCheck(fixed);
           session.numFlags = nc.extra.length + nc.missing.length + nc.dates.length;
@@ -4795,7 +4099,7 @@ export function startApp() {
       s0.answers.forEach(function (a) { out.push(md ? "- **" + a.question + "** " + a.answer : "- " + a.question + " " + a.answer); });
     }
     head("\ud83d\udde3\ufe0f " + (n.transcript ? "Clean Transcript" : "Raw Thoughts"));
-    block(n.transcript || s0.raw || "");
+    block(saidWords(s0));
     if (withPrompt && output.value) {
       /* A clear line between the record and the prompt, saying which one to paste. */
       out.push(""); out.push(md ? "---" : "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501");
@@ -4901,7 +4205,7 @@ export function startApp() {
       copiedThen("saved");
       return;
     }
-    var raw = (session && session.raw) || thoughts.value;
+    var raw = saidWords(session && { raw: session.raw, guessed: session.guessed }) || thoughts.value;
     var note = beltNote(output.value, raw);
     if (navigator.share) {
       navigator.share({ title: noteTitle(raw), text: note }).then(function () {
@@ -5009,7 +4313,7 @@ export function startApp() {
     var t = e.target;
     if (t.closest("#xrayBtn")) { pendingRun.xray_opened = true; return; }
     var ai = t.closest(".openai");
-    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : t.closest("#copyNoteOnly") ? "copied note" : ai ? "opened " + ai.textContent.trim() : t.closest("#saveNote, #saveShare, #dockSave") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
+    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : t.closest("#copyNoteOnly") ? "copied note" : ai ? "opened " + (ai.dataset.ai || ai.textContent.trim()) : t.closest("#saveNote, #saveShare, #dockSave") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
       : t.closest("#reset") ? "started over" : t.closest("#reportSend, #reportIssue") ? "reported" : t.closest("#build, #dockBuild") ? "rebuilt" : "";
     if (a) flushRun(a);
   }, true);
@@ -5071,7 +4375,7 @@ export function startApp() {
         ["Gemini key", (gemini.key || gkey.value.trim()) ? "yes" : "no"],
         ["Mode picked", ui.mode],
         ["Prompt built in this tab", session ? "yes" : "not yet"],
-        ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
+        ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + tune.now.values[sl.key]; }).join(", ")]
       ];
       if (core.dev) fr.push(["Core", core.active ? "on" : "off"]);
       fr.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved" : "off"]);
@@ -5096,7 +4400,7 @@ export function startApp() {
       ["Number check", w ? (s.numFlags ? s.numFlags + " number(s) flagged" : "nothing flagged") : ""],
       ["Auto-Repair", s.repair ? s.repair.status + (s.repair.secs != null ? ", " + s.repair.secs + "s" : "") : ""],
       ["Label fix", s.labelFix ? s.labelFix.status + ", " + s.labelFix.secs + "s" : ""],
-      ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + starter.tune[sl.key]; }).join(", ")]
+      ["Sliders", SLIDERS.map(function (sl) { return sl.label + " " + (s.tuned || tune.now.values)[sl.key]; }).join(", ")]
     ];
     if (core.dev) rows.push(["Core", core.active ? "on" : "off"]);
     rows.push(["Memory", memory.active ? "on, " + memory.facts.length + " saved, " + ((session && session.memFacts) || []).length + " used" : "off"]);   /* counts only, never the facts */
@@ -5105,4 +4409,11 @@ export function startApp() {
   testLog.init();
   loadTuning();
   loadLessons();
+  /* 🧪 The benches live in lib/bench.js, fetched once dev tools are on (App.svelte). Never in the live build. */
+  if (!__DEV_OK__) return {};
+  return { bench: function () { return import("./bench.js").then(function (m) { m.startBench({ gemini, gkey, verifyKey, askGemini, route, gradeFrom, gradeConfirmed, lsGet, lsSet, esc, confirmNote, handoffs, secsText, startClean, startLedger, writerText, fullWriters, depthOf, WRITE_LIMIT, ROTATE_MS, fullCheck, qualityCheck, cleanPrompt, withMem, writeModels, isBetter, words, STANDIN_MIN_WORDS, standIn, promptFlags, missingFacts, setBusy, parseIntake, strictAdds, SC_MIN_WORDS, scCutOff, callGoogle, embedModelOf, ensureModel, laneLites, cbEmbed, savedDraft,
+    get lessons() { return lessons; }, set lessons(v) { lessons = v; },
+    get session() { return session; }, set session(v) { session = v; },
+    get busy() { return busy; }, set busy(v) { busy = v; },
+    get scLeaving() { return scLeaving; }, set scLeaving(v) { scLeaving = v; } }); }); } };
 }

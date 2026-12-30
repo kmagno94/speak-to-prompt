@@ -16,6 +16,7 @@ import { findSecrets } from './secrets.js';
 import { recents } from './recents.svelte.js';
 import { CATEGORIES } from './starters.js';
 import { ui } from './ui.svelte.js';
+import { tune } from './tune.svelte.js';
 import { firstRun } from './firstrun.svelte.js';
 import { keepPlay, dropPlay, playTab, playOut, opensInPlay } from './playkeep.js';
 const byId = (id) => document.getElementById(id);
@@ -48,6 +49,7 @@ class Duel {
   now = $derived(this.here ? cardOf(this.here) : null);
   total = $derived(cardCount(this.game.words, this.game.run, this.moment));
   notes = $derived(notesOf(this.game.run));
+  built = $derived(this.#text(this.key, !!this.key));   // what Write my prompt puts in the box
 
   #text(key = this.key, ask = false) { const g = this.games[key]; return compose({ words: g.line, run: g.run, must: g.must, wild: g.wild, ask }); }
   /* What another tab gets. A moment you only peeked at, then backed out of, isn't yours. */
@@ -143,12 +145,13 @@ class Duel {
   open(id) {
     this.hush();
     if (!this.games[id]) { const { line } = momentOf(id); this.games[id] = { ...fresh(line), words: line }; }
+    if (this.key !== id) tune.renew();   /* another moment is another note */
     this.key = id; this.at = 0;
     if (this.game.run.length) this.step = 'play'; else this.#deal();
     this.#ask();
   }
   /* None of these: your own line. */
-  mine() { this.key = ''; this.at = 0; this.step = 'start'; }
+  mine() { if (this.key) tune.renew(); this.key = ''; this.at = 0; this.step = 'start'; }
   #deal() {
     const { words, run } = this.game, card = this.#written(), id = card?.id || nextDuel(words, run, this.moment);
     if (id) { run.push({ id, side: undefined, first: Math.random() < 0.5 ? 'a' : 'b', ...(card ? { card } : {}) }); this.at = run.length - 1; this.step = 'play'; } else this.step = 'sheet';
@@ -185,16 +188,19 @@ class Duel {
   roll() { const g = this.game, left = WILD.filter((w) => w !== g.wild); g.wild = left[Math.floor(Math.random() * left.length)]; }
   build() {
     if (!this.game.line.trim()) return;
-    const text = this.#text(this.key, !!this.key), s = this.moment && CATEGORIES.find((c) => c.id === this.moment.from);
+    const text = this.built, s = this.moment && CATEGORIES.find((c) => c.id === this.moment.from);
     this.played = this.stat();
     if (s) recents.add({ id: 'starter:' + s.id, emoji: s.emoji, label: s.label });   /* the starter's name, like any guided pick, never your words */
     this.#left = null;
     this.#off();
+    tune.handOver(text);   /* Regular's sliders stay out; the 🎚️ line's guess goes along */
     this.#fill(text);
     byId('form')?.requestSubmit();
   }
   /* ↻ New prompt: a fresh game and a new hand, if this is the path you're on. Its Undo goes back to the prompt. */
   cleared() { if (!this.on && !ui.simple && opensInPlay()) { this.#left = null; this.enter(); this.game.line = this.#carried = ''; this.step = 'hand'; } }
+  /* One of the last 3 was opened again: it shows where a build's prompt does. New prompt deals the cards again. */
+  reused() { if (this.on) { this.#left = null; this.#off(); } }
   undone() { if (this.on) { this.#clear(); this.#off(); } }
 }
 export const duel = new Duel();
