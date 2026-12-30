@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.221",
+      "date": "2026-12-29",
+      "title": "📝 Your note keeps only your words",
+      "items": [
+        "When JumblePal sets Tone or Ideas for you, that line no longer shows up in your saved note as if you said it. The prompt still gets it."
+      ],
+      "checks": [
+        {
+          "say": "In Regular, type: ideas for my friend's birthday dinner on friday, like eight people, nothing fancy. Build, open 📝 Notes, tap Copy my note only and paste it somewhere",
+          "see": "Your words are there, with no Ideas: line under them"
+        }
+      ]
+    },
+    {
       "version": "2.1.220",
       "date": "2026-12-29",
       "title": "✂️ Sliders set themselves",

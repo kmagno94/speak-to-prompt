@@ -14055,6 +14055,9 @@ await check('sliders set themselves (AGT-31): Try again and Rework keep the same
   await p.waitForFunction(() => document.getElementById('output').value.includes('RETRIED PROMPT'), null, { timeout: 15000 });
   const after = p.calls.slice(before); expect(!after.some((c) => c.intake) && /Tone: polished\./.test(after[0].text), 'Try again: the same set, no new questions');
   expect(!/Casual, like a friend/.test(after[0].text), 'Casual sits out when the guess says polished');
+  /* The guess went to the AI, but it's not something you said, so your saved note leaves it out. */
+  await done(p); await notesPouch(p); await p.click('#copyNoteOnly'); await p.waitForTimeout(300);
+  const kept = await p.evaluate(() => navigator.clipboard.readText()); expect(kept.includes(HEATER) && !/Tone:/.test(kept), 'your note is only your words: ' + kept);
   const low = { craft: 2, rearranged: true, invented: false, missing: [] }, high = { craft: 5, rearranged: false, invented: false, missing: [] };
   const r = await reworkPage({ writeFn: (ask) => (/ROUND 2: THE PERSON REWORKED|PROMPT TO FIX:[\s\S]*REWORKED PROMPT/.test(ask) ? 'REWORKED PROMPT' : 'First prompt'), gradeFn: (ask) => (/REWORKED PROMPT/.test(ask) ? high : low) });
   await menuTap(r, '#reset'); await r.fill('#thoughts', HEATER); await r.click('#build'); await r.waitForSelector('#reworkBtn', { timeout: 15000 });

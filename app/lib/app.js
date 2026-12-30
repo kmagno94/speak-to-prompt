@@ -441,7 +441,7 @@ export function startApp() {
     rememberUsed(raw);
     inputHint(raw);
     if (key) { geminiFlow(sent, key); return; }
-    session = { raw: sent, tuned: tune.settled, quick: true, known: knownText() };
+    session = { raw: sent, tuned: tune.settled, guessed: tune.guessed, quick: true, known: knownText() };
     showQuick(sent, "");
     logRun({ outcome: "ok", words_out: words(output.value) });
   });
@@ -650,13 +650,18 @@ export function startApp() {
     out.push("", "PROMPT", output.value);
     return out.join("\n");
   }
+  /* Your own words for a note: the lines the app guessed (AGT-31) went to the AI, but you never said them. */
+  function saidWords(s) {
+    var t = String((s && s.note && s.note.transcript) || (s && s.raw) || ""), g = (s && s.guessed) || [];
+    return g.length ? t.split("\n").filter(function (l) { return g.indexOf(l.trim()) === -1; }).join("\n") : t;
+  }
   /* Your note on screen (v2.1.118): the same note Save to Notes makes, in parts, for NoteCard.svelte. */
   function noteSync() {
     usedSync();
     var s0 = session || { raw: thoughts.value.trim() }, n = s0.note || {};
     var list = function (v) { return Array.isArray(v) ? v.filter(Boolean).map(String) : []; };
     myNote.set({ headline: n.headline || s0.title || "", summary: n.summary || "", keyIdeas: list(n.keyIdeas), actionItems: list(n.actionItems), unknowns: list(n.unknowns),
-      answers: (s0.answers || []).map(function (a) { return { q: a.question, a: a.answer }; }), words: n.transcript || s0.raw || "", clean: !!n.transcript });
+      answers: (s0.answers || []).map(function (a) { return { q: a.question, a: a.answer }; }), words: saidWords(s0), clean: !!n.transcript });
   }
   document.getElementById("copyNoteOnly").addEventListener("click", function () {
     if (!output.value || !navigator.clipboard || !navigator.clipboard.writeText) { selectFallback(); return; }
@@ -688,7 +693,7 @@ export function startApp() {
      with your words under it, behind the same line that says the prompt wins. */
   function withOriginal() {
     var box = document.getElementById("copyBoth");
-    var words = (session && session.raw) || (myNote.parts && myNote.parts.words) || "";
+    var words = saidWords(session && { raw: session.raw, guessed: session.guessed }) || (myNote.parts && myNote.parts.words) || "";
     if (!box || !box.checked || !String(words).trim()) return "";
     return output.value + "\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nMy original note:\n" + WHICH + "\n\n" + String(words).trim();
   }
@@ -2413,7 +2418,7 @@ export function startApp() {
 
   function geminiFlow(raw, key) {
     ui.used = null;
-    session = { raw: raw, tuned: tune.settled, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
+    session = { raw: raw, tuned: tune.settled, guessed: tune.guessed, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
     forceAsk = false;
     result.hidden = true;
     setBusy(true, "Reading your thoughts...");
@@ -4093,7 +4098,7 @@ export function startApp() {
       s0.answers.forEach(function (a) { out.push(md ? "- **" + a.question + "** " + a.answer : "- " + a.question + " " + a.answer); });
     }
     head("\ud83d\udde3\ufe0f " + (n.transcript ? "Clean Transcript" : "Raw Thoughts"));
-    block(n.transcript || s0.raw || "");
+    block(saidWords(s0));
     if (withPrompt && output.value) {
       /* A clear line between the record and the prompt, saying which one to paste. */
       out.push(""); out.push(md ? "---" : "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501");
@@ -4199,7 +4204,7 @@ export function startApp() {
       copiedThen("saved");
       return;
     }
-    var raw = (session && session.raw) || thoughts.value;
+    var raw = saidWords(session && { raw: session.raw, guessed: session.guessed }) || thoughts.value;
     var note = beltNote(output.value, raw);
     if (navigator.share) {
       navigator.share({ title: noteTitle(raw), text: note }).then(function () {

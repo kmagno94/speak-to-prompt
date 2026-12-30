@@ -20,6 +20,7 @@ class Tune {
   off = $state(false);        // Not this time: no guess until a new prompt
   adjusted = $state({});      // slider -> the spot you gave it on the line
   settled = $state.raw(null); // the four spots the current build uses, worked out once at submit
+  guessed = [];               // the lines that build got from the 🎚️ line, not from you: they stay out of your saved note
   #handed = $state.raw(null); // { text, own }: what Guide me or Cards put in the box, whose last screen showed the line
 
   /* text: what goes in the box. own: just the person's own words, when the path knows better (a pasted letter).
@@ -55,7 +56,9 @@ class Tune {
   /* Once per build, at submit. Everything after reads this set: Try again, Rework, your style. */
   settle(raw) {
     if (ui.simple) starter.dropMoved();   /* those sliders were hidden, so they were for some other prompt */
-    return (this.settled = this.plan(raw).values);
+    const { values, shown } = this.plan(raw);
+    this.guessed = starter.linesFor(Object.fromEntries(shown.map((s) => [s.key, s.step]))).map((t) => t.line);
+    return (this.settled = values);
   }
   /* Rework: the same set as the round it starts from, plus any slider you moved since. */
   again(from) { return (this.settled = this.#kept(from)); }
