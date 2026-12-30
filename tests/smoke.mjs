@@ -14311,6 +14311,41 @@ await check('phone fixes (AGT-302): the Link lab in dev tools has three plain li
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('phone fixes (AGT-302): on iPhone the Home Screen icon opens the ChatGPT and Perplexity apps, Safari keeps website links, and a missing app offers the website', async () => {
+  const open = async (home) => {
+    const p = await page({ calm: true, ua: setupIPhone });
+    if (home) await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    await p.addInitScript(() => { navigator.clipboard.writeText = async () => {}; document.addEventListener('click', (e) => { if (e.target.closest?.('a[data-ai], #walkMissed, #appMissed a')) e.preventDefault(); }); });
+    await p.setViewportSize({ width: 320, height: 568 }); await p.reload(); return p;
+  };
+  const links = (p, where) => p.$$eval(where, (l) => Object.fromEntries(l.map((a) => [a.dataset.ai, a.getAttribute('href') + ' ' + a.target])));
+  const web = { ChatGPT: 'https://chatgpt.com/ _blank', Claude: 'https://claude.ai/new _blank', Gemini: 'https://gemini.google.com/app/download/mobile _blank', Perplexity: 'https://www.perplexity.ai/ _blank' };
+  const right = (got, home, at) => { const want = home ? { ...web, ChatGPT: 'chatgpt:// ', Perplexity: 'perplexity-app:// ' } : web; for (const n in want) expect(got[n] === want[n], at + ' ' + n + ': ' + got[n]); };
+  await Promise.all([true, false].map(async (home) => {
+    const at = home ? 'icon' : 'Safari', p = await open(home);
+    right(await links(p, '#dockMenu a[data-ai]'), home, at + ' menu');
+    await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+    await endPrompt(p, 'write', 'a letter to my landlord about the broken heater'); await endReady(p);
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); right(await links(p, '#walkCopied a[data-ai]'), home, at + ' Guide me');
+    await p.click('#walkOthers'); await p.click('#walkOtherList a[data-ai=ChatGPT]');
+    if (home) { await p.waitForSelector('#walkMissed'); expect(await p.getAttribute('#walkMissed', 'href') === 'https://chatgpt.com/', 'offers the website'); await p.evaluate(() => scrollTo(0, 0)); await endFits(p, 'no app', '#walkOpen'); }
+    else { await p.waitForTimeout(3000); expect(!(await p.$('#walkMissed')), 'Safari never offers it'); }
+    await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar')); expect(!(await p.$('#appMissed')), at + ': Exit clears it');
+    await p.waitForTimeout(2300); await p.click('#copy'); await p.waitForSelector('#afterCopy'); right(await links(p, '#afterCopy a[data-ai]'), home, at + ' after Copy');
+    if (home) {
+      /* the app opened: the page went out of sight, so nothing shows on the way back */
+      await p.click('#afterCopy a[data-ai=Perplexity]'); await p.evaluate(() => { const v = (s) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); }; v('hidden'); v('visible'); });
+      await p.waitForTimeout(3000); expect(!(await p.$('#appMissed')), 'the app opened: no line');
+      await p.click('#copy'); await p.waitForSelector('#afterCopy'); await p.click('#afterCopy a[data-ai=Perplexity]'); await p.waitForSelector('#appMissed');
+      const g = await p.evaluate(() => { const r = document.getElementById('appMissed').getBoundingClientRect(), d = document.querySelector('#nextDock .bar').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= d.top && document.documentElement.scrollWidth <= innerWidth; });
+      expect(g && /Perplexity didn't open/.test(await p.textContent('#appMissed')) && await p.getAttribute('#appMissed a', 'href') === 'https://www.perplexity.ai/', 'sits above the dock and offers the website');
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+      await p.click('#appMissed a'); await p.waitForSelector('#appMissed', { state: 'detached' });
+    }
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
 await check('walk with pal (AGT-297 slice 5): on iPhone the Home Screen comes first and the address carries setup to the new icon; inside the app it is checked off; More options copies the setup link', async () => {
   const p = await page({ calm: true, ua: setupIPhone });
   await p.setViewportSize({ width: 320, height: 568 });

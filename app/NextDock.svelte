@@ -51,6 +51,7 @@
   import { questionName } from './lib/qname.js';
   import { cook } from './lib/cook.svelte.js';
   import { orderAIs, AIS } from './lib/ais.js';
+  import { openApp } from './lib/openapp.svelte.js';
 
   let read0 = $state('input');    // what the page shows: 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
   /* B3: the cooking screen covers the page, so its stage wins: the questions on it, else the cooking. Once the
@@ -195,7 +196,7 @@
      listed first under Open in, for this tab only (a variable, nothing saved, gone on reload).
      The order changes after the tap has done its job, so the link opens from where you tapped. */
   const openList = $derived(orderAIs(AIS, ui.lastAI));
-  const openedIn = (name) => setTimeout(() => { ui.lastAI = name; menu = false; }, 0);
+  const openedIn = (name) => { openApp.tapped(name); setTimeout(() => { ui.lastAI = name; menu = false; }, 0); };
   function shareApp() { menu = false; window.dispatchEvent(new CustomEvent('stp-share')); }
   function saveCtx() { menu = false; window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'savectx', where: 'result' } })); }
 
@@ -212,11 +213,12 @@
   let geminiHref = $state(AIS[2].href);
   const stripText = $derived(strip ? STRIP[strip.how] || STRIP.copy : '');
   const hideStrip = () => { strip = null; };
-  function stripOpened(name) { setTimeout(() => { ui.lastAI = name; strip = null; }, 0); }
+  function stripOpened(name) { openApp.tapped(name); setTimeout(() => { ui.lastAI = name; strip = null; }, 0); }
   onMount(() => {
     const copied = (e) => {
       if (!xray.prompt || document.documentElement.dataset.end) return;   /* Guide me has its own Copied screen (WalkEnd.svelte) */
       geminiHref = document.getElementById('geminiLink')?.getAttribute('href') || AIS[2].href;   /* the same iPhone app swap */
+      openApp.clear();
       strip = { how: e.detail?.how || 'copy', run: xray.run };
     };
     window.addEventListener('stp-copied', copied);
@@ -228,8 +230,11 @@
   $effect(() => { if (strip && (xray.run !== strip.run || !xray.prompt || !showCopy || undo)) strip = null; });
   /* It steps aside while the ⋯ menu is open (the menu opens in the same spot), and comes back after. */
   const stripOn = $derived(!!strip && !away && !menu);
+  /* AGT-302: the Home Screen icon tried an app that isn't installed. Same spot, offers the website. */
+  const missOn = $derived(!!openApp.missed && !strip && !away && !menu && !undo && showCopy);
+  $effect(() => { if (openApp.missed && (undo || !showCopy)) openApp.clear(); });
   $effect(() => {
-    document.body.classList.toggle('aftercopy-on', stripOn);
+    document.body.classList.toggle('aftercopy-on', stripOn || missOn);
     return () => document.body.classList.remove('aftercopy-on');
   });
   $effect(() => {
@@ -272,9 +277,19 @@
     <p class="atext" id="afterCopyText">{stripText}</p>
     <div class="ais">
       {#each openList as ai (ai.name)}
-        <a class="openai stripai" data-ai={ai.name} href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}</a>
+        <a class="openai stripai" data-ai={ai.name} href={openApp.link(ai) || (ai.name === 'Gemini' ? geminiHref : ai.href)} target={openApp.link(ai) ? undefined : '_blank'} rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}</a>
       {/each}
       <button type="button" class="ax" id="afterCopyClose" aria-label="Close" onclick={hideStrip}>✕</button>
+    </div>
+  </div>
+{/if}
+
+{#if missOn}
+  <div class="aftercopy" id="appMissed" role="status" aria-live="polite" style="bottom: {undoBottom}">
+    <p class="atext">{openApp.missed} didn't open? Your prompt is still copied.</p>
+    <div class="ais">
+      <a class="stripai" href={openApp.site(openApp.missed)} target="_blank" rel="noopener" onclick={() => setTimeout(() => openApp.clear(), 0)}>Use the website</a>
+      <button type="button" class="ax" aria-label="Close" onclick={() => openApp.clear()}>✕</button>
     </div>
   </div>
 {/if}
@@ -285,7 +300,7 @@
       <span class="ghead" id="dockOpenHead">Open in</span>
       <!-- Keyed so a reorder moves the same links (app.js wired them once, and sets Gemini's href). -->
       {#each openList as ai (ai.name)}
-        <a class="openai" id={ai.id} data-ai={ai.name} href={ai.href} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}</a>
+        <a class="openai" id={ai.id} data-ai={ai.name} href={openApp.link(ai) || ai.href} target={openApp.link(ai) ? undefined : '_blank'} rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}</a>
       {/each}
     </div>
     <!-- Save as context (#50): turn this prompt's background into a My context piece. -->

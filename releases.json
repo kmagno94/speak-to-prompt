@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.226",
+      "date": "2026-12-29",
+      "title": "📱 ChatGPT and Perplexity open their apps",
+      "items": [
+        "On iPhone, from the Home Screen icon, ChatGPT and Perplexity now open their apps instead of a browser.",
+        "It works after you copy, under Open in, and at the end of Guide me.",
+        "If the app isn't on the phone, JumblePal offers the website a moment later.",
+        "Claude, Gemini and Safari work the same as before."
+      ],
+      "checks": [
+        {
+          "say": "From the staging Home Screen icon, make a prompt, tap Copy prompt, then ChatGPT. Do it again with Perplexity",
+          "see": "The app opens each time, and your prompt pastes there"
+        },
+        {
+          "say": "In the same icon, tap ⋯, then ChatGPT and Perplexity under Open in",
+          "see": "The apps open"
+        },
+        {
+          "say": "In the same icon, finish Guide me, tap Copy it, then Open ChatGPT. It may be under Use a different AI",
+          "see": "The ChatGPT app opens, and Copied is still there when you come back"
+        },
+        {
+          "say": "Come back to JumblePal after an app opens",
+          "see": "No line saying it didn't open"
+        }
+      ]
+    },
+    {
       "version": "2.1.225",
       "date": "2026-12-29",
       "title": "🕒 Keep my last 3 prompts",

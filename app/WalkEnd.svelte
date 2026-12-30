@@ -10,6 +10,7 @@
   import { walk } from './lib/walk.svelte.js';
   import { palPick } from './lib/palpick.js';
   import { orderAIs, AIS } from './lib/ais.js';
+  import { openApp } from './lib/openapp.svelte.js';
 
   const SLOW_MS = 1500;   // iPhone Safari can leave a copy hanging: after this, copy by hand
   let failed = $state(false), again = $state(false), others = $state(false);
@@ -21,8 +22,8 @@
   const pick = $derived(palPick([xray.raw || xray.prompt || '', ...(xray.answers || []).map((a) => a.answer || '')].join('\n'), walk.ais));
   const mine = $derived(orderAIs(AIS.filter((a) => walk.ais.includes(a.name)), ui.lastAI, pick.ai));
   const main = $derived(mine.find((a) => a.name === chosen) || mine[0]);
-  /* app.js points Gemini at its app on iPhone; use the same link. */
-  const link = (a) => (a.name === 'Gemini' && document.getElementById('geminiLink')?.getAttribute('href')) || a.href;
+  /* app.js points Gemini at its app on iPhone; use the same link. The Home Screen icon needs an app link for some (openapp). */
+  const link = (a) => openApp.link(a) || (a.name === 'Gemini' && document.getElementById('geminiLink')?.getAttribute('href')) || a.href;
 
   function copy() {
     clearTimeout(slow);
@@ -47,7 +48,7 @@
     window.scrollTo({ top: 0 }); head?.focus({ preventScroll: true });
   }
   /* After the tap has done its job, so the link opens from where it was tapped. */
-  const opened = (name) => setTimeout(() => { ui.lastAI = name; chosen = name; others = false; }, 0);
+  const opened = (name) => { openApp.tapped(name); setTimeout(() => { ui.lastAI = name; chosen = name; others = false; }, 0); };
 
   /* What app.css hides hangs on this, so the normal ending only steps aside once this one is really here. */
   $effect(() => {
@@ -59,7 +60,7 @@
     window.addEventListener('stp-copied', copied);
     window.addEventListener('stp-copy-failed', byHand);
     document.addEventListener('copy', handCopy);
-    return () => { clearTimeout(slow); clearTimeout(flash); window.removeEventListener('stp-copied', copied); window.removeEventListener('stp-copy-failed', byHand); document.removeEventListener('copy', handCopy); };
+    return () => { openApp.clear(); clearTimeout(slow); clearTimeout(flash); window.removeEventListener('stp-copied', copied); window.removeEventListener('stp-copy-failed', byHand); document.removeEventListener('copy', handCopy); };
   });
 </script>
 
@@ -68,12 +69,15 @@
     <span class="walkpal endpal" id="walkPal" data-mood="pal-cheers" aria-hidden="true"></span>
     <h2 id="walkEndTitle" tabindex="-1" bind:this={head}>Copied! Now go paste it.</h2>
     <p id="walkEndSub">In {main.name}, press and hold the box, then tap Paste.</p>
-    <a class="big go openai" id="walkOpen" data-ai={main.name} href={link(main)} target="_blank" rel="noopener" onclick={() => opened(main.name)}>Open {main.name}{#if main.name === pick.ai}<small>Pal's pick</small>{/if}</a>
+    <a class="big go openai" id="walkOpen" data-ai={main.name} href={link(main)} target={openApp.link(main) ? undefined : '_blank'} rel="noopener" onclick={() => opened(main.name)}>Open {main.name}{#if main.name === pick.ai}<small>Pal's pick</small>{/if}</a>
+    {#if openApp.missed}
+      <div class="list" role="status"><a class="quiet" id="walkMissed" href={openApp.site(openApp.missed)} target="_blank" rel="noopener">{openApp.missed} didn't open? Use the website</a></div>
+    {/if}
     {#if mine.length > 1}
       <button type="button" class="quiet" id="walkOthers" aria-expanded={others} aria-controls="walkOtherList" onclick={() => (others = !others)}>Use a different AI</button>
       <div class="list" id="walkOtherList" hidden={!others}>
         {#each mine.filter((a) => a !== main) as a (a.name)}
-          <a class="big openai" data-ai={a.name} href={link(a)} target="_blank" rel="noopener" onclick={() => opened(a.name)}>Open {a.name}{#if a.name === pick.ai}<small>Pal's pick</small>{/if}</a>
+          <a class="big openai" data-ai={a.name} href={link(a)} target={openApp.link(a) ? undefined : '_blank'} rel="noopener" onclick={() => opened(a.name)}>Open {a.name}{#if a.name === pick.ai}<small>Pal's pick</small>{/if}</a>
         {/each}
       </div>
     {/if}
@@ -106,5 +110,6 @@
   .list { display: grid; gap: 10px; }
   .list[hidden] { display: none; }
   .quiet { justify-self: center; min-height: 64px; padding: 8px 20px; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 20px; text-decoration: underline; text-underline-offset: 4px; }
+  a.quiet { display: inline-flex; align-items: center; box-sizing: border-box; text-align: center; }
   @media (max-width: 359px) { h2 { font-size: 26px; } .big { font-size: 20px; padding-left: 12px; padding-right: 12px; } }
 </style>

@@ -1,18 +1,20 @@
 <script>
   /* 🔗 Link lab (AGT-302), dev tools only: which link opens each AI's app on a real iPhone? Kevin 12/29: "ChatGPT opened url in
      the browser instead of the app". Tap each one from the Home Screen icon, then again in Safari, and report what opened.
-     The real buttons (NextDock.svelte) keep today's links until there's a winner. */
+     His results 12/29: C for ChatGPT and Perplexity from the Home Screen icon, A everywhere else (lib/openapp.svelte.js).
+     Kept to check again when iPhone or an app updates. */
   import { onMount } from 'svelte';
   import { standalone } from './lib/homecard.svelte.js';
+  import { AIS } from './lib/ais.js';
   const APPS = { ChatGPT: 'chatgpt://', Claude: 'claude://', Gemini: 'googlegemini://', Perplexity: 'perplexity-app://' };
   let rows = $state([]);
-  /* Today's links, read off the real buttons, so this never tests an old one (Gemini's differs on iPhone). */
-  onMount(() => { rows = Object.keys(APPS).map((name) => ({ name, now: document.querySelector(`#dockMenu a[data-ai="${name}"]`)?.getAttribute('href') || '', app: APPS[name] })); });
+  /* The website links the real buttons use (Gemini's differs on iPhone, so it's read off the button). */
+  onMount(() => { rows = Object.keys(APPS).map((name) => ({ name, now: (name === 'Gemini' && document.getElementById('geminiLink')?.getAttribute('href')) || AIS.find((a) => a.name === name).href, app: APPS[name] })); });
 </script>
 
 <div class="stats" id="linkLab">
   <p class="srchead">🔗 Link lab</p>
-  <p class="hint">Which link opens the AI's app on this phone? <b>A</b> is today's link, <b>B</b> is the same link in this window, <b>C</b> is an app link (it does nothing when the app isn't installed).</p>
+  <p class="hint">Which link opens the AI's app on this phone? <b>A</b> is the website link, <b>B</b> is the same link in this window, <b>C</b> is an app link (it does nothing when the app isn't installed). From the Home Screen icon, ChatGPT and Perplexity use C. Everything else uses A.</p>
   <p class="hint" id="linkLabWhere">You're in: <b>{standalone() ? 'the Home Screen app' : 'a browser tab'}</b>. Try both.</p>
   {#each rows as r (r.name)}
     <div class="lab" role="group" aria-label={r.name}>
