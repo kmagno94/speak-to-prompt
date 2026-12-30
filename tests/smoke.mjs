@@ -12109,8 +12109,9 @@ await check('clear the dock (#129): on the phone keyboard the box ends above the
   }
 });
 await check('clear the dock (#129): something that loads late above the box after you tap in lifts it back over the dock, once, and a hand scroll or an untouched page is left alone', async () => {
-  /* what staging's bar does when its file lands late: the page grows above the box, then stp:room */
-  const late = (p) => p.evaluate(() => { const d = document.createElement('div'); d.style.height = '60px'; document.querySelector('.ideabox').before(d); document.getElementById('thoughts').dispatchEvent(new Event('stp:room')); });
+  /* what staging's bar does when its file lands late: the page grows above the box, then stp:room. Always enough to push
+     the box 40px behind the dock: the live build has no staging bar, so a fixed 60px left it clear with nothing to lift. */
+  const late = (p) => p.evaluate(() => { const gap = document.getElementById('nextDock').getBoundingClientRect().top - document.getElementById('thoughts').getBoundingClientRect().bottom; const d = document.createElement('div'); d.style.height = Math.max(60, Math.ceil(gap) + 40) + 'px'; document.querySelector('.ideabox').before(d); document.getElementById('thoughts').dispatchEvent(new Event('stp:room')); });
   await Promise.all(['tap', 'words', 'hand', 'untouched'].map(async (how) => {
     const p = await page({ calm: true }); await p.reload(); await p.waitForTimeout(500);
     if (how !== 'untouched') await p.focus('#thoughts');
