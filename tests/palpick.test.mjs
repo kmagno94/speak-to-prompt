@@ -1,7 +1,8 @@
 /* Pal's pick (app/lib/palpick.js, AGT-297 slice 2): the word rules, first match wins, and the order of the four AIs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { palPick, orderAIs, RULES, ANYTHING_ELSE, AI_NAMES } from '../app/lib/palpick.js';
+import { palPick, RULES, ANYTHING_ELSE } from '../app/lib/palpick.js';
+import { orderAIs, AI_NAMES } from '../app/lib/ais.js';
 import { tidyAIs } from '../app/lib/walkkeep.js';
 
 const picks = (ai, list) => { for (const t of list) assert.equal(palPick(t).ai, ai, t); };

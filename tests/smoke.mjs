@@ -53,7 +53,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 5)',
   'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
-  'phone fixes (AGT-302)',
+  'phone fixes (AGT-302)', 'guide me ending (AGT-297 slice 9)',
   'pick your path (AGT-298)',
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
@@ -13084,7 +13084,7 @@ await check('walk with pal (AGT-297): #walk with no key at 320: one question a s
   await p.click('#walkBuild'); await served(p);
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(/I need help with writing something\.\na thank you card to my neighbor Dana for watching the cat/.test(await p.inputValue('#thoughts')), 'the normal words box has it: ' + await p.inputValue('#thoughts'));
-  expect(/watching the cat/.test(await p.inputValue('#output')) && await p.isVisible('#copy') && !(await p.isVisible('#walkCard')), 'the normal Build made the prompt, with Copy and no Walk me through it card');
+  expect(/watching the cat/.test(await p.inputValue('#output')) && await p.isVisible('#walkCopy') && !(await p.isVisible('#walkCard')), 'the normal Build made the prompt, with Copy it and no Walk me through it card');
   await walkOk(p, 'the prompt');
   await p.waitForTimeout(900);
   const top = await p.evaluate(() => [document.getElementById('output').getBoundingClientRect().top, document.getElementById('walkBar').getBoundingClientRect().bottom]);
@@ -13132,9 +13132,10 @@ await check('walk with pal (AGT-297): from 🧭 Start with a key, talked out: Pa
   expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'the prompt is Gemini\'s: ' + await p.inputValue('#output'));
   expect(p.calls.filter((c) => c.intake).length <= 2 && p.calls.filter((c) => !c.intake).length === 1, 'only the normal calls, one Read per Build and one Write: ' + p.calls.map((c) => c.intake ? 'read' : 'write'));
   await walkOk(p, 'the keyed prompt');
-  /* ↻ New goes back to the walk's first screen, and Undo brings the prompt back */
-  await p.click('#reset'); await walkStep(p, 'home');
-  await p.click('#undoToast button'); await p.waitForFunction(() => document.documentElement.dataset.walk === 'build');
+  /* Make another goes straight to What do you need?, and Undo brings the Copied screen and the prompt back */
+  await p.click('#walkCopy'); await p.waitForSelector('#walkCopied');
+  await p.click('#walkAnother'); await walkStep(p, 'kind');
+  await p.click('#undoToast button'); await p.waitForFunction(() => document.documentElement.dataset.walk === 'build'); await p.waitForSelector('#walkCopied');
   expect((await p.inputValue('#output')).trim() === 'THE PROMPT', 'Undo brings the prompt back');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -13412,37 +13413,87 @@ await check('walk with pal every time (AGT-297): a switch on the first screen an
   await p.context().close();
 });
 
-await check('walk with pal (AGT-297 slice 2): after Copy, four AIs 2 by 2 with Pal\'s pick first and why, in the walk only; the ⋯ list matches; links stay plain; the normal page keeps last used first', async () => {
+/* Guide me's own ending (slice 9). Everything you could tap on it, top to bottom. */
+const endTaps = (p) => p.evaluate(() => [...document.querySelectorAll('button, a, input, textarea, summary')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('#walkBar')).map((e) => e.id || e.dataset.ai || e.textContent.trim()).join(','));
+async function endFits(p, where, main) {
+  await walkOk(p, where);
+  const v = await p.evaluate((main) => { const r = document.querySelector(main).getBoundingClientRect(), all = [...document.querySelectorAll('#walkReady button, #walkCopied button, #walkCopied a, #walkBar button')].filter((e) => e.getClientRects().length);
+    return { in: r.top >= 0 && r.bottom <= innerHeight, y: scrollY, small: all.filter((e) => e.getBoundingClientRect().height < 63.5).map((e) => e.id), mute: all.filter((e) => !/[a-z]{3}/i.test(e.textContent)).map((e) => e.id), cut: all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.id), go: [...document.querySelectorAll('.go')].filter((e) => e.getClientRects().length).length }; }, main);
+  expect(v.in && !v.y, where + ': the main button is on screen without scrolling: ' + JSON.stringify(v)); expect(!v.small.length && !v.mute.length && !v.cut.length && v.go === 1, where + ': 64px, words on every button, one main button: ' + JSON.stringify(v));
+}
+const endPrompt = async (p, kind, words) => { if (await p.isVisible('#walkStart')) await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); };
+const endReady = async (p) => { await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done' && !document.getElementById('cookScreen'));   /* the cooking screen has stepped aside */
+  await p.waitForTimeout(700); };
+
+await check('guide me ending (AGT-297 slice 9): no key and with a key, at 375x635 and 320x568: only the prompt and Copy it, then Copied with one AI first, Use a different AI, Copy it again and Make another straight to What do you need?; Back and Exit stay; the normal page keeps its own ending', async () => {
+  await Promise.all([[375, 635, false], [320, 568, false], [375, 635, true], [320, 568, true]].map(async ([width, height, key]) => {
+    const at = width + (key ? ' with a key' : ' no key');
+    const p = await page({ calm: true, ...(key ? { auto: true, intake: { title: 'T', need: 'N', category: 'Writing', complexity: 'standard', questions: [] } } : {}) });
+    await p.setViewportSize({ width, height });
+    if (key) await withKey(p);
+    await p.evaluate(() => { window.__clip = ''; navigator.clipboard.writeText = async (t) => { window.__clip = t; }; location.hash = '#walk'; }); await walkStep(p, 'home');   /* these pages run side by side and share one clipboard */
+    await endPrompt(p, 'write', 'a letter to my landlord about the broken heater'); await endReady(p);
+    const said = await p.inputValue('#output'); expect(said && (!key || said.trim() === 'THE PROMPT'), at + ': the prompt: ' + said);
+    expect(await endTaps(p) === 'walkCopy,output' || await endTaps(p) === 'output,walkCopy', at + ': only the prompt and Copy it: ' + await endTaps(p));
+    expect((await p.textContent('#bigSay')) === 'Ta-da! Last step: copy it.' && await p.isVisible('#bigSay') && !(await p.isVisible('#footer')) && !(await p.isVisible('#nextDock')) && !(await p.isVisible('.tipbanner')), at + ': says the last step, no footer, tip card or dock');
+    await endFits(p, at + ' ready', '#walkCopy');
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.waitForTimeout(300);
+    expect(await p.evaluate(() => window.__clip) === said, at + ': copied');
+    expect(await endTaps(p) === 'walkOpen,walkOthers,walkCopyAgain,walkAnother' && !(await p.isVisible('#output')) && !(await p.isVisible('#bigGuide')), at + ': the Copied screen takes over: ' + await endTaps(p));
+    expect((await p.textContent('#walkEndTitle')) === 'Copied! Now go paste it.' && (await p.textContent('#walkEndSub')) === 'In Claude, press and hold the box, then tap Paste.' && /^Open Claude\s*Pal's pick$/.test((await p.textContent('#walkOpen')).trim()), at + ': the words: ' + await p.textContent('#walkCopied'));
+    expect(await p.evaluate(() => document.activeElement.id) === 'walkEndTitle', at + ': a screen reader lands on Copied');
+    await endFits(p, at + ' copied', '#walkOpen');
+    await p.click('#walkOthers'); expect(await p.$$eval('#walkOtherList a', (l) => l.map((a) => a.dataset.ai).join(',')) === 'ChatGPT,Gemini,Perplexity', at + ': the other three'); await endFits(p, at + ' the other AIs', '#walkOpen');
+    expect((await p.$$eval('#walkCopied a', (l) => l.map((a) => a.getAttribute('href')))).every((h) => !/[?#]/.test(h)), at + ': the prompt is never in the address');
+    await p.evaluate(() => { document.querySelectorAll('#walkCopied a').forEach((a) => { a.removeAttribute('href'); a.removeAttribute('target'); }); });
+    await p.click('#walkOtherList a[data-ai=Gemini]'); await p.waitForFunction(() => document.getElementById('walkOpen').dataset.ai === 'Gemini');
+    expect(/^In Gemini,/.test(await p.textContent('#walkEndSub')) && !(await p.isVisible('#walkOtherList')), at + ': back from Gemini, still Copied, and it says Gemini');
+    await p.evaluate(() => { window.__clip = ''; }); await p.click('#walkCopyAgain'); await p.waitForFunction(() => /Copied again/.test(document.getElementById('walkCopyAgain').textContent));
+    expect(await p.evaluate(() => window.__clip) === said, at + ': Copy it again');
+    await p.click('#walkBack'); await p.waitForSelector('#walkCopy'); expect(await p.isVisible('#output') && await p.inputValue('#output') === said, at + ': Back is the prompt');
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.goBack(); await p.waitForSelector('#walkCopy'); expect(await p.isVisible('#output'), at + ': so is the phone\'s Back');
+    await p.click('#walkCopy'); await p.waitForSelector('#walkCopied');
+    await p.evaluate(() => { window.__same = true; }); await p.click('#walkAnother'); await walkStep(p, 'kind');
+    expect(await p.evaluate(() => window.__same === true && scrollY === 0) && !(await p.inputValue('#thoughts')) && !(await p.isVisible('#walkCopied')), at + ': Make another starts again, no reload');
+    /* a second prompt starts on the first screen of the ending, and prices go to Perplexity */
+    if (!key) {
+      await endPrompt(p, 'understand', 'compare two phone plans, what do the prices mean'); await endReady(p);
+      await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); expect(/^Open Perplexity/.test(await p.textContent('#walkOpen')), at + ': prices: ' + await p.textContent('#walkOpen'));
+      await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
+      expect(!(await p.$('#afterCopy')) && await p.isVisible('#copy') && await p.isVisible('#dockSave') && await p.isVisible('#footer'), at + ': Exit: the normal ending');
+      await p.waitForTimeout(2300); expect((await p.textContent('#copy')).trim() === 'Copy prompt', at + ': Copy prompt keeps its name'); await p.click('#copy'); await p.waitForSelector('#afterCopy');
+      expect(await p.$$eval('#afterCopy a', (l) => l.map((a) => a.textContent.trim()).join(',')) === 'Gemini,ChatGPT,Claude,Perplexity', at + ': the normal page: last used first, no pick');
+      expect(!p.calls.length, 'no AI calls');
+    }
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
+await check('guide me ending (AGT-297 slice 9): a copy that fails or hangs stays on the prompt with the words selected and says how, copying by hand moves on, and one AI means no Use a different AI', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 });
-  const toPrompt = async (kind, words) => { await p.click('#walkStart'); await p.click(`[data-kind=${kind}]`); await p.fill('#walkBox', words); await p.click('#walkNext'); while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); } await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done'); };
-  const list = (sel) => p.$$eval(sel, (l) => l.map((a) => a.dataset.ai + (/Pal's pick/.test(a.textContent) ? '*' : '')).join(','));
-  await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
-  await toPrompt('write', 'a letter to my landlord about the broken heater');
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await list('#afterCopy a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'a letter: Claude first: ' + await list('#afterCopy a'));
-  expect(/Pal's pick: Claude\. You want careful writing or help with a long document\./.test(await p.textContent('#palWhy')), 'the reason: ' + await p.textContent('#palWhy'));
-  expect(await p.evaluate(() => navigator.clipboard.readText()) === await p.inputValue('#output'), 'copied first');
-  await p.waitForTimeout(400);
-  const g = await p.$$eval('#afterCopy a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), h: r.height, cut: a.scrollWidth > a.clientWidth }; }));
-  expect(g[0].y === g[1].y && g[2].y === g[3].y && g[2].y > g[0].y && g[0].x === g[2].x && g[1].x === g[3].x, '2 by 2 at 320: ' + JSON.stringify(g));
-  expect(g.every((x) => x.h >= 63.5 && !x.cut), '64px and nothing cut off: ' + JSON.stringify(g));
-  await walkOk(p, 'the strip');
-  expect((await p.$$eval('#afterCopy a, #dockMenu .openrow a', (l) => l.map((a) => a.getAttribute('href')))).every((h) => !/[?#]/.test(h)), 'the prompt is never in the address');
-  await p.click('#dockMore');
-  expect(await list('#dockMenu .openrow a') === 'Claude*,ChatGPT,Gemini,Perplexity', 'the ⋯ list matches: ' + await list('#dockMenu .openrow a'));
-  await p.evaluate(() => { document.querySelectorAll('.openrow a').forEach((a) => a.removeAttribute('href')); });
-  await p.click('.openrow a[data-ai=Claude]');
-  await p.waitForFunction(() => /Opening Claude: paste it there/.test(document.body.innerText));
-  /* The AI just used comes second: Pal's pick still leads in here. */
-  await p.click('#reset'); await walkStep(p, 'home');
-  await toPrompt('understand', 'compare two phone plans, what do the prices mean');
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await list('#afterCopy a') === 'Perplexity*,Claude,ChatGPT,Gemini', 'prices: Perplexity, then the last one used: ' + await list('#afterCopy a'));
-  await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await list('#afterCopy a') === 'Claude,ChatGPT,Gemini,Perplexity' && !(await p.$('#palWhy')), 'the normal page: last used first, no pick: ' + await list('#afterCopy a'));
-  expect(!p.calls.length, 'no AI calls'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  await p.evaluate(() => { for (const k of ['stp-walk-ais', 'stg:stp-walk-ais']) localStorage.setItem(k, 'Gemini'); location.hash = '#walk'; }); await p.reload(); await walkStep(p, 'home');
+  await endPrompt(p, 'write', 'a letter to my landlord about the broken heater'); await endReady(p);
+  const note = () => p.evaluate(() => { const o = document.getElementById('output'); return [document.getElementById('walkCopyNote')?.textContent, document.activeElement === o, o.selectionStart === 0 && o.selectionEnd === o.value.length && o.value.length > 20].join('|'); });
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+  await p.click('#walkCopy'); await p.waitForFunction(() => document.getElementById('walkCopyNote')?.textContent);
+  expect(await note() === 'Press and hold the words, then tap Copy.|true|true' && !(await p.$('#walkCopied')), 'refused: ' + await note()); await walkOk(p, 'copy by hand'); expect(!(await walkSmall(p, '#walkReady')).length && await p.evaluate(() => document.getElementById('walkCopy').getBoundingClientRect().bottom <= innerHeight), 'the note and the button fit');
+  await p.evaluate(() => { getSelection().removeAllRanges(); navigator.clipboard.writeText = () => new Promise(() => {}); });
+  await p.click('#walkBack'); await walkStep(p, 'heard'); await p.click('#walkBuild'); await endReady(p);
+  expect(!(await p.textContent('#walkCopyNote')), 'a new prompt starts without the note');
+  await p.click('#walkCopy'); await p.waitForFunction(() => document.getElementById('walkCopyNote')?.textContent, null, { timeout: 4000 });
+  expect(await note() === 'Press and hold the words, then tap Copy.|true|true', 'hanging: ' + await note());
+  await p.keyboard.press('Control+c'); await p.waitForSelector('#walkCopied');
+  expect(/^Open Gemini/.test(await p.textContent('#walkOpen')) && !(await p.$('#walkOthers')), 'copied by hand moves on; only Gemini: ' + await p.textContent('#walkCopied'));
+  /* Copy it again failing goes back to the prompt */
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }); await p.click('#walkCopyAgain'); await p.waitForSelector('#walkCopy');
+  await p.waitForTimeout(100); expect(await note() === 'Press and hold the words, then tap Copy.|true|true', 'again: ' + await note());
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  /* the ending's code can't load: the normal ending stays, so there is always a way to copy */
+  const q = await page({ calm: true }); await q.setViewportSize({ width: 320, height: 568 }); await q.route(/WalkEnd-[^/]+\.js/, (r) => r.abort());
+  await q.evaluate(() => { location.hash = '#walk'; }); await q.reload(); await walkStep(q, 'home');
+  await endPrompt(q, 'write', 'a letter to my landlord about the broken heater'); await endReady(q);
+  expect(!(await q.$('#walkReady')) && await q.isVisible('#copy') && !(await q.isVisible('[data-lazyfail]')), 'no ending: the dock stays'); await q.click('#copy'); await q.waitForSelector('#afterCopy');
 });
 
 await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows only with something in the Pocket, cards newest first; a thought builds and leaves, a kept prompt comes back; with the Pocket off nothing brings it up', async () => {
@@ -13468,7 +13519,7 @@ await check('walk with pal (AGT-297 slice 3): Pick up where I left off shows onl
   const s = await walkSmall(p, '#walk'); expect(!s.length, 'cards under 64px: ' + s.join(', ')); await walkOk(p, 'the cards');
   /* a kept prompt comes back finished, and Back is the cards */
   await p.click('[data-card=prompt]'); await p.waitForFunction(() => document.documentElement.dataset.big === 'done' && document.documentElement.dataset.walk === 'build');
-  expect(await p.inputValue('#output') === 'Help me plan a book club night.' && await p.isVisible('#copy'), 'the kept prompt is back, ready to copy');
+  expect(await p.inputValue('#output') === 'Help me plan a book club night.' && await p.isVisible('#walkCopy'), 'the kept prompt is back, ready to copy');
   await p.click('#walkBack'); await walkStep(p, 'pocket');
   /* a thought: what Pal heard, then Back is the cards, then Start something new starts clean */
   await p.click('#walkCards button:has-text("Biscuit")'); await walkStep(p, 'heard');
@@ -14251,7 +14302,7 @@ await check('walk with pal (AGT-297 slice 5): on iPhone the Home Screen comes fi
   for (const x of [p, a, m]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
-await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with Hand it over, then after Copy and under ⋯ only those show in the walk, Pal\'s pick is one of them, the normal page keeps all four, and the card in More options changes it', async () => {
+await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with Hand it over, then after Copy only those show in the walk, Pal\'s pick is one of them, the normal page keeps all four, and the card in More options changes it', async () => {
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 320, height: 568 });
   const used = () => p.evaluate(() => localStorage.getItem('stp-walk-ais') || localStorage.getItem('stg:stp-walk-ais') || '');
@@ -14268,13 +14319,9 @@ await check('walk with pal (AGT-297 slice 5): Which AIs do they use? saves with 
   await p.click('#walkStart'); await p.click('[data-kind=write]'); await p.fill('#walkBox', 'a letter to my landlord about the broken heater'); await p.click('#walkNext');
   while (await p.$('#walk[data-step="ask"]')) { await p.click('#walkSkip'); await p.waitForTimeout(60); }
   await p.click('#walkBuild'); await served(p); await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
-  await p.click('#copy'); await p.waitForSelector('#afterCopy');
-  expect(await names('#afterCopy a') === 'ChatGPT*,Gemini,Perplexity' && !/Claude/.test(await p.textContent('#afterCopy')), 'no Claude, and the pick is one of theirs: ' + await names('#afterCopy a'));
-  await p.waitForTimeout(400); await walkOk(p, 'the strip with three');
-  const g = await p.$$eval('#afterCopy a', (l) => l.map((a) => { const r = a.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), r.height >= 63.5, a.scrollWidth <= a.clientWidth]; }));
-  expect(g[1][0] === g[2][0] && g[0][0] < g[1][0] && g[0][1] > g[1][1] * 1.8 && g.every((x) => x[2] && x[3]), 'the pick is full width, two under it: ' + JSON.stringify(g));
-  await p.click('#dockMore'); expect(await names('#dockMenu .openrow a') === 'ChatGPT*,Gemini,Perplexity' && !(await p.isVisible('#dockMenu [data-ai=Claude]')), 'the ⋯ list matches');
-  await p.click('#dockMore'); await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
+  await p.click('#walkCopy'); await p.waitForSelector('#walkCopied'); await p.click('#walkOthers');
+  expect(await names('#walkCopied a') === 'ChatGPT*,Gemini,Perplexity' && !/Claude/.test(await p.textContent('#walkCopied')), 'no Claude, and the pick is one of theirs: ' + await names('#walkCopied a'));
+  await p.click('#walkExit'); await p.waitForFunction(() => !document.getElementById('walkBar'));
   await p.click('#copy'); await p.waitForSelector('#afterCopy'); expect(await names('#afterCopy a') === 'ChatGPT,Claude,Gemini,Perplexity', 'the normal page still has all four');
   await moreTab(p, 'look');
   expect(await p.getAttribute('#walkPick [data-ai-use=Claude]', 'aria-checked') === 'false', 'the card shows the choice');

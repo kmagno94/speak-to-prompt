@@ -12,11 +12,13 @@
   import { onMount } from 'svelte';
   import { ui } from './lib/ui.svelte.js';
   import { mascotFull } from './lib/sprite.js';
+  import { walk } from './lib/walk.svelte.js';
   import PalIcon from './PalIcon.svelte';
 
   const SAY = { start: "What's on your mind?", say: 'I’m listening…', ask: 'Quick question!', cook: '', explore: '', done: 'Ta-da! Copy it.' };
   const DOT = { start: 0, say: 0, ask: 1, cook: 1, explore: 1, done: 2 };
   let step = $state('start'), full = $state(true);
+  const says = $derived(step === 'done' && walk.on ? 'Ta-da! Last step: copy it.' : SAY[step]);   /* Guide me's own ending (WalkEnd.svelte) */
 
   const byId = (id) => document.getElementById(id);
   function read() {
@@ -57,8 +59,8 @@
     <div class="bigdots" role="img" aria-label="Step {DOT[step] + 1} of 3">
       {#each [0, 1, 2] as i}<i class:on={i === DOT[step]} class:past={i < DOT[step]}></i>{/each}
     </div>
-    {#if SAY[step]}
-      <p class="bigsay" id="bigSay" aria-live="polite">{SAY[step]}</p>
+    {#if says}
+      <p class="bigsay" id="bigSay" aria-live="polite">{says}</p>
     {/if}
     {#if step === 'start' && full}
       <div class="bigpal" aria-hidden="true"><PalIcon name="pal-idle" size={132} /></div>

@@ -359,6 +359,7 @@
   function land(behavior) {
     const r = byId('result'), out = byId('output'), mb = byId('madeBy');
     if (!visible(r)) return false;
+    if (document.documentElement.classList.contains('walk')) { scrollTo({ top: 0, behavior }); return true; }   /* Guide me says what to do right over the prompt */
     const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     const resTop = r.getBoundingClientRect().top + scrollY - pad - (parseFloat(getComputedStyle(r).scrollMarginTop) || 0);
     let y = resTop;

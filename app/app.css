@@ -915,6 +915,17 @@ html.walk[data-walk='steps'] body.dock-on { padding-bottom: 48px; }
 html.walk #simpleBar, html.walk #simpleExit, html.walk #bigOver, html.walk .wrap > header, html.walk .stg-badge,
 html.walk #homeCard, html.walk .ctxnudge, html.walk .grp:has(#dockSaveCtx), html.walk #cookExplore, html.walk #ideaTab, html.walk #labTab { display: none !important; }
 html.walk.walk-quiet #undoToast { display: none; }
+/* Slice 9: Guide me's ending (WalkEnd.svelte). Only the prompt and Copy it, then only what to do next. The dock stays in the page
+   (its real Copy does the copying) but never shows. */
+html.walk #bigSay { text-wrap: balance; }
+html.walk[data-walk='steps'] #undoToast { bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; }   /* low, so it doesn't sit on the choices */
+html.walk #undoToast button { min-height: 64px; }
+html.walk #result { scroll-margin-top: 2000px; }   /* every scroll to the prompt lands at the top, where Pal says what to do */
+html.walk[data-end][data-big='done'] .wrap > :not(#bigGuide):not(#result):not(#walkBar):not(#walkEnd):not(#undoToast):not(#cookScreen):not(dialog),
+html.walk[data-end][data-big='done'] #result > :not(#output):not(.pal),
+html.walk[data-end='copied'][data-big='done'] #result, html.walk[data-end='copied'][data-big='done'] #bigGuide, #walkEnd [data-lazyfail] { display: none !important; }
+html.walk[data-end][data-big='done'] body.dock-on { padding-bottom: 130px; }
+html.walk[data-end='copied'][data-big='done'] body.dock-on { padding-bottom: 24px; }
 html.walk[data-walk='build'][data-big='cook'] #walkBack, html.walk[data-walk='build'][data-big='explore'] #walkBack, html.walk[data-walk='build'][data-big='start'] #walkBack { visibility: hidden; }
 html.walk.cooking-screen #cookScreen { padding-top: calc(max(4px, env(safe-area-inset-top, 0px)) + 72px); }
 .walkpal > .pal.perched { top: 0; right: auto; left: 0; width: 100%; height: 100%; }

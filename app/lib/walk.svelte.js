@@ -12,6 +12,7 @@
    use it. Opens from the first screen when there's no key, or from the #walk=key link. Nothing is saved until Hand it over.
    Slice 7: ⭐ Your usuals on 'kind' is the 🧭 Start Launchpad's list (lib/recents.js), and Show all starters is under the tiles.
    A tapped choice is saved at Build my prompt or when its search opens. What you say or type never is.
+   Slice 9: its own ending (WalkEnd.svelte): Copy it, then a Copied screen that stays until Back, Exit or Make another.
    After Build (phase 'build') the questions, the pot and the prompt wear Big and simple mode's look: this adds the
    same "simple" class, but never its saved flags, so Big and simple mode itself is untouched.
    Ways in: the #walk link, and the door in 🧭 Start. Saved: one on flag for this tab,
@@ -59,6 +60,7 @@ class Walk {
   all = $state(false);       // Show all starters is open
   saved = $state('');        // the Pocket thought you picked up
   from = $state('');         // 'pocket': the prompt on screen came from the Pocket
+  copied = $state(false);    // the ending is on its second screen, Copied! Now go paste it.
   door = $state(false);      // opened from 🧭 Start, so the phone's Back on the first screen returns to the page
   ais = $state(keptAIs());   // the AIs they use: the after Copy buttons and Pal's pick, in the walk only
   unsaved = $state(false);   // a key passed the check in setup, but Hand it over wasn't tapped yet
@@ -91,7 +93,7 @@ class Walk {
   handy = $derived(!!this.choice && recents.list.some((r) => r.id === this.choice.id && r.pin));
   end = $derived(this.from === 'pocket' ? 'pocket' : this.find ? 'found' : 'heard');   // the screen a build started from
 
-  #clear() { this.byTap = false; this.usual = false; this.all = false; this.#kept = ''; this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.start = ''; this.later = false; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
+  #clear() { this.copied = false; this.byTap = false; this.usual = false; this.all = false; this.#kept = ''; this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.start = ''; this.later = false; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
 
   enter(door = false) {
     const link = this.#link;
@@ -183,7 +185,7 @@ class Walk {
       return;
     }
     const kept = pocket.data?.prompts.find((p) => p.id === card.id)?.prompt;
-    this.phase = 'build'; this.from = 'pocket';
+    this.phase = 'build'; this.from = 'pocket'; this.copied = false;
     pocket.useAgain(card.id);
     if (!kept || byId('output')?.value !== kept) { this.phase = 'steps'; this.from = ''; }   /* still busy with the last one: stay on the cards */
   }
@@ -274,6 +276,7 @@ class Walk {
     else this.step = 'home';
   }
   #backFromBuild() {
+    if (this.copied) { this.copied = false; window.scrollTo({ top: 0 }); return; }   /* Copied: back to the prompt */
     if (big() === 'ask') {
       if (chat.busy) return;
       const prev = (chat.done ? chat.questions.length : chat.current) - 1;
@@ -301,7 +304,7 @@ class Walk {
   /* The normal words box, then the normal Build. */
   build() {
     this.hush();
-    this.from = '';
+    this.from = ''; this.copied = false;
     this.#remember();
     this.#carried = '';   /* built, so a usual opened next doesn't bring those words along */
     finds.clear();
@@ -320,9 +323,13 @@ class Walk {
   /* ↻ New prompt clears the walk too; its Undo brings both back. */
   cleared() {
     if (!this.on || this.#quiet || this.phase !== 'build') return;
-    this.#before = { kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from, byTap: this.byTap, usual: this.usual, all: this.all };
+    this.#before = { kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from, byTap: this.byTap, usual: this.usual, all: this.all, copied: this.copied };
     this.#clear();
+    if (this.#more) { this.#carried = ''; this.step = 'kind'; }
   }
+  /* Make another, after copying: start again right at "What do you need?" (never a page reload). Undo still works. */
+  #more = false;
+  another() { this.#more = true; byId('reset')?.click(); this.#more = false; }
   undone() {
     if (!this.on || !this.#before) return;
     Object.assign(this, this.#before);

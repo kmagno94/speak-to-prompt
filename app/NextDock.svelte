@@ -36,8 +36,8 @@
      pill: "Saved and copied" after Save, "Copied" after Copy prompt, with ChatGPT · Claude · Gemini buttons. It stays
      until a new prompt, ✕, one of its buttons, the questions, Share JumblePal, or the Undo toast.
      AGT-297 slice 2 (SPEC LOCKED 12/26): Perplexity joins both lists, for everyone, as a plain link like the rest (the prompt
-     never goes in the address); the strip's four buttons sit 2 by 2 on phones. In Walk with Pal only, the AI Pal would use
-     goes first with "Pal's pick" and why (lib/palpick.js, word rules on the phone, no AI call). */
+     never goes in the address); the strip's four buttons sit 2 by 2 on phones. Guide me has its own ending since slice 9 (WalkEnd.svelte),
+     Pal's pick included, so this dock never shows there. */
   import { onMount } from 'svelte';
   import { kb } from './lib/keyboard.svelte.js';
   import { chat } from './lib/chat.svelte.js';
@@ -50,8 +50,7 @@
   import { pocket } from './lib/pocket.svelte.js';
   import { questionName } from './lib/qname.js';
   import { cook } from './lib/cook.svelte.js';
-  import { walk } from './lib/walk.svelte.js';
-  import { palPick, orderAIs } from './lib/palpick.js';
+  import { orderAIs, AIS } from './lib/ais.js';
 
   let read0 = $state('input');    // what the page shows: 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
   /* B3: the cooking screen covers the page, so its stage wins: the questions on it, else the cooking. Once the
@@ -195,20 +194,8 @@
   /* Open in your last AI (#22): the main button stays Copy prompt. The AI you opened last is
      listed first under Open in, for this tab only (a variable, nothing saved, gone on reload).
      The order changes after the tap has done its job, so the link opens from where you tapped. */
-  const AIS = [
-    { name: 'ChatGPT', id: undefined, href: 'https://chatgpt.com/' },
-    { name: 'Claude', id: undefined, href: 'https://claude.ai/new' },
-    { name: 'Gemini', id: 'geminiLink', href: 'https://gemini.google.com/app' },
-    { name: 'Perplexity', id: undefined, href: 'https://www.perplexity.ai/' }
-  ];
-  let lastAI = $state('');
-  /* Walk with Pal only: what you said picks the AI (a prompt from the Pocket has only itself to go by). */
-  const pick = $derived(walk.on && showCopy && xray.prompt ? (xray.run, palPick([xray.raw || xray.prompt, ...xray.answers.map((a) => a.answer || '')].join('\n'), walk.ais)) : null);
-  const openList = $derived(orderAIs(AIS, lastAI, pick?.ai));
-  /* Walk with Pal shows only the AIs they use (setup's checkboxes). Under ⋯ the rest are hidden, not taken out: app.js set Gemini's href once. */
-  const shown = (name) => !walk.on || walk.ais.includes(name);
-  const stripList = $derived(openList.filter((a) => shown(a.name)));
-  const openedIn = (name) => setTimeout(() => { lastAI = name; menu = false; }, 0);
+  const openList = $derived(orderAIs(AIS, ui.lastAI));
+  const openedIn = (name) => setTimeout(() => { ui.lastAI = name; menu = false; }, 0);
   function shareApp() { menu = false; window.dispatchEvent(new CustomEvent('stp-share')); }
   function saveCtx() { menu = false; window.dispatchEvent(new CustomEvent('stp-act', { detail: { act: 'savectx', where: 'result' } })); }
 
@@ -225,10 +212,10 @@
   let geminiHref = $state(AIS[2].href);
   const stripText = $derived(strip ? STRIP[strip.how] || STRIP.copy : '');
   const hideStrip = () => { strip = null; };
-  function stripOpened(name) { setTimeout(() => { lastAI = name; strip = null; }, 0); }
+  function stripOpened(name) { setTimeout(() => { ui.lastAI = name; strip = null; }, 0); }
   onMount(() => {
     const copied = (e) => {
-      if (!xray.prompt) return;
+      if (!xray.prompt || document.documentElement.dataset.end) return;   /* Guide me has its own Copied screen (WalkEnd.svelte) */
       geminiHref = document.getElementById('geminiLink')?.getAttribute('href') || AIS[2].href;   /* the same iPhone app swap */
       strip = { how: e.detail?.how || 'copy', run: xray.run };
     };
@@ -283,10 +270,9 @@
 {#if stripOn}
   <div class="aftercopy" id="afterCopy" data-how={strip.how} role="status" aria-live="polite" style="bottom: {undoBottom}">
     <p class="atext" id="afterCopyText">{stripText}</p>
-    {#if pick}<p class="why" id="palWhy"><b>Pal's pick: {pick.ai}.</b> {pick.why}.</p>{/if}
-    <div class="ais" class:odd={stripList.length % 2 === 1}>
-      {#each stripList as ai (ai.name)}
-        <a class="openai stripai" class:pick={pick?.ai === ai.name} data-ai={ai.name} href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
+    <div class="ais">
+      {#each openList as ai (ai.name)}
+        <a class="openai stripai" data-ai={ai.name} href={ai.name === 'Gemini' ? geminiHref : ai.href} target="_blank" rel="noopener" onclick={() => stripOpened(ai.name)}>{ai.name}</a>
       {/each}
       <button type="button" class="ax" id="afterCopyClose" aria-label="Close" onclick={hideStrip}>✕</button>
     </div>
@@ -299,7 +285,7 @@
       <span class="ghead" id="dockOpenHead">Open in</span>
       <!-- Keyed so a reorder moves the same links (app.js wired them once, and sets Gemini's href). -->
       {#each openList as ai (ai.name)}
-        <a class="openai" id={ai.id} data-ai={ai.name} href={ai.href} hidden={!shown(ai.name)} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}{#if pick?.ai === ai.name}<small>Pal's pick</small>{/if}</a>
+        <a class="openai" id={ai.id} data-ai={ai.name} href={ai.href} target="_blank" rel="noopener" role="menuitem" onclick={() => openedIn(ai.name)}>{ai.name}</a>
       {/each}
     </div>
     <!-- Save as context (#50): turn this prompt's background into a My context piece. -->
@@ -461,7 +447,6 @@
     border: 0; background: transparent; color: var(--ink); font-weight: 700; font-size: var(--fs-md); text-align: left; text-decoration: none;
   }
   @media (hover: hover) { .sheet a:hover, .sheet button:hover:not(:disabled) { background: var(--accent-soft); } }
-  .sheet small { font-weight: 400; font-size: var(--fs-xs); color: var(--muted); }
 
   /* AGT-255 + #114: the after-copy strip, just above the pill (same spot as the Undo), centered up to 480px.
      The AI buttons stay city blue and outlined, so the orange Copy prompt stays the one loud thing. */
@@ -479,23 +464,12 @@
     border: 1.5px solid var(--accent); color: var(--accent); background: transparent; font-weight: 700; font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; }
   @media (hover: hover) { .aftercopy .stripai:hover { background: var(--accent-soft); } }
   .aftercopy .ax { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 18px; }
-  /* Phones, and Walk with Pal everywhere: four buttons 2 by 2, with ✕ up in the corner by the words. */
+  /* Phones: four buttons 2 by 2, with ✕ up in the corner by the words. */
   @media (max-width: 479px) {
     .aftercopy .ais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .aftercopy .ax { position: absolute; top: 2px; right: 4px; }
     .aftercopy .atext { padding-right: 40px; min-height: 32px; display: flex; align-items: center; }
   }
-  :global(html.walk) .aftercopy { margin-bottom: 10px; }   /* the walk's taller dock */
-  :global(html.walk) .aftercopy .ais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  :global(html.walk) .aftercopy .ais.odd .stripai:first-child { grid-column: 1 / -1; }   /* three (or one): the first goes full width */
-  .openrow a[hidden] { display: none; }
-  :global(html.walk) .aftercopy .ax { position: absolute; top: 0; right: 0; width: 64px; min-height: 64px; font-size: 24px; color: var(--ink); }
-  :global(html.walk) .aftercopy .atext { padding-right: 56px; min-height: 48px; display: flex; align-items: center; font-size: 20px; }
-  :global(html.walk) .aftercopy .why { margin: 0; font-size: 18px; line-height: 1.35; }
-  :global(html.walk) .aftercopy .stripai { flex-direction: column; min-height: 64px; font-size: 20px; line-height: 1.15; }
-  .stripai small { font-size: 15px; font-weight: 700; }
-  .aftercopy .stripai.pick { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
-  @media (hover: hover) { .aftercopy .stripai.pick:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); } }
   @media (prefers-reduced-motion: no-preference) {
     .aftercopy { animation: stripin var(--dur-reveal) var(--ease); }
     @keyframes stripin { from { opacity: 0; translate: 0 12px; } }

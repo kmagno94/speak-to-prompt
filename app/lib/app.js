@@ -589,6 +589,7 @@ export function startApp() {
   function stripAfter(how) { window.dispatchEvent(new CustomEvent("stp-copied", { detail: { how: how } })); }
   function selectFallback() {
     signal("copy-failed", "Copy prompt");
+    window.dispatchEvent(new Event("stp-copy-failed"));   /* Guide me says it its own way (WalkEnd.svelte) */
     output.focus();
     output.select();
     output.setSelectionRange(0, output.value.length);
@@ -4312,7 +4313,7 @@ export function startApp() {
     var t = e.target;
     if (t.closest("#xrayBtn")) { pendingRun.xray_opened = true; return; }
     var ai = t.closest(".openai");
-    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : t.closest("#copyNoteOnly") ? "copied note" : ai ? "opened " + ai.textContent.trim() : t.closest("#saveNote, #saveShare, #dockSave") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
+    var a = t.closest("#copy") ? "copied" : t.closest("#copyNote") ? "copied with note" : t.closest("#copyNoteOnly") ? "copied note" : ai ? "opened " + (ai.dataset.ai || ai.textContent.trim()) : t.closest("#saveNote, #saveShare, #dockSave") ? "saved note" : t.closest("#glowSave") ? "saved glow-up"
       : t.closest("#reset") ? "started over" : t.closest("#reportSend, #reportIssue") ? "reported" : t.closest("#build, #dockBuild") ? "rebuilt" : "";
     if (a) flushRun(a);
   }, true);

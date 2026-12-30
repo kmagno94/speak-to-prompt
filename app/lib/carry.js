@@ -25,7 +25,7 @@
 
    🗂️ Pal's Pocket (#121, 12/16) rides along too (stp-pocket): thoughts and kept prompts, rebuilt in its
    saved shape on arrival (pocket.js tidyPocket), merged with Merge, mirrored with Replace. Never the key. */
-import { AI_NAMES } from './palpick.js';
+import { AI_NAMES } from './ais.js';
 import { tidyPocket, mergePocket, count as pocketCount } from './pocket.js';
 
 /* What comes along. Your stuff only: no key, no run log pass, nothing about this one browser

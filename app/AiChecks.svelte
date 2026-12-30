@@ -2,7 +2,7 @@
   /* ☑️ The AIs they use (AGT-297, v2.1.201). Kevin 12/27: "add a tool checkbox also since they only use chat gpt Gemini and
      perplexity". On setup's All set screen (big) and the Walk with Pal card in More options > Look. Only Walk with Pal
      listens to it. The last one checked stays checked, so there's always somewhere to paste. */
-  import { AI_NAMES } from './lib/palpick.js';
+  import { AI_NAMES } from './lib/ais.js';
   let { value, onchange, big = false } = $props();
   let note = $state('');
   function flip(name) {

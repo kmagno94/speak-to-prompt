@@ -2,7 +2,7 @@
    can be a path they use every time". One on or off flag on this phone (localStorage), never any words.
    While it's on, every visit opens in the walk. Exit is only for this visit: a reload within 30 minutes stays on the normal
    page (as long as the words box draft lasts), and the next visit opens in the walk again. */
-import { AI_NAMES } from './palpick.js';
+import { AI_NAMES } from './ais.js';
 import { dropPlay } from './playkeep.js';
 import { shareLink } from './sharelink.js';
 

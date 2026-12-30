@@ -4,7 +4,6 @@
      Pal himself stands at the top of each screen (lib/pal.js hops him to #walkPal) with a mood he already has. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { ui } from './lib/ui.svelte.js';
   import { walk } from './lib/walk.svelte.js';
   import { recents } from './lib/recents.svelte.js';
   import { MAX_PINS } from './lib/recents.js';
@@ -19,6 +18,7 @@
   import Lazy from './Lazy.svelte';
   import { walkKeyPart } from './lib/walkkeypart.js';   /* opened once, by a helper: not in the first load (AGT-149) */
   import AutoTune from './AutoTune.svelte';
+  import { walkEndPart } from './lib/walkendpart.js';
 
   const OPEN = /^(ask|tell|more)$/;   // the box is open from the start here
   let text = $state('');       // this question's box
@@ -65,19 +65,6 @@
   }
   function choose(c) { walk.hush(); walk.answer(c); }
 
-  /* A quick prompt (no cooking screen): app.js aims its scroll while the words box is still up, so on a small phone it
-     lands too far down. Aim again once the prompt's own screen is up. After a cook, CookPot does the landing. */
-  function land() {
-    if (!walk.on || walk.phase !== 'build' || ui.cookScreen || ui.cookPill) return;
-    let tries = 30;
-    const look = () => {
-      if (!walk.on || walk.phase !== 'build') return;
-      if (document.documentElement.dataset.big !== 'done') { if (tries--) requestAnimationFrame(look); return; }
-      requestAnimationFrame(() => document.getElementById('result')?.scrollIntoView({ block: 'start', behavior: 'auto' }));
-    };
-    setTimeout(look, 0);
-  }
-
   /* Pal reacts to a tap (AGT-299): the pick's own emoji pops over him once the next screen is up, or a plain 👍. Which
      favorite to swap is housekeeping, so that one stays quiet. */
   function react(e) {
@@ -92,9 +79,9 @@
     const reset = document.getElementById('reset');
     const cleared = () => walk.cleared(), undone = () => walk.undone();
     reset?.addEventListener('click', cleared);
-    window.addEventListener('stp-undo', undone); window.addEventListener('stp-ready', land);
+    window.addEventListener('stp-undo', undone);
     walk.keepBox = () => { if (steps) walk.keep(text.trim()); };   /* the phone's own Back (lib/back.svelte.js) and Exit */
-    return () => { document.removeEventListener('click', react, true); walk.keepBox = null; reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); window.removeEventListener('stp-ready', land); };
+    return () => { document.removeEventListener('click', react, true); walk.keepBox = null; reset?.removeEventListener('click', cleared); window.removeEventListener('stp-undo', undone); };
   });
   $effect(() => {
     const root = document.documentElement;
@@ -138,6 +125,8 @@
     <button type="button" class="exit" id="walkExit" onclick={() => walk.onleave?.()}>Exit</button>
   </nav>
 {/if}
+<!-- Slice 9: its own ending, fetched while the prompt cooks. If it can't load, the normal dock and its Copy prompt stay. -->
+{#if walk.on && walk.phase === 'build'}<div id="walkEnd"><Lazy load={walkEndPart} /></div>{/if}
 {#if steps}
   <section class="walk" id="walk" data-step={walk.step} aria-labelledby="walkTitle">
     <span class="walkpal" id="walkPal" data-mood={mood} aria-hidden="true"></span>

@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.223",
+      "date": "2026-12-29",
+      "title": "🎉 Guide me: a simple ending",
+      "items": [
+        "Guide me now ends on two calm screens with one big button each: Copy it, then Open the AI Pal picked.",
+        "Use a different AI, Copy it again and Make another are right there. Make another goes straight to What do you need?",
+        "If the phone won't copy, Pal selects the words and tells you what to press.",
+        "Simple, Regular and Cards end the same as before."
+      ],
+      "checks": [
+        {
+          "say": "In Guide me, make any prompt",
+          "see": "Ta-da! Last step: copy it, your prompt, and one big Copy it button. No tip card, no links at the bottom"
+        },
+        {
+          "say": "Tap Copy it",
+          "see": "Copied! Now go paste it, with Open and one AI as the big button"
+        },
+        {
+          "say": "Open the AI, paste, then come back to JumblePal",
+          "see": "Still on Copied"
+        },
+        {
+          "say": "Tap Make another",
+          "see": "What do you need? right away"
+        }
+      ]
+    },
+    {
       "version": "2.1.222",
       "date": "2026-12-29",
       "title": "📱 Phone fixes: live links, set up once, and a Link lab",

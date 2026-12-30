@@ -25,6 +25,7 @@ export const ui = $state({
   sideRoad: false,    // ⚡ Speed lanes (v2.1.182): the warm-up ping found 3.5 Flash-Lite slow, so Pal's taking the side road (3.1 lane)
   mode: mode0 || 'quick',   // 'quick', 'normal' or 'auto' (#56: the only mode with a key). Quick until a key exists (ModePicker), unless picked
   modePicked: !!mode0,      // the person chose a mode themselves (now or on an earlier visit), so it no longer follows the key
+  lastAI: '',         // the AI opened last, listed first (this tab only, gone on reload)
   simple: false,      // Big and simple mode (AGT-36): the #simple link or Preview it (this tab), or Keep it on (this phone). lib/simple.js
   simpleKept: false,  // v2.1.76: Keep it on was tapped, so big mode opens on every visit in this browser
   bigTyping: false,
