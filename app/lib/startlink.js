@@ -3,6 +3,7 @@
    category picked, so a friend lands on the quick taps in one tap. Only the
    category id is in the link, never anything typed. */
 import { CATEGORIES } from './starters.js';
+import { shareLink } from './sharelink.js';
 
 /* -> the category for a #start= link, or null. The dev-only category never opens from a link. */
 export function startCategory(hash) {
@@ -16,5 +17,5 @@ export const isFoodLink = (hash) => /^#start=eat$/i.test(String(hash || ''));
 
 export function startLink(cat) {
   if (!cat || cat.dev || typeof location === 'undefined') return '';
-  return location.origin + location.pathname + '#start=' + cat.id;
+  return shareLink('#start=' + cat.id);
 }

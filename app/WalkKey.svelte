@@ -4,7 +4,8 @@
      only thing that saves (walk.handOver). The person who uses the phone never deals with a key.
      iPhone: Safari and the Home Screen app don't share what's saved, so the Home Screen step comes first. The new icon
      opens the address that was on screen when it was added, so while this screen is up in Safari the address is #walk=key:
-     the icon opens right here until there's a key, and on the walk's first screen after that. */
+     the icon opens right here until there's a key, and like any other visit after that (walk.wanted).
+     AGT-302 (Kevin 12/29: "instructed to set up again"): in iPhone Safari only that step shows. The key steps fold behind Not adding it? */
   import { tick } from 'svelte';
   import AiChecks from './AiChecks.svelte';
   import { walk } from './lib/walk.svelte.js';
@@ -19,6 +20,7 @@
   const move = where === 'ios' && !installed;   /* step 1 is the one to do: the key belongs in the Home Screen app */
 
   let been = $state(setupStep() === 'paste');   // went to Google, so Paste is the step to do now
+  let here = $state(!move || setupStep() === 'paste');   // the key steps show: always, except in iPhone Safari until asked for
   let busy = $state(false);
   let note = $state('');
   let byHand = $state(false);   // the clipboard is blocked: a box to paste into
@@ -32,6 +34,12 @@
     const t = setTimeout(() => setHash(KEY_HASH), 600);
     return () => clearTimeout(t);
   });
+
+  async function setUpHere() {
+    here = true;
+    await tick();
+    document.getElementById('setupGet')?.focus();
+  }
 
   function went() { been = true; note = ''; keepSetup('paste'); }
 
@@ -78,20 +86,21 @@
 {:else}
   <ol class="setup" id="setupSteps">
     {#if homeStep}
-      <li id="setupHome" class:now={move && !been}>
+      <li id="setupHome" class:now={move && !here}>
         {#if installed}
           <p><b><span aria-hidden="true">✓</span> On the Home Screen</b> You're in the app now. Carry on.</p>
         {:else if where === 'ios'}
           <p><b>Add JumblePal to the Home Screen</b> Tap Share <span aria-hidden="true">⬆️</span> (it may be under ⋯), then Add to Home Screen. If you see Open as Web App, leave it on.</p>
-          <p><b>Then stop here</b> Open JumblePal from its new icon. This screen comes up there. A key pasted in Safari won't show up in the app.</p>
+          <p id="setupWhy"><b>Then open the new icon</b> The icon opens as its own app, so the key goes in there, once. This screen picks up there.</p>
         {:else}
           <p><b>Add JumblePal to the Home Screen</b> Tap the browser menu <span aria-hidden="true">⋮</span>, then Add to Home screen or Install app.</p>
         {/if}
       </li>
     {/if}
+    {#if here}
     <li>
       <p><b>Get the key</b> Sign in with their Google account and accept the terms. If a key is already there, copy that one. If not, tap Create API key, then copy it.</p>
-      <a class="big" class:go={!been && !move} id="setupGet" href={STUDIO} target="_blank" rel="noopener" onclick={went}>Open Google AI Studio</a>
+      <a class="big" class:go={!been} id="setupGet" href={STUDIO} target="_blank" rel="noopener" onclick={went}>Open Google AI Studio</a>
     </li>
     <li class:now={been}>
       <p><b>Paste the key</b> Come back here and tap the button. {where === 'ios' ? 'Then tap Paste on the little bubble. ' : ''}Pal checks it right away.</p>
@@ -102,9 +111,11 @@
         <button type="button" class="big" id="setupCheck" disabled={busy || !typed.trim()} onclick={() => check(typed)}>Check it</button>
       {/if}
     </li>
+    {/if}
   </ol>
+  {#if !here}<button type="button" class="skip" id="setupHere" onclick={setUpHere}>Not adding it? Set up here instead</button>{/if}
   <button type="button" class="skip" id="setupLater" onclick={() => walk.notNow()}>Not now</button>
-  <p class="fine" id="setupFine">Your key goes only to Google, never to JumblePal. On the free plan, Google may use what you send to improve its products.</p>
+  {#if here}<p class="fine" id="setupFine">Your key goes only to Google, never to JumblePal. On the free plan, Google may use what you send to improve its products.</p>{/if}
 {/if}
 
 <style>

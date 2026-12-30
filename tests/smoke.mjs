@@ -53,6 +53,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 5)',
   'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
+  'phone fixes (AGT-302)',
   'pick your path (AGT-298)',
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
@@ -14196,12 +14197,43 @@ await check('walk with pal (AGT-297 slice 5): #walk=key opens setup with no key 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('phone fixes (AGT-302): the Home Screen icon opens setup only until there is a key; after that it follows Open this way every time', async () => {
+  for (const every of [false, true]) {
+    const a = await page({ calm: true, fresh: true, ua: setupIPhone });
+    await a.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    await setupOpen(a); await walkStep(a, 'key');
+    await a.evaluate(([k, e]) => { localStorage.setItem('stp-gemini-key', k); if (e) localStorage.setItem('stp-walk-keep', '1'); sessionStorage.clear(); }, [SETUP_KEY, every]);
+    await a.goto('about:blank'); await a.goto(BASE + '#walk=key'); await a.waitForSelector('#thoughts', { state: 'attached' }); await a.waitForTimeout(600);
+    expect((await a.evaluate(() => document.documentElement.classList.contains('walk'))) === every, 'switch ' + (every ? 'on: Guide me' : 'off: the normal page'));
+    expect(await a.evaluate(() => location.hash === ''), 'plain address');
+    expect(!a.errors.length, 'page errors: ' + a.errors.join('; '));
+  }
+});
+
+await check('phone fixes (AGT-302): the Link lab in dev tools has three plain links for each AI, none with a prompt in it, and it goes away with dev tools', async () => {
+  const p = await page({ calm: true, ua: setupIPhone });
+  await p.setViewportSize({ width: 320, height: 568 });
+  await devOn(p); await moreTab(p, 'dev'); await p.waitForSelector('#linkLab');
+  const l = await p.$$eval('#linkLab a', (all) => all.map((a) => [a.dataset.ai, a.dataset.way, a.getAttribute('href'), a.target, a.getBoundingClientRect().height >= 43.5]));
+  expect(l.length === 12 && l.every((x) => x[4] && !/[?#]/.test(x[2])), 'twelve plain links: ' + JSON.stringify(l));
+  for (const n of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity']) {
+    const [a, b, c] = ['A', 'B', 'C'].map((w) => l.find((x) => x[0] === n && x[1] === w));
+    expect(a[3] === '_blank' && !b[3] && a[2] === b[2] && !/^https/.test(c[2]), n + ': ' + JSON.stringify([a, b, c]));
+    expect(a[2] === await p.getAttribute(`#dockMenu a[data-ai=${n}]`, 'href'), n + ': A is the link the app uses today');
+  }
+  expect(/browser tab/.test(await p.textContent('#linkLabWhere')), 'says where you are');
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits at 320');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('walk with pal (AGT-297 slice 5): on iPhone the Home Screen comes first and the address carries setup to the new icon; inside the app it is checked off; More options copies the setup link', async () => {
   const p = await page({ calm: true, ua: setupIPhone });
   await p.setViewportSize({ width: 320, height: 568 });
   await setupOpen(p, '#walk'); await p.click('#walkSetup'); await walkStep(p, 'key'); await setupFits(p, 'iPhone setup');
-  expect(/Add to Home Screen/.test(await p.textContent('#setupHome')) && /tap Paste on the little bubble/.test(await p.textContent('#setupSteps')) && !(await p.$('#setupGet.go')), 'Home Screen first, and the bubble is explained');
+  expect(/Add to Home Screen/.test(await p.textContent('#setupHome')) && /the key goes in there, once/.test(await p.textContent('#setupWhy')) && !(await p.$('#setupGet')) && !(await p.$('#setupPaste')), 'only the Home Screen step, and why');
   await p.waitForFunction(() => location.hash === '#walk=key');
+  await p.click('#setupHere'); await p.waitForSelector('#setupGet.go'); await setupFits(p, 'iPhone setup, all steps');
+  expect(/tap Paste on the little bubble/.test(await p.textContent('#setupSteps')) && !(await p.$('#setupHere')) && await p.evaluate(() => document.activeElement.id === 'setupGet'), 'Set up here instead: the key steps, and the bubble is explained');
   await p.click('#walkBack'); await walkStep(p, 'home'); await p.waitForTimeout(800);
   expect(await p.evaluate(() => location.hash === ''), 'the address goes back to plain');
   await p.click('#walkStart'); await walkStep(p, 'kind'); await p.goBack(); await walkStep(p, 'home'); await p.goBack().catch(() => {}); await p.waitForTimeout(300);

@@ -2,6 +2,31 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.222",
+      "date": "2026-12-29",
+      "title": "📱 Phone fixes: live links, set up once, and a Link lab",
+      "items": [
+        "Links and QR codes you hand out from staging now open the live site, jumblepal.com.",
+        "Setting up someone's iPhone in Safari shows only the Home Screen step, so the key goes in once, inside the app.",
+        "The Home Screen icon no longer forces Guide me. Once there's a key, Open this way every time decides.",
+        "Dev tools have a Link lab: three links for each AI, to find the one that opens the app on your phone."
+      ],
+      "checks": [
+        {
+          "say": "More options, Look, Guide me, tap Show QR code, then With key setup",
+          "see": "The address under both codes starts with jumblepal.com, not staging"
+        },
+        {
+          "say": "On an iPhone in Safari, open staging.jumblepal.com/#walk=key",
+          "see": "Only the Home Screen step, and Not adding it? Set up here instead under it"
+        },
+        {
+          "say": "More options, Dev, Link lab: tap A, B and C for each AI, from the Home Screen icon and again in Safari",
+          "see": "Note which ones opened the app"
+        }
+      ]
+    },
+    {
       "version": "2.1.221",
       "date": "2026-12-29",
       "title": "📝 Your note keeps only your words",

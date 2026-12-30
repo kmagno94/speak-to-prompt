@@ -6,6 +6,7 @@
      this phone, every visit (localStorage)
    Both store one on or off flag, never any words. "Exit big mode" clears both. */
 import { dropPlay } from './playkeep.js';
+import { shareLink } from './sharelink.js';
 const KEY = 'stp-simple';          // this tab (sessionStorage)
 const KEEP = 'stp-simple-keep';    // this phone (localStorage), set by Keep it on
 export function isSimple() { return document.documentElement.classList.contains('simple'); }
@@ -39,4 +40,4 @@ export function fromHash() {
   return on;
 }
 /* The link to share (a cousin, a parent): this page with #simple on the end. */
-export function simpleLink() { return location.origin + location.pathname + '#simple'; }
+export function simpleLink() { return shareLink('#simple'); }

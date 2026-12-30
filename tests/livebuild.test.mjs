@@ -39,7 +39,9 @@ const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run
   /* Pal's Pulse (AGT-252, 12/15): the stats page is staging only */
   "Pal's Pulse", 'stp-pulse-seen', "Taking Pal's pulse",
   /* 12/16: the staging bar and 👀 View as (AGT-292) are staging only too */
-  'stageBar', 'Tap to go back to Dev', 'what a normal user sees', 'viewas-user', 'stp-viewas'];
+  'stageBar', 'Tap to go back to Dev', 'what a normal user sees', 'viewas-user', 'stp-viewas',
+  /* AGT-302: the Link lab */
+  'Link lab', 'perplexity-app:'];
 
 /* AGT-149: the first load on live was 318.7 KB zipped at v2.1.214 and 291 KB after the trim. If this fails, load the new screen when it's
    first opened (app/LazyPart.svelte) before raising the number. */
@@ -52,7 +54,7 @@ test('the live build carries no dev tools code', () => {
   assert.ok(live.html.indexOf('rel="stylesheet"') > live.html.indexOf('id="app"'), 'the style sheet comes after the first paint (AGT-149)');
   const found = DEV_MARKERS.filter((m) => live.text.includes(m));
   assert.deepEqual(found, [], 'dev tools code in the live build: ' + found.join(', '));
-  assert.ok(!live.names.some((n) => /^(TestLab|MicLog|Pulse|StageBar)-/.test(n)), 'no Test lab, Mic log, Pulse, or staging bar files in live: ' + live.names.join(', '));
+  assert.ok(!live.names.some((n) => /^(TestLab|MicLog|LinkLab|Pulse|StageBar)-/.test(n)), 'no Test lab, Mic log, Pulse, or staging bar files in live: ' + live.names.join(', '));
   assert.ok(live.text.includes('What you keep in Your style, Tailored to you or Pocket') && live.text.includes('Tailor prompts to me'), 'Tailored to you is for everyone: its switch and privacy line are in the live build (v2.1.96)');
   assert.ok(live.text.includes('How it talks to me') && live.text.includes('Straight to the point'), 'Your style is for everyone (#125 Build 2)');
   assert.ok(live.text.includes('https://ko-fi.com/jumblepal') && !live.text.includes('tip.test'), 'the live build carries the Ko-fi tip link from .env (v2.1.100)');

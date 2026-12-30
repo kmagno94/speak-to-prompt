@@ -26,7 +26,7 @@ import { findOf } from './finds.js';
 import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash } from './walkkeep.js';
 import { rememberKey } from './keypaste.js';
 import { tune } from './tune.svelte.js';
-import { homeCard } from './homecard.svelte.js';
+import { homeCard, standalone } from './homecard.svelte.js';
 import { starterOf } from './walkroute.js';
 import { STARTS, moreFor } from './walkstart.js';
 import { kindOf, guessKind, askAfter, compose, findFor, findAsks, findTaps, findSearch, savedCards, usualOf, choiceOf, usuals } from './walk.js';
@@ -133,6 +133,8 @@ class Walk {
   /* The link (#walk), a reload while it was on, or every visit if you chose that (only as the page loads). Any other link
      wins, and a reload after it stays on the page it opened. */
   wanted(load = false) {
+    /* The Home Screen icon keeps #walk=key for good. Once there's a key it's a normal opening, so Open this way every time decides (AGT-302). */
+    if (load && location.hash === KEY_HASH && standalone() && hasSavedKey()) setHash('');
     if (location.hash === '#walk' || location.hash === KEY_HASH) {
       this.#link = location.hash === KEY_HASH;
       setHash('');

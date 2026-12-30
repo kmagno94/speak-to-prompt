@@ -120,6 +120,7 @@
      once shown it stays, so a walk in progress keeps its place. */
   const testLabPart = () => import('./TestLab.svelte');
   const micLogPart = () => import('./MicLog.svelte');
+  const linkLabPart = () => import('./LinkLab.svelte');
   /* The Ideas tab is opt in (More options > Show my Ideas tab), so its code is fetched only once it is on. */
   const ideasPart = () => import('./IdeasTab.svelte');
   let labWanted = $state(false);
@@ -666,6 +667,7 @@
           <p class="hint" id="bbInfo">Makes new grader bench cases: 6 notes get Read, Clean, and the fact ledger here, then one tap hands every write to the STP Bench Runner shortcut (ChatGPT, Cloud, On-Device). Paste results brings them back for Polish, the phone adds 2 seeded flaws, and Copy for answer key shows up at 8 of 8.</p>
           <div id="bbOut" class="benchout" hidden></div>
         </div>
+        {#if DEV && core.dev}<Lazy load={linkLabPart} />{/if}
         {#if DEV && core.dev && hasSpeech}<Lazy load={micLogPart} />{/if}
         {@render mineRow()}
       </div>
