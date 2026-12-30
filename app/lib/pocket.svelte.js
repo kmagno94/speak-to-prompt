@@ -21,6 +21,7 @@ class Pocket {
   last = $state(null);       // 🕒 the last 3 prompts, or null when that switch is off (it starts off)
   blocked = $state(false);   // this browser can't keep things
   open = $state(false);      // the sheet
+  lasts = $state(false);     // the sheet shows only the last 3 (My last prompts, in Simple and Cards)
   addTo = $state('');        // Add to it: the thought the next Save for later adds to
   toast = $state('');        // a short line by the 🗂️ chip (Got it 📌, Pocket's full)
   nudge = $state('');        // drop-in words that went in the box with the Pocket off
@@ -96,6 +97,8 @@ class Pocket {
     const r = addLast(this.last, { prompt: out, title: this.#title(out), note: this.#note() }, this.#lastId);
     if (r.id && this.#saveLast(r.last)) this.#lastId = r.id;
   }
+  /* My last prompts, on the first screen of Simple and Cards, where the Pocket's own door is hidden. */
+  showLasts() { this.lasts = true; this.open = true; }
   tossLast(id) { if (this.last) this.#saveLast({ on: true, prompts: this.last.prompts.filter((p) => p.id !== id) }); }
   /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
   #title(out) {
@@ -180,7 +183,7 @@ class Pocket {
     const mine = this.data?.prompts.find((x) => x.id === id), p = mine || this.last?.prompts.find((x) => x.id === id);
     if (!p) return;
     if (mine) this.touch('prompt', id);   /* one of the last 3 stays where it is, no copy made */
-    this.open = false;
+    this.open = this.lasts = false;
     this.#fromThought = false;
     this.#lastId = this.#hint = ''; this.#reuse = true;
     window.dispatchEvent(new CustomEvent('jp:pocket-use', { detail: { prompt: p.prompt, title: p.title, note: p.note } }));

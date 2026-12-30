@@ -7,6 +7,7 @@
      Cards crumple with age (round 4); Reduce Motion gets the same states with no movement. */
   import { tick } from 'svelte';
   import { pocket } from './lib/pocket.svelte.js';
+  import { ui } from './lib/ui.svelte.js';
   import { ageOf, ago, MAX_THOUGHTS, MAX_PROMPTS, MAX_LAST } from './lib/pocket.js';
   import LastSwitch from './LastSwitch.svelte';
   import NoteCard from './NoteCard.svelte';
@@ -31,7 +32,7 @@
     }
     if (!pocket.open && dialog.open) dialog.close();
   });
-  function close() { pocket.open = false; }
+  function close() { pocket.open = pocket.lasts = false; }
   /* Close the sheet right away (not a tick later), so the box can take focus inside this tap and iPhone shows the keyboard. */
   function addTo(id) { if (dialog?.open) dialog.close(); pocket.startAdd(id); }
   function backdrop(e) { if (e.target === dialog) close(); }
@@ -83,25 +84,28 @@
   <p class="ptoast" id="pocketToast" role="status">{pocket.toast}</p>
 {/if}
 
-<dialog class="pocket" id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => { pocket.open = false; pocket.keepAsk = false; }} aria-labelledby="pocketTitle">
+<dialog class="pocket" class:bigger={ui.simple} id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => { if (dialog?.open) return; /* opened again already */ pocket.open = pocket.lasts = pocket.keepAsk = false; }} aria-labelledby="pocketTitle">
   <div class="sheet" bind:this={sheet}>
     <div class="top">
-      <h2 id="pocketTitle">🗂️ Pocket</h2>
+      <h2 id="pocketTitle">{pocket.lasts ? '🕒 My last prompts' : '🗂️ Pocket'}</h2>
       <button type="button" class="x" id="pocketClose" onclick={close} aria-label="Close">✕</button>
     </div>
 
     <!-- 🕒 Keep my last 3 prompts (slice 9): its home, Pocket on or off. They sit above Thoughts and don't count toward the 12. -->
     <section id="pocketLast" aria-label="Last 3 prompts">
-      <LastSwitch id="pocketLastSwitch" />
+      {#if !pocket.lasts}<LastSwitch id="pocketLastSwitch" />{/if}
       {#if pocket.last?.prompts.length}
-        <h3 id="pocketLastHead">🕒 Last 3 <small>{pocket.last.prompts.length}/{MAX_LAST}</small></h3>
+        {#if !pocket.lasts}<h3 id="pocketLastHead">🕒 Last 3 <small>{pocket.last.prompts.length}/{MAX_LAST}</small></h3>{/if}
         {#each pocket.last.prompts as p (p.id)}
           <article class="card" data-kind="last">{@render full(p, () => pocket.tossLast(p.id))}</article>
         {/each}
         <p class="hint">A new one pushes out the oldest.</p>
+      {:else if pocket.lasts}
+        <p class="empty">Nothing here now. Your next finished prompt will be.</p>
       {/if}
     </section>
-    {#if !pocket.on}
+    {#if pocket.lasts}<!-- just the last 3 -->
+    {:else if !pocket.on}
       <p>Save thoughts for later, and keep the prompts you build, right here on this phone. No rush to use them right away.</p>
       <p class="line">🔒 Nothing leaves your phone unless you move it.</p>
       <p class="heads" id="pocketHeadsOn">📌 Your Pocket lives on this phone only. Heads up: if you don't open JumblePal for 7 days, Safari might empty it. Pop by once a week, or add JumblePal to your Home Screen and it stays put.</p>
@@ -243,6 +247,13 @@
   .btns button { flex: 1 1 auto; min-height: var(--tap); padding: 6px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; }
   .btns .go, .btns .keep { background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); }
   .btns .toss { color: var(--muted); }
+  /* Simple: big text and big buttons. */
+  .bigger h2 { font-size: 28px; }
+  .bigger p, .bigger .pbody .full, .bigger .pw b, .bigger .card textarea { font-size: 20px; }
+  .bigger .hint, .bigger .empty, .bigger .meta, .bigger .pw small { font-size: 17px; color: var(--ink); }
+  .bigger .x { min-width: 64px; min-height: 64px; font-size: 22px; }
+  .bigger .phead { min-height: 64px; }
+  .bigger .btns button { min-height: 64px; font-size: 20px; }
   @media (prefers-reduced-motion: no-preference) {
     .pocket[open] { animation: rise var(--dur-reveal) var(--ease); }
     @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }

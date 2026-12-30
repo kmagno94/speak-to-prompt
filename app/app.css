@@ -868,6 +868,9 @@ html.simple .bigtype { display: flex; align-items: center; justify-content: cent
   border: 2.5px solid var(--ink); background: var(--card); color: var(--ink); font-family: var(--font-head); font-size: 24px; font-weight: 600; }
 .bigtype svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 #bigOver { display: none; }
+/* My last prompts: only on the first screen, only once there is one. */
+.biglast { display: none; }
+html.simple[data-big='start'] .biglast { display: block; align-self: center; min-height: 64px; padding: 8px 20px; border: 0; background: none; box-shadow: none; color: var(--ink); font-size: 22px; text-decoration: underline; text-underline-offset: 4px; }
 html.simple[data-big='say'] #bigOver, html.simple[data-big='ask'] #bigOver, html.simple[data-big='done'] #bigOver { display: block; align-self: center; min-height: 44px; margin: 4px 0 0; font-size: 18px; }
 html.simple[data-big]:not([data-big='start']) #simpleExit { margin-top: 0; }
 /* 1. Start: Pal asks, two giant choices. */

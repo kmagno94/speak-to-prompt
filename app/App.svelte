@@ -320,6 +320,7 @@
       <!-- Talk it out (AGT-2): the browser's own speech-to-text, only where the browser has it. -->
       <MicButton />
       {#if ui.simple}<button type="button" class="bigtype" id="bigType" onclick={bigType}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7.5 14h9"/></svg>Type it</button>{/if}
+      {#if ui.simple && pocket.last?.prompts.length}<button type="button" class="biglast" id="simpleLast" aria-haspopup="dialog" onclick={() => pocket.showLasts()}>My last prompts</button>{/if}
       <!-- #129 follow-up: Paste sits beside Talk it out; this break only shows with File voice note (app.css). -->
       <span class="vbreak" aria-hidden="true"></span>
       <!-- The Voice Memos shortcut: the main way to talk where there's no speech-to-text, otherwise behind dev tools. -->
@@ -716,7 +717,7 @@
   <HomeCard />
   <KeyboardCoach />
   <!-- 🗂️ Pocket (#121): the sheet and its toast. Its door is in the bottom dock since v2.1.178 (NextDock.svelte). -->
-  <LazyPart bind:this={pocketUi} load={pocketPart} name="Pocket" want={pocket.open || !!pocket.toast} drop={() => { pocket.open = false; }} />
+  <LazyPart bind:this={pocketUi} load={pocketPart} name="Pocket" want={pocket.open || !!pocket.toast} drop={() => { pocket.open = pocket.lasts = false; }} />
   <NextDock />
 
   {#if ui.simple}<button type="button" class="getlink" id="bigOver" onclick={bigOver}>Start over</button>{/if}

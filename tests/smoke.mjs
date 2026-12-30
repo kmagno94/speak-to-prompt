@@ -14498,6 +14498,37 @@ await check('last 3 for everyone (AGT-297 slice 9): with a key a stronger rewrit
   expect(![k, s, c, b].some((x) => x.errors.length), 'page errors: ' + [k, s, c, b].flatMap((x) => x.errors).join('; '));
 });
 
+await check('last 3 for everyone (AGT-297 slice 9): Simple and Cards have My last prompts on their first screen only once there is one; it shows just the 3, big in Simple, with Copy, Use again and Delete', async () => {
+  const three = JSON.stringify({ on: true, prompts: [['c', 'Trip to Maine'], ['b', 'Garage sale'], ['a', 'Party for Leo']].map(([id, title], i) => ({ id, title, prompt: 'Help me with ' + title, made: 9 - i, at: 9 - i, note: null })) });
+  const seed = async (p, v) => p.evaluate((v) => { if (v) localStorage.setItem('stp-last3', v); else localStorage.removeItem('stp-last3'); window.dispatchEvent(new StorageEvent('storage', { key: 'stp-last3' })); }, v);
+  await Promise.all([['simple', 320, 568], ['simple', 393, 760], ['play', 320, 568], ['play', 393, 760]].map(async ([mode, width, height]) => {
+    const at = mode + ' ' + width, btn = mode === 'simple' ? '#simpleLast' : '#duelLast';
+    const p = await page({ hash: '#' + mode, calm: true }); await p.setViewportSize({ width, height }); await ownClip(p);
+    await p.waitForSelector(mode === 'simple' ? '#bigType' : '#duelHand');
+    expect(!(await p.$(btn)), at + ': switch off, no button');
+    await seed(p, '{"on":true,"prompts":[]}'); await p.waitForTimeout(100); expect(!(await p.$(btn)), at + ': nothing kept yet, no button');
+    await seed(p, three); await p.waitForSelector(btn, { state: 'visible' });
+    const b = await p.evaluate((s) => { const e = document.querySelector(s); return { h: e.getBoundingClientRect().height, wide: document.documentElement.scrollWidth - innerWidth, name: e.textContent.trim() }; }, btn);
+    expect(b.h >= (mode === 'simple' ? 63.5 : 47.5) && b.wide <= 0 && /My last prompts$/.test(b.name), at + ': the button: ' + JSON.stringify(b));
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + at.replace(' ', '') + 'a.png' });
+    await p.click(btn); await p.waitForSelector('#pocketSheet[open]');
+    const s = await p.evaluate(() => { const d = document.querySelector('#pocketSheet .sheet'), up = [...d.querySelectorAll('button')].filter((e) => e.getClientRects().length); return { title: document.getElementById('pocketTitle').textContent.trim(), cards: [...d.querySelectorAll('[data-kind=last] .title')].map((e) => e.textContent).join('|'), wide: d.scrollWidth - d.clientWidth, min: Math.min(...up.map((e) => e.getBoundingClientRect().height)), extra: !!d.querySelector('#pocketOn, #pocketLastSwitch, #pocketThoughtsHead') }; });
+    expect(/My last prompts/.test(s.title) && s.cards === 'Trip to Maine|Garage sale|Party for Leo' && s.wide <= 0 && !s.extra && s.min >= (mode === 'simple' ? 63.5 : 43.5), at + ': just the 3: ' + JSON.stringify(s));
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + at.replace(' ', '') + 'b.png' });
+    await p.click('#pocketLast .go'); expect(await p.evaluate(() => window.__clip) === 'Help me with Trip to Maine', at + ': Copy');
+    await p.click('#pocketLast .toss'); expect((await lastRead(p)).prompts.length === 2, at + ': Delete');
+    await p.click('#pocketLast button:has-text("Use again")'); await p.waitForSelector('#output', { state: 'visible' });
+    expect(await p.inputValue('#output') === 'Help me with Garage sale' && !(await p.$('#pocketSheet[open]')) && !(await p.isVisible(btn)) && (await lastRead(p)).prompts.length === 2, at + ': Use again shows it, no copy made');
+    /* starting over is the same mode's first screen */
+    await p.evaluate(() => document.getElementById('reset').click()); await p.waitForSelector(btn, { state: 'visible' });
+    await p.click(btn); await p.waitForSelector('#pocketSheet[open]'); for (let i = 0; i < 2; i++) await p.click('#pocketLast .toss');
+    expect(/Nothing here now/.test(await p.textContent('#pocketLast')), at + ': all deleted'); await p.click('#pocketClose'); expect(!(await p.$(btn)), at + ': and the button goes');
+    /* the Pocket itself is still the whole Pocket */
+    await p.evaluate(() => document.getElementById('pocketChip').click()); await p.waitForSelector('#pocketSheet[open] #pocketLastSwitch'); expect(/Pocket/.test(await p.textContent('#pocketTitle')), at + ': the Pocket is unchanged');
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+
 /* ✋ Feel pass (AGT-299, SPEC LOCKED 12/29). One group per part, each also with Reduce Motion where it moves. */
 /* Every lean the idea strip shows, frame by frame, in degrees (its own paper tilt is on the panel, outside this). */
 async function filmIdeas(p) {

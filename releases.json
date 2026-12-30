@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.227",
+      "date": "2026-12-29",
+      "title": "🕒 My last prompts in Simple and Cards",
+      "items": [
+        "Simple and Cards have a My last prompts button on their first screen, once there's a prompt to show.",
+        "It opens just your last 3, with Copy, Use again and Delete. In Simple, everything in it is big.",
+        "The button only shows when Keep my last 3 prompts is on. The finished screens look the same as before."
+      ],
+      "checks": [
+        {
+          "say": "With Keep my last 3 prompts on, make a prompt in Simple, then tap Start over",
+          "see": "My last prompts is under Type it. Tap it and your prompt is there, in big text"
+        },
+        {
+          "say": "Go to Cards and tap My last prompts next to Shuffle, then Use again",
+          "see": "Your prompt opens, ready to copy"
+        },
+        {
+          "say": "Turn the switch off in the Pocket, then look at Simple and Cards again",
+          "see": "No My last prompts button"
+        }
+      ]
+    },
+    {
       "version": "2.1.226",
       "date": "2026-12-29",
       "title": "📱 ChatGPT and Perplexity open their apps",

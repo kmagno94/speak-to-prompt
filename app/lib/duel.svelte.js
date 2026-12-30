@@ -199,6 +199,8 @@ class Duel {
   }
   /* ↻ New prompt: a fresh game and a new hand, if this is the path you're on. Its Undo goes back to the prompt. */
   cleared() { if (!this.on && !ui.simple && opensInPlay()) { this.#left = null; this.enter(); this.game.line = this.#carried = ''; this.step = 'hand'; } }
+  /* One of the last 3 was opened again: it shows where a build's prompt does. New prompt deals the cards again. */
+  reused() { if (this.on) { this.#left = null; this.#off(); } }
   undone() { if (this.on) { this.#clear(); this.#off(); } }
 }
 export const duel = new Duel();
