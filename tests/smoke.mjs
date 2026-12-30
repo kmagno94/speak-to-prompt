@@ -25,6 +25,9 @@ function browserPath() {
 const server = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });
 await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ executablePath: browserPath() });
+/* The Simple card in More options > Look (its button under the box left on 12/29). */
+const simpleCard = (p) => p.evaluate(() => { document.getElementById('moreOpts').open = true; document.querySelector('#moreTabLook').click(); document.getElementById('simplePick').scrollIntoView({ block: 'center' }); });
+
 
 const results = [];
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
@@ -166,7 +169,7 @@ async function ctxTexts(p) {
 }
 
 async function page(opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'], timezoneId: 'America/New_York', ...(opts.ua ? { userAgent: opts.ua } : {}), ...(opts.reduced ? { reducedMotion: 'reduce' } : {}) });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'], timezoneId: 'America/New_York', ...(opts.ua ? { userAgent: opts.ua } : {}), ...(opts.touch ? { hasTouch: true, isMobile: true } : {}), ...(opts.reduced ? { reducedMotion: 'reduce' } : {}) });
   /* Start here plays on a first visit only; tests start as a returning visitor unless they ask for a fresh one. */
   if (opts.hooks) await ctx.addInitScript((h) => { Object.assign(window, h); }, opts.hooks);   /* test-only timing hooks, like __checkMaxMs */
   /* R4 (v2.1.42): the Options chip starts closed for real visitors. Checks written before R4 tap Mode and
@@ -450,10 +453,20 @@ await check('privacy card: the link shows on the first screen without scrolling,
   await p.click('#privacyLink');
   await p.waitForSelector('#privacyCard[open]');
   const t = await p.textContent('#privacyText');
-  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We also count which site sent you and your country, never who you are', 'We never see or save your words', 'public bug list'])
+  for (const part of ['any browser, on any device', 'no accounts', 'saves nothing by default', 'straight from your browser to Google', 'Tailored to you', 'stays in this browser', 'We count anonymous usage', 'We also count which site sent you and your country, never who you are', 'We never see or save your words', 'public bug list', 'never sent in plain text', 'over HTTPS'])
     expect(t.includes(part), 'privacy paragraph says: ' + part);
   expect(!/worker|no tracking|\u2014/i.test(t), 'no Worker, no "no tracking" promise, no em dash: ' + t);
-  expect(t.split(/\s+/).length < 160, 'one short paragraph (155 or less since the Pal\'s Pulse line, 12/15)');
+  expect(t.split(/\s+/).length < 420, 'every line is still short, titles included');
+  /* Folded rows (AGT-246 round 2): short at first, one tap opens a row, Open all and Close all work, a fresh visit starts folded */
+  const openRows = () => p.$$eval('#privacyCard .row', (r) => r.filter((d) => d.open).length), count = (await p.$$('#privacyCard .row')).length;
+  expect(count === 9 && await openRows() === 0, 'nine rows, all folded at first');
+  expect(await p.$$eval('#privacyCard .row', (l) => l.every((d) => d.clientWidth - d.firstElementChild.offsetWidth <= 1 && d.firstElementChild.offsetHeight >= 44)), 'the whole row is the tap area');
+  expect(await p.isVisible('#privacyCard .pic') && await p.isVisible('#privacyCard .lead'), 'the picture and the promise show without opening anything');
+  await p.click('#privacyCard .row summary'); expect(await openRows() === 1 && /up to 30 minutes/.test(await p.innerText('#privacyCard .row[open] p')), 'a tap opens one row');
+  await p.click('#privacyCard .row summary'); expect(await openRows() === 0, 'a second tap folds it');
+  await p.click('#privacyAll'); expect(await openRows() === count && /Close all/.test(await p.textContent('#privacyAll')), 'Open all opens every row');
+  expect(await p.$eval('#privacyCard .sheet', (e) => e.scrollWidth <= e.clientWidth), 'nothing runs off the side');
+  await p.click('#privacyDone'); await p.click('#privacyLink'); await p.waitForSelector('#privacyCard[open]'); expect(await openRows() === 0, 'it starts folded again next time');
   await p.click('#privacyDone');
   expect(!(await p.$('#privacyCard[open]')), 'Got it closes it');
   await p.click('#privacyFooter');
@@ -4019,13 +4032,13 @@ await check('one relay address: no answer goes to the share sheet, never a secon
 });
 
 await check('Crumple Pal colors (v2.1.125): Paper and Night desk tokens, ink wordmark with coral Pal, coral Build bar, cream pill', async () => {
-  // 🔍 Big (#simpleDoor) is a quiet footer tool since B2 (v2.1.144), so it uses the muted token (--muted), not ink.
+  // 🛡️ Privacy (#privacyLink) is a quiet footer tool since B2 (v2.1.144), so it uses the muted token (--muted), not ink.
   const p = await page();
   const look = () => p.evaluate(() => {
     const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : 'missing'; };
     const v = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().toLowerCase();
     return { bg: cs('body', 'backgroundColor'), h1: cs('h1', 'color'), pal: cs('h1 .palword', 'color'), build: cs('#build', 'backgroundColor'), buildInk: cs('#build', 'color'),
-      dock: cs('#build', 'backgroundColor'), link: cs('#simpleDoor', 'color'), font: cs('h1', 'fontFamily'), body: cs('body', 'fontFamily'), soft: v('--spark-soft'), warn: v('--warn-soft'), mascot: v('--mascot') };
+      dock: cs('#build', 'backgroundColor'), link: cs('#privacyLink', 'color'), font: cs('h1', 'fontFamily'), body: cs('body', 'fontFamily'), soft: v('--spark-soft'), warn: v('--warn-soft'), mascot: v('--mascot') };
   });
   const light = await look();
   expect(light.bg === 'rgb(246, 241, 232)' && light.h1 === 'rgb(31, 42, 68)' && light.pal === 'rgb(232, 85, 62)' && light.link === 'rgb(91, 98, 117)', 'Paper ground and wordmark wrong: ' + JSON.stringify(light));
@@ -8033,6 +8046,23 @@ await check('snap to cooking: Build closes the keyboard and brings the cooking i
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+await check('coach clear of the box (12/29): the meter under the box starts below the focus ring, and a phone that shrinks the page for its keyboard still gets the keyboard bar', async () => {
+  const p = await page({ touch: true });
+  await p.fill('#thoughts', 'help me plan a yard sale'); await p.focus('#thoughts'); await p.waitForSelector('#coach'); await p.waitForTimeout(300);
+  const gap = await p.evaluate(() => { const b = document.querySelector('.ideabox'), cs = [getComputedStyle(b), getComputedStyle(document.getElementById('thoughts'))].find((c) => c.outlineStyle !== 'none'); return document.getElementById('coach').getBoundingClientRect().top - b.getBoundingClientRect().bottom - (cs ? parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset) : 0); });
+  expect(gap >= 3, 'the meter clears the ring by 3px or more: ' + gap);
+  expect(!(await p.isVisible('#kbCoach')), 'no keyboard, no bar');
+  await p.setViewportSize({ width: 390, height: 500 });
+  await p.waitForSelector('#kbCoach'); await p.waitForTimeout(400);
+  const at = await p.evaluate(() => ({ bar: Math.round(document.getElementById('kbCoach').getBoundingClientRect().bottom), h: innerHeight, away: !!document.querySelector('#coach.kbaway'), fabs: document.body.classList.contains('fabs-away-kb') }));
+  expect(Math.abs(at.bar - at.h) <= 2 && at.away && at.fabs, 'the bar sits on the keyboard, the meter under the box and the floating buttons step aside: ' + JSON.stringify(at));
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('#kbCoach', { state: 'detached' });
+  expect(await p.isVisible('#coach'), 'keyboard gone: the meter is back under the box');
+  await p.setViewportSize({ width: 390, height: 760 }); await p.waitForTimeout(300);
+  expect(!(await p.isVisible('#kbCoach')), 'an address bar sliding in is not a keyboard');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
 await check('keyboard coach: while typing with the keyboard up, the meter and one chip ride on top of it; taps keep the keyboard; gone when it closes', async () => {
   const p = await page();
   await p.fill('#thoughts', 'help me plan a yard sale');
@@ -9971,8 +10001,8 @@ await check('big and simple mode for everyone (v2.1.76): a first screen link and
   const p = await page({ calm: true });
   await p.setViewportSize({ width: 360, height: 740 });
   /* the first screen door opens More options at the card */
-  expect(await vis(p, '#simpleDoor'), 'the first screen shows the Big and simple mode link');
-  await p.click('#simpleDoor');
+  expect(!(await p.$('#simpleDoor')), 'no second Simple button under the box (12/29): the tab on top has it');
+  await simpleCard(p);
   expect(await p.evaluate(() => document.getElementById('moreOpts').open), 'More options opens');
   for (const sel of ['#simplePick .simprev', '#simplePreviewBtn', '#simpleLinkBtn']) expect(await vis(p, sel), 'card shows ' + sel);
   /* Preview it, then Go back: nothing kept, back at the card */
@@ -10880,7 +10910,7 @@ await check('cooking screen explore (FIX 12/08): Explore brings the page back wh
 await check('cooking screen in big and simple mode (FIX 12/08): the same screen as regular mode, no Exit big mode or Start over while it cooks, and Explore brings the page back', async () => {
   const p = await page({ intake: COOK_INTAKE, slow: SLOW });
   await withKey(p);
-  await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
+  await simpleCard(p); await p.click('#simplePreviewBtn');
   await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
   await p.click('#bigType'); await p.fill('#thoughts', 'plan my roast week'); await p.click('#build');
   await p.waitForSelector('#cookScreen:not(.intro)', { timeout: 8000 });
@@ -11761,7 +11791,7 @@ await check('shapeshifting dock (B3): one dock at the bottom in every stage, Wri
   expect(apart(await spot('#ideaTab'), await bar()), '💡 Ideas never sits on the dock ' + JSON.stringify([await spot('#ideaTab'), await bar()]));
   /* The footer row scrolled down to the dock: a little more scroll always clears it (the page keeps room under its last row). */
   await p.evaluate(() => { const r = document.getElementById('quietRow'); r.scrollIntoView({ block: 'end' }); window.scrollBy(0, document.querySelector('#nextDock .bar').getBoundingClientRect().height + 24); }); await p.waitForTimeout(400);
-  for (const id of ['#simpleDoor', '#privacyLink', '#shareLinkBtn', '#reportIssue']) { const f = await spot(id); if (id === '#reportIssue' && !f) continue; expect(f && f.onTop && apart(f, await bar()), id + ' in the footer row clears the dock ' + JSON.stringify(f)); }
+  for (const id of ['#moveDeviceBtn', '#privacyLink', '#shareLinkBtn', '#reportIssue']) { const f = await spot(id); if (id === '#reportIssue' && !f) continue; expect(f && f.onTop && apart(f, await bar()), id + ' in the footer row clears the dock ' + JSON.stringify(f)); }
   await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(300);
   const lastRow = await p.evaluate(() => { const els = [...document.querySelectorAll('.wrap > *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 0); const last = els[els.length - 1].getBoundingClientRect(); return { b: last.bottom, top: document.querySelector('#nextDock .bar').getBoundingClientRect().top }; });
   expect(lastRow.b <= lastRow.top + 1, 'at the very bottom of the page nothing is left under the dock ' + JSON.stringify(lastRow));
@@ -11910,7 +11940,7 @@ await check('tool belt (B2): Start and Boost hold the old first-screen helpers, 
   for (const w of [390, 320]) {
     await p.setViewportSize({ width: w, height: 800 });
     const row = await p.$$eval('#quietRow button', (l) => l.map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.replace(/\s+/g, ''), y: Math.round(r.top), h: Math.round(r.height), fit: b.scrollWidth <= b.clientWidth + 1 }; }));
-    expect(row.map((b) => b.t).join('|') === '🔍Simple|📲Move|🛡️Privacy|📤Share|🆘Report', 'the footer holsters in order: ' + JSON.stringify(row.map((b) => b.t)));
+    expect(row.map((b) => b.t).join('|') === '📲Move|🛡️Privacy|📤Share|🆘Report', 'the footer holsters in order, no Simple (12/29): ' + JSON.stringify(row.map((b) => b.t)));
     expect(row.every((b) => b.y === row[0].y && b.h >= 44 && b.fit), 'one row, 44px taps, nothing cut off at ' + w + ': ' + JSON.stringify(row));
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll at ' + w);
   }
@@ -12210,7 +12240,7 @@ await check('pick your pot (#129): switching while it cooks keeps the same run a
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   const r = await page({ intake: ASK_INTAKE, intakeDelay: 1500, reduced: true }); await withKey(r); await r.click('#cookStyle'); await r.fill('#thoughts', 'plan my roast week'); await r.click('#build'); await r.waitForSelector('#cookPot');
   expect(await r.evaluate(() => document.getElementById('cookPot').getAnimations({ subtree: true }).filter((x) => x.playState === 'running').length) === 0, 'Reduce Motion: nothing moves');
-  const b = await page(); await b.click('#simpleDoor'); await b.click('#simplePreviewBtn'); await b.waitForFunction(() => document.documentElement.classList.contains('simple')); expect(!(await b.isVisible('#boxStrip')), 'big mode has no chip');
+  const b = await page(); await simpleCard(b); await b.click('#simplePreviewBtn'); await b.waitForFunction(() => document.documentElement.classList.contains('simple')); expect(!(await b.isVisible('#boxStrip')), 'big mode has no chip');
   if (process.env.APP_CHANNEL === 'staging') {
     const d = await page(); await d.click('#cookStyle'); await d.setViewportSize({ width: 320, height: 568 }); await d.evaluate(() => { location.hash = 'cookdemo'; }); await d.waitForSelector('#cookPot');
     await d.waitForFunction(() => /Boiled over!/.test(document.getElementById('cookCap')?.textContent || ''), null, { timeout: 13000 });
@@ -12378,7 +12408,7 @@ await check('questions inside the cooking screen (12/08): after Build my prompt 
 await check('questions inside the cooking screen in big and simple mode (12/08): the same window, big answers, and no drop back to the page', async () => {
   const p = await page({ intake: ASK_INTAKE, write: 'You are a party planner. Plan a dinner for friends.' });
   await withKey(p);
-  await p.click('#simpleDoor'); await p.click('#simplePreviewBtn');
+  await simpleCard(p); await p.click('#simplePreviewBtn');
   await p.waitForFunction(() => document.documentElement.classList.contains('simple'));
   await p.click('#bigType'); await p.fill('#thoughts', 'dinner party saturday'); await watchCook(p); await p.click('#build');
   await p.waitForSelector('#cookScreen.asking', { timeout: 8000 });
@@ -12398,7 +12428,7 @@ await check('Big Crumple on the cooking screen (12/08, mockup 08): Scrunch! with
   for (const big of [false, true]) {
     const p = await page({ intake: COOK_INTAKE, slow: SLOW });
     await withKey(p);
-    if (big) { await p.click('#simpleDoor'); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
+    if (big) { await simpleCard(p); await p.click('#simplePreviewBtn'); await p.waitForFunction(() => document.documentElement.classList.contains('simple')); await p.click('#bigType'); }
     await p.waitForFunction(() => window.__palState().mood !== 'pal-ball');   /* his opening title act first */
     await p.fill('#thoughts', 'plan my roast week with the tiny oven'); await p.click('#build');
     await p.waitForSelector('#cookScrunch', { timeout: 2000 });

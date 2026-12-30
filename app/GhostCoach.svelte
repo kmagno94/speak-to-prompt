@@ -40,7 +40,7 @@
 </div>
 
 <style>
-  .edge { position: relative; height: 18px; margin: -12px 1px -2px; pointer-events: none; }   /* a fixed slot under the box, filled or not; the negative margins eat the form gap so it hugs the box */
+  .edge { position: relative; height: 18px; margin: -3px 1px -11px; pointer-events: none; }   /* a fixed slot under the box, filled or not; the negative margins eat the form gap. It starts 9px down, clear of the box's focus ring (5px: 3 wide, 2 off), and takes the same total room as before */
   /* A slim bar under the words box with the level word at the end. */
   .coach { display: flex; align-items: center; gap: 8px; height: 18px; margin: 0 4px; min-width: 0; }
   .coach.kbaway { visibility: hidden; }   /* the keyboard coach bar has it while you type */

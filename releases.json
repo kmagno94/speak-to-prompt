@@ -2,6 +2,47 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.228",
+      "date": "2026-12-29",
+      "title": "🛡️ A friendlier privacy card",
+      "items": [
+        "Your privacy opens with a picture and nine short rows you can open and close, instead of one long paragraph. Every old line is still there.",
+        "A new line says how your Gemini key travels: never in plain text, only over HTTPS, never in a web address.",
+        "👻 Ghost Coach's bar under the words box sits clear of the white ring, and on iPhone it rides on the keyboard while you type.",
+        "Simple left the row under the words box. It's the tab on top."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🛡️ Privacy under the words box",
+          "see": "A picture and closed rows, not a wall of text"
+        },
+        {
+          "say": "Tap Your Gemini key",
+          "see": "It opens with the HTTPS line"
+        },
+        {
+          "say": "Tap Open all, then Close all",
+          "see": "All nine rows open, then fold"
+        },
+        {
+          "say": "Close the card, then open it again",
+          "see": "Every row is folded again"
+        },
+        {
+          "say": "Type 5 or more words, then put the keyboard down",
+          "see": "👻 and its bar sit clear of the white ring"
+        },
+        {
+          "say": "On iPhone, keep typing with the keyboard up",
+          "see": "The 👻 bar sits on the keyboard. 🧪 and 💡 tuck away"
+        },
+        {
+          "say": "Look at the row under the tool belt",
+          "see": "Move, Privacy, Share, Report. Simple is only the tab on top"
+        }
+      ]
+    },
+    {
       "version": "2.1.227",
       "date": "2026-12-29",
       "title": "🕒 My last prompts in Simple and Cards",

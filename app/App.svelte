@@ -38,7 +38,6 @@
   import { growBox } from './lib/grow.js';
   import HomeCard from './HomeCard.svelte';
   import { recents } from './lib/recents.svelte.js';
-  import PrivacyCard from './PrivacyCard.svelte';
   import ShareCard from './ShareCard.svelte';
   import { core } from './lib/core.svelte.js';
   import { ms } from './lib/motion.js';
@@ -114,6 +113,8 @@
   const xrayPart = () => import('./PromptXray.svelte');
   const guidePart = () => import('./Tutorial.svelte');
   const savePart = () => import('./SaveContext.svelte');
+  const privacyPart = () => import('./PrivacyCard.svelte');
+  const privacyHere = location.hash === '#privacy';   /* a shared privacy link: the card opens itself */
   const movePart = () => import('./MoveDevice.svelte');
   const pocketPart = () => import('./PalPocket.svelte');
   const findPart = () => import('./FindCard.svelte');   /* ⚡ Quick Find, opened by ToolBelt.svelte */
@@ -191,13 +192,6 @@
     await tick();
     document.getElementById('factsFold')?.scrollIntoView({ block: 'start', behavior: ms(1) ? 'smooth' : 'auto' });
   }
-  /* v2.1.76: the first screen's door to big mode opens More options at its card (Preview it, Copy link). */
-  function simpleDoor() {
-    const more = document.getElementById('moreOpts'), card = document.getElementById('simplePick');
-    setMoreTab('look', false);
-    more.open = true;
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
   /* 🧪 The benches (lib/bench.js, dev tools only) come in the first time dev tools are on. */
   let benches = $state.raw(null), benchLate = false;
   if (DEV) $effect(() => {
@@ -216,7 +210,7 @@
     window.addEventListener('hashchange', syncPlay);
     const app = startApp();
     if (DEV) benches = app.bench;
-    const stopWarm = warm([playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart]);
+    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart]);
     /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
     const moveOpen = () => moveDev?.open('pick');
     window.addEventListener('stp-move-open', moveOpen);
@@ -374,10 +368,9 @@
     </div>
     <div class="sx"><KeyNudge place="form" /></div>
     <div class="helpers sxh">
-      <!-- 🧰 Quiet footer row (Package B2, #29): Big, Move, Privacy, Share and Something went wrong? as one row of
-           symbol + one word. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
+      <!-- 🧰 Quiet footer row (Package B2, #29): Move, Privacy, Share and Something went wrong? as one row of
+           symbol + one word. Simple left it 12/29: it's a tab on top of the words box now. First time? and Not sure where to start? live in the belt's 🧭 Start pouch now. -->
       <div class="quietlinks" id="quietRow" role="group" aria-label="More on this page">
-        <button type="button" class="getlink qtool" id="simpleDoor" aria-label="Simple" onclick={simpleDoor}><span aria-hidden="true">🔍</span><b>Simple</b></button>
         <button type="button" class="getlink qtool" id="moveDeviceBtn" aria-label="Move to another device" onclick={() => moveDev.open()}><span aria-hidden="true">📲</span><b>Move</b></button>
         <button type="button" class="getlink qtool" id="privacyLink" aria-label="Your privacy" onclick={() => privacy.open()}><span aria-hidden="true">🛡️</span><b>Privacy</b></button>
         <button type="button" class="getlink qtool" id="shareLinkBtn" aria-label="Share JumblePal" onclick={() => share.open()}><span aria-hidden="true">📤</span><b>Share</b></button>
@@ -707,7 +700,7 @@
 
   <LazyPart bind:this={tutorial} load={guidePart} name="the guide" />
   <LazyPart bind:this={moveDev} load={movePart} name="Move to another device" want={sentHere} />
-  <PrivacyCard bind:this={privacy} />
+  <LazyPart bind:this={privacy} load={privacyPart} name="Your privacy" want={privacyHere} />
   <ShareCard bind:this={share} />
   <LazyPart load={savePart} name="Save as context" want={savectx.open} drop={() => savectx.close()} />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
