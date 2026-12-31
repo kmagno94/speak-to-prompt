@@ -76,7 +76,7 @@
         </details>
         <details class="row" bind:open={rows.keep}>
           <summary><span class="ico" aria-hidden="true">🎒</span><span class="say"><b>What you choose to keep</b> <small>Delete it anytime</small></span></summary>
-          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, like ⭐ Car mode buttons. Delete them anytime.</p>
+          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, like ⭐ buttons. Delete them anytime.</p>
         </details>
         <details class="row" bind:open={rows.last}>
           <summary><span class="ico" aria-hidden="true">🕒</span><span class="say"><b>Your last 3 prompts</b> <small>Off until you turn it on</small></span></summary>

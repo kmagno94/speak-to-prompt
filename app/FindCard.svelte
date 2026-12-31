@@ -7,11 +7,14 @@
      best search (no key: the on-phone search), the main button opens it (Maps, Amazon, Google,
      YouTube) and ✨ Go deeper with AI under it runs the normal Build with the taps, so Read doesn't
      ask again. Only Road trip's 📍 Use my location asks for location here, and only on that tap (road.svelte.js); the
-     other five never do. Nothing here is saved but the last find's id. */
+     other five never do. Nothing here is saved but the last find's id, and the ⭐ buttons you keep.
+     v2.1.235: the six finds are big buttons, and Food, Activity and Find it nearby open on Car mode's page of places
+     (PlaceList.svelte), with Talk it out and Guide me under it. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
   import FindChips from './FindChips.svelte';
+  import PlaceList from './PlaceList.svelte';
   import CompassDial from './CompassDial.svelte';
   import { matchFind } from './lib/finds.js';
   import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
@@ -20,6 +23,7 @@
   import { ms, SPEED } from './lib/motion.js';
 
   let card = $state();
+  const places = $derived({ food: 'food', activity: 'fun', nearby: 'nearby' }[food.kind]);
   let townBox = $state();
   let town = $state('');
   let heard = $state('');   // the line under the box after Talk it out
@@ -209,7 +213,7 @@
       </div>
     {/if}
     <p class="sub">{anyNone ? 'Pick one:' : 'Or pick one. Each ends with a one-tap search, and you can go deeper with AI after.'}</p>
-    <FindChips id="findChips" onpick={(id) => food.begin(id)} />
+    <FindChips id="findChips" big onpick={(id) => food.begin(id)} />
   </div>
 {/if}
 
@@ -231,7 +235,8 @@
       {#if here.note}<p class="fine" id="findLocateNote" role="status">{here.note}</p>{/if}
     {/if}
     {#if !food.path}
-      <p class="sub">{food.find.sub}</p>
+      {#if places}{#key places}<PlaceList kind={places} id="qf" />{/key}{/if}
+      <p class="sub" class:more={places}>{places ? 'Want it narrowed down? Say it your way, or tap through a few quick picks.' : food.find.sub}</p>
       <div class="two" role="group" aria-label="How do you want to start?">
         <button type="button" class="big" id="findTalk" onclick={talk}><span aria-hidden="true">🎤</span>Talk it out</button>
         <button type="button" class="big" id="findGuide" onclick={() => food.guide()}><span aria-hidden="true">👆</span>Guide me</button>
@@ -335,6 +340,7 @@
   .head b { font-family: var(--display); font-size: 19px; }
   .x { min-height: 44px; min-width: 44px; margin: -2px 0; padding: 6px 12px; border-radius: 999px; background: var(--bg); border-color: transparent; color: var(--muted); }
   .sub { margin: 0; font-size: 15px; color: var(--muted); }
+  .more { padding-top: 12px; border-top: 1px solid var(--line); }
   /* Two equal buttons side by side (add-on round 1), even on a 320 phone. */
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .big { display: grid; justify-items: center; gap: 4px; min-height: 88px; padding: 12px 8px; border-radius: 14px; font-size: 17px; font-weight: 700; background: var(--accent-soft); color: var(--accent); border: 1.5px solid transparent; }

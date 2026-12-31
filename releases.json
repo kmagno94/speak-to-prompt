@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.235",
+      "date": "2026-12-31",
+      "title": "⚡ Quick Find gets Car mode's big buttons",
+      "items": [
+        "⚡ Quick Find shows its six finds as big buttons.",
+        "Food, Activity and Find it nearby open a page of one-tap Maps buttons, with a box for your own words.",
+        "The ⭐ buttons you keep show up in both Quick Find and 🚗 Car mode."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find",
+          "see": "Six big buttons, two across"
+        },
+        {
+          "say": "Tap Food, then Pizza",
+          "see": "Google Maps with pizza open near you"
+        },
+        {
+          "say": "Come back, type ramen and tap ⭐ Keep it, then open 🚗 Car mode and tap Food",
+          "see": "Your ⭐ ramen button is there too"
+        },
+        {
+          "say": "Back in ⚡ Find, Food, scroll down and tap Guide me",
+          "see": "The questions work like before"
+        }
+      ]
+    },
+    {
       "version": "2.1.234",
       "date": "2026-12-31",
       "title": "🧭 See which path people finish",

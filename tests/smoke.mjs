@@ -57,6 +57,7 @@ const CORE = [
   'walk with pal (AGT-297 slice 7): Your usuals',
   'walk with pal every time (AGT-297)',
   'phone fixes (AGT-302)', 'guide me ending (AGT-297 slice 9)', 'last 3 for everyone (AGT-297 slice 9)',
+  'quick find like Car mode (v2.1.235)',
   'pick your path (AGT-298)',
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
@@ -14797,6 +14798,26 @@ async function carFits(p, at) {
   const r = await p.evaluate(() => { const d = document.getElementById('carMode'), b = [...d.querySelectorAll('button, a')].filter((e) => e.getClientRects().length); return { wide: d.scrollWidth > d.clientWidth || document.documentElement.scrollWidth > innerWidth, small: b.filter((e) => e.getBoundingClientRect().height < 55.5).map((e) => e.id || e.textContent), dash: /\u2014/.test(d.textContent) }; });
   expect(!r.wide && !r.small.length && !r.dash, at + ': fits, 56px, no em dashes: ' + JSON.stringify(r));
 }
+await check('quick find like Car mode (v2.1.235): six big buttons, Food, Activity and Find it nearby open the same page of places, your ⭐ buttons are shared both ways, Talk it out and Guide me are still there, and it fits at 320', async () => {
+  const p = await page({ calm: true }); await p.context().route(/google\.com/, (r) => r.fulfill({ body: 'maps' }));
+  const fits = async (at) => { const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth, small: [...document.querySelectorAll('#findSheet .qf, #findCard .places a, #findCard .places button')].filter((e) => e.offsetHeight < 56).map((e) => e.textContent) })); expect(!r.wide && !r.small.length, at + ': ' + JSON.stringify(r)); };
+  await p.click('#findBtn'); await p.waitForSelector('#findSheet'); await p.waitForTimeout(350);
+  const two = await p.$$eval('#findSheet .qf', (l) => l.map((e) => Math.round(e.getBoundingClientRect().left))); expect(two.length === 6 && new Set(two).size === 2, 'six, two across: ' + two);
+  await p.setViewportSize({ width: 320, height: 640 }); await fits('sheet at 320');
+  for (const [id, name, tile] of [['activity', 'Activity', 'Gym'], ['nearby', 'Nearby', 'Target'], ['food', 'Food', 'Burrito bowls']]) {
+    await p.click(`#findSheet [data-find=${id}]`); await p.waitForSelector('#qfList'); await p.waitForTimeout(350); await fits(id);
+    expect(await p.isVisible(`[data-qf="${tile}"]`) && await p.isVisible('#findTalk') && await p.isVisible('#findGuide'), id + ': the places, then Talk it out and Guide me');
+    if (id !== 'food') { await p.click('#findOthers'); await p.waitForSelector('#findSheet'); await p.waitForTimeout(350); }
+  }
+  const [maps] = await Promise.all([p.waitForEvent('popup'), p.click('[data-qf=Pizza]')]); expect(/pizza%20open%20now%20near%20me/.test(maps.url()), maps.url()); await maps.close();
+  await p.fill('#qfOwnText', 'ramen'); await p.click('#qfOwnKeep'); expect(await p.isVisible('#qfList [data-qf=ramen]') && await p.inputValue('#thoughts') === '', 'kept, and your words box is left alone');
+  await carOpen(p); await p.click('[data-car=Food]'); expect(await p.isVisible('#carList [data-car=ramen]'), 'the same ⭐ button in Car mode');
+  await p.click('#carEdit'); await p.click('#carList [data-drop=ramen]'); await p.click('#carOff'); await carGone(p);
+  await p.click('#findClose'); await p.waitForTimeout(350); await p.click('#findBtn'); await p.click('#findSheet [data-find=food]'); await p.waitForSelector('#qfList'); expect(!(await p.$('#qfList [data-qf=ramen]')), 'removed there, gone here');
+  await p.click('#findGuide'); expect(await p.isVisible('#findCard [data-tap=Takeout]') && !(await p.$('#qfList')), 'Guide me still asks');
+  const y = await page({ calm: true }); await y.click('#findBtn'); await y.click('#findSheet [data-find=youtube]'); await y.waitForSelector('#findTalk'); expect(!(await y.$('#qfList')), 'YouTube keeps its own card');
+  expect(!p.errors.length && !y.errors.length, 'page errors: ' + p.errors.concat(y.errors).join('; '));
+});
 await check('car mode (AGT-303): the switch opens one screen, Food, Activity and Nearby each open a page of Maps buttons, Turn off and Back both close it, a reload keeps it on, and it fits at 320 in every theme', async () => {
   await Promise.all([['paper', 390], ['night', 320], ['classic', 320]].map(async ([theme, width]) => {
     const p = await gpsPage(), at = theme + ' ' + width;
@@ -14805,7 +14826,7 @@ await check('car mode (AGT-303): the switch opens one screen, Food, Activity and
     expect(!(await p.$('#carIn')), 'Regular has the switch, not the button');
     await carOpen(p); await carFits(p, at + ' home');
     expect(/hand it to a passenger/.test(await p.textContent('#carSafety')), 'the safety line');
-    for (const [name, n, link] of [['Food', 11, /pizza%20open%20now%20near%20me$/], ['Activity', 8, /movie%20theater%20near%20me$/], ['Nearby', 12, /target%20near%20me$/]]) {
+    for (const [name, n, link] of [['Food', 11, /pizza%20open%20now%20near%20me$/], ['Activity', 9, /movie%20theater%20near%20me$/], ['Nearby', 12, /target%20near%20me$/]]) {
       await p.click(`[data-car=${name}]`); await p.waitForSelector('#carList');
       const links = await p.$$eval('#carList a', (l) => l.map((a) => [a.href, a.target, a.textContent])); expect(links.length === n && links.every((a) => a[1] === '_blank' && /near%20me$/.test(a[0])) && links.some((a) => link.test(a[0])) && !links.some((a) => /EV/.test(a[2])), name + ': ' + JSON.stringify(links));
       await p.fill('#carOwnText', 'go karts'); await p.waitForSelector('#carOwnGo'); await carFits(p, at + ' ' + name); if (name !== 'Nearby') await p.click('#carHomeBtn');

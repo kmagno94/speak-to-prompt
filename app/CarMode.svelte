@@ -5,13 +5,14 @@
      (stp-car-note, 12 hours at most), with the words it goes under, so after a reload we still know which is which. */
   import { tick, untrack } from 'svelte';
   import { car } from './lib/car.svelte.js';
-  import { LISTS, MINE_MAX, NEEDS, addMine, addNote, ownUrl, readMine, roadLink } from './lib/car.js';
+  import { LISTS, NEEDS, addNote, roadLink } from './lib/car.js';
   import { DIRECTIONS } from './lib/road.js';
   import { here } from './lib/road.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   import { compass } from './lib/compass.svelte.js';
   import CompassDial from './CompassDial.svelte';
   import MicButton from './MicButton.svelte';
+  import PlaceList from './PlaceList.svelte';
   /* From App.svelte, not imported here: a late screen that pulls in the paths makes the bundler split the first load into small files.
      leave: closes Guide me or Cards. dev: dev tools are on. */
   let { leave, dev = false } = $props();
@@ -67,23 +68,7 @@
   function head(d) { way = d; here.picked(true); }
   function aim() { point = true; if (compass.usable) compass.start(); }
   function home() { unpick(); view = 'home'; }
-  /* Food, Activity and Nearby: your own words, once or kept as a ⭐ button. Kept ones are saved in this browser until you remove them. */
-  const MINE = 'stp-car-mine';
-  const saved = () => { try { return localStorage.getItem(MINE); } catch (e) { return null; } };
-  const list = $derived(LISTS[view]);
-  let mine = $state(readMine(saved())), own = $state(''), listSay = $state(''), removing = $state(false), find = $state();
-  function show(v) { view = v; own = listSay = ''; removing = false; }
-  function put(next) {
-    mine = { ...mine, [view]: next };
-    try { if (Object.values(mine).some((l) => l.length)) localStorage.setItem(MINE, JSON.stringify(mine)); else localStorage.removeItem(MINE); return true; } catch (e) { return false; }
-  }
-  function keepOwn() {
-    const had = mine[view], next = addMine(had, own);
-    if (next === had) { listSay = had.length >= MINE_MAX ? `That's ${MINE_MAX}, the most that fit. Remove one first.` : 'You already have that one.'; return; }
-    listSay = put(next) ? '⭐ Added. It stays in this browser until you remove it.' : '⭐ Added for now. This browser can\'t save it.';
-    own = '';
-  }
-  function drop(t) { put(mine[view].filter((x) => x !== t)); if (!mine[view].length) removing = false; listSay = `${t} is gone.`; }
+  const list = $derived(!!LISTS[view]);   /* Food, Activity and Nearby (PlaceList.svelte) */
   function back() { if (need) unpick(); else view = 'home'; }
   /* Every word lands in the normal box as you talk, so nothing is lost if Safari reloads the page. */
   function heard() {
@@ -130,7 +115,6 @@
 </script>
 
 {#snippet face(emoji, label)}<i aria-hidden="true">{emoji}</i>{label}{/snippet}
-{#snippet maps(url, emoji, label)}<a href={url} target="_blank" rel="noopener noreferrer" data-car={label} onclick={hush}>{@render face(emoji, label)}</a>{/snippet}
 
 <dialog id="carMode" bind:this={dlg} aria-labelledby="carTitle" onclose={closed}>
   <div class="top">
@@ -148,7 +132,7 @@
   {#if view === 'home'}
     <div class="grid" id="carHome">
       {#each [['food', '🍜', 'Food'], ['fun', '🎯', 'Activity'], ['nearby', '🏪', 'Nearby'], ['road', '🛣️', 'Road trip']] as [v, emoji, label] (v)}
-        <button type="button" data-car={label} onclick={() => show(v)}>{@render face(emoji, label)}</button>
+        <button type="button" data-car={label} onclick={() => (view = v)}>{@render face(emoji, label)}</button>
       {/each}
     </div>
     <div class="talk">
@@ -172,24 +156,7 @@
     </div>
   {:else if view !== 'ask'}
     {#if list}
-      <p class="say" id="carAskList">{list.ask}</p>
-      <form id="carOwn" onsubmit={(e) => { e.preventDefault(); find?.click(); }}>
-        <input id="carOwnText" type="text" aria-label={list.ask} placeholder={list.hint} maxlength="60" enterkeyhint="search" autocomplete="off" bind:value={own} oninput={() => (listSay = '')} />
-        {#if own.trim()}
-          <div class="pair">
-            <a class="find" id="carOwnGo" bind:this={find} href={ownUrl(own, list.open)} target="_blank" rel="noopener noreferrer" onclick={hush}>🗺️ Find it</a>
-            <button type="button" class="back" id="carOwnKeep" onclick={keepOwn}>⭐ Keep it</button>
-          </div>
-        {/if}
-      </form>
-      {#if listSay}<p class="fine" id="carListSay" role="status">{listSay}</p>{/if}
-      <div class="grid list" id="carList" data-list={view}>
-        {#each mine[view] as t (t)}
-          {#if removing}<button type="button" data-drop={t} aria-label="Remove {t}" onclick={() => drop(t)}>{@render face('✕', t)}</button>{:else}{@render maps(ownUrl(t, list.open), '⭐', t)}{/if}
-        {/each}
-        {#if !removing}{#each list.tiles as n (n.label)}{@render maps(n.url, n.emoji, n.label)}{/each}{/if}
-      </div>
-      {#if mine[view].length}<button type="button" class="back" id="carEdit" onclick={() => { removing = !removing; listSay = ''; }}>{removing ? '✓ Done' : '✏️ Remove one of mine'}</button>{/if}
+      {#key view}<PlaceList kind={view} id="car" />{/key}
     {:else if !need}
       <div class="grid" id="carNeeds">
         {#each NEEDS as n (n)}<button type="button" data-need={n} onclick={() => pick(n)}>{@render face(n.split(' ')[0], n.split(' ').slice(1).join(' '))}</button>{/each}
@@ -226,7 +193,7 @@
   dialog > * { flex: none; width: 100%; max-width: 640px; margin-inline: auto; box-sizing: border-box; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   h2 { margin: 0; font-size: 24px; }
-  button, a, textarea, input { font: inherit; color: var(--ink); }
+  button, a, textarea { font: inherit; color: var(--ink); }
   #carOff, .back { min-height: 56px; padding: 8px 20px; border-radius: 999px; font-size: 18px; font-weight: 700; background: var(--card); border: 1px solid var(--card-edge); }
   .safe { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 16px; font-weight: 700; background: var(--tip-note); color: var(--note-ink); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -251,13 +218,7 @@
   .go.quiet { min-height: 72px; font-size: 20px; background: var(--card); color: var(--ink); border: 2px solid var(--card-edge); }
   .fine { margin: 0; font-size: 16px; }
   .slim > :global(*) { min-height: 72px; }   /* so the buttons and the dial fit on one screen */
-  .list > :global(*) { min-height: 92px; overflow-wrap: anywhere; font-size: 20px; }
-  .list i { font-size: 30px; }
-  .list > :global(:last-child:nth-child(odd)) { grid-column: 1 / -1; }   /* no empty spot next to the last one */
-  form { display: grid; gap: 10px; margin: 0; }
-  input { box-sizing: border-box; width: 100%; min-height: 60px; padding: 10px 18px; border-radius: 999px; font-size: 20px; background: var(--card); border: 2px solid var(--card-edge); }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .find { display: grid; place-items: center; min-height: 56px; border-radius: 999px; font-size: 18px; font-weight: 800; text-decoration: none; background: var(--cta); color: var(--on-cta); }
   /* Back and Home float at the bottom of every page. */
   .bar { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
   .bar::before { content: ''; position: absolute; inset: -20px -16px calc(-16px - env(safe-area-inset-bottom, 0px)); z-index: -1; background: linear-gradient(transparent, var(--bg) 20px); pointer-events: none; }
