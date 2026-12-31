@@ -14818,7 +14818,9 @@ await check('car mode (AGT-303): the switch opens one screen, Food, Activity and
     expect(await p.evaluate(() => { const s = document.getElementById('carSwitch').getBoundingClientRect(), v = document.getElementById('versionPill').getBoundingClientRect(), c = document.getElementById('saveChip').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && s.height >= 44 && c.right <= s.left && s.right <= v.left; }), at + ': the switch fits the top row');
     expect(!(await p.$('#carIn')), 'Regular has the switch, not the button');
     await carOpen(p); await carFits(p, at + ' home');
-    expect(/hand it to a passenger/.test(await p.textContent('#carSafety')) && /Food, stops and fun near you/.test(await p.textContent('#carPitch')), 'what it is for, and the safety line');
+    expect(/hand it to a passenger/.test(await p.textContent('#carSafety')) && !(await p.isVisible('#carPitch')), 'the safety line, and what it is for starts folded');
+    await p.click('#carWhat summary'); expect(/Food, stops and fun near you/.test(await p.innerText('#carPitch')) && await p.$eval('#carWhat summary', (e) => e.offsetHeight >= 44), 'a tap opens what it is for'); await carFits(p, at + ' home, opened');
+    await p.click('#carWhat summary'); expect(!(await p.isVisible('#carPitch')), 'a second tap folds it');
     for (const [name, n, link] of [['Food', 11, /pizza%20open%20now%20near%20me$/], ['Activity', 9, /movie%20theater%20near%20me$/], ['Nearby', 12, /target%20near%20me$/]]) {
       await p.click(`[data-car=${name}]`); await p.waitForSelector('#carList'); expect(!(await p.$('#carPitch')) && await p.isVisible('#carSafety'), name + ': only the safety line stays');
       const links = await p.$$eval('#carList a', (l) => l.map((a) => [a.href, a.target, a.textContent])); expect(links.length === n && links.every((a) => a[1] === '_blank' && /near%20me$/.test(a[0])) && links.some((a) => link.test(a[0])) && !links.some((a) => /EV/.test(a[2])), name + ': ' + JSON.stringify(links));

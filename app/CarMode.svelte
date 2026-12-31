@@ -128,9 +128,11 @@
     <button type="button" class="go quiet" id="carLater" onclick={() => dlg.close()}>Later</button>
     <p class="fine">Later keeps it in your words box.</p>
   {:else}
-    <!-- What it's for, on Home only. The safety line stays on every page. -->
-    <div class="outing" class:trim={view !== 'home'}>
+    <!-- What it's for: one quiet line on Home, folded until you tap it. The safety line stays on every page. -->
+    <div class="quiet">
       {#if view === 'home'}
+      <details id="carWhat">
+        <summary>What's Car mode for? <span aria-hidden="true">▾</span></summary>
         <div class="pitch" id="carPitch">
           <svg viewBox="0 0 112 92" aria-hidden="true" focusable="false">
             <use href="#pal-wink" x="30" y="2" width="52" height="58" />
@@ -140,6 +142,7 @@
           </svg>
           <p><b>Out and about?</b> Food, stops and fun near you in one tap. Or say an idea before it slips away.</p>
         </div>
+      </details>
       {/if}
       <p class="safe" id="carSafety">Driving? Set it up first, or hand it to a passenger.</p>
     </div>
@@ -212,13 +215,17 @@
   button, a, textarea { font: inherit; color: var(--ink); }
   #carOff, .back { min-height: 56px; padding: 8px 20px; border-radius: 999px; font-size: 18px; font-weight: 700; background: var(--card); border: 1px solid var(--card-edge); }
   /* A sunset that stays the same in every theme, so its dark words always read. */
-  .outing { overflow: hidden; border-radius: 20px; color: #1f2740; background: linear-gradient(120deg, #ffe7b0, #ffc59a 60%, #ffab94); }
-  .pitch { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 14px 10px; }
+  .pitch { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 8px; padding: 12px 14px 10px; border-radius: 20px; color: #1f2740; background: linear-gradient(120deg, #ffe7b0, #ffc59a 60%, #ffab94); }
   .pitch svg { display: block; width: 100%; overflow: visible; }
   .pitch p { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
   .pitch b { display: block; margin-bottom: 2px; font-family: var(--display); font-size: clamp(18px, 5.4vw, 21px); line-height: 1.2; }
-  .safe { margin: 0; padding: 7px 14px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.35; background: rgb(255 255 255 / 0.5); }
-  .trim { border-radius: 14px; }
+  .quiet { color: var(--muted); font-size: 14px; line-height: 1.35; text-align: center; }
+  .quiet summary { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; font-size: 15px; font-weight: 700; cursor: pointer; list-style: none; }
+  .quiet summary::-webkit-details-marker { display: none; }
+  .quiet summary:focus-visible { outline: 3px solid var(--accent); border-radius: 12px; }
+  details[open] summary span { transform: rotate(180deg); }
+  .pitch p { text-align: left; }
+  .safe { margin: 0; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .grid > :global(*) { display: grid; place-items: center; align-content: center; gap: 4px; min-height: 112px; padding: 8px; border-radius: 20px; font-size: 22px; font-weight: 800; text-align: center; text-decoration: none; background: var(--card); border: 2px solid var(--card-edge); }
   .grid i { font-style: normal; font-size: 38px; line-height: 1; }

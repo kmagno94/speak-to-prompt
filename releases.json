@@ -2,21 +2,40 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
-      "version": "2.1.237",
+      "version": "2.1.238",
       "date": "2026-12-31",
-      "title": "🚗 Car mode says what it's for",
+      "title": "🚗 A quieter Car mode banner",
       "items": [
-        "Car mode opens with a new banner: Pal at the wheel, and what you'd use it for.",
-        "The driving reminder is smaller now, and stays on every Car mode page."
+        "The Car mode banner is one small line now: What's Car mode for? Tap it to open, tap again to fold it.",
+        "The driving reminder is plain small text."
       ],
       "checks": [
         {
           "say": "Tap 🚗",
-          "see": "Pal in a red car next to Out and about?"
+          "see": "One quiet line, What's Car mode for?, over a small driving reminder"
+        },
+        {
+          "say": "Tap that line",
+          "see": "Pal in a red car and what the mode is for. A second tap folds it"
         },
         {
           "say": "Tap Food",
-          "see": "Just the slim driving reminder on top, so the buttons start higher"
+          "see": "Only the small driving reminder on top"
+        }
+      ]
+    },
+    {
+      "version": "2.1.237",
+      "date": "2026-12-31",
+      "title": "🚗 Car mode says what it's for",
+      "items": [
+        "Car mode opens with a new banner: Pal at the wheel, and what you'd use it for. It folds up since v2.1.238.",
+        "The driving reminder is smaller now, and stays on every Car mode page."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🚗, then Food",
+          "see": "No banner on this page, just the driving reminder"
         }
       ]
     },
