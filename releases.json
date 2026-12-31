@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.239",
+      "date": "2026-12-31",
+      "title": "🙋 Guide me gets the one-tap places too",
+      "items": [
+        "In Guide me, Find food, Find something to do and Find it nearby open the same one-tap Maps buttons as Car mode and Quick Find.",
+        "Your ⭐ buttons show up there too.",
+        "Ask me instead still walks you through the questions."
+      ],
+      "checks": [
+        {
+          "say": "Tap Guide me, Start something new, Find something, then Find something to do",
+          "see": "Two columns of buttons, with Gym last"
+        },
+        {
+          "say": "Tap Bowling",
+          "see": "Google Maps with bowling near you"
+        },
+        {
+          "say": "Come back and tap Ask me instead",
+          "see": "The usual questions, one per screen. Back brings the buttons back"
+        }
+      ]
+    },
+    {
       "version": "2.1.238",
       "date": "2026-12-31",
       "title": "🚗 A quieter Car mode banner",

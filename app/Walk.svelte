@@ -18,6 +18,7 @@
   import Lazy from './Lazy.svelte';
   import LastSwitch from './LastSwitch.svelte';
   import { walkKeyPart } from './lib/walkkeypart.js';   /* opened once, by a helper: not in the first load (AGT-149) */
+  import { walkPlacesPart } from './lib/walkplacespart.js';
   import AutoTune from './AutoTune.svelte';
   import { walkEndPart } from './lib/walkendpart.js';
 
@@ -32,10 +33,10 @@
   const said = $derived(!!text.trim());
   const title = $derived({ home: 'Hi! Let\'s take this one step at a time.', kind: 'What do you need?', tell: walk.begins.q, more: walk.last.q, ask: walk.ask?.q || '', heard: 'Here\'s what I heard',
     key: walk.checked ? 'All set!' : 'Set it up for them',
-    pocket: walk.lasts.length ? 'My last prompts' : 'Pick up where you left off', which: 'What kind of thing is it?', found: 'Here\'s your search' }[walk.step]);
+    pocket: walk.lasts.length ? 'My last prompts' : 'Pick up where you left off', which: 'What kind of thing is it?', found: 'Here\'s your search', places: walk.findInfo?.title }[walk.step]);
   const sub = $derived({ home: 'Pal goes first, you answer. No wrong answers.', kind: 'Tap one, or say it your way.', tell: 'Tap one, or use your own words below.', more: walk.last.sub, ask: walk.ask?.where ? 'Tap it, or say the town.' : walk.ask?.why || 'Tap one, or use your own words below.', heard: 'Does this look right?',
     key: walk.checked ? 'Google said yes. Tap anything to change it.' : 'This part is for you, the helper, on their phone.',
-    pocket: 'Newest first. Tap one.', which: 'Tap the closest one, or say it another way.', found: 'Tap the big button to open it.' }[walk.step]);
+    pocket: 'Newest first. Tap one.', which: 'Tap the closest one, or say it another way.', found: 'Tap the big button to open it.', places: 'Tap one to open it in Google Maps.' }[walk.step]);
   const mood = $derived(walk.step === 'home' ? 'pal-idle' : walk.step === 'heard' || walk.step === 'found' || (walk.step === 'key' && walk.checked) ? 'pal-cheers' : typing && (!OPEN.test(walk.step) || said) ? 'pal-listen' : walk.step === 'more' || walk.step === 'pocket' || walk.step === 'key' ? 'pal-peek' : walk.step === 'kind' ? 'pal-idle' : 'pal-ask');
   const mine = $derived(walk.step === 'ask' && walk.ask ? walk.answers[walk.ask.key] || '' : '');   // the answer already given here
 
@@ -70,7 +71,7 @@
      favorite to swap is housekeeping, so that one stays quiet. */
   function react(e) {
     const b = e.target.closest?.('#walk .picks button, #walk .tiles button');
-    if (!b || b.closest('#walkSwap')) return;
+    if (!b || b.closest('#walkSwap') || b.dataset.drop) return;
     const own = [...b.querySelectorAll('[aria-hidden="true"]')].map((s) => s.textContent.trim()).find((t) => /\p{Extended_Pictographic}/u.test(t));
     tick().then(() => window.dispatchEvent(new CustomEvent('jp:idea', { detail: { emoji: own || '👍', walk: true } })));
   }
@@ -146,6 +147,8 @@
           {#if walk.setup}<button type="button" class="skip" id="walkSetup" onclick={() => walk.openSetup()}><span aria-hidden="true">🔑</span> Helping someone? Set it up for them</button>{/if}
         {:else if walk.step === 'key'}
           <Lazy load={walkKeyPart} waiting="One moment…" />
+        {:else if walk.step === 'places'}
+          <Lazy load={walkPlacesPart} waiting="One moment…" />
         {:else if walk.step === 'pocket'}
           {#if walk.lasts.length}
             <div class="picks" id="walkLasts" role="group" aria-labelledby="walkTitle">
@@ -232,7 +235,7 @@
       </div>
     {/key}
     <!-- One box and one mic for the whole walk (outside the key), so the mic keeps its place from screen to screen. -->
-    <div class="own-words" hidden={/^(home|heard|pocket|found|key)$/.test(walk.step)}>
+    <div class="own-words" hidden={/^(home|heard|pocket|found|key|places)$/.test(walk.step)}>
       <textarea id="walkBox" bind:this={box} bind:value={text} hidden={!typing} rows={/^(ask|tell)$/.test(walk.step) ? 2 : 4} autocomplete="off" aria-labelledby="walkTitle"
                 placeholder={/^(ask|tell)$/.test(walk.step) ? 'Or type your own' : 'Your words go here'} oninput={() => { typing = true; }}></textarea>
       <!-- One tap to pass. For a letter or message, the prompt tells their AI to ask for it. -->

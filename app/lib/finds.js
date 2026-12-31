@@ -332,3 +332,6 @@ export function matchFind(text) {
   const what = find.steps.find((s) => s.key === 'what' || s.key === 'craving');
   return { id: best, term: what ? (best === 'food' && foodWord && !term ? foodWord : term) : '', key: what ? what.key : '', words: raw.trim() };
 }
+
+/* The finds with a page of places (PlaceList.svelte), and which list it shows (lib/car.js). */
+export const PLACES = { food: 'food', activity: 'fun', nearby: 'nearby' };

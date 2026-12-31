@@ -16,14 +16,14 @@
   import FindChips from './FindChips.svelte';
   import PlaceList from './PlaceList.svelte';
   import CompassDial from './CompassDial.svelte';
-  import { matchFind } from './lib/finds.js';
+  import { matchFind, PLACES } from './lib/finds.js';
   import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
   import { compass } from './lib/compass.svelte.js';
   import { here } from './lib/road.svelte.js';
   import { ms, SPEED } from './lib/motion.js';
 
   let card = $state();
-  const places = $derived({ food: 'food', activity: 'fun', nearby: 'nearby' }[food.kind]);
+  const places = $derived(PLACES[food.kind]);
   let townBox = $state();
   let town = $state('');
   let heard = $state('');   // the line under the box after Talk it out

@@ -58,6 +58,7 @@ const CORE = [
   'walk with pal every time (AGT-297)',
   'phone fixes (AGT-302)', 'guide me ending (AGT-297 slice 9)', 'last 3 for everyone (AGT-297 slice 9)',
   'quick find like Car mode (v2.1.235)',
+  'walk with pal: food, something to do and nearby',
   'pick your path (AGT-298)',
   'this or that (AGT-159)',
   'grab starting fresh (AGT-69)',
@@ -13291,6 +13292,9 @@ async function tapWalk() {
     let taps = 0;
     while (!/^(heard|found)\|/.test(await at())) {
       expect(taps++ < 5, where + ': too many screens: ' + await at());
+      if (/^places/.test(await at())) {   /* v2.1.239: a page of buttons with its own box; Talk it out is one tap on, with the questions */
+        await p.waitForSelector('#wpList a'); expect(await p.isVisible('#wpOwnText') && await p.isVisible('#walkAsk'), where + ': the places have a box and the questions'); await tap('#walkAsk'); continue;
+      }
       await ways(where + ', ' + await at());
       await tap(/^more/.test(await at()) ? '#walkPass' : '#walkChoices button >> nth=0');
     }
@@ -13676,6 +13680,26 @@ await check('walk with pal (AGT-297 slice 3): Find something opens Quick Find wi
   await p.waitForFunction(() => document.documentElement.dataset.big === 'done');
   expect(!/What I want back|somewhere to eat/.test(await p.inputValue('#thoughts')) && !(await p.$('#findMode')), 'a plain prompt after a find is plain: ' + await p.inputValue('#thoughts'));
   await p.click('#walkExit'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('walk with pal: food, something to do and nearby open the page of places (v2.1.239): one tap to Maps, the same ⭐ buttons, Ask me instead asks the questions, typed words skip it, Back goes one step, 64px and fits at 320', async () => {
+  const p = await page({ calm: true }); await p.context().route(/google\.com/, (r) => r.fulfill({ body: 'maps' }));
+  await p.setViewportSize({ width: 320, height: 568 }); await p.evaluate(() => { location.hash = '#walk'; }); await walkStep(p, 'home');
+  await p.click('#walkStart'); await p.click('[data-kind=find]'); await walkStep(p, 'tell');
+  for (const [id, tile] of [['activity', 'Gym'], ['nearby', 'Target'], ['food', 'Burrito bowls']]) {
+    await p.click(`#walkStarts [data-find=${id}]`); await walkStep(p, 'places'); await p.waitForSelector(`[data-wp="${tile}"]`); await p.fill('#wpOwnText', 'go karts'); await walkOk(p, id);
+    const s = await p.$$eval('#walk button, #walk a, #walk input', (l) => l.filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 63.5).map((b) => b.id || b.textContent)); expect(!s.length, id + ' under 64px: ' + s.join(', '));
+    expect(!(await p.isVisible('#walkMicBtn')), id + ': one box, its own');
+    if (id !== 'food') { await p.click('#walkBack'); await walkStep(p, 'tell'); expect(await p.inputValue('#walkBox') === '', 'Back: nothing left in the box'); }
+  }
+  const [maps] = await Promise.all([p.waitForEvent('popup'), p.click('[data-wp=Pizza]')]); expect(/pizza%20open%20now%20near%20me/.test(maps.url()), maps.url()); await maps.close();
+  await p.fill('#wpOwnText', 'ramen'); await p.click('#wpOwnKeep'); await p.waitForSelector('#wpList [data-wp=ramen]'); expect(/ramen/.test(await p.evaluate(() => localStorage.getItem('stp-car-mine') || localStorage.getItem('stg:stp-car-mine'))), 'kept on the shared list');
+  await p.click('#walkAsk'); await walkStep(p, 'ask'); await p.click('#walkBack'); await walkStep(p, 'places'); await p.waitForSelector('#wpList [data-wp=ramen]');
+  await p.click('#walkAsk'); while (await p.$('#walk[data-step="ask"]')) await p.click('#walkSkip'); await walkStep(p, 'found'); expect(await p.isVisible('#walkDeeper'), 'the questions still end in the search and Make it a prompt');
+  while (!(await p.$('#walk[data-step="places"]'))) await p.click('#walkBack');
+  await p.click('#walkBack'); await walkStep(p, 'tell'); await p.fill('#walkBox', 'pizza'); await p.click('#walkStarts [data-find=food]'); await walkStep(p, 'ask');
+  await p.click('#walkBack'); await walkStep(p, 'tell'); expect(await p.inputValue('#walkBox') === 'pizza', 'typed words go straight to the questions, and Back to the words');
+  expect(!p.calls.length && !p.errors.length, 'no AI calls or page errors: ' + p.errors.join('; '));
 });
 
 /* 🛣️ Road trip (AGT-300). The rules themselves are in tests/road.test.mjs. */

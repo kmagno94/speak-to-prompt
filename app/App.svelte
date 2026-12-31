@@ -11,6 +11,7 @@
   import GhostCoach from './GhostCoach.svelte';
   import AutoTune from './AutoTune.svelte';
   import { walkKeyPart } from './lib/walkkeypart.js';
+  import { walkPlacesPart } from './lib/walkplacespart.js';
   import { walkEndPart } from './lib/walkendpart.js';
   import ThreadCard from './ThreadCard.svelte';
   import SecretCard from './SecretCard.svelte';
@@ -214,7 +215,7 @@
     window.addEventListener('hashchange', syncPlay);
     const app = startApp();
     if (DEV) benches = app.bench;
-    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart, carPart]);
+    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart, walkPlacesPart, carPart]);
     /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
     const moveOpen = () => moveDev?.open('pick');
     window.addEventListener('stp-move-open', moveOpen);

@@ -23,7 +23,7 @@ import { firstRun } from './firstrun.svelte.js';
 import { pocket } from './pocket.svelte.js';
 import { recents } from './recents.svelte.js';
 import { finds } from './finds.svelte.js';
-import { findOf } from './finds.js';
+import { findOf, PLACES } from './finds.js';
 import { isWalkKept, keepWalk, stepOut, opensInWalk, keptAIs, keepAIs, KEY_HASH, setupStep, keepSetup, setHash, lastOffer, endOffer } from './walkkeep.js';
 import { rememberKey } from './keypaste.js';
 import { tune } from './tune.svelte.js';
@@ -57,6 +57,7 @@ class Walk {
   known = $state({});        // what your words already told it
   chose = $state(false);     // came through 'which'
   byTap = $state(false);     // that find was tapped, not spotted in your words
+  spots = $state(false);     // it opened on its page of places, so Back goes there first
   usual = $state(false);     // opened from Your usuals (or its Launchpad tile), so Back goes to "What do you need?"
   all = $state(false);       // Show all starters is open
   saved = $state('');        // the Pocket thought you picked up
@@ -96,7 +97,7 @@ class Walk {
   handy = $derived(!!this.choice && recents.list.some((r) => r.id === this.choice.id && r.pin));
   end = $derived(this.from === 'pocket' ? 'pocket' : this.find ? 'found' : 'heard');   // the screen a build started from
 
-  #clear() { this.copied = false; this.byTap = false; this.usual = false; this.all = false; this.#kept = ''; this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.start = ''; this.later = false; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
+  #clear() { this.copied = false; this.byTap = false; this.spots = false; this.usual = false; this.all = false; this.#kept = ''; this.find = ''; this.known = {}; this.chose = false; this.saved = ''; this.from = ''; this.step = 'home'; this.phase = 'steps'; this.at = 0; this.kind = ''; this.topic = ''; this.start = ''; this.later = false; this.picked = false; this.words = ''; this.asks = []; this.answers = {}; }
 
   enter(door = false) {
     const link = this.#link;
@@ -199,7 +200,8 @@ class Walk {
   pick(id) { if (this.kind !== id) { this.start = ''; this.#otherNote(); } this.usual = false; this.kind = id; this.topic = ''; this.picked = true; this.step = 'tell'; }
   /* Tapped what it is. Words already in the box come along. */
   pickStart(label, text = '') { if (text) this.words = text; this.start = label; this.topic = ''; this.picked = true; this.#dropFind(); this.#ask(); }
-  pickFind(id, text = '') { this.words = text; this.start = ''; this.picked = true; this.chose = false; this.#startFind(findFor(text, id), true); }
+  pickFind(id, text = '') { this.words = text; this.start = ''; this.picked = true; this.chose = false; this.#startFind(findFor(text, id), true); if (!text && PLACES[id]) { this.spots = true; this.step = 'places'; } }
+  narrow() { this.at = 0; this.step = this.asks.length ? 'ask' : 'found'; }   /* from the page of places to the questions */
   /* A real-life starter: straight to its own questions, and its own ask at the end of the prompt. */
   pickMoment(id) { if (this.topic !== id) this.#otherNote(); this.usual = false; this.kind = 'else'; this.topic = id; this.start = ''; this.picked = true; this.#dropFind(); this.#ask(); }
   /* ⭐ A usual opens fresh at its first question: none of last time's answers. */
@@ -232,7 +234,7 @@ class Walk {
   #dropFind() { if (this.find) this.answers = {}; this.find = ''; this.byTap = false; this.known = {}; this.chose = false; }
   /* ⚡ Quick Find, on the phone, no AI call. */
   #startFind(got, byTap = false) {
-    this.byTap = byTap;
+    this.byTap = byTap; this.spots = false;
     if (got.id !== this.find) this.answers = {};
     this.find = got.id; this.known = got.taps; this.asks = findAsks(got.id, got.taps, this.words); this.at = 0;
     this.step = this.asks.length ? 'ask' : 'found';
@@ -274,10 +276,11 @@ class Walk {
     this.keepBox?.();
     if (this.step === 'key' && this.phase === 'steps') return this.notNow();
     if (this.phase === 'build') return this.#backFromBuild();
-    const start = this.chose ? 'which' : this.topic || this.usual ? 'kind' : 'tell';
+    const start = this.spots && this.find ? 'places' : this.chose ? 'which' : this.topic || this.usual ? 'kind' : 'tell';
     if (this.step === 'heard' && this.tapped) this.step = 'more';
     else if (/^(heard|found|more)$/.test(this.step)) { if (this.asks.length) { this.at = this.asks.length - 1; this.step = 'ask'; } else this.step = this.saved ? 'pocket' : start; }
     else if (this.step === 'ask') { if (this.at > 0) this.at--; else this.step = start; }
+    else if (this.step === 'places') this.step = this.usual ? 'kind' : 'tell';
     else if (this.step === 'which') this.step = this.usual ? 'kind' : 'tell';
     else if (this.step === 'tell') this.step = this.saved ? 'pocket' : 'kind';
     else this.step = 'home';
@@ -331,7 +334,7 @@ class Walk {
   /* ↻ New prompt clears the walk too; its Undo brings both back. */
   cleared() {
     if (!this.on || this.#quiet || this.phase !== 'build') return;
-    this.#before = { kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from, byTap: this.byTap, usual: this.usual, all: this.all, copied: this.copied };
+    this.#before = { kind: this.kind, topic: this.topic, start: this.start, later: this.later, picked: this.picked, words: this.words, asks: this.asks, answers: this.answers, find: this.find, known: this.known, chose: this.chose, saved: this.saved, from: this.from, byTap: this.byTap, spots: this.spots, usual: this.usual, all: this.all, copied: this.copied };
     this.#clear();
     if (this.#more) { this.#carried = ''; this.step = 'kind'; }
   }
