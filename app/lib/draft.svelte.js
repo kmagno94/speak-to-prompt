@@ -3,7 +3,8 @@
    the tab after you jump to another app, brings your words back instead of losing them.
    Kept tight on purpose, because the site's promise is that it doesn't keep your words:
      - sessionStorage only: this tab only, gone when the tab closes. Never localStorage, never sent.
-     - Deleted when the box is emptied (New prompt, Clear, Start fresh) and after 30 minutes.
+     - Deleted when the box is emptied (New prompt, Clear, Start fresh) and after 30 minutes
+       (12 hours while car mode is on, AGT-303).
      - Kept through Build my prompt (v2.1.28, Test lab report): Kevin built, saw he forgot to pick
        his context, reloaded, and lost his words. Only the words are kept, never the prompt, and the
        note says they're from your last build.
@@ -20,8 +21,13 @@
        under it offers the last prompt instead: Copy it, Put my words back, or ✕ to forget it.
      - It also refreshes when the page hides, so a Glow-Up or stronger round that swapped the prompt
        in is the one that's kept. */
+import { inCar } from './car.svelte.js';
 export const DRAFT_KEY = 'stp-draft';
 export const DRAFT_MAX_MS = 30 * 60 * 1000;
+/* 🚗 A note said in the car waits out the drive (AGT-303): 12 hours while car mode is on, still this tab only. wasInCar is from
+   before #car is read, so opening that link never brings back a draft that was already past its 30 minutes. */
+const wasInCar = inCar();
+const maxAge = (car) => car ? 12 * 60 * 60 * 1000 : DRAFT_MAX_MS;
 
 export const LAST_KEY = 'stp-last';
 export const draft = $state({ restored: false, built: false, last: null });
@@ -56,7 +62,7 @@ export function watchDraft() {
   if (!box) return () => {};
   /* Bring back a recent draft, only into an empty box. */
   const d = read();
-  if (d && Date.now() - d.at > DRAFT_MAX_MS) drop();
+  if (d && Date.now() - d.at > maxAge(wasInCar)) drop();
   else if (d && d.t.trim() && !box.value) {
     box.value = d.t;
     box.dispatchEvent(new Event('stp:changed'));
@@ -90,7 +96,7 @@ export function watchDraft() {
   const onHide = (e) => { if (e.type === 'pagehide' || document.visibilityState === 'hidden') keepLast(lastWords); };
   /* The 30 minute limit also covers a tab that's just left open. */
   const expire = setInterval(() => {
-    const x = read(); if (x && Date.now() - x.at > DRAFT_MAX_MS) drop();
+    const x = read(); if (x && Date.now() - x.at > maxAge(inCar())) drop();
     const y = readLast(); if (y && Date.now() - y.at > DRAFT_MAX_MS) { dropLast(); draft.last = null; }
   }, 60000);
   box.addEventListener('input', onInput);
