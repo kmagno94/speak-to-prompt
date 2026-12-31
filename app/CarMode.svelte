@@ -1,21 +1,42 @@
 <script>
   /* 🚗 Car mode (AGT-303): five big buttons, nothing to read or type. A dialog, so whatever path you were in waits
-     underneath, untouched, and Back closes it. Location is asked only after a Road trip pick (road.svelte.js). */
+     underneath, untouched, and Back closes it. Location is asked only after a Road trip pick (road.svelte.js).
+     A note you say goes under what's in the words box, live. Until car mode closes it's also kept on its own in this tab
+     (stp-car-note, 12 hours at most), with the words it goes under, so after a reload we still know which is which. */
+  import { tick, untrack } from 'svelte';
   import { car } from './lib/car.svelte.js';
   import { FOOD_LINK, FUN_LINK, NEARBY, NEEDS, addNote, roadLink } from './lib/car.js';
   import { DIRECTIONS } from './lib/road.js';
   import { here } from './lib/road.svelte.js';
   import { hasSpeech } from './lib/voice.js';
   import MicButton from './MicButton.svelte';
+  /* From App.svelte, not imported here: a late screen that pulls in the paths makes the bundler split the first load into small files.
+     leave: closes Guide me or Cards. dev: dev tools are on. */
+  let { leave, dev = false } = $props();
   let dlg = $state(), view = $state('home'), need = $state(''), way = $state(''), note = $state('');
-  let base = '';
-  const box = () => document.getElementById('thoughts');
+  let prior = $state('');   /* your note from before a reload */
+  let base = '', build = false;
+  const DEV = __DEV_OK__;   /* 🎙️ Voice Memos is dev tools only, so the live build leaves it out */
+  const KEY = 'stp-car-note', MAX = 12 * 60 * 60 * 1000;
+  const byId = (id) => document.getElementById(id), box = () => byId('thoughts');
+  const all = $derived(addNote(prior, note));
   const hush = () => document.dispatchEvent(new Event('stp:held'));   /* the mic stops when Maps opens */
   const go = $derived(need ? roadLink(need, here.spot, here.bearing, way) : null);
   const waiting = $derived(here.on && here.state === 'wait');
   const asking = $derived(here.on && here.state === 'ask' && !way);
 
-  $effect(() => { if (dlg && car.on && !dlg.open) { base = box()?.value || ''; note = ''; dlg.showModal(); } });
+  function kept() { try { const d = JSON.parse(sessionStorage.getItem(KEY)); return d && Date.now() - d.at < MAX && typeof d.t === 'string' ? d : null; } catch (e) { return null; } }
+  function keep(t) { try { if (t) sessionStorage.setItem(KEY, JSON.stringify({ t, base, at: Date.now() })); else sessionStorage.removeItem(KEY); } catch (e) {} }
+
+  $effect(() => { if (dlg && car.on && !dlg.open) untrack(open); });
+  function open() {
+    const was = kept();
+    note = ''; prior = was?.t || '';
+    base = was ? was.base || '' : box()?.value || '';
+    dlg.showModal();
+    if (was) heard();   /* a quick reload can miss the last words, so the box is put right */
+  }
+  $effect(() => { view; need; dlg?.scrollTo(0, 0); });   /* each screen from its top */
   /* The screen stays awake while it's open. Not every browser can, and that's fine. */
   $effect(() => {
     if (!car.on) return;
@@ -30,7 +51,8 @@
       } catch (e) {}
     };
     document.addEventListener('visibilitychange', awake); awake();
-    return () => { off = true; document.removeEventListener('visibilitychange', awake); lock?.release(); };
+    const old = setInterval(() => { if (!kept()) keep(''); }, 60000);   /* the 12 hours, for a tab that's just left open */
+    return () => { off = true; clearInterval(old); document.removeEventListener('visibilitychange', awake); lock?.release(); };
   });
 
   function unpick() { if (need) here.reset(); need = ''; way = ''; }   /* only a reading this screen started */
@@ -38,12 +60,44 @@
   function back() { if (need) unpick(); else view = 'home'; }
   /* Every word lands in the normal box as you talk, so nothing is lost if Safari reloads the page. */
   function heard() {
-    const b = box(), text = note.trim() ? addNote(base, note) : base;
+    const b = box(), text = all ? addNote(base, all) : base;
+    if (all !== (kept()?.t || '')) keep(all);
     if (!b || b.value === text) return;
     b.value = text;
     b.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  function closed() { hush(); unpick(); view = 'home'; car.exit(); if (note.trim()) box()?.dispatchEvent(new Event('input', { bubbles: true })); }
+  /* Guide me and Cards took the words along when they opened and write over the box when they close. So with a note, they close
+     first, onto the box as it was, and the note goes under what they leave. Their tab still opens next time. */
+  function settle() {
+    const b = box();
+    if (!b || !all) return;
+    b.value = base;
+    leave();
+    base = b.value;
+    b.value = addNote(base, all);
+    b.dispatchEvent(new Event('input', { bubbles: true }));   /* the box fits, and the 30 minutes start now */
+  }
+  /* Safari's mic hears once per page, so a new note is a fresh page. */
+  function another() { hush(); settle(); keep(all); setTimeout(() => location.reload(), 400); }
+  const busy = () => !!byId('build')?.disabled || byId('qa')?.hidden === false;   /* a prompt is already on its way */
+  async function turnOff() {
+    hush();
+    if (!all || busy()) { dlg.close(); return; }
+    view = 'ask'; await tick(); byId('carAsk')?.focus();
+  }
+  function closed() {
+    hush(); unpick(); settle(); keep(''); car.exit();
+    view = 'home'; note = prior = '';
+    if (build) { build = false; byId('form')?.requestSubmit(); }
+  }
+
+  let pasteSay = $state('');
+  async function pasteMemo() {
+    let t = '';
+    try { t = (await navigator.clipboard.readText()).trim(); } catch (e) {}
+    pasteSay = t ? '' : 'Nothing to paste yet. In Voice Memos, tap the three dots on your recording, then Copy Transcript.';
+    if (t) { note = addNote(note, t); heard(); }
+  }
 </script>
 
 {#snippet face(emoji, label)}<i aria-hidden="true">{emoji}</i>{label}{/snippet}
@@ -52,9 +106,15 @@
 <dialog id="carMode" bind:this={dlg} aria-labelledby="carTitle" onclose={closed}>
   <div class="top">
     <h2 id="carTitle">🚗 Car mode</h2>
-    <button type="button" id="carOff" onclick={() => dlg.close()}>Turn off</button>
+    {#if view !== 'ask'}<button type="button" id="carOff" onclick={turnOff}>Turn off</button>{/if}
   </div>
-  <p class="safe" id="carSafety">Driving? Set this up before you go, or hand it to a passenger.</p>
+  {#if view === 'ask'}
+    <p class="say" id="carAsk" tabindex="-1">You left yourself a note. Turn it into a prompt?</p>
+    <p class="left" id="carLeft">{all}</p>
+    <button type="button" class="go" id="carBuild" onclick={() => { build = true; dlg.close(); }}>Write my prompt</button>
+    <button type="button" class="go quiet" id="carLater" onclick={() => dlg.close()}>Later</button>
+    <p class="fine">Later keeps it in your words box.</p>
+  {:else}<p class="safe" id="carSafety">Driving? Set this up before you go, or hand it to a passenger.</p>{/if}
 
   {#if view === 'home'}
     <div class="grid" id="carHome">
@@ -66,13 +126,20 @@
     <div class="talk">
       <MicButton target="carNote" name="carMic" />
       <p class="fine">{hasSpeech ? 'Tap again to stop. Your voice goes to your browser\'s speech service. No audio is saved.' : 'No mic on this browser. Tap the box, then the 🎤 on your keyboard.'}</p>
+      {#if DEV && dev}
+        <div class="memo" id="carMemo">
+          <a id="carMemoRec" href="shortcuts://run-shortcut?name=Car%20Memo" onclick={hush}>🎙️ Voice Memos</a>
+          <button type="button" id="carMemoPaste" onclick={pasteMemo}>📋 Paste transcript</button>
+        </div>
+        {#if pasteSay}<p class="fine" id="carMemoSay" role="status">{pasteSay}</p>{/if}
+      {/if}
       <textarea id="carNote" aria-label="Your voice note" rows="2" placeholder="Your note shows up here" bind:value={note} oninput={heard}></textarea>
-      {#if note.trim()}
+      {#if all}
         <p class="fine" id="carKept" role="status">📝 It's in your words box. Turn it into a prompt when you're parked.</p>
-        <button type="button" class="back" id="carNew" onclick={() => { hush(); heard(); setTimeout(() => location.reload(), 400); }}>🔄 New note</button>
+        {#if note.trim() && !busy()}<button type="button" class="back" id="carNew" onclick={another}>🔄 New note</button>{/if}
       {/if}
     </div>
-  {:else}
+  {:else if view !== 'ask'}
     {#if view === 'nearby'}
       <div class="grid" id="carNearby">{#each NEARBY as n (n.label)}{@render maps(n.url, n.emoji, n.label)}{/each}</div>
     {:else if !need}
@@ -111,10 +178,14 @@
   .grid i { font-style: normal; font-size: 38px; line-height: 1; }
   .grid > :global(:active) { transform: scale(0.97); }
   .talk { display: grid; gap: 10px; }
-  .talk :global(.mic) { width: 100%; min-height: 88px; justify-content: center; font-size: 26px; }
+  #carMode .talk :global(#carMicBtn.mic) { width: 100%; min-height: 88px; justify-content: center; font-size: 26px; }   /* Classic's own mic is smaller */
   .talk :global(.micnote:not(.warn)) { display: none; }   /* its line points at a Stop pill that sits behind this screen */
   .talk :global(.kbbtn) { min-height: 56px; }
   textarea { box-sizing: border-box; width: 100%; padding: 12px; border-radius: 16px; font-size: 20px; line-height: 1.4; background: var(--card); border: 1px solid var(--card-edge); resize: none; }
+  .memo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .memo > * { display: grid; place-items: center; min-height: 64px; padding: 8px; border-radius: 20px; font-size: 18px; font-weight: 800; text-align: center; text-decoration: none; background: var(--card); border: 2px dashed var(--card-edge); }
+  .left { margin: 0; padding: 14px; max-height: 40dvh; overflow-y: auto; border-radius: 16px; font-size: 20px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--card-edge); }
+  .say:focus { outline: none; }
   .say { margin: 8px auto 0; font-size: 24px; font-weight: 800; text-align: center; }
   .go { display: grid; place-items: center; min-height: 104px; padding: 8px 16px; border-radius: 24px; font-size: 26px; font-weight: 800; text-align: center; text-decoration: none; background: var(--cta); color: var(--on-cta); }
   .go.quiet { min-height: 72px; font-size: 20px; background: var(--card); color: var(--ink); border: 2px solid var(--card-edge); }

@@ -6,6 +6,7 @@
   import { ui } from './lib/ui.svelte.js';
   import { walk } from './lib/walk.svelte.js';
   import { duel } from './lib/duel.svelte.js';
+  import { car } from './lib/car.svelte.js';
   import { keepSimple, exitSimple } from './lib/simple.js';
   const PATHS = [
     { id: 'pal', emoji: '🙋', label: 'Guide me', say: 'Guide me, one question at a time' },
@@ -48,6 +49,8 @@
       <button type="button" data-path={p.id} aria-label={p.say} aria-pressed={now === p.id} onclick={() => go(p.id)}>{#if now === p.id}<span class="em" aria-hidden="true">{p.emoji}</span>{/if}{p.label}</button>
     {/each}
   </div>
+  <!-- 🚗 The switch sits in the top row, which only Regular shows (AGT-303). -->
+  {#if now !== 'regular'}<button type="button" id="carIn" onclick={() => car.enter()}>🚗 Car mode</button>{/if}
 {/if}
 
 <style>

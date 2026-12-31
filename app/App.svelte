@@ -244,7 +244,7 @@
 
 <PalSprite />
 <CookPot />
-<LazyPart load={carPart} name="Car mode" want={car.on} drop={() => car.exit()} />
+<LazyPart load={carPart} name="Car mode" want={car.on} drop={() => car.exit()} dev={DEV && core.dev} leave={() => { if (duel.on) duel.exit(); if (walk.on) leaveWalk(); }} />
 <LazyPart load={tourPart} name="the tour" want={tour.active} drop={() => tour.end()} />
 <!-- F2: 📓 Pal's Field Notes, one page per tour stop, opened next to 🛂 Tour in the footer. -->
 <LazyPart bind:this={fieldNotes} load={notesPart} name="Field Notes" />
