@@ -203,7 +203,7 @@ test('deploy: every suite runs in time-limited shards, build runs no smoke tests
   const yml = readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8');
   const job = (name) => { const i = yml.indexOf('\n  ' + name + ':\n'); assert.ok(i >= 0, 'deploy.yml has a ' + name + ' job'); const rest = yml.slice(i + 1); const j = rest.search(/\n  [\w-]+:\n/); return j < 0 ? rest : rest.slice(0, j); };
   assert.match(job('pick'), /quick: \$\{\{ steps\.src\.outputs\.quick \}\}/, "pick's quick output comes from its own step, not from itself");
-  for (const name of ['test-live', 'test-staging', 'full-staging', 'quick-staging']) {
+  for (const name of ['test-live', 'test-staging', 'full-staging', 'full-live-build', 'quick-staging']) {
     const j = job(name);
     assert.match(j, /timeout-minutes: (\d+)/, name + ' has a time limit');
     assert.ok(Number(j.match(/timeout-minutes: (\d+)/)[1]) <= 30, name + ' fails within 30 minutes');
@@ -232,6 +232,29 @@ test('deploy: every suite runs in time-limited shards, build runs no smoke tests
      first staging push skipped deploy, staging-site, worker and tag). Each must check the results it needs. */
   for (const name of ['deploy', 'staging-site', 'worker']) assert.match(job(name), /\n    if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' && needs\.tests-passed\.result == 'success'/, name + ' runs when build and Tests passed succeed, even with a shard job skipped');
   assert.match(job('tag'), /\n    if: \$\{\{ !cancelled\(\) && needs\.deploy\.result == 'success'/, 'tag runs when deploy succeeds, even with a shard job skipped');
+});
+
+/* Full suite on the live build, in the background (AGT-304, v2.1.243): tests that only go red on the live
+   build show up on the staging push, not at the promote. It must never hold up or block a deploy. */
+test('deploy: the live build gets the full suite in the background on staging pushes only, and no job waits for it', () => {
+  const read = (f) => readFileSync(path.join(root, '.github/workflows', f), 'utf8');
+  const yml = read('deploy.yml');
+  const job = (name) => { const i = yml.indexOf('\n  ' + name + ':\n'); assert.ok(i >= 0, 'deploy.yml has a ' + name + ' job'); const rest = yml.slice(i + 1); const j = rest.search(/\n  [\w-]+:\n/); return j < 0 ? rest : rest.slice(0, j); };
+  const live = job('full-live-build');
+  assert.match(live, /\n    name: Full tests \(live build, background\) \$\{\{ matrix\.shard \}\}\/3\n/);
+  assert.match(live, /\n    if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/staging'\n/, 'runs on staging pushes only');
+  assert.match(live, /fail-fast: false/, 'one red shard still lets the others report');
+  assert.match(live, /permissions:\n      contents: read\n/);
+  assert.doesNotMatch(live, /: write/);
+  assert.doesNotMatch(live, /\n    needs:/, 'starts right away, next to the staging suite');
+  assert.doesNotMatch(live, /APP_CHANNEL/, 'tests the live build, not the staging one');
+  assert.doesNotMatch(live, /\n +ref:/, 'checks out the pushed staging commit');
+  const command = (s) => (s.match(/run: (env .*npm test)/) || [])[1];
+  assert.ok(command(live), 'it runs npm test');
+  assert.equal(command(live), command(read('promote-check.yml')), 'the same command as the Promote check');
+  /* Every mention outside the job itself is a comment: no needs, no results check, in any job. */
+  const uses = yml.split('\n').filter((l) => /full-live-build/.test(l) && !/^ *#/.test(l));
+  assert.deepEqual(uses, ['  full-live-build:'], 'tests-passed and the deploy jobs never wait for it');
 });
 
 test('test lab links (Test lab report 11/11, v2.1.39): a check that names a staging test link gets it as a link, once each, never #testlab or a backlog number', () => {
