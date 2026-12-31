@@ -13178,7 +13178,8 @@ await check("pal's pocket: the 🗂️ Pocket door lives in the bottom dock (v2.
   await p.click('#dockMore');
   expect(!(await p.$('#dockPocket')) && !/Pocket/.test(await p.textContent('#dockMenu')), 'the ⋯ menu has no Pocket item');
   await p.click('#dockMore');
-  const row = await p.evaluate(() => { const o = document.getElementById('output').getBoundingClientRect(), d = document.getElementById('pocketResult').getBoundingClientRect(), k = document.getElementById('pocketKeep').getBoundingClientRect(); return { gap: Math.round(d.top - o.bottom), dh: Math.round(d.height), kh: Math.round(k.height), right: Math.round(Math.max(d.right, k.right)), sw: document.documentElement.scrollWidth }; });
+  /* Measured at rest: the prompt unfolds for about half a second (jp-unfold), and its box is shorter on the way. */
+  const row = await p.evaluate(async () => { for (let a; (a = document.getElementById('output').getAnimations().filter((x) => x.playState === 'running')).length;) await Promise.allSettled(a.map((x) => x.finished)); const o = document.getElementById('output').getBoundingClientRect(), d = document.getElementById('pocketResult').getBoundingClientRect(), k = document.getElementById('pocketKeep').getBoundingClientRect(); return { gap: Math.round(d.top - o.bottom), dh: Math.round(d.height), kh: Math.round(k.height), right: Math.round(Math.max(d.right, k.right)), sw: document.documentElement.scrollWidth }; });
   expect(row.gap >= 0 && row.gap < 90 && row.dh >= 44 && row.kh >= 44 && row.right <= 320 && row.sw <= 320, 'the 🗂️ Pocket row sits right under the prompt, 44px taps, fits at 320: ' + JSON.stringify(row));
   const kt = await p.$eval('#pocketKeep', (e) => e.getBoundingClientRect().top), dt = await p.$eval('#pocketResult', (e) => e.getBoundingClientRect().top);
   expect(Math.abs(kt - dt) < 4, 'at 320 🗂️ and 📌 Keep in Pocket share one row: ' + kt + ' vs ' + dt);
