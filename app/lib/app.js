@@ -2,7 +2,7 @@ import { food } from './food.svelte.js';
 import { homeCard } from './homecard.svelte.js';
 import { withFindRead, searchPrompt } from './finds.js';
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, removeFactPrompt, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
-import { count } from './count.js';   /* anonymous usage counts, live only (AGT-252) */
+import { trail } from './trail.js';   /* anonymous usage counts by path, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
 import { memory, answerFact } from './memory.svelte.js';   /* Tailored to you, see memory.svelte.js */
 import { analyze, spokenNumbers } from './xray.js';
@@ -433,6 +433,7 @@ export function startApp() {
        carries). In the middle they add nothing, so the words are sent as typed.
        AGT-31: which spots is settled here, once per build (tune.svelte.js). A Rework keeps its round's. */
     var rework = ui.round && ui.round.stage === "edit" && rounds.length && key;
+    trail.build(rework);
     var sent = food.withFood(starter.withTune(raw, rework ? tune.again(rounds[reworkFrom].session.tuned) : tune.settle(raw)));   /* #103: food mode asks for picks */
     food.newBuild();
     if (rework) { roundNext(sent); return; }   /* Rework: the next round */
@@ -523,6 +524,7 @@ export function startApp() {
       delete session.writeError;
       return writeFinal(r.answers, r.quick);
     }
+    trail.via = trail.made;
     form.requestSubmit ? form.requestSubmit() : document.getElementById("build").click();
   }
   /* Usage counts (AGT-252): one "built" per prompt (a held first prompt and its stronger
@@ -530,7 +532,7 @@ export function startApp() {
   var countedFor = null, copyCounted = false;
   document.addEventListener("click", function (e) {
     if (copyCounted || !countedFor || !e.target || !e.target.closest) return;
-    if (e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai")) { copyCounted = true; count("copied"); }
+    if (e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai")) { copyCounted = true; trail.copied(); }
   }, true);
   /* kept (#121 Pal's Pocket, Use again): a kept prompt comes back as the result. Nothing was built, so it isn't counted. */
   function showResult(text, madeBy, title, kept) {
@@ -538,7 +540,7 @@ export function startApp() {
     text = food.cap(text);   /* ⚡ Quick Find: Amazon prompts are held to 500 characters */
     var forWhat = session || text;
     if (kept) { countedFor = forWhat; copyCounted = true; }
-    else if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; count("built"); tipNudge.built(); }
+    else if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; trail.built(); tipNudge.built(); }
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */

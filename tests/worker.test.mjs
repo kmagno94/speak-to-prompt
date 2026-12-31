@@ -130,6 +130,10 @@ test('usage counts: e and b only, no GitHub key or pass needed, one data point w
   assert.equal(countBody({ e: 'shared', b: 'w1' }), null);
   assert.equal(countBody({ e: 'copied', b: 'week3' }), null);
   assert.equal(countBody({ e: 'built' }), null);
+  for (const e of ['start', 'built', 'copied']) assert.deepEqual(countBody({ e, b: 'w1', p: 'pal' }), { e, b: 'w1', p: 'pal' });
+  assert.equal(countBody({ e: 'start', b: 'w1' }), null, 'a start says which path');
+  assert.equal(countBody({ e: 'built', b: 'w1', p: 'my landlord Bob' }), null, 'known paths only');
+  assert.equal(countBody({ e: 'visit', b: 'w1', r: '', p: 'pal' }), null, 'a visit has no path');
   assert.equal(countBody(['built', 'w1']), null);
   const points = [];
   const cenv = { COUNTS: { writeDataPoint: (d) => points.push(d) } };   /* no GITHUB_TOKEN, no RUN_TOKEN */
@@ -300,7 +304,7 @@ test('move: the route drops and picks up, needs no GitHub key or pass, and keeps
 });
 
 /* ---- Pal's Pulse (AGT-252, 12/15) ---- */
-import { countBody, countPoint, countryOf, pulseFold, healthSummary, healthCheck, pulsebox, PulseBox, PULSE_SQL, HEALTH_TARGETS, _clearStatsCache } from '../worker/report-relay.js';
+import { pathFold, countBody, countPoint, countryOf, pulseFold, healthSummary, healthCheck, pulsebox, PulseBox, PULSE_SQL, HEALTH_TARGETS, _clearStatsCache } from '../worker/report-relay.js';
 
 test('visits: exactly e, b and r (a site name or empty), the Worker adds only the country; nothing else gets in', async () => {
   assert.deepEqual(countBody({ e: 'visit', b: 'w1', r: 'tiktok.com' }), { e: 'visit', b: 'w1', r: 'tiktok.com' });
@@ -320,6 +324,7 @@ test('visits: exactly e, b and r (a site name or empty), the Worker adds only th
   assert.equal(countryOf({ cf: { country: '<x>' } }), 'XX');
   assert.equal(countryOf({}), 'XX');
   assert.deepEqual(countPoint({ e: 'built', b: 'w1' }, 'US'), { blobs: ['built', 'w1'], indexes: ['built'] }, 'built and copied keep just their two labels');
+  assert.deepEqual(countPoint({ e: 'start', b: 'w1', p: 'play' }, 'US'), { blobs: ['start', 'w1', '', '', 'play'], indexes: ['start'] }, 'the path sits after the two a visit uses, and no country');
   /* through the route: one point, four labels, no IP anywhere */
   const points = [];
   const cenv = { COUNTS: { writeDataPoint: (d) => points.push(d) } };
@@ -342,7 +347,8 @@ async function withSql(rows, fn) {
     asked.push({ url: String(url), init });
     if (/analytics_engine\/sql/.test(url)) {
       const q = init.body;
-      const data = /blob3 AS r/.test(q) ? rows.where : /blob2 AS b/.test(q) ? rows.buckets : /AS day, blob1/.test(q) ? rows.daily : [{ n: 1 }];
+      if (/blob5 AS p/.test(q) && rows.noPaths) return new Response('no', { status: 500 });
+      const data = /blob5 AS p/.test(q) ? rows.paths || [] : /blob3 AS r/.test(q) ? rows.where : /blob2 AS b/.test(q) ? rows.buckets : /AS day, blob1/.test(q) ? rows.daily : [{ n: 1 }];
       return rows.fail ? new Response('no', { status: 500 }) : new Response(JSON.stringify({ meta: [], data, rows: data.length }), { status: 200 });
     }
     return new Response(JSON.stringify({ releases: [{ version: '2.1.164' }] }), { status: 200 });
@@ -356,6 +362,20 @@ const ROWS = {
   where: [{ day: '2026-12-15 00:00:00', r: 'tiktok.com', c: 'US', n: 4 }, { day: '2026-12-01 00:00:00', r: '', c: 'GB', n: 6 }, { day: '2026-12-14 00:00:00', r: 'tiktok.com', c: '??', n: 1 }]
 };
 
+test('path fold: started, built and copied per path for 30 and 90 days, junk left out; a failing path query leaves the rest of the page alone', async () => {
+  const rows = [{ day: '2026-12-15 00:00:00', e: 'start', p: 'pal', n: '4' }, { day: '2026-12-14 00:00:00', e: 'built', p: 'pal', n: 2 }, { day: '2026-10-20 00:00:00', e: 'copied', p: 'pal', n: 1 },
+    { day: '2026-12-15 00:00:00', e: 'start', p: 'junk', n: 9 }, { day: '2026-12-15 00:00:00', e: 'visit', p: 'car', n: 9 }];
+  const f = pathFold(rows, NOW);
+  assert.deepEqual(f.d30.pal, { start: 4, built: 2, copied: 0 });
+  assert.deepEqual(f.d90.pal, { start: 4, built: 2, copied: 1 });
+  assert.deepEqual(f.d90.car, { start: 0, built: 0, copied: 0 });
+  assert.deepEqual(Object.keys(f.d30), ['pal', 'play', 'big', 'regular', 'car']);
+  const ask = (extra) => { _clearStatsCache(); return withSql({ ...ROWS, ...extra }, async () => (await worker.fetch(new Request('https://api.jumblepal.com/stats', { headers: { Origin: 'https://staging.jumblepal.com', Authorization: 'Bearer ' + PASS } }), pulseEnv())).json()); };
+  assert.equal((await ask({ paths: [{ day: new Date().toISOString().slice(0, 10), e: 'built', p: 'big', n: 3 }] })).paths.d30.big.built, 3);
+  const bad = await ask({ noPaths: true });
+  assert.equal(bad.paths, null); assert.equal(bad.days.length, 90);
+  _clearStatsCache();
+});
 test('pulse fold: 90 UTC days with zeros, 30-day buckets, top sites and countries for 7 and 30 days', () => {
   const f = pulseFold(ROWS, NOW);
   assert.equal(f.days.length, 90);
@@ -392,10 +412,10 @@ test('GET /stats: the run log pass in the Authorization header, from the app onl
     assert.equal(j.days.length, 90);
     assert.ok(j.health && j.health.targets.live, 'health rides along');
     const sql = asked.filter((a) => /analytics_engine\/sql/.test(a.url));
-    assert.equal(sql.length, 3);
+    assert.equal(sql.length, 4);
     assert.ok(sql.every((a) => a.url === 'https://api.cloudflare.com/client/v4/accounts/acct1/analytics_engine/sql' && a.init.headers.Authorization === 'Bearer cf-read'), 'the read-only token goes to Cloudflare only');
     await worker.fetch(get({ Authorization: 'Bearer ' + PASS }), penv);
-    assert.equal(asked.filter((a) => /analytics_engine\/sql/.test(a.url)).length, 3, 'cached about 5 minutes');
+    assert.equal(asked.filter((a) => /analytics_engine\/sql/.test(a.url)).length, 4, 'cached about 5 minutes');
     assert.doesNotMatch(JSON.stringify(j), /cf-read|run-pass/, 'no token or pass in the answer');
   });
   _clearStatsCache();

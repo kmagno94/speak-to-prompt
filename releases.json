@@ -2,6 +2,35 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.234",
+      "date": "2026-12-31",
+      "title": "🧭 See which path people finish",
+      "items": [
+        "Anonymous counts now say which path a prompt came from: Guide me, Cards, Simple, Regular or Car mode. Still never your words.",
+        "Pal's Pulse has a Paths card: started, built and copied for each path.",
+        "Your privacy has a Don't count me switch.",
+        "Activity in 🚗 Car mode adds Gym."
+      ],
+      "checks": [
+        {
+          "say": "Open Pal's Pulse from the staging bar and scroll to 🧭 Paths",
+          "see": "It says path counts start with the next promote. After the promote, one row per path"
+        },
+        {
+          "say": "Tap Your privacy, then Numbers, never words, then Don't count me",
+          "see": "The switch shows a check, and it's still on after a reload"
+        },
+        {
+          "say": "Open 🚗 Car mode and tap Activity",
+          "see": "Gym is the last button"
+        },
+        {
+          "say": "After the promote: open jumblepal.com and turn on Don't count me in Your privacy",
+          "see": "Your own visits and prompts stop counting in that browser"
+        }
+      ]
+    },
+    {
       "version": "2.1.233",
       "date": "2026-12-30",
       "title": "🌯 Car mode: better food and outing picks",

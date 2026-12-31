@@ -115,7 +115,7 @@
   function closed() {
     hush(); unpick(); settle(); keep(''); car.exit();
     view = 'home'; note = prior = '';
-    if (build) { build = false; byId('form')?.requestSubmit(); }
+    if (build) { build = false; car.building(); byId('form')?.requestSubmit(); }
   }
 
   let pasteSay = $state('');

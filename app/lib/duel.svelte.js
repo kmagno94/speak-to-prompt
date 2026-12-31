@@ -13,6 +13,7 @@ import { hand, momentOf } from './moments.js';
 import { cardsPrompt, readCards } from './duelcards.js';
 import { aiOn, keepAi } from './playai.js';
 import { findSecrets } from './secrets.js';
+import { trail } from './trail.js';
 import { recents } from './recents.svelte.js';
 import { CATEGORIES } from './starters.js';
 import { ui } from './ui.svelte.js';
@@ -192,6 +193,7 @@ class Duel {
     this.played = this.stat();
     if (s) recents.add({ id: 'starter:' + s.id, emoji: s.emoji, label: s.label });   /* the starter's name, like any guided pick, never your words */
     this.#left = null;
+    trail.via = 'play';
     this.#off();
     tune.handOver(text);   /* Regular's sliders stay out; the 🎚️ line's guess goes along */
     this.#fill(text);

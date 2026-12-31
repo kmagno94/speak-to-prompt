@@ -7,6 +7,7 @@
   import { walk } from './lib/walk.svelte.js';
   import { duel } from './lib/duel.svelte.js';
   import { car } from './lib/car.svelte.js';
+  import { trail } from './lib/trail.js';
   import { keepSimple, exitSimple } from './lib/simple.js';
   const PATHS = [
     { id: 'pal', emoji: '🙋', label: 'Guide me', say: 'Guide me, one question at a time' },
@@ -24,8 +25,20 @@
     const mo = new MutationObserver(look);
     parts.forEach((el) => mo.observe(el, { attributes: true, attributeFilter: ['hidden'] }));
     look();
-    return () => mo.disconnect();
+    trail.here = () => now;
+    document.addEventListener('input', wrote, true); document.addEventListener('click', tapped, true);
+    return () => { mo.disconnect(); document.removeEventListener('input', wrote, true); document.removeEventListener('click', tapped, true); };
   });
+  /* A path is started (lib/trail.js): words in the box, or a tap past Guide me's or Cards' first screen. */
+  function wrote(e) {
+    if (e.target.id !== 'thoughts' || !e.target.value.trim() || walk.on || duel.on || car.on) return;
+    if (trail.via) { if (!e.isTrusted) return; trail.via = ''; }   /* Cards and Car mode fill the box on their way to Build */
+    trail.begin(now);
+  }
+  function tapped() {
+    if (car.on) return;
+    if (duel.on ? duel.game.run.length : walk.on && walk.phase === 'steps' && walk.step !== 'home' && walk.step !== 'key') trail.begin(now);
+  }
   async function go(id) {
     if (id === now) return;
     document.dispatchEvent(new Event('stp:held'));   /* stops the mic */

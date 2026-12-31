@@ -169,7 +169,7 @@ const viteEnv = loadEnv('production', here, 'VITE_');   // .env, with real envir
 
 /* The first load (AGT-149, AGT-303): code the main page shares with the screens that open later. Left alone, the bundler makes a small
    file of its own for each mix of screens using it (four by v2.1.230), and small files zip badly. One file is about 2 KB less. */
-const SHARED = /node_modules\/(?:svelte|clsx|esm-env)\/|app\/lib\/(?:food|road|road\.svelte|motion|homecard\.svelte|secrets)\.js$/;
+const SHARED = /node_modules\/(?:svelte|clsx|esm-env)\/|app\/lib\/(?:nocount|food|road|road\.svelte|motion|homecard\.svelte|secrets)\.js$/;
 
 export default defineConfig({
   root: path.join(here, 'app'),

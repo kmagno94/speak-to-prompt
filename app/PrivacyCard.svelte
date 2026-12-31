@@ -10,7 +10,8 @@
      - Usage counting (AGT-252, v2.1.99) is live-only and sends just "built" or "copied" plus
        a return bucket (app/lib/count.js), so it says "We count anonymous usage", never
        "no tracking". Pal's Pulse (12/15) adds a visit count with the referring site's name and the
-       country, hence the "which site sent you and your country" line.
+       country, hence the "which site sent you and your country" line. Since 12/31 a count also carries the
+       path (Guide me, Cards, Simple, Regular or Car mode), and Don't count me stops every count in this browser.
      - Tailored to you (memory) is for everyone since v2.1.96 (More options), so its line is
        back on live (v2.1.95 had hidden it while it was staging only).
      - Your style (#125 Build 2, core.svelte.js) is for everyone: saved on this browser, and sent to Google
@@ -30,8 +31,9 @@
   import { onMount } from 'svelte';
   import TipBanner from './TipBanner.svelte';
   import PalIcon from './PalIcon.svelte';
+  import { uncounted, keepUncounted } from './lib/nocount.js';
 
-  let dialog;
+  let dialog, off = $state(uncounted());
   /* Which rows are open. Every visit starts folded, so the card is always short at first. */
   let rows = $state({ type: false, keep: false, last: false, google: false, mic: false, move: false, place: false, send: false, count: false });
   const all = $derived(Object.values(rows).every(Boolean));
@@ -78,7 +80,7 @@
         </details>
         <details class="row" bind:open={rows.last}>
           <summary><span class="ico" aria-hidden="true">🕒</span><span class="say"><b>Your last 3 prompts</b> <small>Off until you turn it on</small></span></summary>
-          <p id="privacyLast">Keep my last 3 prompts is off until you turn it on. Then your last 3 prompts and their notes stay on this phone, and nowhere else. Turning it off deletes them.</p>
+          <p id="privacyLast">Keep my last 3 prompts is off until you turn it on. Then they stay on this phone, notes too, and nowhere else. Turning it off deletes them.</p>
         </details>
       </section>
 
@@ -91,7 +93,7 @@
         </details>
         <details class="row" bind:open={rows.mic}>
           <summary><span class="ico" aria-hidden="true">🎙️</span><span class="say"><b>The mic</b> <small>Your browser's own</small></span></summary>
-          <p>The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft.</p>
+          <p>The mic uses your browser's speech-to-text, run by its maker, like Apple or Google.</p>
         </details>
         <details class="row" bind:open={rows.move}>
           <summary><span class="ico" aria-hidden="true">📲</span><span class="say"><b>Moving to another device</b> <small>Locked on the way</small></span></summary>
@@ -103,7 +105,7 @@
         </details>
         <details class="row" bind:open={rows.send}>
           <summary><span class="ico" aria-hidden="true">📮</span><span class="say"><b>Reports and ideas you send</b> <small>Only what you write in them</small></span></summary>
-          <p>If you send a report, it goes on our public bug list, so leave out private details. Send to JumblePal sends your ideas and first name privately to us.</p>
+          <p>If you send a report, it goes on our public bug list, so leave out private details. Send to JumblePal sends us your ideas and first name privately.</p>
         </details>
       </section>
 
@@ -111,7 +113,8 @@
         <h3 id="privacyCount">🔢 What we count</h3>
         <details class="row" bind:open={rows.count}>
           <summary><span class="ico" aria-hidden="true">📊</span><span class="say"><b>Numbers, never words</b> <small>Not who you are</small></span></summary>
-          <p>We count anonymous usage, like prompts built. We also count which site sent you and your country, never who you are.</p>
+          <p>We count anonymous usage, like prompts built and paths picked. We also count which site sent you and your country, never who you are.</p>
+          <button type="button" class="nocount" id="privacyNoCount" role="switch" aria-checked={off} onclick={() => (off = keepUncounted(!off))}><span class="tick" aria-hidden="true">{off ? '✓' : ''}</span> Don't count me</button>
         </details>
       </section>
     </div>
@@ -156,6 +159,10 @@
   .say { flex: 1; min-width: 0; line-height: 1.25; font-size: 16px; }
   .say small { display: block; font-size: 14px; color: var(--muted); }
   .row p { padding: 0 14px 13px; font-size: 16px; }
+  .nocount { display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin: 0 14px 14px; padding: 6px 16px 6px 8px; border-radius: 999px; border: 1px solid var(--muted); background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 700; }
+  .nocount .tick { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--muted); font-size: 15px; line-height: 1; }
+  .nocount[aria-checked='true'] .tick { border-color: var(--ok); background: var(--ok); color: var(--surface); }
+  .nocount:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .x { min-height: var(--tap); min-width: var(--tap); padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); font-size: 16px; flex: none; }
   .x:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   #privacyDone { min-height: var(--tap); }

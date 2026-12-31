@@ -3801,15 +3801,15 @@ await check('tip jar callout: its own cream box above the footer and at the end 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('usage counts: one built and one copied per prompt on live (none on staging), only e and b, no words; a held prompt and a second copy add nothing (v2.1.99)', async () => {
+await check('usage counts: one built and one copied per prompt on live (none on staging), only e, b and the path, no words; a held prompt and a second copy add nothing (v2.1.99)', async () => {
   const p = await page();
   await p.evaluate(() => localStorage.removeItem('stp-first'));
   const acts = () => p.counts.filter(b => JSON.parse(b).e !== 'visit');   /* the visit has its own check below */
   await p.fill('#thoughts', 'help me plan a cheap date night saturday secretword'); await p.click('#build');
   await p.waitForSelector('#result:not([hidden])');
-  for (let i = 0; i < 30 && acts().length < 1; i++) await p.waitForTimeout(100);
-  await p.click('#copy'); await p.click('#copy');
   for (let i = 0; i < 30 && acts().length < 2; i++) await p.waitForTimeout(100);
+  await p.click('#copy'); await p.click('#copy');
+  for (let i = 0; i < 30 && acts().length < 3; i++) await p.waitForTimeout(100);
   await p.waitForTimeout(300);
   const bodies = acts().map(b => JSON.parse(b));
   if (process.env.APP_CHANNEL === 'staging') {   /* CI's staging-lane runs: staging never counts */
@@ -3817,11 +3817,39 @@ await check('usage counts: one built and one copied per prompt on live (none on 
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
     return;
   }
-  expect(bodies.length === 2 && bodies[0].e === 'built' && bodies[1].e === 'copied', 'exactly one built and one copied: ' + JSON.stringify(bodies));
-  expect(bodies.every(b => Object.keys(b).sort().join() === 'b,e' && b.b === 'w1'), 'only e and b, first week: ' + JSON.stringify(bodies));
+  expect(bodies.map(b => b.e).join() === 'start,built,copied' && bodies.every(b => b.p === 'regular'), 'exactly one start, one built and one copied, all Regular: ' + JSON.stringify(bodies));
+  expect(bodies.every(b => Object.keys(b).sort().join() === 'b,e,p' && b.b === 'w1'), 'only e, b and p, first week: ' + JSON.stringify(bodies));
   expect(!p.counts.some(b => /secretword|date night/.test(b)), 'never any words');
   expect(/^\d{4}-\d\d-\d\d$/.test(await p.evaluate(() => localStorage.getItem('stp-first'))), 'the first-use day stays on the phone as a date only');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check("usage counts: each path counts its own start, build and copy once, across a switch, a reload and Car mode; Don't count me stops everything", async () => {
+  if (process.env.APP_CHANNEL === 'staging') return;   /* staging never counts: the check above */
+  const seen = async (p, want) => { const get = () => p.counts.map((b) => JSON.parse(b)).filter((b) => b.e !== 'visit').map((b) => b.e + ':' + b.p).join(' '); for (let i = 0; i < 40 && get() !== want; i++) await p.waitForTimeout(100); await p.waitForTimeout(200); expect(get() === want, `counts: want ${want}, got ${get()}`); expect(!p.errors.length, 'page errors: ' + p.errors.join('; ')); };
+  const tab = (p, id) => p.click(`#modeTabs [data-path=${id}]`);
+  /* Regular, a reload, then Simple finishes it: Regular was started and not finished. */
+  const p = await page({ calm: true });
+  await p.fill('#thoughts', 'plan a picnic'); await p.waitForTimeout(400); await p.reload(); await p.waitForTimeout(500); await p.fill('#thoughts', 'plan a picnic for six'); await seen(p, 'start:regular');
+  await tab(p, 'big'); await p.click('#build'); await done(p); await seen(p, 'start:regular start:big built:big');
+  /* Guide me: looking at its first screen is no start. */
+  const g = await page({ calm: true }); await tab(g, 'pal'); await seen(g, '');
+  await g.click('#walkStart'); await g.waitForSelector('#walk[data-step=kind]'); await g.click('#walk[data-step=kind] .tiles button >> nth=0'); await seen(g, 'start:pal');
+  /* Cards: a dealt hand is no start; its build and copy are Cards', though Regular's page runs it. */
+  const c = await page({ calm: true }); await tab(c, 'play'); await c.waitForSelector('#duelHand'); await seen(c, '');
+  await c.waitForTimeout(300); await c.click('#duelNone'); await c.fill('#duelWords', 'Plan a birthday party'); await c.click('#duelDeal');
+  for (let i = 0; i < 5 && !(await c.$('#duelBuild')); i++) { await c.waitForTimeout(350); await c.click('#duelSkip'); await c.waitForTimeout(100); }
+  await c.click('#duelBuild'); await served(c); await c.click('#copy'); await seen(c, 'start:play built:play copied:play');
+  /* Car mode: opened once, a reload adds nothing, and its note's prompt is Car mode's. */
+  const m = await page({ calm: true }); await m.click('#carSwitch'); await m.waitForSelector('#carMode[open]'); await m.reload(); await m.waitForSelector('#carMode[open]');
+  await m.fill('#carNote', 'call the vet'); await m.click('#carOff'); await m.click('#carBuild'); await done(m); await seen(m, 'start:car built:car');
+  /* Don't count me, in Your privacy: kept in this browser, and nothing is sent, visits included. */
+  const n = await page({ calm: true }); await n.click('#saveChip'); await n.click('#privacyCount + .row summary'); await n.click('#privacyNoCount');
+  expect(await n.getAttribute('#privacyNoCount', 'aria-checked') === 'true' && await n.$eval('#privacyNoCount', (e) => e.offsetHeight >= 44), 'the switch is on and easy to tap');
+  await n.click('#privacyDone'); n.counts.length = 0; await n.evaluate(() => sessionStorage.clear()); await n.reload(); await n.waitForTimeout(400);
+  await n.fill('#thoughts', 'plan a picnic'); await n.click('#build'); await done(n); await n.click('#copy'); await n.waitForTimeout(400);
+  expect(!n.counts.length, 'nothing is sent: ' + JSON.stringify(n.counts));
+  await n.click('#privacyFooter'); await n.click('#privacyCount + .row summary'); await n.click('#privacyNoCount'); expect(await n.evaluate(() => localStorage.getItem('stp-nocount')) === null, 'off again leaves nothing behind');
 });
 
 await check("usage counts: one visit per browser session on live (none on staging), only e, b and r, the referring site as a name only, never words; a visit doesn't start the first-use day (Pal's Pulse, AGT-252)", async () => {
@@ -8350,12 +8378,27 @@ if (process.env.APP_CHANNEL === 'staging') {
     expect(/New this week: 60%/.test(await p.textContent('#pulseRegulars')), 'regulars meter: ' + await p.textContent('#pulseRegulars'));
     expect(/tiktok\.com/.test(await p.textContent('#pulseSites')) && /Typed in or a saved link/.test(await p.textContent('#pulseSites')) && /🇺🇸 United States/.test(await p.textContent('#pulseCountries')), 'where from, 7 days');
     await p.click('#pulseD30'); expect(/reddit\.com/.test(await p.textContent('#pulseSites')) && /Canada/.test(await p.textContent('#pulseCountries')), '30 days switches the lists');
+    expect(/next promote/.test(await p.textContent('#pulsePaths')), 'no paths from the live Worker yet: it says when');
     expect((await p.$$('#pulseTrophies li.got')).length === 3, '150 built: 10, 50 and 100 trophies');
     expect(JSON.stringify(JSON.parse(await p.evaluate(() => localStorage.getItem('stp-pulse-seen')))) === '[10,50,100]', 'cheered trophies kept on this phone, numbers only');
     expect(/live is v2\.1\.164/.test(await p.textContent('#pulseHealth')) && (await p.$$('#pulseHealth [data-health]')).length === 3 && (await p.$$('#pulseHealth .strip i.bad')).length === 1, 'health: three rows, live version, the down check marked');
     await p.click('#pulseClose'); await p.waitForSelector('#pulse', { state: 'detached' });
     expect(!/#pulse/.test(p.url()), 'closing clears #pulse');
     expect(!p.counts.length, 'staging never counts, even on the Pulse page');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  });
+  await check("pal's pulse: the Paths card shows started, built and copied per path with one plain next step, for 30 or 90 days, and fits at 320", async () => {
+    const z = { start: 0, built: 0, copied: 0 };
+    const d30 = { pal: { start: 40, built: 10, copied: 8 }, play: { start: 12, built: 6, copied: 5 }, big: z, regular: { start: 90, built: 70, copied: 60 }, car: { start: 20, built: 2, copied: 1 } };
+    const p = await pulsePage({ body: { ...PULSE, paths: { d30, d90: { ...d30, play: { start: 1234, built: 1000, copied: 200 } } } } });
+    await p.waitForSelector('#pulsePaths [data-path]');
+    const row = async (k) => (await p.innerText(`#pulsePaths [data-path=${k}]`)).replace(/\s+/g, ' ');
+    expect((await p.$$('#pulsePaths [data-path]')).length === 5, 'four paths and Car mode');
+    expect(/Guide me 40 10 25% 8 80% Refine the steps/.test(await row('pal')), await row('pal'));
+    expect(/Too early to say, 12 of 30/.test(await row('play')) && /Keep: people finish/.test(await row('regular')) && /judge it on opens/.test(await row('car')), 'one next step each');
+    await p.setViewportSize({ width: 320, height: 640 });
+    await p.click('#pulseP90'); expect(/1,234 1,000 81% 200 20% Refine the prompt/.test(await row('play')), '90 days: ' + await row('play'));
+    expect(await p.$eval('#pulse', (e) => e.scrollWidth <= e.clientWidth), 'fits at 320');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   });
   await check("pal's pulse: asks for the pass once and keeps it; a wrong pass asks again; no stats key or no /stats yet say so plainly, even when the old Worker blocks the request", async () => {

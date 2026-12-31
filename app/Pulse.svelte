@@ -7,7 +7,7 @@
   import { onMount, tick } from 'svelte';
   import PalIcon from './PalIcon.svelte';
   import { relayPost, RELAY } from './lib/report.svelte.js';
-  import { MOODS, eastern, mood, todayVsWeek, streak, trophies, newTrophies, sum, copyRate, regulars, country, siteName, ago } from './lib/pulse.js';
+  import { MOODS, eastern, mood, todayVsWeek, streak, trophies, newTrophies, sum, copyRate, regulars, pathRows, country, siteName, ago } from './lib/pulse.js';
 
   let open = $state(false);
   let pass = $state('');
@@ -15,6 +15,7 @@
   let data = $state(null);
   let phase = $state('idle');   // idle | loading | ok | needpass | wrongpass | nokey | notyet | busy | down
   let range = $state('d7');
+  let span = $state('d30');
   let confetti = $state([]);
   let showTable = $state(false);
   let now = $state(Date.now());
@@ -32,6 +33,7 @@
   const shelf = $derived(trophies(Math.max(built90, ...seenList, 0)));
   const rate = $derived(copyRate(sum(days, 'built', 30), sum(days, 'copied', 30)));
   const regs = $derived(regulars(data && data.buckets));
+  const paths = $derived(pathRows(data && data.paths && data.paths[span]));
   const peakV = $derived(Math.max(1, ...last30.map((d) => d.visit)));
   const peakB = $derived(Math.max(1, ...last30.map((d) => d.built)));
   const sites = $derived(data ? data.sites[range] : []);
@@ -172,6 +174,22 @@
         {/if}
       </section>
 
+      <section class="card" id="pulsePaths">
+        <div class="row"><p class="lbl">🧭 Paths</p>
+          {#if data.paths}<div class="seg2" role="group" aria-label="Paths time range">
+            <button type="button" id="pulseP30" aria-pressed={span === 'd30'} onclick={() => (span = 'd30')}>30 days</button>
+            <button type="button" id="pulseP90" aria-pressed={span === 'd90'} onclick={() => (span = 'd90')}>90 days</button>
+          </div>{/if}</div>
+        {#if data.paths}
+          <table class="paths"><thead><tr><th>Path</th><th>Started</th><th>Built</th><th>Copied</th></tr></thead>
+            {#each paths as p (p.key)}<tbody data-path={p.key}>
+              <tr><td><b>{p.label}</b></td><td>{fmt(p.start)}</td><td>{fmt(p.built)}{#if p.done !== null}<small>{p.done}%</small>{/if}</td><td>{fmt(p.copied)}{#if p.copy !== null}<small>{p.copy}%</small>{/if}</td></tr>
+              <tr><td colspan="4" class="hint">{p.say}</td></tr>
+            </tbody>{/each}</table>
+          <p class="hint">Built is out of started, copied is out of built. Regular opens for anyone who hasn't picked a path, so compare the percents. A Guide me search that ends in a store or Maps counts as started, not built.</p>
+        {:else}<p class="hint" id="pulseNoPaths">{data.paths === null ? "Couldn't load the paths right now." : 'Path counts start with the next promote.'}</p>{/if}
+      </section>
+
       <section class="card" id="pulseRegulars">
         <p class="lbl">Regulars meter <span class="hint">· builds by how long people have used it, 30 days</span></p>
         {#if regs.all}
@@ -217,7 +235,7 @@
         </section>
       {/if}
       <p class="foot"><button type="button" class="linkish" id="pulseRefresh" onclick={load} disabled={phase === 'loading'}>{phase === 'loading' ? 'Refreshing…' : '↻ Refresh'}</button> · <button type="button" class="linkish" id="pulseForget" onclick={forget}>Forget the pass on this phone</button></p>
-      <p class="hint" id="pulseNote">Counts are labels only: built, copied, visit, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC ({eastern(now)}), so "today" starts at {eastern(now).split(' to ')[0]} the evening before. Kevin's own live visits count too.</p>
+      <p class="hint" id="pulseNote">Counts are labels only: started, built, copied, visit, the path, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC ({eastern(now)}), so "today" starts at {eastern(now).split(' to ')[0]} the evening before. Kevin's own live visits count too, unless Don't count me is on in Your privacy on that browser.</p>
     {/if}
     {#each confetti as c (c.i)}<span class="confetti" aria-hidden="true" style="left: {c.x}%; animation-delay: {c.d}s">{c.e}</span>{/each}
   </div>
@@ -259,6 +277,9 @@
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
   th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
   th:first-child, td:first-child { text-align: left; }
+  .paths tr:first-child td { border-bottom: 0; padding-top: 8px; }
+  .paths small { display: block; color: var(--muted); }
+  .paths td.hint { padding-top: 0; padding-bottom: 8px; }
   .meter { display: flex; gap: 2px; height: 18px; border-radius: 9px; overflow: hidden; }
   .seg { display: block; }
   .s1 { background: var(--accent); }
@@ -269,7 +290,7 @@
   .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .seg2 { display: inline-flex; gap: 4px; }
   .seg2 button { min-height: 40px; padding: 6px 12px; border-radius: 999px; }
-  .seg2 button[aria-pressed='true'] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .seg2 button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   ol { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
   ol li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
