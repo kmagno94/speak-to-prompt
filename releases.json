@@ -2,6 +2,29 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.233",
+      "date": "2026-12-30",
+      "title": "🌯 Car mode: better food and outing picks",
+      "items": [
+        "Food in 🚗 Car mode adds Pho, Hot pot, Halal and Burrito bowls. Mexican is gone.",
+        "Activity adds Bar and Arcade. Playground and Live music are gone."
+      ],
+      "checks": [
+        {
+          "say": "Open 🚗 Car mode and tap Food",
+          "see": "Burrito bowls, Pho, Hot pot and Halal are there. No Mexican"
+        },
+        {
+          "say": "Tap Burrito bowls",
+          "see": "Google Maps with places like Chipotle or Qdoba that are open near you"
+        },
+        {
+          "say": "Come back, tap 🚗 Home, then Activity",
+          "see": "Bar and Arcade are there. No Playground or Live music"
+        }
+      ]
+    },
+    {
       "version": "2.1.232",
       "date": "2026-12-30",
       "title": "🚗 Car mode: pick your kind, add your own",

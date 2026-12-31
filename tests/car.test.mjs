@@ -29,6 +29,10 @@ test('every Food, Activity and Nearby button is a near me search, food is open n
   const names = C.LISTS.nearby.tiles.map((t) => t.label);
   for (const n of ['Target', 'Walmart', 'Grocery store', 'Gas']) assert.ok(names.includes(n), n);
   assert.ok(!names.some((n) => /EV/.test(n)));
+  const has = (k) => C.LISTS[k].tiles.map((t) => t.label);
+  for (const n of ['Burrito bowls', 'Pho', 'Hot pot', 'Halal']) assert.ok(has('food').includes(n), n);
+  for (const n of ['Bar', 'Arcade']) assert.ok(has('fun').includes(n), n);
+  assert.ok(![...has('food'), ...has('fun')].some((n) => /Mexican|Playground|Live music/.test(n)));
 });
 test('your own words: near you unless you named a place, kept once, short, 12 at most, and a broken save is an empty list', () => {
   const q = (u) => decodeURIComponent(u.split('query=')[1]);

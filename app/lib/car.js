@@ -7,10 +7,10 @@ import { NEEDS, aheadOf, compassWord, mapsAt, plain, roadQuery } from './road.js
 const near = (q, open) => mapsUrl(q + (open ? ' open now' : '') + ' near me');
 const tiles = (open, list) => list.map(([emoji, label, q]) => ({ emoji, label, url: near(q || label.toLowerCase(), open) }));
 export const LISTS = {
-  food: { ask: 'What kind of food?', hint: 'Or type it, like ramen', open: true, tiles: tiles(true, [['🍽️', 'Anything', 'food'], ['🍕', 'Pizza'], ['🍔', 'Burgers'], ['🌮', 'Mexican', 'mexican food'],
-    ['🥢', 'Asian', 'asian food'], ['🍗', 'Chicken', 'fried chicken'], ['🥗', 'Healthy', 'healthy food'], ['🍳', 'Breakfast']]) },
+  food: { ask: 'What kind of food?', hint: 'Or type it, like ramen', open: true, tiles: tiles(true, [['🍽️', 'Anything', 'food'], ['🍕', 'Pizza'], ['🍔', 'Burgers'], ['🌯', 'Burrito bowls'],
+    ['🍜', 'Pho'], ['🍲', 'Hot pot'], ['🧆', 'Halal', 'halal food'], ['🥢', 'Asian', 'asian food'], ['🍗', 'Chicken', 'fried chicken'], ['🥗', 'Healthy', 'healthy food'], ['🍳', 'Breakfast']]) },
   fun: { ask: 'What sounds fun?', hint: 'Or type it, like go karts', tiles: tiles(false, [['🎯', 'Anything', 'things to do'], ['🌳', 'Park'], ['🎬', 'Movies', 'movie theater'], ['🎳', 'Bowling', 'bowling alley'],
-    ['🖼️', 'Museum'], ['⛳', 'Mini golf'], ['🛝', 'Playground'], ['🎵', 'Live music']]) },
+    ['🖼️', 'Museum'], ['⛳', 'Mini golf'], ['🍻', 'Bar'], ['🕹️', 'Arcade']]) },
   nearby: { ask: 'What do you need?', hint: 'Or type it, like car wash', tiles: tiles(false, [['⛽', 'Gas', 'gas station'], ['🚻', 'Bathroom', 'public restroom'], ['🛒', 'Grocery store'], ['🎯', 'Target'],
     ['🏬', 'Walmart'], ['☕', 'Coffee'], ['💊', 'Pharmacy'], ['🅿️', 'Parking'], ['📦', 'Costco'], ['🏧', 'ATM', 'atm'], ['🩺', 'Urgent care'], ['🔧', 'Car repair']]) }
 };

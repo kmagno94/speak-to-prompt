@@ -14762,7 +14762,7 @@ await check('car mode (AGT-303): the switch opens one screen, Food, Activity and
     expect(!(await p.$('#carIn')), 'Regular has the switch, not the button');
     await carOpen(p); await carFits(p, at + ' home');
     expect(/hand it to a passenger/.test(await p.textContent('#carSafety')), 'the safety line');
-    for (const [name, n, link] of [['Food', 8, /pizza%20open%20now%20near%20me$/], ['Activity', 8, /movie%20theater%20near%20me$/], ['Nearby', 12, /target%20near%20me$/]]) {
+    for (const [name, n, link] of [['Food', 11, /pizza%20open%20now%20near%20me$/], ['Activity', 8, /movie%20theater%20near%20me$/], ['Nearby', 12, /target%20near%20me$/]]) {
       await p.click(`[data-car=${name}]`); await p.waitForSelector('#carList');
       const links = await p.$$eval('#carList a', (l) => l.map((a) => [a.href, a.target, a.textContent])); expect(links.length === n && links.every((a) => a[1] === '_blank' && /near%20me$/.test(a[0])) && links.some((a) => link.test(a[0])) && !links.some((a) => /EV/.test(a[2])), name + ': ' + JSON.stringify(links));
       await p.fill('#carOwnText', 'go karts'); await p.waitForSelector('#carOwnGo'); await carFits(p, at + ' ' + name); if (name !== 'Nearby') await p.click('#carHomeBtn');
@@ -14832,14 +14832,14 @@ await check('car mode (AGT-303): your own words search once or stay as a button 
   await p.fill('#carOwnText', 'ramen'); expect(/ramen%20open%20now%20near%20me$/.test(await p.getAttribute('#carOwnGo', 'href')), 'Find it');
   const [maps] = await Promise.all([p.waitForEvent('popup'), p.press('#carOwnText', 'Enter')]); await maps.close(); expect(await mine() === null, 'a search saves nothing');
   await p.click('#carOwnKeep'); await p.waitForSelector('#carList [data-car=ramen]'); expect((await tiles())[0] === '⭐ramen' && JSON.parse(await mine()).food[0] === 'ramen' && await p.inputValue('#carOwnText') === '', 'kept, first in the list: ' + await tiles());
-  await p.fill('#carOwnText', 'Ramen'); await p.click('#carOwnKeep'); expect(/already have/.test(await p.textContent('#carListSay')) && (await tiles()).length === 9, 'once');
+  await p.fill('#carOwnText', 'Ramen'); await p.click('#carOwnKeep'); expect(/already have/.test(await p.textContent('#carListSay')) && (await tiles()).length === 12, 'once');
   await p.fill('#carOwnText', 'supercalifragilisticexpialidocious noodles'); await p.click('#carOwnKeep'); await carFits(p, 'a long one');
   await p.evaluate(() => { const d = document.getElementById('carMode'); d.scrollTo(0, d.scrollHeight); }); expect(await homeShows(), 'Home, scrolled down');
   expect(await p.evaluate(() => document.getElementById('carEdit').getBoundingClientRect().bottom <= document.getElementById('carBar').getBoundingClientRect().top), 'the bar covers nothing at the end');
   await p.click('#carHomeBtn'); await p.waitForSelector('#carHome'); await p.click('[data-car=Nearby]'); expect(!(await tiles()).some((t) => /ramen/.test(t)), 'on its own page only'); await p.click('#carHomeBtn');
   await p.reload(); await p.waitForSelector('#carMode[open]'); await p.click('[data-car=Food]'); await p.waitForSelector('#carList [data-car=ramen]');
   await p.click('#carEdit'); await carFits(p, 'removing'); expect((await tiles()).length === 2, 'only yours can go'); await p.click('[data-drop=ramen]'); await p.click('[data-drop^=super]'); await p.waitForSelector('#carList [data-car=Pizza]');
-  expect(await mine() === null && !(await p.$('#carEdit')) && (await tiles()).length === 8, 'all gone, nothing left behind');
+  expect(await mine() === null && !(await p.$('#carEdit')) && (await tiles()).length === 11, 'all gone, nothing left behind');
   await p.click('#carHomeBtn'); await p.click('[data-car="Road trip"]'); expect(await homeShows(), 'Road trip'); await p.click('[data-need*="Gas"]'); expect((await geo(p)).live === 1 && await homeShows(), 'reading');
   await p.click('#carHomeBtn'); await p.waitForSelector('#carHome'); expect((await geo(p)).live === 0 && await p.evaluate(() => document.getElementById('thoughts').value) === '', 'one tap home, and the reading stops');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));

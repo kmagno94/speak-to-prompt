@@ -253,6 +253,7 @@
   .slim > :global(*) { min-height: 72px; }   /* so the buttons and the dial fit on one screen */
   .list > :global(*) { min-height: 92px; overflow-wrap: anywhere; font-size: 20px; }
   .list i { font-size: 30px; }
+  .list > :global(:last-child:nth-child(odd)) { grid-column: 1 / -1; }   /* no empty spot next to the last one */
   form { display: grid; gap: 10px; margin: 0; }
   input { box-sizing: border-box; width: 100%; min-height: 60px; padding: 10px 18px; border-radius: 999px; font-size: 20px; background: var(--card); border: 2px solid var(--card-edge); }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
