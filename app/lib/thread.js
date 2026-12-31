@@ -18,7 +18,7 @@ const OUR_LINES = new RegExp('^(?:' + [
   'also|limits|devices|appointment|grade|how|craving|vibe|change|detail|tone|ideas|looking for|must have|for|who with|energy|setting|how soon|topic|length|level|need|highway|direction|next town|on the road|ideas for|by when|test date|go easy on',
   "what i (?:want|need)|what(?:'s going on| happened| it is|'s it about)|what it's (?:about|for)|what i'm (?:writing|planning)|what worries me|what matters most|what needs fixing|what sounds fun",
   "who (?:it's for|sent it|i'm calling|is going)|where i am|when it started|how many people|how far",
-  'my (?:goal|level|phone|computer|best reason)|the (?:letter|message)|class or topic|time i have|tried (?:so far|to cancel)|which account|after i clicked|thanking them for|kind of (?:trip|project|debt)'
+  'what it should do|what sets it off|building it on|my (?:goal|level|phone|computer|best reason)|the (?:letter|message)|class or topic|time i have|tried (?:so far|to cancel)|which account|after i clicked|thanking them for|kind of (?:trip|project|debt)'
 ].join('|') + ')$', 'i');
 
 function speakerLine(raw) {

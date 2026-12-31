@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.240",
+      "date": "2026-12-31",
+      "title": "🪄 Spin up a Shortcut",
+      "items": [
+        "A new starter, Spin up a Shortcut: three taps, then your AI writes the Describe a Shortcut text, checks your screenshots, and switches to steps by hand after 3 misses in a row.",
+        "Say you want a Shortcut in your own words and the same help comes along. One small note says so, with Take it out and Put it back.",
+        "Keyboard shortcuts, driving shortcuts and everything else stay the way they were."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🧭 Start, All starters, then 🪄 Spin up a Shortcut. Pick Remind me about something, A time of day, iPhone 15 Pro or newer, That's it, then Write my prompt",
+          "see": "HOW TO COACH ME at the bottom of the whole prompt, once, and no 🪄 note"
+        },
+        {
+          "say": "Type: um I want a shortcut that reminds me about the trash every sunday night. Then build",
+          "see": "The 🪄 note, Sounds like you're making a Shortcut, and HOW TO COACH ME at the bottom"
+        },
+        {
+          "say": "Tap Take it out, then Put it back",
+          "see": "It leaves the prompt, then comes back once"
+        },
+        {
+          "say": "Build: what is the keyboard shortcut for a screenshot",
+          "see": "No note and no HOW TO COACH ME"
+        }
+      ]
+    },
+    {
       "version": "2.1.239",
       "date": "2026-12-31",
       "title": "🙋 Guide me gets the one-tap places too",

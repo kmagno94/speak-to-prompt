@@ -377,7 +377,7 @@ async function page(opts = {}) {
     if (opts.fail && opts.fail[model]) return r.fulfill({ status: opts.fail[model], headers: h, body: JSON.stringify({ error: { code: opts.fail[model], message: 'mock', details: (opts.failDetails && opts.failDetails[model]) || [] } }) });
     /* opts.intakeBad: how many Read answers come back as broken JSON first (a bare property name and a trailing comma, like Flash-Lite on a bad day) */
     if (intake) { p.intakeN = (p.intakeN || 0) + 1; (p.intakeModels = p.intakeModels || []).push(model); if (opts.intakeBad && p.intakeN <= opts.intakeBad) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 100 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{title: "T", "need": "N",}' }] } }] }) }); }
-    const text = intake ? JSON.stringify(opts.intake || { title: 'Pre-Sleep Focus Setup', need: 'N', category: 'Shortcuts', complexity: 'standard', questions: [{ question: 'Devices?', choices: ['iPhone'] }] })
+    const text = intake ? JSON.stringify(opts.intake || { title: 'Pre-Sleep Focus Setup', need: 'N', category: 'Sleep', complexity: 'standard', questions: [{ question: 'Devices?', choices: ['iPhone'] }] })
       : (opts.writeFn ? opts.writeFn(ask) : opts.write || 'THE PROMPT');
     const finishReason = (opts.finish && opts.finish[model]) || 'STOP';
     return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 500, thoughtsTokenCount: 100 }, candidates: [{ finishReason, content: { parts: [{ text }] } }] }) });
@@ -1305,7 +1305,7 @@ await check('full flow: Lite asks, Flash writes, answers and category shown', as
   expect(write.level === 'medium', 'standard request should think at medium, got ' + write.level);
   expect(/A: iPhone/.test(write.text), 'answer not sent to the writer');
   expect(/Pre-Sleep Focus Setup/.test(await p.textContent('#chatName')), 'chat name missing');
-  expect(/Category: Shortcuts/.test(await p.textContent('#categoryLine')), 'category line missing');
+  expect(/Category: Sleep/.test(await p.textContent('#categoryLine')), 'category line missing');
   expect(await p.inputValue('#output') === 'THE PROMPT', 'prompt not shown');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
@@ -2891,6 +2891,77 @@ await check('homework starter: Homework help takes 2 taps, the built prompt carr
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + [...p.errors, ...q.errors].join('; '));
 });
 
+await check('shortcut coach (AGT-167): Spin up a Shortcut takes 3 taps, the know-how lands word for word once under the prompt with and without a key, Gemini never gets it, X-ray and the number check stay quiet, other starters never carry it, and #start=shortcut opens it', async () => {
+  const { COACH } = await import('../app/lib/shortcutcoach.js');
+  const times = (t) => t.split(COACH).length - 1;
+  const run = async (p, picks, extra) => {
+    for (const [q, pick] of [['What should it do?', picks[0]], ['What should set it off?', picks[1]], ['What will you build it on?', picks[2]]]) {
+      await p.waitForSelector(`#starter .msg.ai >> text=${q}`);
+      expect((await p.locator('#starter .chips button:not(.skip)').count()) === 5 && !(await p.$('#rotateMore')), 'all 5 answers show: ' + q);
+      await p.click(`#starter .chips button:text-is("${pick}")`);
+    }
+    await p.waitForSelector("#starter .chips button >> text=That's it");
+    if (extra) { await p.fill('#starterOwn', extra); await p.press('#starterOwn', 'Enter'); } else await p.click("#starter .chips button >> text=That's it");
+    await p.waitForSelector('#starterBuild');
+    return p.textContent('#starter .out .text');
+  };
+  const p = await page({ intake: { title: 'Trash night', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [] }, write: 'KEYED SHORTCUT PROMPT for my iPhone 15 Pro or newer' }); await withKey(p); await starterDoor(p);
+  await p.click('#starter .cats button >> text=Spin up a Shortcut');
+  const text = await run(p, ['Remind me about something', 'A time of day', 'iPhone 15 Pro or newer'], 'trash goes out sunday nights');
+  for (const part of ['I need help with building an Apple Shortcut.', 'What it should do: Remind me about something.', 'What sets it off: A time of day.', 'Building it on: iPhone 15 Pro or newer.', 'trash goes out sunday nights', 'Wait for my screenshot']) expect(text.includes(part), 'preview carries: ' + part + ' in ' + text);
+  await p.click('#starterBuild'); await done(p);
+  const out = await p.inputValue('#output');
+  expect(out === 'KEYED SHORTCUT PROMPT for my iPhone 15 Pro or newer\n\n' + COACH, 'keyed prompt, then the know-how once: ' + out);
+  for (const call of p.calls) expect(!call.text.includes('HOW TO COACH ME'), 'Gemini never gets the know-how, so it costs no tokens');
+  expect(await p.isHidden('#numWarn'), 'no number warning: ' + await p.textContent('#numWarn'));
+  await p.click('#xrayBtn'); await p.waitForSelector('#xray');
+  expect((await p.locator('#xray .stray').count()) === 0, 'X-ray calls nothing in it made up');
+  const q = await page({ fresh: true, hash: '#start=shortcut' });
+  await run(q, ['Send a text for me', 'I tap it', 'An older iPhone']);
+  await q.click('#starterLink'); await q.waitForSelector('#starterLink >> text=Link copied');
+  expect(/#start=shortcut$/.test(await q.evaluate(() => navigator.clipboard.readText())), 'copies the shortcut link');
+  await q.click('#starterBuild'); await done(q);
+  const free = await q.inputValue('#output');
+  expect(times(free) === 1 && free.endsWith(COACH) && free.includes('Building it on: An older iPhone.') && free.length < 6000, 'free no-key prompt, small enough for the Pocket: ' + free.length);
+  /* An answer to the stand-in's question goes above the know-how, and Gemini still never sees it. */
+  const g = await page({ intake: { title: 'T', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [] }, write: 'SHORTCUT PROMPT.', gaps: ['Which list should it use?'], gapFillFn: (cur) => cur }); await withKey(g);
+  await g.fill('#thoughts', 'I need help with building an Apple Shortcut.\nWhat it should do: remind me to take the trash out every single sunday night because I keep forgetting it and the truck comes really early on monday morning before I am even awake so please help me set this up in a way that works. I would like it to say which bins go out that week, and I want it to skip the weeks when we are away on a trip.');
+  await g.click('#build'); await done(g); await g.waitForSelector('#gapAsk .gapin');
+  await g.fill('#gapAsk .gapin', 'House list'); await g.click('#gapAsk .gapadd'); await g.waitForSelector('#gapAsk .gaprow.done');
+  const fixed = await g.inputValue('#output');
+  expect(times(fixed) === 1 && fixed.endsWith(COACH) && fixed.indexOf('House list') > 0 && fixed.indexOf('House list') < fixed.indexOf('HOW TO COACH ME'), 'the answer lands above the know-how: ' + fixed);
+  const r = await page(); await r.fill('#thoughts', 'help me plan a 5k'); await r.click('#build'); await done(r);
+  expect(times(await r.inputValue('#output')) === 0, 'an ordinary prompt never carries it');
+  expect(!p.errors.length && !q.errors.length && !r.errors.length, 'page errors: ' + [...p.errors, ...q.errors, ...r.errors].join('; '));
+});
+
+await check('shortcut coach (AGT-167): said in your own words with no starter, the know-how comes along with and without a key, one note says so, Take it out and Put it back keep your edits, and a keyboard shortcut or our own app never gets it', async () => {
+  const { COACH } = await import('../app/lib/shortcutcoach.js');
+  const times = (t) => t.split(COACH).length - 1, intake = (category) => ({ title: 'T', need: 'N', category, complexity: 'simple', questions: [] });
+  const build = async (said, key) => { const p = await page(key ? { intake: intake(key), write: 'KEYED PROMPT' } : {}); if (key) await withKey(p); await p.fill('#thoughts', said); await p.click('#build'); await done(p); return p; };
+  const SAID = 'ok um I want a shortcut that starts my coffee timer and texts me when it is done';
+  for (const p of [await build(SAID), await build(SAID, 'Ideas')]) {
+    expect(times(await p.inputValue('#output')) === 1 && /making a Shortcut/.test(await p.textContent('#coachNote')), 'added once and said so: ' + await p.inputValue('#output'));
+    await p.evaluate(() => { const o = document.getElementById('output'); o.value = 'MY EDIT ' + o.value; });
+    await p.click('#coachFlip'); await p.waitForSelector('#coachFlip >> text=Put it back');
+    const bare = await p.inputValue('#output'); expect(times(bare) === 0 && bare.startsWith('MY EDIT '), 'taken out, the edit stays: ' + bare);
+    await p.click('#coachFlip'); await p.waitForSelector('#coachFlip >> text=Take it out');
+    expect(await p.inputValue('#output') === bare + '\n\n' + COACH, 'put back once at the end');
+    await p.setViewportSize({ width: 320, height: 640 });
+    expect(await p.evaluate(() => { const r = document.getElementById('coachNote').getBoundingClientRect(), b = document.getElementById('coachFlip').getBoundingClientRect(); return r.left >= 0 && r.right <= 320 && b.height >= 44; }), 'the note fits at 320 with a 44px button');
+    expect(!p.errors.length, p.errors.join('; '));
+  }
+  const heard = await build('every night at ten my phone should go dark and text my mom goodnight', 'Shortcuts');
+  expect(times(await heard.inputValue('#output')) === 1 && heard.calls.length === 2, 'the Read step category switches it on with no extra call: ' + heard.calls.length);
+  for (const [said, key] of [['what is the keyboard shortcut for a screenshot'], ['what is the keyboard shortcut for a screenshot', 'Shortcuts'], ['I need help with improving my JumblePal web app.\nadd a starter to spin up a shortcut', 'Shortcuts']]) {
+    const p = await build(said, key); expect(times(await p.inputValue('#output')) === 0 && !(await p.$('#coachNote')), 'stays out: ' + said);
+  }
+  const picked = await page({ hash: '#start=shortcut' });
+  for (const t of ['Send a text for me', 'I tap it', 'Mac']) await picked.click(`#starter .chips button:text-is("${t}")`);
+  await picked.click("#starter .chips button >> text=That's it"); await picked.click('#starterBuild'); await done(picked);
+  expect(times(await picked.inputValue('#output')) === 1 && !(await picked.$('#coachNote')), 'picked on purpose needs no note');
+});
+
 await check('practice starter: Practice a hard talk takes 2 taps, all 5 answers show for both questions, the built prompt carries who, what, the typed details, and the role-play and debrief lines with and without a key, and #start=practice opens it (AGT-55)', async () => {
   const run = async (p, who, want, extra) => {
     await p.waitForSelector("#starter .msg.ai >> text=Who's the talk with?");
@@ -4452,6 +4523,7 @@ await check('memory (Tailored to you, everyone since v2.1.96, no dev tools): opt
 });
 
 /* #125 Build 1 (Kevin, 12/21: a Shortcut prompt said "I like my partner to be hardworking"). */
+const { withoutCoach } = await import('../app/lib/shortcutcoach.js');   /* these notes ask for a shortcut, so the know-how rides under the prompt (AGT-167) */
 const PLAIN = { title: 'Coffee Timer', need: 'N', category: 'Shortcuts', complexity: 'simple', questions: [] };
 const COFFEE = "ok um I want a shortcut that starts my coffee timer and texts me when it's done, keep it simple";
 const PARTNER = 'I like my partner to be hardworking';
@@ -4479,7 +4551,7 @@ await check('relevance filter (#125): the coffee timer note builds with an unrel
   expect(p.grades.length > 0 && !all.some((c) => /hardworking|Rosa|iPhone 16/.test(c.text)), 'a skipped fact reached the writer, the grader or Polish');
   const write = p.calls.filter((c) => !c.intake).pop().text;
   expect(/Tables and lists/.test(write) && /Straight to the point/.test(write) && /Be my coach/.test(write), 'style always goes in');
-  expect(!(await p.$('#usedFacts')), 'nothing used, no chip');
+  expect(!(await p.$('#usedChip')) && !(await p.$('#usedFacts .skip')), 'nothing used, no chip');
   const q = await page(); await aboutMe(q, core, [PARTNER]);
   await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
   const out = await q.inputValue('#output');
@@ -4513,7 +4585,7 @@ await check('relevance filter (#125): two facts at most, a skipped one is never 
   await withKey(q); await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
   await q.click('#usedChip'); await q.click('#usedFacts .factout');
   await q.waitForFunction(() => /unchanged/.test(document.querySelector('#usedFacts .note').textContent));
-  expect(await q.inputValue('#output') === DRAFT && /used 1 thing/.test(await q.textContent('#usedChip')), 'a bad take-out changes nothing');
+  expect(withoutCoach(await q.inputValue('#output')) === DRAFT && /used 1 thing/.test(await q.textContent('#usedChip')), 'a bad take-out changes nothing');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 
@@ -4618,11 +4690,11 @@ await check('context referee (Build 4): a skipped fact is added by itself, the c
   expect(/4\.4/.test(await p.textContent('#qualityCheck')) && /Ready to go/.test(await p.textContent('#qualityCheck')), 'over the 4.0 line reads as a pass: ' + await p.textContent('#qualityCheck'));
   await p.click('#addedChip'); expect(/smart plug/.test(await p.textContent('#addedFacts')), 'peek at the fact');
   await p.click('#addedUndo'); await p.waitForSelector('#addedChip', { state: 'detached' });
-  expect(await p.inputValue('#output') === REF_WRITE, 'Undo puts the prompt back');
+  expect(withoutCoach(await p.inputValue('#output')) === REF_WRITE, 'Undo puts the prompt back');
   // A fix that rewrites other lines is thrown away
   const q = await refPage({ intake: PLAIN, decide: good(has), addFn: () => 'Something else with a Moccamaster on a smart plug.' }, [GEAR]);
   await q.fill('#thoughts', COFFEE); await q.click('#build'); await done(q);
-  expect(q.adds.length === 1 && await q.inputValue('#output') === REF_WRITE && !(await q.$('#addedChip')), 'a bad fix changes nothing');
+  expect(q.adds.length === 1 && withoutCoach(await q.inputValue('#output')) === REF_WRITE && !(await q.$('#addedChip')), 'a bad fix changes nothing');
   expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
 });
 await check('context referee (Build 4): an invented fact holds the score under the line, and with no Decision 2 or no Embedding the old grader and the filter carry on', async () => {
@@ -13408,11 +13480,11 @@ await check('walk with pal (AGT-297 slice 7): Your usuals: nothing on a first vi
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('walk with pal (AGT-297 slice 7): Show all starters opens the other 10 in place, each gets to Build my prompt with taps alone, and Back finds the list still open', async () => {
+await check('walk with pal (AGT-297 slice 7): Show all starters opens the other 11 in place, each gets to Build my prompt with taps alone, and Back finds the list still open', async () => {
   const { p, at, tap, toEnd, home } = await tapWalk();
   await p.click('#walkAll'); await walkOk(p, 'all starters');
   const s = await walkSmall(p, '#walk'); expect(!s.length, 'under 64px: ' + s.join(', '));
-  const ids = await p.$$eval('#walkAllList [data-moment]', (l) => l.map((b) => b.dataset.moment)); expect(ids.length === 10, '10 more: ' + ids);
+  const ids = await p.$$eval('#walkAllList [data-moment]', (l) => l.map((b) => b.dataset.moment)); expect(ids.length === 11, '11 more: ' + ids);
   for (const id of ids) {
     await tap(`[data-moment=${id}]`); expect(/^ask/.test(await at()), id + ' starts with a question to tap');
     await toEnd(id); expect(await p.isVisible('#walkBuild'), id + ' gets to Build'); await home();

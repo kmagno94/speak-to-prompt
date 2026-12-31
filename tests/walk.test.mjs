@@ -146,8 +146,8 @@ test('what tapped answers become, and what the AI is told when the letter comes 
 });
 
 /* Slice 7: all starters and Your usuals */
-test('Show all starters has the other 10 in order, and each one has questions to tap', () => {
-  assert.deepEqual(MORE_STARTERS.map((c) => c.id), ['health', 'money', 'home', 'food', 'tech', 'writing', 'plans', 'creative', 'work', 'school']);
+test('Show all starters has the other 11 in order, and each one has questions to tap', () => {
+  assert.deepEqual(MORE_STARTERS.map((c) => c.id), ['health', 'money', 'home', 'food', 'tech', 'shortcut', 'writing', 'plans', 'creative', 'work', 'school']);
   for (const c of MORE_STARTERS) {
     const w = walkOf({ kind: 'else', topic: c.id, words: '' }, [c.questions[0].choices[0]]);
     assert.ok(w.asks.length >= 1 && w.asks.length <= MAX_ASKS && w.asks.every((a) => a.choices.length >= 3), c.id);
