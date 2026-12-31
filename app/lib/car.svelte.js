@@ -4,6 +4,7 @@ const TAB = 'stp-car';
 export const inCar = () => { try { return sessionStorage.getItem(TAB) === '1'; } catch (e) { return false; } };
 class Car {
   on = $state(false);
+  back = $state(false);   // dev tools: the Speak to Prompt shortcut just came back (#paste, app.js)
   enter() {
     if (this.on) return;
     document.dispatchEvent(new Event('stp:held'));   /* stops any other mic */

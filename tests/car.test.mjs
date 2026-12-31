@@ -24,9 +24,26 @@ test('no spot, or no direction yet: a near me search, never a dead end', () => {
     assert.deepEqual([l.ahead, l.label, l.url, l.far], [false, 'Food around me', 'https://www.google.com/maps/search/?api=1&query=food%20near%20me', '']);
   for (const n of C.NEEDS) assert.match(C.roadLink(n, null, null, '').url, /near%20me$/);
 });
-test('Food, Activity and all six Nearby links are near me searches', () => {
-  assert.equal(C.NEARBY.length, 6);
-  for (const u of [C.FOOD_LINK, C.FUN_LINK, ...C.NEARBY.map((n) => n.url)]) assert.match(u, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=.*near%20me$/);
+test('every Food, Activity and Nearby button is a near me search, food is open now, and EV charger is gone', () => {
+  for (const [k, l] of Object.entries(C.LISTS)) for (const t of l.tiles) assert.match(t.url, k === 'food' ? /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=.*%20open%20now%20near%20me$/ : /query=(?!.*open%20now).*%20near%20me$/, k + ' ' + t.label);
+  const names = C.LISTS.nearby.tiles.map((t) => t.label);
+  for (const n of ['Target', 'Walmart', 'Grocery store', 'Gas']) assert.ok(names.includes(n), n);
+  assert.ok(!names.some((n) => /EV/.test(n)));
+});
+test('your own words: near you unless you named a place, kept once, short, 12 at most, and a broken save is an empty list', () => {
+  const q = (u) => decodeURIComponent(u.split('query=')[1]);
+  assert.equal(q(C.ownUrl(' ramen ', true)), 'ramen open now near me');
+  assert.equal(q(C.ownUrl('go karts')), 'go karts near me');
+  assert.equal(q(C.ownUrl('tacos near Hazleton', true)), 'tacos near Hazleton');
+  assert.match(q(C.ownUrl('x'.repeat(200), true)), / open now near me$/);
+  assert.deepEqual(C.addMine(['Ramen'], 'ramen '), ['Ramen']);
+  assert.deepEqual(C.addMine(['Ramen'], '  car  wash '), ['Ramen', 'car wash']);
+  assert.deepEqual(C.addMine([], '   '), []);
+  assert.equal(C.addMine([], 'y'.repeat(90))[0].length, 40);
+  const full = Array.from({ length: 12 }, (_, i) => 'p' + i); assert.equal(C.addMine(full, 'one more'), full);
+  assert.deepEqual(C.readMine(null), { food: [], fun: [], nearby: [] });
+  assert.deepEqual(C.readMine('{"food":["ramen",7,"RAMEN"],"nearby":"x","other":["a"]}'), { food: ['ramen'], fun: [], nearby: [] });
+  assert.deepEqual(C.readMine('{oops'), { food: [], fun: [], nearby: [] });
 });
 test('your note goes under what is already there, or stands alone', () => {
   assert.equal(C.addNote('', ' call the vet '), 'call the vet');

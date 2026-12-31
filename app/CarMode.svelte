@@ -1,11 +1,11 @@
 <script>
-  /* 🚗 Car mode (AGT-303): five big buttons, nothing to read or type. A dialog, so whatever path you were in waits
+  /* 🚗 Car mode (AGT-303): five big buttons. A dialog, so whatever path you were in waits
      underneath, untouched, and Back closes it. Location is asked only after a Road trip pick (road.svelte.js).
      A note you say goes under what's in the words box, live. Until car mode closes it's also kept on its own in this tab
      (stp-car-note, 12 hours at most), with the words it goes under, so after a reload we still know which is which. */
   import { tick, untrack } from 'svelte';
   import { car } from './lib/car.svelte.js';
-  import { FOOD_LINK, FUN_LINK, NEARBY, NEEDS, addNote, roadLink } from './lib/car.js';
+  import { LISTS, MINE_MAX, NEEDS, addMine, addNote, ownUrl, readMine, roadLink } from './lib/car.js';
   import { DIRECTIONS } from './lib/road.js';
   import { here } from './lib/road.svelte.js';
   import { hasSpeech } from './lib/voice.js';
@@ -66,6 +66,24 @@
   function pick(n) { need = n; way = ''; point = false; compass.stop(); here.start(); }
   function head(d) { way = d; here.picked(true); }
   function aim() { point = true; if (compass.usable) compass.start(); }
+  function home() { unpick(); view = 'home'; }
+  /* Food, Activity and Nearby: your own words, once or kept as a ⭐ button. Kept ones are saved in this browser until you remove them. */
+  const MINE = 'stp-car-mine';
+  const saved = () => { try { return localStorage.getItem(MINE); } catch (e) { return null; } };
+  const list = $derived(LISTS[view]);
+  let mine = $state(readMine(saved())), own = $state(''), listSay = $state(''), removing = $state(false), find = $state();
+  function show(v) { view = v; own = listSay = ''; removing = false; }
+  function put(next) {
+    mine = { ...mine, [view]: next };
+    try { if (Object.values(mine).some((l) => l.length)) localStorage.setItem(MINE, JSON.stringify(mine)); else localStorage.removeItem(MINE); return true; } catch (e) { return false; }
+  }
+  function keepOwn() {
+    const had = mine[view], next = addMine(had, own);
+    if (next === had) { listSay = had.length >= MINE_MAX ? `That's ${MINE_MAX}, the most that fit. Remove one first.` : 'You already have that one.'; return; }
+    listSay = put(next) ? '⭐ Added. It stays in this browser until you remove it.' : '⭐ Added for now. This browser can\'t save it.';
+    own = '';
+  }
+  function drop(t) { put(mine[view].filter((x) => x !== t)); if (!mine[view].length) removing = false; listSay = `${t} is gone.`; }
   function back() { if (need) unpick(); else view = 'home'; }
   /* Every word lands in the normal box as you talk, so nothing is lost if Safari reloads the page. */
   function heard() {
@@ -104,6 +122,8 @@
   async function pasteMemo() {
     let t = '';
     try { t = (await navigator.clipboard.readText()).trim(); } catch (e) {}
+    if (t === 'Speak to Prompt: waiting for your transcript') t = '';   /* the shortcut's placeholder */
+    car.back = false;
     pasteSay = t ? '' : 'Nothing to paste yet. In Voice Memos, tap the three dots on your recording, then Copy Transcript.';
     if (t) { note = addNote(note, t); heard(); }
   }
@@ -127,20 +147,22 @@
 
   {#if view === 'home'}
     <div class="grid" id="carHome">
-      {@render maps(FOOD_LINK, '🍜', 'Food')}
-      {@render maps(FUN_LINK, '🎯', 'Activity')}
-      <button type="button" data-car="Nearby" onclick={() => (view = 'nearby')}>{@render face('🏪', 'Nearby')}</button>
-      <button type="button" data-car="Road trip" onclick={() => (view = 'road')}>{@render face('🛣️', 'Road trip')}</button>
+      {#each [['food', '🍜', 'Food'], ['fun', '🎯', 'Activity'], ['nearby', '🏪', 'Nearby'], ['road', '🛣️', 'Road trip']] as [v, emoji, label] (v)}
+        <button type="button" data-car={label} onclick={() => show(v)}>{@render face(emoji, label)}</button>
+      {/each}
     </div>
     <div class="talk">
-      <MicButton target="carNote" name="carMic" />
+      <div class="microw" class:duo={DEV && dev}>
+        <MicButton target="carNote" name="carMic" />
+        {#if DEV && dev}<a class="memo" id="carMemoRec" href="shortcuts://run-shortcut?name=Car%20Memo" onclick={hush}>🎙️ Voice Memos</a>{/if}
+      </div>
       <p class="fine">{hasSpeech ? 'Tap again to stop. Your voice goes to your browser\'s speech service. No audio is saved.' : 'No mic on this browser. Tap the box, then the 🎤 on your keyboard.'}</p>
       {#if DEV && dev}
-        <div class="memo" id="carMemo">
-          <a id="carMemoRec" href="shortcuts://run-shortcut?name=Car%20Memo" onclick={hush}>🎙️ Voice Memos</a>
-          <button type="button" id="carMemoPaste" onclick={pasteMemo}>📋 Paste transcript</button>
+        <div class="microw duo" id="carMemo">
+          <a class="memo" id="carMemoStp" href="shortcuts://run-shortcut?name=Speak%20to%20Prompt" onclick={hush}>⚡ Speak to Prompt</a>
+          <button type="button" class="memo" id="carMemoPaste" onclick={pasteMemo}>📋 Paste transcript</button>
         </div>
-        {#if pasteSay}<p class="fine" id="carMemoSay" role="status">{pasteSay}</p>{/if}
+        {#if car.back || pasteSay}<p class="fine" id="carMemoSay" role="status">{car.back ? 'Got your transcript copied? Tap 📋 Paste transcript to add it here.' : pasteSay}</p>{/if}
       {/if}
       <textarea id="carNote" aria-label="Your voice note" rows="2" placeholder="Your note shows up here" bind:value={note} oninput={heard}></textarea>
       {#if all}
@@ -149,8 +171,25 @@
       {/if}
     </div>
   {:else if view !== 'ask'}
-    {#if view === 'nearby'}
-      <div class="grid" id="carNearby">{#each NEARBY as n (n.label)}{@render maps(n.url, n.emoji, n.label)}{/each}</div>
+    {#if list}
+      <p class="say" id="carAskList">{list.ask}</p>
+      <form id="carOwn" onsubmit={(e) => { e.preventDefault(); find?.click(); }}>
+        <input id="carOwnText" type="text" aria-label={list.ask} placeholder={list.hint} maxlength="60" enterkeyhint="search" autocomplete="off" bind:value={own} oninput={() => (listSay = '')} />
+        {#if own.trim()}
+          <div class="pair">
+            <a class="find" id="carOwnGo" bind:this={find} href={ownUrl(own, list.open)} target="_blank" rel="noopener noreferrer" onclick={hush}>🗺️ Find it</a>
+            <button type="button" class="back" id="carOwnKeep" onclick={keepOwn}>⭐ Keep it</button>
+          </div>
+        {/if}
+      </form>
+      {#if listSay}<p class="fine" id="carListSay" role="status">{listSay}</p>{/if}
+      <div class="grid list" id="carList" data-list={view}>
+        {#each mine[view] as t (t)}
+          {#if removing}<button type="button" data-drop={t} aria-label="Remove {t}" onclick={() => drop(t)}>{@render face('✕', t)}</button>{:else}{@render maps(ownUrl(t, list.open), '⭐', t)}{/if}
+        {/each}
+        {#if !removing}{#each list.tiles as n (n.label)}{@render maps(n.url, n.emoji, n.label)}{/each}{/if}
+      </div>
+      {#if mine[view].length}<button type="button" class="back" id="carEdit" onclick={() => { removing = !removing; listSay = ''; }}>{removing ? '✓ Done' : '✏️ Remove one of mine'}</button>{/if}
     {:else if !need}
       <div class="grid" id="carNeeds">
         {#each NEEDS as n (n)}<button type="button" data-need={n} onclick={() => pick(n)}>{@render face(n.split(' ')[0], n.split(' ').slice(1).join(' '))}</button>{/each}
@@ -173,7 +212,10 @@
         <p class="fine">Check it's still ahead of you before you go.</p>
       {/if}
     {/if}
-    <button type="button" class="back" id="carBack" onclick={back}>← Back</button>
+    <div class="pair bar" id="carBar">
+      <button type="button" class="back" id="carBack" onclick={back}>← Back</button>
+      <button type="button" class="back" id="carHomeBtn" onclick={home}>🚗 Home</button>
+    </div>
   {/if}
 </dialog>
 
@@ -184,28 +226,40 @@
   dialog > * { flex: none; width: 100%; max-width: 640px; margin-inline: auto; box-sizing: border-box; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   h2 { margin: 0; font-size: 24px; }
-  button, a, textarea { font: inherit; color: var(--ink); }
+  button, a, textarea, input { font: inherit; color: var(--ink); }
   #carOff, .back { min-height: 56px; padding: 8px 20px; border-radius: 999px; font-size: 18px; font-weight: 700; background: var(--card); border: 1px solid var(--card-edge); }
   .safe { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 16px; font-weight: 700; background: var(--tip-note); color: var(--note-ink); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .grid > :global(*) { display: grid; place-items: center; align-content: center; gap: 4px; min-height: 112px; padding: 8px; border-radius: 20px; font-size: 22px; font-weight: 800; text-align: center; text-decoration: none; background: var(--card); border: 2px solid var(--card-edge); }
   .grid i { font-style: normal; font-size: 38px; line-height: 1; }
   .grid > :global(:active) { transform: scale(0.97); }
-  .slim > :global(*) { min-height: 72px; }   /* so the buttons and the dial fit on one screen */
   .grid > .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
-  dialog :global(.compass p) { font-size: 18px; }
-  .talk { display: grid; gap: 10px; }
+  dialog :global(.compass p) { min-height: 4.2em; font-size: 18px; }   /* room for its longest line, so the page doesn't grow under the bar */
+  .talk, .microw { display: grid; gap: 10px; }
+  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }   /* the mic's note takes its own row, and Voice Memos stays beside the mic */
+  .duo :global(.micnote) { grid-column: 1 / -1; }
+  #carMode .talk .duo :global(#carMicBtn.mic) { padding: 8px 10px; font-size: clamp(16px, 5vw, 20px); }
   #carMode .talk :global(#carMicBtn.mic) { width: 100%; min-height: 88px; justify-content: center; font-size: 26px; }   /* Classic's own mic is smaller */
   .talk :global(.micnote:not(.warn)) { display: none; }   /* its line points at a Stop pill that sits behind this screen */
   .talk :global(.kbbtn) { min-height: 56px; }
   textarea { box-sizing: border-box; width: 100%; padding: 12px; border-radius: 16px; font-size: 20px; line-height: 1.4; background: var(--card); border: 1px solid var(--card-edge); resize: none; }
-  .memo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .memo > * { display: grid; place-items: center; min-height: 64px; padding: 8px; border-radius: 20px; font-size: 18px; font-weight: 800; text-align: center; text-decoration: none; background: var(--card); border: 2px dashed var(--card-edge); }
+  .memo { display: grid; place-items: center; min-height: 64px; padding: 8px; border-radius: 20px; font-size: 18px; font-weight: 800; text-align: center; text-decoration: none; background: var(--card); border: 2px dashed var(--card-edge); }
   .left { margin: 0; padding: 14px; max-height: 40dvh; overflow-y: auto; border-radius: 16px; font-size: 20px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--card-edge); }
   .say:focus { outline: none; }
   .say { margin: 8px auto 0; font-size: 24px; font-weight: 800; text-align: center; }
   .go { display: grid; place-items: center; min-height: 104px; padding: 8px 16px; border-radius: 24px; font-size: 26px; font-weight: 800; text-align: center; text-decoration: none; background: var(--cta); color: var(--on-cta); }
   .go.quiet { min-height: 72px; font-size: 20px; background: var(--card); color: var(--ink); border: 2px solid var(--card-edge); }
   .fine { margin: 0; font-size: 16px; }
-  dialog > .back { margin-top: auto; }
+  .slim > :global(*) { min-height: 72px; }   /* so the buttons and the dial fit on one screen */
+  .list > :global(*) { min-height: 92px; overflow-wrap: anywhere; font-size: 20px; }
+  .list i { font-size: 30px; }
+  form { display: grid; gap: 10px; margin: 0; }
+  input { box-sizing: border-box; width: 100%; min-height: 60px; padding: 10px 18px; border-radius: 999px; font-size: 20px; background: var(--card); border: 2px solid var(--card-edge); }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .find { display: grid; place-items: center; min-height: 56px; border-radius: 999px; font-size: 18px; font-weight: 800; text-decoration: none; background: var(--cta); color: var(--on-cta); }
+  /* Back and Home float at the bottom of every page. */
+  .bar { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
+  .bar::before { content: ''; position: absolute; inset: -20px -16px calc(-16px - env(safe-area-inset-bottom, 0px)); z-index: -1; background: linear-gradient(transparent, var(--bg) 20px); pointer-events: none; }
+  .bar .back { border-width: 2px; }
+  #carHomeBtn { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 </style>

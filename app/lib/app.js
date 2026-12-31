@@ -17,6 +17,7 @@ import { cook, cookStart, cookStop, cookClock, cookLog, cookLine } from './cook.
 import { recipeFor } from './show.js';
 import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
+import { car, inCar } from './car.svelte.js';
 import { factList, numbered, pickFacts, skippedPieces, sameFact } from './relevance.js';   /* #125: style always, facts only when the prompt needs them */
 import { WRITER_MAX, SHORT_FACTS, pieceTexts, toEmbed, scoreAll, closest, isStylePiece, noRoom, capText, shortList, refRequest, refGrade, addFactsPrompt, withoutAdded } from './referee.js';   /* 📌 Context referee (Build 4) */
 import { prints } from './prints.js';
@@ -916,6 +917,8 @@ export function startApp() {
      hashchange and when the page comes back from Safari's page cache. Each time,
      the old run is cleared so a previous transcript can't linger in the box. */
   function enterPasteMode(firstLoad) {
+    /* 🚗 From car mode's own button (dev tools): the note in the box stays, and car mode has its own Paste transcript. */
+    if (__DEV_OK__ && core.dev && inCar()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} car.back = true; return; }
     /* On first load the later parts of the page aren't set up yet, and there's
        no old run to clear, so only the box is emptied. */
     if (firstLoad) thoughts.value = ""; else startOver();

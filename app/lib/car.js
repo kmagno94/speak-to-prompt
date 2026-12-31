@@ -1,13 +1,32 @@
 /* 🚗 Car mode (AGT-303): the plain rules, no page code, so the tests can use them. Every search reuses the Quick Find
    and Road trip helpers, so there is one place that knows how to talk to Google Maps. */
-import { mapsUrl } from './food.js';
+import { clean, mapsUrl } from './food.js';
 import { NEEDS, aheadOf, compassWord, mapsAt, plain, roadQuery } from './road.js';
 
-export const FOOD_LINK = mapsUrl('food open now near me');
-export const FUN_LINK = mapsUrl('things to do near me');
-export const NEARBY = [['⛽', 'Gas', 'gas station'], ['🚻', 'Bathroom', 'public restroom'], ['☕', 'Coffee', 'coffee'],
-  ['🅿️', 'Parking', 'parking'], ['💊', 'Pharmacy', 'pharmacy'], ['🔌', 'EV charger', 'EV charging station']]
-  .map(([emoji, label, q]) => ({ emoji, label, url: mapsUrl(q + ' near me') }));
+/* Food, Activity and Nearby: a page of buttons each, plus your own words. Food only looks for places open now. */
+const near = (q, open) => mapsUrl(q + (open ? ' open now' : '') + ' near me');
+const tiles = (open, list) => list.map(([emoji, label, q]) => ({ emoji, label, url: near(q || label.toLowerCase(), open) }));
+export const LISTS = {
+  food: { ask: 'What kind of food?', hint: 'Or type it, like ramen', open: true, tiles: tiles(true, [['🍽️', 'Anything', 'food'], ['🍕', 'Pizza'], ['🍔', 'Burgers'], ['🌮', 'Mexican', 'mexican food'],
+    ['🥢', 'Asian', 'asian food'], ['🍗', 'Chicken', 'fried chicken'], ['🥗', 'Healthy', 'healthy food'], ['🍳', 'Breakfast']]) },
+  fun: { ask: 'What sounds fun?', hint: 'Or type it, like go karts', tiles: tiles(false, [['🎯', 'Anything', 'things to do'], ['🌳', 'Park'], ['🎬', 'Movies', 'movie theater'], ['🎳', 'Bowling', 'bowling alley'],
+    ['🖼️', 'Museum'], ['⛳', 'Mini golf'], ['🛝', 'Playground'], ['🎵', 'Live music']]) },
+  nearby: { ask: 'What do you need?', hint: 'Or type it, like car wash', tiles: tiles(false, [['⛽', 'Gas', 'gas station'], ['🚻', 'Bathroom', 'public restroom'], ['🛒', 'Grocery store'], ['🎯', 'Target'],
+    ['🏬', 'Walmart'], ['☕', 'Coffee'], ['💊', 'Pharmacy'], ['🅿️', 'Parking'], ['📦', 'Costco'], ['🏧', 'ATM', 'atm'], ['🩺', 'Urgent care'], ['🔧', 'Car repair']]) }
+};
+/* Your own: said with a place ("tacos near Hazleton") it goes as it is, otherwise it's near you. */
+export const ownUrl = (text, open) => /\bnear\b/i.test(text) ? mapsUrl(text) : near(clean(text).slice(0, 60), open);
+/* ⭐ The ones you keep: short, no repeats, 12 a page. */
+export const MINE_MAX = 12;
+export const addMine = (list, text) => {
+  const t = clean(text).slice(0, 40).trim();
+  return !t || list.length >= MINE_MAX || list.some((x) => x.toLowerCase() === t.toLowerCase()) ? list : [...list, t];
+};
+/* What's saved, whatever state it's in. */
+export function readMine(raw) {
+  let d = null; try { d = JSON.parse(raw); } catch (e) {}
+  return Object.fromEntries(Object.keys(LISTS).map((k) => [k, (Array.isArray(d?.[k]) ? d[k] : []).filter((x) => typeof x === 'string').reduce(addMine, [])]));
+}
 export { NEEDS };
 
 /* Road trip in the car skips the highway question: need + which way = a spot ahead. No spot or way: around you. */

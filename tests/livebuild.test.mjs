@@ -43,7 +43,7 @@ const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run
   /* AGT-302: the Link lab */
   'Link lab', 'googlegemini:',
   /* AGT-303: Car mode's Voice Memos row */
-  'Car%20Memo', 'carMemo'];
+  'Car%20Memo', 'carMemo', 'Got your transcript copied'];
 
 /* AGT-149: the first load on live was 318.7 KB zipped at v2.1.214 and 291 KB after the trim. If this fails, load the new screen when it's
    first opened (app/LazyPart.svelte) before raising the number. */

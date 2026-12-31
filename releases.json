@@ -2,6 +2,43 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.232",
+      "date": "2026-12-30",
+      "title": "🚗 Car mode: pick your kind, add your own",
+      "items": [
+        "Food and Activity in 🚗 Car mode now ask what kind, with big buttons or your own words.",
+        "Nearby adds Target, Walmart, Grocery store, Costco, ATM, Urgent care and Car repair. EV charger is gone.",
+        "⭐ Keep it turns your own words into a button on that page. It stays in your browser until you remove it.",
+        "🚗 Home floats at the bottom of every page in Car mode, so you're one tap from the start."
+      ],
+      "checks": [
+        {
+          "say": "Open 🚗 Car mode, tap Food, then Pizza",
+          "see": "What kind of food? with 8 buttons and a box to type in, then Google Maps with pizza open near you"
+        },
+        {
+          "say": "Come back, type ramen, tap ⭐ Keep it",
+          "see": "A ⭐ ramen button at the top of the page"
+        },
+        {
+          "say": "Tap 🚗 Home, then Food again",
+          "see": "Home takes one tap, and ⭐ ramen is still there"
+        },
+        {
+          "say": "Tap ✏️ Remove one of mine, then ✕ ramen",
+          "see": "ramen is gone and the usual buttons are back"
+        },
+        {
+          "say": "Tap 🚗 Home, then Nearby",
+          "see": "12 places with Target, Walmart and Grocery store. No EV charger"
+        },
+        {
+          "say": "Tap 🚗 Home, Road trip, Gas, then 🚗 Home",
+          "see": "Back on the big buttons in one tap"
+        }
+      ]
+    },
+    {
       "version": "2.1.231",
       "date": "2026-12-30",
       "title": "🧭 The compass in Car mode",
