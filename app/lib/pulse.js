@@ -61,6 +61,23 @@ export function copyRate(built, copied) {
   return built > 0 ? Math.min(100, Math.round((100 * copied) / built)) : null;
 }
 
+/* 🧭 The Paths card (12/31): per path, how many started, finished (built) and copied, and one plain next step.
+   Under PATH_MIN starts it only says it's early. The cutoffs are a first guess, to tune once there are numbers. */
+export const PATH_MIN = 30;
+export const PATHS = [['pal', '🙋 Guide me'], ['play', '🃏 Cards'], ['big', '🔍 Simple'], ['regular', '🧰 Regular'], ['car', '🚗 Car mode']];
+export function pathRows(d) {
+  const at = (k) => (d && d[k]) || {}, all = PATHS.reduce((s, [k]) => s + (k === 'car' ? 0 : at(k).start || 0), 0);
+  return PATHS.map(([key, label]) => {
+    const { start = 0, built = 0, copied = 0 } = at(key), done = copyRate(start, built), copy = copyRate(built, copied), few = start < all / 10;
+    const say = key === 'car' ? 'Opened, then notes turned into prompts. Most Car mode taps go to Maps, so judge it on opens'
+      : start < PATH_MIN ? `Too early to say, ${start} of ${PATH_MIN} starts`
+      : done < 40 ? (few ? 'Could cut: few try it, few finish' : 'Refine the steps: many stop partway')
+      : copy < 50 ? 'Refine the prompt it writes: many don\'t copy it'
+      : few ? 'Keep, and make it easier to find' : 'Keep: people finish and copy';
+    return { key, label, start, built, copied, done, copy, say };
+  });
+}
+
 /* The regulars meter: share of builds from week 1, weeks 2 to 4, and month 2 on. */
 export function regulars(b) {
   const w1 = (b && b.w1) || 0, w24 = (b && b['w2-4']) || 0, m2 = (b && b['m2+']) || 0;

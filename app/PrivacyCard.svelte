@@ -10,7 +10,8 @@
      - Usage counting (AGT-252, v2.1.99) is live-only and sends just "built" or "copied" plus
        a return bucket (app/lib/count.js), so it says "We count anonymous usage", never
        "no tracking". Pal's Pulse (12/15) adds a visit count with the referring site's name and the
-       country, hence the "which site sent you and your country" line.
+       country, hence the "which site sent you and your country" line. Since 12/31 a count also carries the
+       path (Guide me, Cards, Simple, Regular or Car mode).
      - Tailored to you (memory) is for everyone since v2.1.96 (More options), so its line is
        back on live (v2.1.95 had hidden it while it was staging only).
      - Your style (#125 Build 2, core.svelte.js) is for everyone: saved on this browser, and sent to Google
@@ -20,7 +21,7 @@
        deleted when picked up or within 10 minutes; the move code way sends nothing.
      - Pal's Pocket (#121, 12/16) is opt-in and stays on this phone; it moves only with Move.
      - Keep my last 3 prompts (AGT-297 slice 9): off by default, their own switch, this phone only; off deletes them.
-     - Location (AGT-300): only Road trip's button asks (lib/road.svelte.js); the link gets a rounded point ahead.
+     - Location (AGT-300): only Road trip asks, from its button or a pick in Car mode (lib/road.svelte.js); the link gets a rounded point ahead.
      - Ideas (lib/ideas.svelte.js): Send to JumblePal posts the ideas and first name, privately, only on a tap.
      Friendlier layout (AGT-246 round 2): a picture, three groups by where things go, and one row per topic
      that opens. Every line above is still here, just folded. Rows are plain <details>, so they work with a
@@ -70,15 +71,15 @@
         <h3 id="privacyStay">🏠 Stays in this browser</h3>
         <details class="row" bind:open={rows.type}>
           <summary><span class="ico" aria-hidden="true">✍️</span><span class="say"><b>What you type</b> <small>Gone after 30 minutes</small></span></summary>
-          <p>What you type stays in this tab for up to 30 minutes, then it's gone. With no key, your prompt is built right in your browser.</p>
+          <p>What you type stays in this tab for up to 30 minutes, then it's gone. In 🚗 Car mode, up to 12 hours. With no key, your prompt is built right in your browser.</p>
         </details>
         <details class="row" bind:open={rows.keep}>
           <summary><span class="ico" aria-hidden="true">🎒</span><span class="say"><b>What you choose to keep</b> <small>Delete it anytime</small></span></summary>
-          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, and you can delete it anytime.</p>
+          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, like ⭐ buttons. Delete them anytime.</p>
         </details>
         <details class="row" bind:open={rows.last}>
           <summary><span class="ico" aria-hidden="true">🕒</span><span class="say"><b>Your last 3 prompts</b> <small>Off until you turn it on</small></span></summary>
-          <p id="privacyLast">Keep my last 3 prompts is off until you turn it on. Then your last 3 prompts and their notes stay on this phone, and nowhere else. Turning it off deletes them.</p>
+          <p id="privacyLast">Keep my last 3 prompts is off until you turn it on. Then they stay on this phone, notes too, and nowhere else. Turning it off deletes them.</p>
         </details>
       </section>
 
@@ -91,7 +92,7 @@
         </details>
         <details class="row" bind:open={rows.mic}>
           <summary><span class="ico" aria-hidden="true">🎙️</span><span class="say"><b>The mic</b> <small>Your browser's own</small></span></summary>
-          <p>The mic uses your browser's speech-to-text, run by its maker, like Apple, Google or Microsoft.</p>
+          <p>The mic uses your browser's speech-to-text, run by its maker, like Apple or Google.</p>
         </details>
         <details class="row" bind:open={rows.move}>
           <summary><span class="ico" aria-hidden="true">📲</span><span class="say"><b>Moving to another device</b> <small>Locked on the way</small></span></summary>
@@ -99,11 +100,11 @@
         </details>
         <details class="row" bind:open={rows.place}>
           <summary><span class="ico" aria-hidden="true">📍</span><span class="say"><b>Your location</b> <small>Off until you tap</small></span></summary>
-          <p id="privacyPlace">Your location stays off. One button can ask for it: 📍 Use my location in Road trip. If you tap it, we use it once to look ahead of you. Google Maps gets a spot down the road, not your exact location, and we never save it.</p>
+          <p id="privacyPlace">Only Road trip can ask: when you tap 📍 Use my location, or pick a stop in 🚗 Car mode. We use it once to look ahead of you. Google Maps gets a spot down the road, not your exact location, and we never save it.</p>
         </details>
         <details class="row" bind:open={rows.send}>
           <summary><span class="ico" aria-hidden="true">📮</span><span class="say"><b>Reports and ideas you send</b> <small>Only what you write in them</small></span></summary>
-          <p>If you send a report, it goes on our public bug list, so leave out private details. Send to JumblePal sends your ideas and first name privately to us.</p>
+          <p>If you send a report, it goes on our public bug list, so leave out private details. Send to JumblePal sends us your ideas and first name privately.</p>
         </details>
       </section>
 
@@ -111,7 +112,7 @@
         <h3 id="privacyCount">🔢 What we count</h3>
         <details class="row" bind:open={rows.count}>
           <summary><span class="ico" aria-hidden="true">📊</span><span class="say"><b>Numbers, never words</b> <small>Not who you are</small></span></summary>
-          <p>We count anonymous usage, like prompts built. We also count which site sent you and your country, never who you are.</p>
+          <p>We count anonymous usage, like prompts built and paths picked. We also count which site sent you and your country, never who you are.</p>
         </details>
       </section>
     </div>

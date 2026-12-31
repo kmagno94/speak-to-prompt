@@ -2,6 +2,259 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.239",
+      "date": "2026-12-31",
+      "title": "🙋 Guide me gets the one-tap places too",
+      "items": [
+        "In Guide me, Find food, Find something to do and Find it nearby open the same one-tap Maps buttons as Car mode and Quick Find.",
+        "Your ⭐ buttons show up there too.",
+        "Ask me instead still walks you through the questions."
+      ],
+      "checks": [
+        {
+          "say": "Tap Guide me, Start something new, Find something, then Find something to do",
+          "see": "Two columns of buttons, with Gym last"
+        },
+        {
+          "say": "Tap Bowling",
+          "see": "Google Maps with bowling near you"
+        },
+        {
+          "say": "Come back and tap Ask me instead",
+          "see": "The usual questions, one per screen. Back brings the buttons back"
+        }
+      ]
+    },
+    {
+      "version": "2.1.238",
+      "date": "2026-12-31",
+      "title": "🚗 A quieter Car mode banner",
+      "items": [
+        "The Car mode banner is one small line now: What's Car mode for? Tap it to open, tap again to fold it.",
+        "The driving reminder is plain small text."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🚗",
+          "see": "One quiet line, What's Car mode for?, over a small driving reminder"
+        },
+        {
+          "say": "Tap that line",
+          "see": "Pal in a red car and what the mode is for. A second tap folds it"
+        },
+        {
+          "say": "Tap Food",
+          "see": "Only the small driving reminder on top"
+        }
+      ]
+    },
+    {
+      "version": "2.1.237",
+      "date": "2026-12-31",
+      "title": "🚗 Car mode says what it's for",
+      "items": [
+        "Car mode opens with a new banner: Pal at the wheel, and what you'd use it for. It folds up since v2.1.238.",
+        "The driving reminder is smaller now, and stays on every Car mode page."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🚗, then Food",
+          "see": "No banner on this page, just the driving reminder"
+        }
+      ]
+    },
+    {
+      "version": "2.1.236",
+      "date": "2026-12-31",
+      "title": "🔢 One less switch in Your privacy",
+      "items": [
+        "Took out the Don't count me switch. Counts are still anonymous numbers, never your words."
+      ],
+      "checks": [
+        {
+          "say": "Tap Your privacy, then Numbers, never words",
+          "see": "The line about anonymous counts, and no switch under it"
+        }
+      ]
+    },
+    {
+      "version": "2.1.235",
+      "date": "2026-12-31",
+      "title": "⚡ Quick Find gets Car mode's big buttons",
+      "items": [
+        "⚡ Quick Find shows its six finds as big buttons.",
+        "Food, Activity and Find it nearby open a page of one-tap Maps buttons, with a box for your own words.",
+        "The ⭐ buttons you keep show up in both Quick Find and 🚗 Car mode."
+      ],
+      "checks": [
+        {
+          "say": "Tap ⚡ Find",
+          "see": "Six big buttons, two across"
+        },
+        {
+          "say": "Tap Food, then Pizza",
+          "see": "Google Maps with pizza open near you"
+        },
+        {
+          "say": "Come back, type ramen and tap ⭐ Keep it, then open 🚗 Car mode and tap Food",
+          "see": "Your ⭐ ramen button is there too"
+        },
+        {
+          "say": "Back in ⚡ Find, Food, scroll down and tap Guide me",
+          "see": "The questions work like before"
+        }
+      ]
+    },
+    {
+      "version": "2.1.234",
+      "date": "2026-12-31",
+      "title": "🧭 See which path people finish",
+      "items": [
+        "Anonymous counts now say which path a prompt came from: Guide me, Cards, Simple, Regular or Car mode. Still never your words.",
+        "Pal's Pulse has a Paths card: started, built and copied for each path.",
+        "Your privacy has a Don't count me switch. Taken out in v2.1.236.",
+        "Activity in 🚗 Car mode adds Gym."
+      ],
+      "checks": [
+        {
+          "say": "Open Pal's Pulse from the staging bar and scroll to 🧭 Paths",
+          "see": "It says path counts start with the next promote. After the promote, one row per path"
+        },
+        {
+          "say": "Open 🚗 Car mode and tap Activity",
+          "see": "Gym is the last button"
+        }
+      ]
+    },
+    {
+      "version": "2.1.233",
+      "date": "2026-12-30",
+      "title": "🌯 Car mode: better food and outing picks",
+      "items": [
+        "Food in 🚗 Car mode adds Pho, Hot pot, Halal and Burrito bowls. Mexican is gone.",
+        "Activity adds Bar and Arcade. Playground and Live music are gone."
+      ],
+      "checks": [
+        {
+          "say": "Open 🚗 Car mode and tap Food",
+          "see": "Burrito bowls, Pho, Hot pot and Halal are there. No Mexican"
+        },
+        {
+          "say": "Tap Burrito bowls",
+          "see": "Google Maps with places like Chipotle or Qdoba that are open near you"
+        },
+        {
+          "say": "Come back, tap 🚗 Home, then Activity",
+          "see": "Bar and Arcade are there. No Playground or Live music"
+        }
+      ]
+    },
+    {
+      "version": "2.1.232",
+      "date": "2026-12-30",
+      "title": "🚗 Car mode: pick your kind, add your own",
+      "items": [
+        "Food and Activity in 🚗 Car mode now ask what kind, with big buttons or your own words.",
+        "Nearby adds Target, Walmart, Grocery store, Costco, ATM, Urgent care and Car repair. EV charger is gone.",
+        "⭐ Keep it turns your own words into a button on that page. It stays in your browser until you remove it.",
+        "🚗 Home floats at the bottom of every page in Car mode, so you're one tap from the start."
+      ],
+      "checks": [
+        {
+          "say": "Open 🚗 Car mode, tap Food, then Pizza",
+          "see": "What kind of food? with 8 buttons and a box to type in, then Google Maps with pizza open near you"
+        },
+        {
+          "say": "Come back, type ramen, tap ⭐ Keep it",
+          "see": "A ⭐ ramen button at the top of the page"
+        },
+        {
+          "say": "Tap 🚗 Home, then Food again",
+          "see": "Home takes one tap, and ⭐ ramen is still there"
+        },
+        {
+          "say": "Tap ✏️ Remove one of mine, then ✕ ramen",
+          "see": "ramen is gone and the usual buttons are back"
+        },
+        {
+          "say": "Tap 🚗 Home, then Nearby",
+          "see": "12 places with Target, Walmart and Grocery store. No EV charger"
+        },
+        {
+          "say": "Tap 🚗 Home, Road trip, Gas, then 🚗 Home",
+          "see": "Back on the big buttons in one tap"
+        }
+      ]
+    },
+    {
+      "version": "2.1.231",
+      "date": "2026-12-30",
+      "title": "🧭 The compass in Car mode",
+      "items": [
+        "Stopped? Road trip in 🚗 Car mode now has the live compass, right under Checking which way you're going. No need to wait.",
+        "The button for the way your phone points lights up, and you tap it to pick. If you're moving and it works out your direction first, that wins."
+      ],
+      "checks": [
+        {
+          "say": "Parked, open 🚗 Car mode, tap Road trip, then Gas, and tap 🧭 Stopped? Use my compass right away",
+          "see": "Four direction buttons with a live dial under them. The way your phone points lights up"
+        },
+        {
+          "say": "Turn around slowly, then tap the lit button",
+          "see": "The dial turns with you, and your tap gives you Gas ahead"
+        },
+        {
+          "say": "Tap Back, tap Food, and wait without tapping the compass",
+          "see": "The four directions show up, with 🧭 Not sure? Use my compass under them"
+        }
+      ]
+    },
+    {
+      "version": "2.1.230",
+      "date": "2026-12-30",
+      "title": "🚗 Car mode",
+      "items": [
+        "A 🚗 switch at the top opens one screen with five big buttons: Food, Activity, Nearby, Road trip and Talk it out. In Guide me, Cards and Simple it's a button under the tabs.",
+        "Food and Activity open Google Maps in one tap. Road trip works out which way you're going and looks ahead of you. It asks for your location only after you pick what you need.",
+        "A note you say goes in your words box and waits up to 12 hours while car mode is on. Turn it off and it offers to write your prompt.",
+        "The page loads a little lighter than before, even with the new screen."
+      ],
+      "checks": [
+        {
+          "say": "Tap the 🚗 switch at the top",
+          "see": "One full screen with big buttons and a line about passengers. No location question"
+        },
+        {
+          "say": "Tap Food, then come back",
+          "see": "Google Maps with food open near you. Car mode is still on"
+        },
+        {
+          "say": "Tap Nearby, then Back",
+          "see": "Six places: Gas, Bathroom, Coffee, Parking, Pharmacy, EV charger"
+        },
+        {
+          "say": "Parked, tap Road trip, then Gas, and allow location",
+          "see": "It checks your direction for a few seconds, then asks which way with four buttons. Tap one and you get Gas ahead"
+        },
+        {
+          "say": "Tap Talk it out, say a short note, then tap Turn off",
+          "see": "You left yourself a note, with your words under it, and two big buttons"
+        },
+        {
+          "say": "Tap Later",
+          "see": "Your note is in the words box"
+        },
+        {
+          "say": "Turn it on again, say another note, tap Turn off, then Write my prompt",
+          "see": "One prompt gets written with the note in it"
+        },
+        {
+          "say": "Tap Guide me, Cards and Simple",
+          "see": "A 🚗 Car mode button under the tabs in each one"
+        }
+      ]
+    },
+    {
       "version": "2.1.229",
       "date": "2026-12-30",
       "title": "⚡ No jump when the page opens",

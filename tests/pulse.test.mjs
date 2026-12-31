@@ -1,7 +1,7 @@
 /* Pal's Pulse (AGT-252, 12/15): mood, streak, trophies and the meters on the staging dashboard. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eastern, mood, streak, trophies, newTrophies, copyRate, regulars, country, todayVsWeek, sum, ago } from '../app/lib/pulse.js';
+import { pathRows, PATH_MIN, eastern, mood, streak, trophies, newTrophies, copyRate, regulars, country, todayVsWeek, sum, ago } from '../app/lib/pulse.js';
 
 const D = (list) => list.map(([visit, built = 0, copied = 0], i) => ({ d: '2026-12-' + String(i + 1).padStart(2, '0'), visit, built, copied }));
 
@@ -53,4 +53,19 @@ test('copy rate, regulars meter, sums, countries and times', () => {
 test('UTC days on Kevin\'s clock: 7 PM to 7 PM EST in winter, 8 PM to 8 PM EDT in summer (12/15)', () => {
   assert.equal(eastern(Date.parse('2026-12-15T18:00:00Z')), '7 PM to 7 PM EST');
   assert.equal(eastern(Date.parse('2027-07-04T12:00:00Z')), '8 PM to 8 PM EDT');
+});
+
+test('paths: finish and copy rates, one plain next step each, and nothing said before there are enough starts', () => {
+  const say = (d, k) => pathRows(d).find((r) => r.key === k);
+  const d = { pal: { start: 100, built: 30, copied: 20 }, play: { start: 100, built: 80, copied: 20 }, big: { start: 30, built: 25, copied: 20 }, regular: { start: 400, built: 300, copied: 240 }, car: { start: 500, built: 4, copied: 3 } };
+  assert.deepEqual(pathRows(d).map((r) => r.key), ['pal', 'play', 'big', 'regular', 'car']);
+  assert.deepEqual([say(d, 'pal').done, say(d, 'pal').copy], [30, 67]);
+  assert.match(say(d, 'pal').say, /^Refine the steps/);
+  assert.match(say(d, 'play').say, /^Refine the prompt/);
+  assert.match(say(d, 'big').say, /easier to find/);
+  assert.match(say(d, 'regular').say, /^Keep: /);
+  assert.match(say({ ...d, big: { start: 31, built: 2, copied: 1 } }, 'big').say, /^Could cut/);
+  assert.match(say(d, 'car').say, /judge it on opens/, 'Car mode is mostly Maps taps');
+  assert.equal(say({ pal: { start: PATH_MIN - 1, built: 0, copied: 0 } }, 'pal').say, 'Too early to say, 29 of 30 starts');
+  for (const none of [undefined, null, {}]) assert.ok(pathRows(none).every((r) => r.start === 0 && r.done === null));
 });

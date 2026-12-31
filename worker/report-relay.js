@@ -31,8 +31,8 @@
    Unknown fields, nested data, and any text that isn't a short label are dropped,
    so a person's words can never land there.
 
-   POST /count (AGT-252): anonymous usage counts from every live page, { e, b } only
-   (built or copied, and a return bucket worked out on the phone). Written to Workers
+   POST /count (AGT-252): anonymous usage counts from every live page, { e, b } and
+   sometimes p (started, built or copied, a return bucket worked out on the phone, and the path's label). Written to Workers
    Analytics Engine (the COUNTS binding in wrangler.toml). No words, no IP, no ID.
 
    POST /idea (v2.1.109): 💡 Ideas jar sends from people testing the app (Send to JumblePal).
@@ -183,18 +183,21 @@ export function runComment(run, now = new Date()) {
    dashes, no path), or '' when nobody sent them. Returns the labels, or null. No words, no ID,
    no time: the data point is just these (plus the country, added by the Worker for a visit). */
 export const COUNT_EVENTS = ['built', 'copied', 'visit'];
+/* The path a prompt came from (12/31): start, built and copied can carry p, one of these. A start needs it. */
+export const COUNT_PATHS = ['pal', 'play', 'big', 'regular', 'car'];
 export const COUNT_BUCKETS = ['w1', 'w2-4', 'm2+'];
 export const REF_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 export function countBody(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const keys = Object.keys(data).sort().join();
-  if (!COUNT_EVENTS.includes(data.e) || !COUNT_BUCKETS.includes(data.b)) return null;
+  if (!(data.e === 'start' || COUNT_EVENTS.includes(data.e)) || !COUNT_BUCKETS.includes(data.b)) return null;
   if (data.e === 'visit') {
     if (keys !== 'b,e,r' || typeof data.r !== 'string') return null;
     if (data.r !== '' && (data.r.length > 80 || !REF_RE.test(data.r))) return null;
     return { e: 'visit', b: data.b, r: data.r };
   }
-  if (keys !== 'b,e') return null;
+  if (keys === 'b,e,p' && COUNT_PATHS.includes(data.p)) return { e: data.e, b: data.b, p: data.p };
+  if (keys !== 'b,e' || data.e === 'start') return null;
   return { e: data.e, b: data.b };
 }
 /* Two capital letters from Cloudflare, or XX when it doesn't know (or says T1, Tor). */
@@ -202,9 +205,9 @@ export function countryOf(request) {
   const c = String((request && request.cf && request.cf.country) || '');
   return /^[A-Z]{2}$/.test(c) && c !== 'T1' ? c : 'XX';
 }
-/* One Analytics Engine data point: blob1 event, blob2 bucket, blob3 site, blob4 country. */
+/* One Analytics Engine data point: blob1 event, blob2 bucket, blob3 site, blob4 country, blob5 path. */
 export function countPoint(c, country) {
-  return c.e === 'visit' ? { blobs: [c.e, c.b, c.r, country], indexes: [c.e] } : { blobs: [c.e, c.b], indexes: [c.e] };
+  return c.e === 'visit' ? { blobs: [c.e, c.b, c.r, country], indexes: [c.e] } : { blobs: c.p ? [c.e, c.b, '', '', c.p] : [c.e, c.b], indexes: [c.e] };
 }
 
 /* ---- Pal's Pulse (AGT-252, 12/15) ---- */
@@ -213,13 +216,23 @@ const DAY_MS = 86400000;
 export const PULSE_SQL = {
   daily: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob1 AS e, SUM(_sample_interval) AS n FROM ${DATASET} WHERE timestamp > NOW() - INTERVAL '90' DAY GROUP BY day, e ORDER BY day`,
   buckets: `SELECT blob2 AS b, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'built' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY b`,
-  where: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob3 AS r, blob4 AS c, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'visit' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY day, r, c`
+  where: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob3 AS r, blob4 AS c, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'visit' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY day, r, c`,
+  paths: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob1 AS e, blob5 AS p, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 != 'visit' AND blob5 != '' AND timestamp > NOW() - INTERVAL '90' DAY GROUP BY day, e, p`
 };
 const dayKey = (v) => String(v || '').slice(0, 10);
 function top(map, n = 8) { return [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n); }
 /* SQL rows -> the page's numbers: 90 days of visit/built/copied (UTC days, oldest first, zeros
    filled in), the return buckets for the last 30 days, and the top sites and countries for 7
    and 30 days. Plain function, so the tests can check it without Cloudflare. */
+export function pathFold(rows, now = Date.now()) {
+  const today = Math.floor(now / DAY_MS) * DAY_MS, from = (n) => new Date(today - (n - 1) * DAY_MS).toISOString().slice(0, 10);
+  const add = (since) => {
+    const out = Object.fromEntries(COUNT_PATHS.map((p) => [p, { start: 0, built: 0, copied: 0 }]));
+    for (const r of rows) if (out[r.p] && r.e in out[r.p] && dayKey(r.day) >= since) out[r.p][r.e] += Number(r.n) || 0;
+    return out;
+  };
+  return { d30: add(from(30)), d90: add(from(90)) };
+}
 export function pulseFold({ daily = [], buckets = [], where = [] } = {}, now = Date.now()) {
   const days = [];
   const today = Math.floor(now / DAY_MS) * DAY_MS;
@@ -321,9 +334,11 @@ export function _clearStatsCache() { statsMemo = null; }
 async function pulseStats(env, now = Date.now()) {
   if (statsMemo && now - statsMemo.at < STATS_CACHE_MS) return statsMemo.body;
   const [daily, buckets, where] = await Promise.all([aeSql(env, PULSE_SQL.daily), aeSql(env, PULSE_SQL.buckets), aeSql(env, PULSE_SQL.where)]);
+  let paths = null;   /* on its own, so a problem here never takes the rest of the page down */
+  try { paths = pathFold(await aeSql(env, PULSE_SQL.paths), now); } catch (e) {}
   let checks = [];
   try { if (env.PULSE) checks = ((await toPulse(env, { op: 'recent' })) || {}).checks || []; } catch (e) {}
-  const body = { ok: true, at: now, ...pulseFold({ daily, buckets, where }, now), health: healthSummary(checks, now) };
+  const body = { ok: true, at: now, ...pulseFold({ daily, buckets, where }, now), paths, health: healthSummary(checks, now) };
   statsMemo = { at: now, body };
   return body;
 }

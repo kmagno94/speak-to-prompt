@@ -11,6 +11,7 @@
   import GhostCoach from './GhostCoach.svelte';
   import AutoTune from './AutoTune.svelte';
   import { walkKeyPart } from './lib/walkkeypart.js';
+  import { walkPlacesPart } from './lib/walkplacespart.js';
   import { walkEndPart } from './lib/walkendpart.js';
   import ThreadCard from './ThreadCard.svelte';
   import SecretCard from './SecretCard.svelte';
@@ -79,6 +80,7 @@
   import ModeTabs from './ModeTabs.svelte';
   import ThisThat from './ThisThat.svelte';
   import { duel } from './lib/duel.svelte.js';
+  import { car } from './lib/car.svelte.js';
   import { opensInPlay, playOut } from './lib/playkeep.js';
   import SimplePick from './SimplePick.svelte';
   import SimpleBar from './SimpleBar.svelte';
@@ -115,6 +117,7 @@
   const savePart = () => import('./SaveContext.svelte');
   const privacyPart = () => import('./PrivacyCard.svelte');
   const privacyHere = location.hash === '#privacy';   /* a shared privacy link: the card opens itself */
+  const carPart = () => import('./CarMode.svelte');   /* 🚗 Car mode (AGT-303) */
   const movePart = () => import('./MoveDevice.svelte');
   const pocketPart = () => import('./PalPocket.svelte');
   const findPart = () => import('./FindCard.svelte');   /* ⚡ Quick Find, opened by ToolBelt.svelte */
@@ -201,6 +204,8 @@
     go().catch(() => { benchLate = true; benches = go; const i = document.getElementById('benchInfo'); if (i) i.textContent = "The benches didn't load. Check your connection, then turn Show my dev tools off and on."; });
   });
   onMount(() => {
+    car.sync(true);   /* 🚗 first: it clears #car, so the path underneath opens as usual */
+    window.addEventListener('hashchange', car.sync);
     syncWalk(true);   /* before syncSimple and startApp, which read and clear other links */
     syncSimple();
     syncPlay(true);
@@ -210,7 +215,7 @@
     window.addEventListener('hashchange', syncPlay);
     const app = startApp();
     if (DEV) benches = app.bench;
-    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart]);
+    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart, walkPlacesPart, carPart]);
     /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
     const moveOpen = () => moveDev?.open('pick');
     window.addEventListener('stp-move-open', moveOpen);
@@ -234,12 +239,13 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { stopWarm(); window.removeEventListener('stp-move-open', moveOpen); stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
+    return () => { window.removeEventListener('hashchange', car.sync); stopWarm(); window.removeEventListener('stp-move-open', moveOpen); stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
   });
 </script>
 
 <PalSprite />
 <CookPot />
+<LazyPart load={carPart} name="Car mode" want={car.on} drop={() => car.exit()} dev={DEV && core.dev} leave={() => { if (duel.on) duel.exit(); if (walk.on) leaveWalk(); }} />
 <LazyPart load={tourPart} name="the tour" want={tour.active} drop={() => tour.end()} />
 <!-- F2: 📓 Pal's Field Notes, one page per tour stop, opened next to 🛂 Tour in the footer. -->
 <LazyPart bind:this={fieldNotes} load={notesPart} name="Field Notes" />
@@ -268,6 +274,7 @@
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
+      <button type="button" class="carsw" id="carSwitch" role="switch" aria-checked={car.on} aria-label="Car mode" onclick={() => car.enter()}><span aria-hidden="true">🚗</span></button>
       <!-- Home Screen web apps have no browser bar, so this is the refresh button too. -->
       <button type="button" class="verpill" id="versionPill" data-state="checking" aria-live="polite"><span class="ic" aria-hidden="true">↻</span><span id="versionText">Checking...</span></button>
     </div>
