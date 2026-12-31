@@ -6843,7 +6843,7 @@ await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent
     sends.push(JSON.parse(r.request().postData()));
     return mailboxUp ? r.fulfill({ status: 201, headers: H, body: JSON.stringify({ ok: true, added: sends.at(-1).ideas.length, same: 0 }) }) : r.fulfill({ status: 400, headers: H, body: '{"ok":false,"error":"Bad request"}' });
   });
-  const other = []; c.on('request', (r) => { if (/relay\.test/.test(r.url()) && !/\/idea$/.test(r.url())) other.push(r.url()); });
+  const other = []; c.on('request', (r) => { if (/relay\.test/.test(r.url()) && !/\/(idea|count)$/.test(r.url())) other.push(r.url()); });
   await c.fill('#thoughts', 'SECRET-THOUGHTS my landlord dispute');
   await ideasOn(c); await c.click('#ideaTab');
   expect(await c.isVisible('#ideaSend') && !(await c.$('#ideaGetSent')) && /Send to JumblePal/.test(await c.textContent('#ideaShare')), 'visitors get Send to JumblePal, not the mailbox');
@@ -6872,6 +6872,8 @@ await check('ideas tab send to Kevin (v2.1.109): Send posts only your own unsent
   expect(/Copied 4 ideas/.test(await c.textContent('#ideaShareMsg')) && /^JumblePal · Shared ideas · from Maria · 4 ideas/.test(note), 'a failed send copies the message instead, so nothing gets stuck');
   expect(/Send to JumblePal \(1\)/.test(await c.textContent('#ideaSend')), 'the unsent idea stays unsent');
   expect(!other.length, 'Send only ever calls /idea: ' + other.join(', '));
+  /* The live build also counts a start when you type (AGT-252, v2.1.234). Those carry labels only. */
+  expect(c.counts.every((t) => Object.keys(JSON.parse(t)).every((key) => ['e', 'b', 'p', 'r'].includes(key)) && !/SECRET-THOUGHTS|landlord|Maria|iPad|start faster|Bigger buttons|how long it is/i.test(t)), 'counts carry labels only, never ideas, name or words: ' + c.counts.join(' '));
   // Kevin's phone: the mailbox needs the run log pass
   const k = await page();
   await devOn(k);
