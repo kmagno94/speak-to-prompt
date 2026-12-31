@@ -2,6 +2,30 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.241",
+      "date": "2026-12-31",
+      "title": "📊 Pal's Pulse: key wall and where prompts go",
+      "items": [
+        "Pal's Pulse has two new cards. Key wall: did Gemini write it, was there no key, or did Gemini fail. Where prompts go: Copy, Notes, ChatGPT, Claude, Gemini or Perplexity, first tap only.",
+        "A visit from someone who hasn't built a prompt yet gets its own label, new.",
+        "The privacy card and the note on Pulse say what's counted. Labels only, never words, and staging never counts."
+      ],
+      "checks": [
+        {
+          "say": "Tap Pulse in the bar under the STAGING badge, then scroll past 🧭 Paths",
+          "see": "🔑 Key wall and 📤 Where prompts go. Until the next promote, both say these counts start with the next promote"
+        },
+        {
+          "say": "Scroll to the note at the bottom of Pulse",
+          "see": "It lists what wrote the prompt and the button it left by, and says never words, never an IP, never an ID"
+        },
+        {
+          "say": "Close Pulse, tap 🛡️ Your privacy, then Numbers, never words",
+          "see": "It says we count if Gemini wrote it, and copy or open taps, never words"
+        }
+      ]
+    },
+    {
       "version": "2.1.240",
       "date": "2026-12-31",
       "title": "🪄 Spin up a Shortcut",

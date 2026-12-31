@@ -7,7 +7,7 @@
   import { onMount, tick } from 'svelte';
   import PalIcon from './PalIcon.svelte';
   import { relayPost, RELAY } from './lib/report.svelte.js';
-  import { MOODS, eastern, mood, todayVsWeek, streak, trophies, newTrophies, sum, copyRate, regulars, pathRows, country, siteName, ago } from './lib/pulse.js';
+  import { MOODS, eastern, mood, todayVsWeek, streak, trophies, newTrophies, sum, copyRate, regulars, pathRows, keyWall, whereGoes, country, siteName, ago } from './lib/pulse.js';
 
   let open = $state(false);
   let pass = $state('');
@@ -34,6 +34,7 @@
   const rate = $derived(copyRate(sum(days, 'built', 30), sum(days, 'copied', 30)));
   const regs = $derived(regulars(data && data.buckets));
   const paths = $derived(pathRows(data && data.paths && data.paths[span]));
+  const how = $derived(data && data.how && data.how[span]);   /* Pulse round 2; the 30 or 90 days pick is shared with Paths */
   const peakV = $derived(Math.max(1, ...last30.map((d) => d.visit)));
   const peakB = $derived(Math.max(1, ...last30.map((d) => d.built)));
   const sites = $derived(data ? data.sites[range] : []);
@@ -111,6 +112,24 @@
 
 <svelte:window onkeydown={onKey} />
 
+{#snippet spanPick(id, name)}
+  <div class="seg2" role="group" aria-label="{name} time range">
+    <button type="button" id="pulse{id}30" aria-pressed={span === 'd30'} onclick={() => (span = 'd30')}>30 days</button>
+    <button type="button" id="pulse{id}90" aria-pressed={span === 'd90'} onclick={() => (span = 'd90')}>90 days</button>
+  </div>
+{/snippet}
+{#snippet tally(id, short, title, head, t, note)}
+  <section class="card" {id}>
+    <div class="row"><p class="lbl">{title}</p>{#if data.how}{@render spanPick(short, title)}{/if}</div>
+    {#if data.how}
+      <table class="paths"><thead><tr><th>{head}</th><th>Prompts</th><th>Share</th></tr></thead>
+        {#each t.rows as r (r.key)}<tbody><tr data-row={r.key}><td><b>{r.label}</b></td><td>{fmt(r.n)}</td><td>{r.pct === null ? '–' : r.pct + '%'}</td></tr></tbody>{/each}</table>
+      <p class="say">{t.say}</p>
+      <p class="hint">{note}</p>
+    {:else}<p class="hint nohow">{data.how === null ? "Couldn't load these right now." : 'These counts start with the next promote.'}</p>{/if}
+  </section>
+{/snippet}
+
 {#if open}
   <div class="pulse" id="pulse" role="dialog" aria-modal="true" aria-labelledby="pulseTitle" tabindex="-1" bind:this={panel}>
     <div class="head">
@@ -176,10 +195,7 @@
 
       <section class="card" id="pulsePaths">
         <div class="row"><p class="lbl">🧭 Paths</p>
-          {#if data.paths}<div class="seg2" role="group" aria-label="Paths time range">
-            <button type="button" id="pulseP30" aria-pressed={span === 'd30'} onclick={() => (span = 'd30')}>30 days</button>
-            <button type="button" id="pulseP90" aria-pressed={span === 'd90'} onclick={() => (span = 'd90')}>90 days</button>
-          </div>{/if}</div>
+          {#if data.paths}{@render spanPick('P', 'Paths')}{/if}</div>
         {#if data.paths}
           <table class="paths"><thead><tr><th>Path</th><th>Started</th><th>Built</th><th>Copied</th></tr></thead>
             {#each paths as p (p.key)}<tbody data-path={p.key}>
@@ -189,6 +205,9 @@
           <p class="hint">Built is out of started, copied is out of built. Regular opens for anyone who hasn't picked a path, so compare the percents. A Guide me search that ends in a store or Maps counts as started, not built.</p>
         {:else}<p class="hint" id="pulseNoPaths">{data.paths === null ? "Couldn't load the paths right now." : 'Path counts start with the next promote.'}</p>{/if}
       </section>
+
+      {@render tally('pulseKey', 'K', '🔑 Key wall', 'What wrote it', keyWall(how && how.kinds), 'Each prompt counts once. If Gemini fails and Try again works, it still counts as failed.')}
+      {@render tally('pulseGoes', 'G', '📤 Where prompts go', 'First tap', whereGoes(how && how.goes), 'Only the first tap counts, so Copy and then Open ChatGPT counts as Copy.')}
 
       <section class="card" id="pulseRegulars">
         <p class="lbl">Regulars meter <span class="hint">· builds by how long people have used it, 30 days</span></p>
@@ -235,7 +254,7 @@
         </section>
       {/if}
       <p class="foot"><button type="button" class="linkish" id="pulseRefresh" onclick={load} disabled={phase === 'loading'}>{phase === 'loading' ? 'Refreshing…' : '↻ Refresh'}</button> · <button type="button" class="linkish" id="pulseForget" onclick={forget}>Forget the pass on this phone</button></p>
-      <p class="hint" id="pulseNote">Counts are labels only: started, built, copied, visit, the path, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC ({eastern(now)}), so "today" starts at {eastern(now).split(' to ')[0]} the evening before. Kevin's own live visits count too.</p>
+      <p class="hint" id="pulseNote">Counts are labels only: started, built, copied, visit, the path, what wrote the prompt, the button it left by, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC ({eastern(now)}), so "today" starts at {eastern(now).split(' to ')[0]} the evening before. Kevin's own live visits count too.</p>
     {/if}
     {#each confetti as c (c.i)}<span class="confetti" aria-hidden="true" style="left: {c.x}%; animation-delay: {c.d}s">{c.e}</span>{/each}
   </div>
@@ -278,6 +297,7 @@
   th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
   th:first-child, td:first-child { text-align: left; }
   .paths tr:first-child td { border-bottom: 0; padding-top: 8px; }
+  .say { margin: 0; font-size: 14px; }
   .paths small { display: block; color: var(--muted); }
   .paths td.hint { padding-top: 0; padding-bottom: 8px; }
   .meter { display: flex; gap: 2px; height: 18px; border-radius: 9px; overflow: hidden; }

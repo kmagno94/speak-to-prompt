@@ -11,7 +11,8 @@
        a return bucket (app/lib/count.js), so it says "We count anonymous usage", never
        "no tracking". Pal's Pulse (12/15) adds a visit count with the referring site's name and the
        country, hence the "which site sent you and your country" line. Since 12/31 a count also carries the
-       path (Guide me, Cards, Simple, Regular or Car mode).
+       path (Guide me, Cards, Simple, Regular or Car mode), what wrote the prompt (Gemini, no key, or Gemini failed) and which
+       button it left by (Copy, Save, or an AI's name).
      - Tailored to you (memory) is for everyone since v2.1.96 (More options), so its line is
        back on live (v2.1.95 had hidden it while it was staging only).
      - Your style (#125 Build 2, core.svelte.js) is for everyone: saved on this browser, and sent to Google
@@ -112,7 +113,7 @@
         <h3 id="privacyCount">🔢 What we count</h3>
         <details class="row" bind:open={rows.count}>
           <summary><span class="ico" aria-hidden="true">📊</span><span class="say"><b>Numbers, never words</b> <small>Not who you are</small></span></summary>
-          <p>We count anonymous usage, like prompts built and paths picked. We also count which site sent you and your country, never who you are.</p>
+          <p>We count anonymous usage, never words: prompts built, paths picked, if Gemini wrote it, copy or open taps. We also count which site sent you and your country, never who you are.</p>
         </details>
       </section>
     </div>

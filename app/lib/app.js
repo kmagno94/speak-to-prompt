@@ -548,7 +548,8 @@ export function startApp() {
   var countedFor = null, copyCounted = false;
   document.addEventListener("click", function (e) {
     if (copyCounted || !countedFor || !e.target || !e.target.closest) return;
-    if (e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai")) { copyCounted = true; trail.copied(); }
+    var hit = e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai");
+    if (hit) { copyCounted = true; trail.copied(hit.dataset.ai ? hit.dataset.ai.toLowerCase() : hit.id === "dockSave" ? "notes" : "copy"); }
   }, true);
   /* kept (#121 Pal's Pocket, Use again): a kept prompt comes back as the result. Nothing was built, so it isn't counted. */
   function showResult(text, madeBy, title, kept) {
@@ -556,7 +557,7 @@ export function startApp() {
     text = food.cap(text);   /* ⚡ Quick Find: Amazon prompts are held to 500 characters */
     var forWhat = session || text;
     if (kept) { countedFor = forWhat; copyCounted = true; }
-    else if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; trail.built(); tipNudge.built(); }
+    else if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; trail.built(madeBy === "Quick version." ? "nokey" : /^Quick version/.test(madeBy) ? "failed" : "gemini"); tipNudge.built(); }   /* showQuick gives a reason only when a key was there and Gemini failed */
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */

@@ -78,6 +78,27 @@ export function pathRows(d) {
   });
 }
 
+/* Pulse round 2 (12/31). 🔑 Key wall: what wrote each prompt. 📤 Where prompts go: the first tap that took it out of the app.
+   Plain numbers and percents, and one line that says it's early under PATH_MIN. */
+export const KINDS = [['gemini', '✨ Gemini wrote it'], ['nokey', '🔑 No key, quick version'], ['failed', '⚠️ Had a key, Gemini failed']];
+export const GOES = [['copy', '📋 Copy'], ['notes', '📝 Notes'], ['chatgpt', 'ChatGPT'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['perplexity', 'Perplexity']];
+function shares(list, d) {
+  const n = (k) => (d && d[k]) || 0, all = list.reduce((s, [k]) => s + n(k), 0);
+  return { all, rows: list.map(([key, label]) => ({ key, label, n: n(key), pct: all ? Math.round((100 * n(key)) / all) : null })) };
+}
+export function keyWall(d) {
+  const { all, rows } = shares(KINDS, d), [, nokey, failed] = rows;
+  const say = all < PATH_MIN ? `Too early to say, ${all} of ${PATH_MIN} prompts`
+    : nokey.pct >= 50 ? 'The key is the wall: most prompts are built without one'
+    : failed.pct >= 10 ? 'Gemini fails too often for people who have a key'
+    : 'The key is not the wall: most prompts get Gemini';
+  return { all, rows, say };
+}
+export function whereGoes(d) {
+  const { all, rows } = shares(GOES, d), top = [...rows].sort((a, b) => b.n - a.n)[0];
+  return { all, rows, say: all < PATH_MIN ? `Too early to say, ${all} of ${PATH_MIN} copies` : `Most used: ${top.label}` };
+}
+
 /* The regulars meter: share of builds from week 1, weeks 2 to 4, and month 2 on. */
 export function regulars(b) {
   const w1 = (b && b.w1) || 0, w24 = (b && b['w2-4']) || 0, m2 = (b && b['m2+']) || 0;

@@ -3891,7 +3891,8 @@ await check('usage counts: one built and one copied per prompt on live (none on 
     return;
   }
   expect(bodies.map(b => b.e).join() === 'start,built,copied' && bodies.every(b => b.p === 'regular'), 'exactly one start, one built and one copied, all Regular: ' + JSON.stringify(bodies));
-  expect(bodies.every(b => Object.keys(b).sort().join() === 'b,e,p' && b.b === 'w1'), 'only e, b and p, first week: ' + JSON.stringify(bodies));
+  expect(bodies.every(b => Object.keys(b).sort().join() === { start: 'b,e,p', built: 'b,e,k,p', copied: 'b,e,p,w' }[b.e] && b.b === 'w1'), 'only the allowed labels, first week: ' + JSON.stringify(bodies));
+  expect(bodies[1].k === 'nokey' && bodies[2].w === 'copy', 'no key, then Copy: ' + JSON.stringify(bodies));
   expect(!p.counts.some(b => /secretword|date night/.test(b)), 'never any words');
   expect(/^\d{4}-\d\d-\d\d$/.test(await p.evaluate(() => localStorage.getItem('stp-first'))), 'the first-use day stays on the phone as a date only');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
@@ -3918,6 +3919,36 @@ await check("usage counts: each path counts its own start, build and copy once, 
   await m.fill('#carNote', 'call the vet'); await m.click('#carOff'); await m.click('#carBuild'); await done(m); await seen(m, 'start:car built:car');
 });
 
+await check("usage counts: built says what wrote it (Gemini, no key, Gemini failed) and the first copy says where it went, labels only, one per prompt (Pulse round 2, AGT-252)", async () => {
+  const staging = process.env.APP_CHANNEL === 'staging', got = (p, e) => p.counts.map((b) => JSON.parse(b)).filter((b) => b.e === e);
+  const run = async (opts, key, sel, k, w) => {
+    const p = await page(opts); if (key) await withKey(p);
+    await p.context().route(/chatgpt\.com|claude\.ai|gemini\.google\.com|perplexity\.ai/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+    await p.fill('#thoughts', 'help me plan a cheap date night saturday secretword'); await p.click('#build'); await done(p);
+    const said = await p.textContent('#madeBy');
+    if (/data-ai/.test(sel)) await menuTap(p, sel); else await p.click(sel);
+    await p.waitForTimeout(400); await p.evaluate(() => document.getElementById('copy').click()); await p.waitForTimeout(200);
+    if (staging) expect(!p.counts.length, 'staging never counts: ' + p.counts);
+    else {
+      const b = got(p, 'built'), c = got(p, 'copied');
+      expect(b.length === 1 && b[0].k === k, `built: want ${k}, got ${JSON.stringify(b)} (${said})`);
+      expect(c.length === 1 && c[0].w === w, `copied: want one ${w}, got ${JSON.stringify(c)}`);
+      expect(!p.counts.some((x) => /secretword|date night/.test(x)), 'never any words');
+    }
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  };
+  const quiet = { intake: { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] } };
+  const ai = (n) => `.openrow a[data-ai="${n}"]`, down = new Proxy({}, { get: () => 400 }), flashDown = Object.fromEntries(['gemini-3.8-flash', 'gemini-3.65-flash', 'gemini-3.6-flash'].map((m) => [m, 400]));   /* every call fails, or only the write */
+  await Promise.all([
+    run(quiet, true, ai('Claude'), 'gemini', 'claude'), run({}, false, '#dockSave', 'nokey', 'notes'),
+    run({ ...quiet, fail: down }, true, ai('ChatGPT'), 'failed', 'chatgpt')]);
+  await Promise.all([run({ ...quiet, fail: flashDown }, true, '#copy', 'failed', 'copy'), run({}, false, ai('Gemini'), 'nokey', 'gemini'), run({}, false, ai('Perplexity'), 'nokey', 'perplexity')]);
+  /* Someone who has built before: their visit carries their bucket, not new. */
+  if (staging) return;
+  const v = await page(); await v.evaluate(() => { localStorage.setItem('stp-first', '2020-01-01'); sessionStorage.clear(); }); v.counts.length = 0; await v.reload();
+  for (let i = 0; i < 20 && !got(v, 'visit').length; i++) await v.waitForTimeout(100);
+  expect(got(v, 'visit')[0]?.b === 'm2+', 'a returning visit: ' + JSON.stringify(v.counts));
+});
 await check("usage counts: one visit per browser session on live (none on staging), only e, b and r, the referring site as a name only, never words; a visit doesn't start the first-use day (Pal's Pulse, AGT-252)", async () => {
   const p = await page();
   await p.waitForTimeout(400);
@@ -3928,7 +3959,7 @@ await check("usage counts: one visit per browser session on live (none on stagin
   }
   expect(visits().length === 1, 'one visit on the first load: ' + JSON.stringify(p.counts));
   expect(p.counts.every(b => { const k = Object.keys(JSON.parse(b)).sort().join(); return k === 'b,e,r' || k === 'b,e'; }), 'only the allowed labels: ' + JSON.stringify(p.counts));
-  expect(visits()[0].r === '' && visits()[0].b === 'w1', 'typed in: no site, week 1: ' + JSON.stringify(visits()));
+  expect(visits()[0].r === '' && visits()[0].b === 'new', 'typed in: no site, and no build yet: ' + JSON.stringify(visits()));
   expect(await p.evaluate(() => localStorage.getItem('stp-first')) === null, 'a visit never sets the first-use day');
   await p.reload(); await p.waitForTimeout(400);
   await p.fill('#thoughts', 'my landlord Bob secretword'); await p.waitForTimeout(200);
@@ -8469,6 +8500,20 @@ if (process.env.APP_CHANNEL === 'staging') {
     await p.click('#pulseP90'); expect(/1,234 1,000 81% 200 20% Refine the prompt/.test(await row('play')), '90 days: ' + await row('play'));
     expect(await p.$eval('#pulse', (e) => e.scrollWidth <= e.clientWidth), 'fits at 320');
     expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  });
+  await check("pal's pulse: Key wall and Where prompts go show plain numbers, say it's early under 30, follow the 30 or 90 days pick, wait for the promote, and fit at 320 (round 2)", async () => {
+    const goes = { copy: 9, notes: 2, chatgpt: 1, claude: 0, gemini: 0, perplexity: 0 };
+    const how = { d30: { kinds: { gemini: 10, nokey: 25, failed: 5 }, goes }, d90: { kinds: { gemini: 1000, nokey: 200, failed: 34 }, goes: { ...goes, claude: 60 } } };
+    const p = await pulsePage({ body: { ...PULSE, paths: null, how } }); await p.waitForSelector('#pulseKey [data-row]');
+    const say = async (s) => (await p.innerText(s)).replace(/\s+/g, ' ');
+    expect(/Gemini wrote it 10 25%.*quick version 25 63%.*Gemini failed 5 13% The key is the wall/.test(await say('#pulseKey')), await say('#pulseKey'));
+    expect(/Copy 9 75%.*Notes 2 17%.*ChatGPT 1 8%.*Too early to say, 12 of 30 copies/.test(await say('#pulseGoes')), await say('#pulseGoes'));
+    await p.setViewportSize({ width: 320, height: 640 }); await p.click('#pulseG90');
+    expect(/1,000 81%.*not the wall/.test(await say('#pulseKey')) && /Most used: Claude/.test(await say('#pulseGoes')) && await p.getAttribute('#pulseK90', 'aria-pressed') === 'true', '90 days, both cards: ' + await say('#pulseKey'));
+    expect(await p.$eval('#pulse', (e) => e.scrollWidth <= e.clientWidth), 'fits at 320');
+    const q = await pulsePage(), r = await pulsePage({ body: { ...PULSE, how: null } }); await q.waitForSelector('#pulseKey'); await r.waitForSelector('#pulseKey');
+    for (const id of ['#pulseKey', '#pulseGoes']) expect(/start with the next promote/.test(await q.textContent(id)) && /Couldn't load/.test(await r.textContent(id)), 'before the promote, and when only this part fails: ' + id);
+    expect(!p.counts.length && !p.errors.length && !q.errors.length && !r.errors.length, 'no counts, no errors: ' + [...p.errors, ...q.errors, ...r.errors].join('; '));
   });
   await check("pal's pulse: asks for the pass once and keeps it; a wrong pass asks again; no stats key or no /stats yet say so plainly, even when the old Worker blocks the request", async () => {
     const p = await pulsePage({ pass: '' });
