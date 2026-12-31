@@ -167,11 +167,16 @@ function rootJson() {
 // any address and needs no rebuild when the site moves to jumblepal.com (Phase 3).
 const viteEnv = loadEnv('production', here, 'VITE_');   // .env, with real environment variables on top
 
+/* The first load (AGT-149, AGT-303): code the main page shares with the screens that open later. Left alone, the bundler makes a small
+   file of its own for each mix of screens using it (four by v2.1.230), and small files zip badly. One file is about 2 KB less. */
+const SHARED = /node_modules\/(?:svelte|clsx|esm-env)\/|app\/lib\/(?:food|road|road\.svelte|motion|homecard\.svelte|secrets)\.js$/;
+
 export default defineConfig({
   root: path.join(here, 'app'),
   envDir: here,
   base: process.env.BASE_PATH || '/',
   plugins: [svelte(), rootJson(), versionJson(), homeScreenApp(), firstPaint(), csp(viteEnv.VITE_REPORT_RELAY || process.env.VITE_REPORT_RELAY || '')],
   define: { __APP_VERSION__: JSON.stringify(appVersion()), __STACK__: JSON.stringify(stackLabel()), __CHANNEL__: JSON.stringify(CHANNEL), __DEV_OK__: JSON.stringify(DEV_OK), __SEMVER__: JSON.stringify(SEMVER), __LIVE_SEMVER__: JSON.stringify(LIVE_SEMVER) },
-  build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16' }
+  build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'safari16',
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: SHARED }] } } } }
 });

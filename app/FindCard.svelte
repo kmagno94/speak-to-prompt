@@ -15,7 +15,8 @@
   import CompassDial from './CompassDial.svelte';
   import { matchFind } from './lib/finds.js';
   import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
-  import { compass, here } from './lib/road.svelte.js';
+  import { compass } from './lib/compass.svelte.js';
+  import { here } from './lib/road.svelte.js';
   import { ms, SPEED } from './lib/motion.js';
 
   let card = $state();

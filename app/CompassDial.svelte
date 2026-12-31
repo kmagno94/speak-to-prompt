@@ -1,9 +1,9 @@
 <script>
   /* 🧭 Road trip's live compass (AGT-300). The arrow at the top is the front of the phone; the dial turns under it
      so N keeps pointing north. A picture only: the direction buttons above are what they tap. The reading is in
-     road.svelte.js. The dial is hidden from screen readers, which get the direction in words instead of every degree. */
+     compass.svelte.js. The dial is hidden from screen readers, which get the direction in words instead of every degree. */
   import { onMount } from 'svelte';
-  import { compass } from './lib/road.svelte.js';
+  import { compass } from './lib/compass.svelte.js';
   import { ms, reduceMotion } from './lib/motion.js';
 
   let el = $state();
