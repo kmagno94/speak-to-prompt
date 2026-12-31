@@ -2,6 +2,51 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.230",
+      "date": "2026-12-30",
+      "title": "🚗 Car mode",
+      "items": [
+        "A 🚗 switch at the top opens one screen with five big buttons: Food, Activity, Nearby, Road trip and Talk it out. In Guide me, Cards and Simple it's a button under the tabs.",
+        "Food and Activity open Google Maps in one tap. Road trip works out which way you're going and looks ahead of you. It asks for your location only after you pick what you need.",
+        "A note you say goes in your words box and waits up to 12 hours while car mode is on. Turn it off and it offers to write your prompt.",
+        "The page loads a little lighter than before, even with the new screen."
+      ],
+      "checks": [
+        {
+          "say": "Tap the 🚗 switch at the top",
+          "see": "One full screen with big buttons and a line about passengers. No location question"
+        },
+        {
+          "say": "Tap Food, then come back",
+          "see": "Google Maps with food open near you. Car mode is still on"
+        },
+        {
+          "say": "Tap Nearby, then Back",
+          "see": "Six places: Gas, Bathroom, Coffee, Parking, Pharmacy, EV charger"
+        },
+        {
+          "say": "Parked, tap Road trip, then Gas, and allow location",
+          "see": "It checks your direction for a few seconds, then asks which way with four buttons. Tap one and you get Gas ahead"
+        },
+        {
+          "say": "Tap Talk it out, say a short note, then tap Turn off",
+          "see": "You left yourself a note, with your words under it, and two big buttons"
+        },
+        {
+          "say": "Tap Later",
+          "see": "Your note is in the words box"
+        },
+        {
+          "say": "Turn it on again, say another note, tap Turn off, then Write my prompt",
+          "see": "One prompt gets written with the note in it"
+        },
+        {
+          "say": "Tap Guide me, Cards and Simple",
+          "see": "A 🚗 Car mode button under the tabs in each one"
+        }
+      ]
+    },
+    {
       "version": "2.1.229",
       "date": "2026-12-30",
       "title": "⚡ No jump when the page opens",

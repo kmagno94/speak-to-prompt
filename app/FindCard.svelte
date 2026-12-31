@@ -6,7 +6,7 @@
      and stays yours to edit. The link is the default finish: one request on your own key writes the
      best search (no key: the on-phone search), the main button opens it (Maps, Amazon, Google,
      YouTube) and ✨ Go deeper with AI under it runs the normal Build with the taps, so Read doesn't
-     ask again. Only Road trip's 📍 Use my location asks for location, and only on that tap (road.svelte.js); the
+     ask again. Only Road trip's 📍 Use my location asks for location here, and only on that tap (road.svelte.js); the
      other five never do. Nothing here is saved but the last find's id. */
   import { onMount, tick, flushSync } from 'svelte';
   import { fly, slide } from 'svelte/transition';

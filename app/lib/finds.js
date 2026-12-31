@@ -4,7 +4,7 @@
    fills as you tap, a one-tap link is the main button and ✨ Go deeper with AI is the second.
    Plain JS, nothing sent, nothing saved here, so the tests can use it too. These finds never ask
    for location: "near me" goes in the search, and Google works out where you are on its side. The one
-   exception is 🛣️ Road trip, only when you tap 📍 Use my location (road.svelte.js).
+   exception is 🛣️ Road trip, only when you tap 📍 Use my location (road.svelte.js), or pick a stop in 🚗 Car mode.
 
    A find is:
      id, emoji, label (the chip), title (the card), sub (under the title)

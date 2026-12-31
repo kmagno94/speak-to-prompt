@@ -1,5 +1,5 @@
 /* 📍 Road trip's Use my location (AGT-300): the one place JumblePal ever asks for location, and only from
-   start(), which only that button calls. The readings stay in memory, are dropped as soon as there's an
+   start(), which only that button and a Road trip pick in 🚗 Car mode (CarMode.svelte) call. The readings stay in memory, are dropped as soon as there's an
    answer, and never go in the words box, a prompt, the Pocket, recents, a report or a count. The only thing
    that leaves is a rounded spot down the road, in the Google Maps link you tap. The math is in road.js. */
 import { Track } from './road.js';

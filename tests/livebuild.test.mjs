@@ -41,7 +41,9 @@ const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run
   /* 12/16: the staging bar and 👀 View as (AGT-292) are staging only too */
   'stageBar', 'Tap to go back to Dev', 'what a normal user sees', 'viewas-user', 'stp-viewas',
   /* AGT-302: the Link lab */
-  'Link lab', 'googlegemini:'];
+  'Link lab', 'googlegemini:',
+  /* AGT-303: Car mode's Voice Memos row */
+  'Car%20Memo', 'carMemo'];
 
 /* AGT-149: the first load on live was 318.7 KB zipped at v2.1.214 and 291 KB after the trim. If this fails, load the new screen when it's
    first opened (app/LazyPart.svelte) before raising the number. */

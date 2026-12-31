@@ -63,6 +63,7 @@ const CORE = [
   'feel pass (AGT-299)',
   'first load (AGT-149)',
   'road trip (AGT-300)',
+  'car mode (AGT-303)',
   'sliders set themselves (AGT-31)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
@@ -14742,6 +14743,123 @@ await check('feel pass (AGT-299): Under the hood never counts as Tap to serve, a
   const none = await page(); await none.fill('#thoughts', 'plan my roast week'); await none.click('#build'); await none.waitForSelector('#recipeCard', { timeout: 8000 });
   expect(!(await none.$('#cookHood')) && !(await none.$('#recipeSteps')), 'no key: nothing ran, so no list');
   for (const x of [p, big, pot, none]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
+});
+
+/* 🚗 Car mode (AGT-303). The links and the note rule are in tests/car.test.mjs. */
+const carBox = (p) => p.inputValue('#thoughts');
+const carOpen = async (p, way = '#carSwitch') => { if (way) await p.click(way); else await p.evaluate(() => { location.hash = '#car'; }); await p.waitForSelector('#carMode[open]'); };
+const carGone = (p) => p.waitForFunction(() => !document.querySelector('#carMode[open]') && document.getElementById('carSwitch').getAttribute('aria-checked') === 'false');
+const carSaved = (p) => p.evaluate(() => { const g = (k) => sessionStorage.getItem(k) ?? sessionStorage.getItem('stg:' + k); return { on: g('stp-car'), note: g('stp-car-note') }; });
+async function carFits(p, at) {
+  const r = await p.evaluate(() => { const d = document.getElementById('carMode'), b = [...d.querySelectorAll('button, a')].filter((e) => e.getClientRects().length); return { wide: d.scrollWidth > d.clientWidth || document.documentElement.scrollWidth > innerWidth, small: b.filter((e) => e.getBoundingClientRect().height < 55.5).map((e) => e.id || e.textContent), dash: /\u2014/.test(d.textContent) }; });
+  expect(!r.wide && !r.small.length && !r.dash, at + ': fits, 56px, no em dashes: ' + JSON.stringify(r));
+}
+await check('car mode (AGT-303): the switch opens one screen, Food and Activity are one tap to Maps, Nearby two, Turn off and Back both close it, a reload keeps it on, and it fits at 320 in every theme', async () => {
+  await Promise.all([['paper', 390], ['night', 320], ['classic', 320]].map(async ([theme, width]) => {
+    const p = await gpsPage(), at = theme + ' ' + width;
+    await p.evaluate((t) => { for (const k of ['', 'stg:']) localStorage.setItem(k + 'jp-theme', t); }, theme); await p.setViewportSize({ width, height: 640 }); await p.reload(); await p.waitForSelector('#carSwitch');
+    expect(await p.evaluate(() => { const s = document.getElementById('carSwitch').getBoundingClientRect(), v = document.getElementById('versionPill').getBoundingClientRect(), c = document.getElementById('saveChip').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && s.height >= 44 && c.right <= s.left && s.right <= v.left; }), at + ': the switch fits the top row');
+    expect(!(await p.$('#carIn')), 'Regular has the switch, not the button');
+    await carOpen(p); await carFits(p, at + ' home');
+    expect(/hand it to a passenger/.test(await p.textContent('#carSafety')), 'the safety line');
+    expect(/food%20open%20now%20near%20me$/.test(await p.getAttribute('[data-car=Food]', 'href')) && /things%20to%20do%20near%20me$/.test(await p.getAttribute('[data-car=Activity]', 'href')) && await p.getAttribute('[data-car=Food]', 'target') === '_blank', 'one tap to Maps');
+    await p.click('[data-car=Nearby]'); expect((await p.$$('#carNearby a')).length === 6, 'six places'); await carFits(p, at + ' nearby');
+    await p.click('#carBack'); await p.waitForSelector('#carHome');
+    expect((await geo(p)).asked === 0, 'opening it never asks for location');
+    await p.reload(); await p.waitForSelector('#carMode[open]');
+    await p.click('#carOff'); await carGone(p); expect((await carSaved(p)).on === null, 'no note: it just closes');
+    await p.reload(); await p.waitForTimeout(500); expect(!(await p.$('#carMode[open]')), 'and stays off');
+    await carOpen(p); await p.waitForTimeout(400); await p.goBack(); await carGone(p);
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }));
+});
+await check('car mode (AGT-303): Road trip asks for location only after a pick, two readings look ahead, parked gives four directions, a denial looks around you, and leaving stops the reading', async () => {
+  const p = await gpsPage(); await p.setViewportSize({ width: 320, height: 700 });
+  await carOpen(p); await p.click('[data-car="Road trip"]'); expect((await geo(p)).asked === 0, 'not on opening Road trip'); await carFits(p, 'needs');
+  await p.click('[data-need*="Rest area"]'); expect((await geo(p)).asked === 1 && /Checking which way/.test(await p.textContent('#carSay')) && /near%20me$/.test(await p.getAttribute('#carGo', 'href')), 'the pick asks, with a link to use meanwhile');
+  await p.evaluate(() => { window.__geo.send(41.0612, -75.5534); window.__geo.send(41.0612, -75.5510); }); await p.waitForSelector('#carFar');
+  expect(await p.textContent('#carSay') === 'Looking ahead, going east' && /rest\+area\/@41\.06,-75\.17,11z$/.test(await p.getAttribute('#carGo', 'href')) && (await geo(p)).live === 0, 'ahead: ' + await p.getAttribute('#carGo', 'href')); await carFits(p, 'ahead');
+  expect(!/41\.0612|75\.55/.test(await p.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + document.getElementById('thoughts').value)), 'the spot is saved nowhere');
+  await p.click('#carBack'); await p.click('[data-need*="Gas"]'); await p.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40.0001, -75); });
+  await p.waitForSelector('#carWays', { timeout: 8000 }); expect((await p.$$('#carWays [data-way]')).length === 4 && !(await p.$('#carGo')), 'parked: four buttons'); await carFits(p, 'ways');
+  await p.click('#carWays [data-way="East"]'); expect(/gas\+station\/@40\.00,-74\.81,11z$/.test(await p.getAttribute('#carGo', 'href')), 'a tap looks ahead: ' + await p.getAttribute('#carGo', 'href'));
+  await p.click('#carBack'); await p.click('[data-need*="Food"]'); await p.evaluate(() => window.__geo.fail(1)); await p.waitForFunction(() => /No location/.test(document.getElementById('carSay').textContent));
+  expect(/query=food%20near%20me$/.test(await p.getAttribute('#carGo', 'href')), 'denied: around me');
+  await p.click('#carBack'); await p.click('[data-need*="Food"]'); expect((await geo(p)).live === 1, 'reading'); await p.click('#carOff'); await carGone(p); expect((await geo(p)).live === 0, 'closing stops it');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('car mode (AGT-303): a spoken note goes under your words, the mic stops for Maps and on closing, New note keeps the old one, and Turn off asks once, even after a reload', async () => {
+  const p = await page({ calm: true, hooks: { __micRestartMs: 20 } }); await p.addInitScript(FAKE_SPEECH); await p.reload();
+  await p.context().route(/google\.com/, (r) => r.fulfill({ body: 'maps' }));
+  const live = () => p.evaluate(() => document.getElementById('carMicBtn')?.getAttribute('aria-pressed'));
+  await p.fill('#thoughts', 'plan a picnic'); await carOpen(p);
+  await p.click('#carMicBtn'); await p.evaluate(() => window.__say(['and bring ice', true]));
+  expect(await carBox(p) === 'plan a picnic\n\nand bring ice' && await live() === 'true', 'live, under your words: ' + await carBox(p)); await carFits(p, 'note');
+  const [maps] = await Promise.all([p.waitForEvent('popup'), p.click('[data-car=Food]')]); await maps.close();
+  expect(await live() === 'false' && /and bring ice/.test(await carBox(p)), 'the mic stops when Maps opens, the note stays');
+  await p.click('#carNew'); await p.waitForEvent('load'); await p.waitForSelector('#carMode[open]');
+  expect(await p.inputValue('#carNote') === '' && await carBox(p) === 'plan a picnic\n\nand bring ice', 'a fresh page keeps both: ' + await carBox(p));
+  await p.click('#carMicBtn'); await p.evaluate(() => window.__say(['call the vet', true]));
+  expect(await carBox(p) === 'plan a picnic\n\nand bring ice\n\ncall the vet', 'the new words go under: ' + await carBox(p));
+  const recs = await p.evaluate(() => window.__recs.length); await p.click('#carOff'); await p.waitForSelector('#carAsk');
+  expect(await p.evaluate(() => window.__recs.at(-1).stopped) && await p.textContent('#carLeft') === 'and bring ice\n\ncall the vet', 'Turn off stops the mic and shows only the note'); await carFits(p, 'ask');
+  await p.waitForTimeout(100); expect(await p.evaluate(() => window.__recs.length) === recs, 'it never restarts');
+  await p.reload(); await p.waitForSelector('#carMode[open]'); await p.click('#carOff'); await p.waitForSelector('#carAsk');
+  await p.click('#carLater'); await carGone(p); expect(await carBox(p) === 'plan a picnic\n\nand bring ice\n\ncall the vet' && (await carSaved(p)).note === null, 'Later keeps it in the box, once: ' + JSON.stringify([await carBox(p), await carSaved(p)]));
+  await carOpen(p); await p.click('#carOff'); await carGone(p); expect(await carBox(p) === 'plan a picnic\n\nand bring ice\n\ncall the vet', 'no new note: no question, nothing doubled');
+  await carOpen(p); await p.fill('#carNote', 'oops'); await p.fill('#carNote', ''); expect(!/oops/.test(await carBox(p)) && (await carSaved(p)).note === null, 'an emptied note is no note');
+  await p.fill('#carNote', 'back closes'); await p.waitForTimeout(400); await p.goBack(); await carGone(p); expect(/call the vet\n\nback closes$/.test(await carBox(p)), 'Back skips the question and keeps the note');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('car mode (AGT-303): Write my prompt runs one normal build with the note in it', async () => {
+  for (const path of ['regular', 'pal', 'big']) {
+    const p = await page({ calm: true, auto: true, intake: noQ }); await withKey(p); await p.fill('#thoughts', 'plan a picnic'); if (path !== 'regular') await pathTap(p, path); p.calls.length = 0;
+    await p.evaluate(() => { window.__builds = 0; document.getElementById('form').addEventListener('submit', () => window.__builds++); });
+    await carOpen(p, path === 'regular' ? '#carSwitch' : '#carIn'); await p.fill('#carNote', 'two tents and the dog'); await p.click('#carOff'); await p.click('#carBuild'); await carGone(p); await done(p);
+    expect(await p.evaluate(() => window.__builds) === 1 && p.calls.some((c) => { const s = JSON.stringify(c); return /plan a picnic/.test(s) && /two tents and the dog/.test(s); }), path + ': one build, both in it: ' + await p.evaluate(() => window.__builds));
+    expect(!p.errors.length, path + ' page errors: ' + p.errors.join('; '));
+  }
+});
+await check('car mode (AGT-303): the 🚗 button is in Guide me, Cards and Simple, #car opens it there too, no note leaves the path as it was, a note is never lost, and the next visit opens the same way', async () => {
+  const flags = (p) => p.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).filter(([k]) => /(simple|walk|play)-keep$/.test(k)).sort()));
+  await Promise.all(['pal', 'play', 'big'].map(async (path) => {
+    const p = await page({ calm: true }); await p.setViewportSize({ width: 320, height: 640 }); await p.fill('#thoughts', 'plan a picnic'); await pathTap(p, path);
+    expect(await p.isVisible('#carIn') && await p.evaluate(() => { const b = document.getElementById('carIn').getBoundingClientRect(), t = document.getElementById('modeTabs').getBoundingClientRect(); return b.height >= 44 && b.top >= t.bottom && document.documentElement.scrollWidth <= innerWidth; }), path + ': the button, under the tabs');
+    const was = await flags(p);
+    for (const way of ['#carIn', '']) { await carOpen(p, way); await p.click('#carOff'); await carGone(p); expect(await pathOn(p) === path && await flags(p) === was && !/#car/.test(p.url()), path + ' is as it was after ' + (way || '#car') + ', on ' + await pathOn(p)); }
+    await carOpen(p, ''); await p.fill('#carNote', 'two tents'); await p.click('#carOff'); await p.click('#carLater'); await carGone(p);
+    expect(await pathOn(p) === (path === 'big' ? 'big' : 'regular') && await carBox(p) === 'plan a picnic\n\ntwo tents' && await flags(p) === was, path + ': the note is in the box, the saved tab is the same: ' + await pathOn(p) + ' ' + await carBox(p));
+    expect(!p.errors.length, path + ' page errors: ' + p.errors.join('; '));
+  }));
+  /* Cards with a card already tapped, and Guide me partway through */
+  const c = await page({ calm: true }); await pathTap(c, 'play'); await c.waitForTimeout(400); await c.click('#duelHand [data-moment]'); await c.waitForSelector('#duel[data-step=play]'); expect(!(await c.$('#carIn')), 'gone once a card is tapped');
+  await carOpen(c, ''); await c.fill('#carNote', 'two tents'); await c.click('#carOff'); await c.click('#carLater'); await carGone(c);
+  const cb = await carBox(c); expect(/\n\ntwo tents$/.test(cb) && cb.length > 20, 'Cards: its line, then the note: ' + cb);
+  const w = await page({ calm: true }); await pathTap(w, 'pal'); await w.click('#walkStart'); await w.click('[data-kind=else]'); await walkStep(w, 'tell'); if (!(await w.isVisible('#walkBox'))) await w.click('#walkType'); await w.fill('#walkBox', 'my cousin is moving in');
+  await carOpen(w, ''); await w.fill('#carNote', 'two tents'); await w.click('#carNew'); await w.waitForEvent('load'); await w.waitForSelector('#carMode[open]');
+  expect(/my cousin is moving in/.test(await carBox(w)) && /two tents$/.test(await carBox(w)), 'Guide me: New note keeps what you told Pal: ' + await carBox(w));
+  await w.click('#carOff'); await w.click('#carLater'); await carGone(w); const wb = await carBox(w); expect(wb.split('two tents').length === 2 && /my cousin/.test(wb), 'and closing keeps both, once: ' + wb);
+  expect(!c.errors.length && !w.errors.length, 'page errors: ' + c.errors.concat(w.errors).join('; '));
+});
+await check('car mode (AGT-303): a note outlives 30 minutes while it is on, not 12 hours, and the 30 minute rule is back once it is off; #car never brings back an old draft or starts the tour', async () => {
+  const p = await page({ calm: true });
+  const age = (min) => p.evaluate((min) => { for (const k of ['stp-draft', 'stp-car-note']) { const v = JSON.parse(sessionStorage.getItem(k)); if (v) sessionStorage.setItem(k, JSON.stringify({ ...v, at: Date.now() - min * 60000 })); } }, min);   /* staging's page adds its own key prefix */
+  await carOpen(p); await p.fill('#carNote', 'two tents'); await p.waitForTimeout(400); await age(31); await p.reload(); await p.waitForSelector('#carMode[open]');
+  expect(await carBox(p) === 'two tents', '31 minutes: kept'); await p.waitForTimeout(400); await age(12 * 60 + 1); await p.reload(); await p.waitForSelector('#carMode[open]');
+  expect(await carBox(p) === '', '12 hours: gone'); await p.click('#carOff'); await carGone(p);
+  await p.fill('#thoughts', 'an old draft'); await p.waitForTimeout(400); await age(31); await p.goto('about:blank'); await p.goto(BASE + '#car'); await p.waitForSelector('#carMode[open]');
+  expect(await carBox(p) === '', 'off: 30 minutes, even through the link');
+  const f = await page({ calm: true, fresh: true, firstRun: true }); await f.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await f.goto('about:blank'); await f.goto(BASE + '#car'); await f.waitForSelector('#carMode[open]'); await f.waitForTimeout(1500);
+  expect(!(await f.$('#firstRun[open]')), 'no tour over the car screen'); expect(!p.errors.length && !f.errors.length, 'page errors: ' + p.errors.concat(f.errors).join('; '));
+});
+await check('car mode (AGT-303): the Voice Memos row is dev tools only, and its transcript lands under the note', async () => {
+  const p = await page({ calm: true }); await carOpen(p); expect(!(await p.$('#carMemo')), 'dev tools off: not there'); await p.click('#carOff'); await carGone(p);
+  await p.evaluate(() => { for (const k of ['', 'stg:']) localStorage.setItem(k + 'stp-dev', '1'); }); await p.reload(); await p.setViewportSize({ width: 320, height: 640 }); await p.fill('#thoughts', 'plan a picnic'); await carOpen(p); await carFits(p, 'dev');
+  expect(await p.getAttribute('#carMemoRec', 'href') === 'shortcuts://run-shortcut?name=Car%20Memo', 'the shortcut, by its exact name');
+  await p.evaluate(() => navigator.clipboard.writeText('')); await p.click('#carMemoPaste'); await p.waitForSelector('#carMemoSay'); expect(/Copy Transcript/.test(await p.textContent('#carMemoSay')), 'empty: says how');
+  await p.fill('#carNote', 'two tents'); await p.evaluate(() => navigator.clipboard.writeText('and a cooler')); await p.click('#carMemoPaste'); await p.waitForFunction(() => /cooler/.test(document.getElementById('carNote').value));
+  expect(await carBox(p) === 'plan a picnic\n\ntwo tents\n\nand a cooler' && !(await p.$('#carMemoSay')), 'under the note: ' + await carBox(p));
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
 /* AGT-149, first load. bootPage opens the app the way a phone does, with nothing set for tests, and can hold the app's script back.
