@@ -127,7 +127,23 @@
     <button type="button" class="go" id="carBuild" onclick={() => { build = true; dlg.close(); }}>Write my prompt</button>
     <button type="button" class="go quiet" id="carLater" onclick={() => dlg.close()}>Later</button>
     <p class="fine">Later keeps it in your words box.</p>
-  {:else}<p class="safe" id="carSafety">Driving? Set this up before you go, or hand it to a passenger.</p>{/if}
+  {:else}
+    <!-- What it's for, on Home only. The safety line stays on every page. -->
+    <div class="outing" class:trim={view !== 'home'}>
+      {#if view === 'home'}
+        <div class="pitch" id="carPitch">
+          <svg viewBox="0 0 112 92" aria-hidden="true" focusable="false">
+            <use href="#pal-wink" x="30" y="2" width="52" height="58" />
+            <path d="M8 56q0-8 9-9l14-1q3 9 25 9t27-9l12 2q12 2 12 12v8q0 6-6 6H13q-6 0-6-6z" fill="#e5533d" />
+            <path d="M8 62h99" stroke="#b83c2a" stroke-width="2.5" /><circle cx="101" cy="56" r="4" fill="#ffe9a8" />
+            <g fill="#1f2740"><circle cx="30" cy="75" r="11" /><circle cx="84" cy="75" r="11" /></g><g fill="#fff"><circle cx="30" cy="75" r="4.5" /><circle cx="84" cy="75" r="4.5" /></g>
+          </svg>
+          <p><b>Out and about?</b> Food, stops and fun near you in one tap. Or say an idea before it slips away.</p>
+        </div>
+      {/if}
+      <p class="safe" id="carSafety">Driving? Set it up first, or hand it to a passenger.</p>
+    </div>
+  {/if}
 
   {#if view === 'home'}
     <div class="grid" id="carHome">
@@ -195,7 +211,14 @@
   h2 { margin: 0; font-size: 24px; }
   button, a, textarea { font: inherit; color: var(--ink); }
   #carOff, .back { min-height: 56px; padding: 8px 20px; border-radius: 999px; font-size: 18px; font-weight: 700; background: var(--card); border: 1px solid var(--card-edge); }
-  .safe { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 16px; font-weight: 700; background: var(--tip-note); color: var(--note-ink); }
+  /* A sunset that stays the same in every theme, so its dark words always read. */
+  .outing { overflow: hidden; border-radius: 20px; color: #1f2740; background: linear-gradient(120deg, #ffe7b0, #ffc59a 60%, #ffab94); }
+  .pitch { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 14px 10px; }
+  .pitch svg { display: block; width: 100%; overflow: visible; }
+  .pitch p { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+  .pitch b { display: block; margin-bottom: 2px; font-family: var(--display); font-size: clamp(18px, 5.4vw, 21px); line-height: 1.2; }
+  .safe { margin: 0; padding: 7px 14px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.35; background: rgb(255 255 255 / 0.5); }
+  .trim { border-radius: 14px; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .grid > :global(*) { display: grid; place-items: center; align-content: center; gap: 4px; min-height: 112px; padding: 8px; border-radius: 20px; font-size: 22px; font-weight: 800; text-align: center; text-decoration: none; background: var(--card); border: 2px solid var(--card-edge); }
   .grid i { font-style: normal; font-size: 38px; line-height: 1; }

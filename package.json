@@ -1,7 +1,7 @@
 {
   "name": "speak-to-prompt",
   "private": true,
-  "version": "2.1.236",
+  "version": "2.1.237",
   "type": "module",
   "scripts": {
     "dev": "vite --host",

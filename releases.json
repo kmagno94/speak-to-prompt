@@ -2,6 +2,25 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.237",
+      "date": "2026-12-31",
+      "title": "🚗 Car mode says what it's for",
+      "items": [
+        "Car mode opens with a new banner: Pal at the wheel, and what you'd use it for.",
+        "The driving reminder is smaller now, and stays on every Car mode page."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🚗",
+          "see": "Pal in a red car next to Out and about?"
+        },
+        {
+          "say": "Tap Food",
+          "see": "Just the slim driving reminder on top, so the buttons start higher"
+        }
+      ]
+    },
+    {
       "version": "2.1.236",
       "date": "2026-12-31",
       "title": "🔢 One less switch in Your privacy",
