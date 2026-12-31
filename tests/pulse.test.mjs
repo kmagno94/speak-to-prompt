@@ -1,7 +1,9 @@
 /* Pal's Pulse (AGT-252, 12/15): mood, streak, trophies and the meters on the staging dashboard. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pathRows, PATH_MIN, eastern, mood, streak, trophies, newTrophies, copyRate, regulars, country, todayVsWeek, sum, ago } from '../app/lib/pulse.js';
+import { toolUse, dropOff, newVisits, TOOLS, SCREENS, keyWall, whereGoes, pathRows, PATH_MIN, eastern, mood, streak, trophies, newTrophies, copyRate, regulars, country, todayVsWeek, sum, ago } from '../app/lib/pulse.js';
+
+import { COUNT_TOOLS, COUNT_SCREENS } from '../worker/report-relay.js';
 
 const D = (list) => list.map(([visit, built = 0, copied = 0], i) => ({ d: '2026-12-' + String(i + 1).padStart(2, '0'), visit, built, copied }));
 
@@ -68,4 +70,26 @@ test('paths: finish and copy rates, one plain next step each, and nothing said b
   assert.match(say(d, 'car').say, /judge it on opens/, 'Car mode is mostly Maps taps');
   assert.equal(say({ pal: { start: PATH_MIN - 1, built: 0, copied: 0 } }, 'pal').say, 'Too early to say, 29 of 30 starts');
   for (const none of [undefined, null, {}]) assert.ok(pathRows(none).every((r) => r.start === 0 && r.done === null));
+});
+
+test('key wall and where prompts go: numbers, shares, and nothing claimed before there are enough prompts', () => {
+  const say = (gemini, nokey, failed) => keyWall({ gemini, nokey, failed }).say;
+  assert.deepEqual(keyWall({ gemini: 10, nokey: 25, failed: 5 }).rows.map((r) => [r.key, r.n, r.pct]), [['gemini', 10, 25], ['nokey', 25, 63], ['failed', 5, 13]]);
+  assert.match(say(10, 25, 5), /^The key is the wall/);
+  assert.match(say(30, 5, 5), /^Gemini fails too often/);
+  assert.match(say(40, 5, 1), /not the wall/);
+  assert.equal(say(20, 9, 0), 'Too early to say, 29 of 30 prompts');
+  assert.equal(whereGoes({ copy: 10, claude: 25 }).say, 'Most used: Claude');
+  assert.equal(whereGoes({ copy: 2 }).say, 'Too early to say, 2 of 30 copies');
+  for (const none of [undefined, null, {}]) assert.ok(keyWall(none).rows.every((r) => r.n === 0 && r.pct === null) && whereGoes(none).rows.length === 6);
+});
+
+test('tools, Guide me drop-off and new visits: every label the Worker takes has a row, and nothing is claimed early', () => {
+  assert.deepEqual(TOOLS.map((x) => x[0]).sort(), [...COUNT_TOOLS].sort()); assert.deepEqual(SCREENS.map((x) => x[0]).sort(), [...COUNT_SCREENS].sort());
+  const all = Object.fromEntries(COUNT_TOOLS.map((t) => [t, 5]));
+  assert.equal(toolUse({ ...all, mic: 20, boost: 0 }).say, 'Most used: 🎤 Talk it out. Least used: ✨ Boost');
+  assert.equal(toolUse({ mic: 29 }).say, 'Too early to say, 29 of 30 taps');
+  assert.equal(dropOff({ ask: 25, tell: 10 }).say, 'Look here first: Pal\'s questions'); assert.equal(dropOff({ ask: 2 }).say, 'Too early to say, 2 of 30 exits');
+  assert.match(newVisits({ fresh: 12, all: 40 }), /^12 of 40 visits \(30%\)/); assert.match(newVisits({ fresh: 0, all: 0 }), /^No visits/);
+  for (const none of [undefined, null, {}]) assert.ok(toolUse(none).rows.length === 8 && dropOff(none).rows.every((r) => r.n === 0 && r.pct === null) && newVisits(none));
 });

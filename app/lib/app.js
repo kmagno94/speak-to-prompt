@@ -27,6 +27,7 @@ import { report, RELAY, relayPost } from './report.svelte.js';
 import { xray } from './xray.svelte.js';
 import { myNote } from './note.svelte.js';   /* Your note, on screen under the prompt (v2.1.118) */
 import { starter } from './starter.svelte.js';
+import { COACH, pickedCoach, wantsCoach, withCoach, withoutCoach } from './shortcutcoach.js';   /* AGT-167 */
 import { tune } from './tune.svelte.js';
 import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
@@ -40,8 +41,22 @@ export function startApp() {
   /* What you copy is the prompt only. Nothing is tacked onto the end any more: the writer
      works your style, My context and the few facts about you this request needs into the prompt
      itself (#125; the no-key quick version puts your style and My context inside the prompt, before your thoughts). */
-  function extras(p) { return p; }
-  function extraBlock() { return ""; }
+  /* 🪄 Shortcut coach (AGT-167): fixed know-how under a Shortcut prompt. basePrompt never holds it, so checks and reworks skip it. */
+  function coachOn() { return !!session && !session.coachOff && wantsCoach(session.raw, session.category); }
+  function extras(p) { return withCoach(p, coachOn()); }
+  function extraBlock() { return coachOn() ? COACH : ""; }
+  /* Nobody picked the starter, so it's a guess from their words: the result says so, with Take it out. */
+  function coachGuess() { return !session || pickedCoach(session.raw) || !wantsCoach(session.raw, session.category) ? "" : session.coachOff ? "off" : "on"; }
+  function coachFlip() {
+    if (!session || busy || gapBusy || (ui.used && ui.used.busy)) return;
+    var bare = withoutCoach(output.value);   /* your own edits stay */
+    session.coachOff = !session.coachOff;
+    output.value = extras(bare);
+    noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
+    if (ui.quickResult) quickUsed(); else usedSync();
+    window.dispatchEvent(new Event("stp-better"));   /* the kept copy (last 3) follows */
+  }
+  function quickUsed() { ui.used = coachGuess() ? { facts: [], skipped: [], added: [], busy: false, note: "", coach: coachGuess() } : null; }
   /* #125: ids of picked context pieces this build leaves out (the Read step said it doesn't need them). */
   function ctxSkips() { return (session && session.ctxSkip || []).map(function (p) { return p.id; }); }
   /* The writer's My context: only the pieces that passed, WRITER_MAX characters at most (Build 4). Use it anyway lifts the cap. */
@@ -411,6 +426,7 @@ export function startApp() {
     else if (act === "factnever") factOut(e.detail.fact, true);
     else if (act === "ctxanyway") contextAnyway(e.detail.id);
     else if (act === "ctxundo") ctxUndo();   /* Build 4 */
+    else if (act === "coachflip") coachFlip();   /* AGT-167 */
     else if (act === "savectx") saveAsContext(e.detail.where === "nudge" ? "nudge" : "result");   /* #50 */
     else if (act === "scrun") scRun();   /* #53: the Shortcut stand-in's card */
     else if (/^scother-/.test(act)) scOther(act.slice(8));
@@ -532,7 +548,8 @@ export function startApp() {
   var countedFor = null, copyCounted = false;
   document.addEventListener("click", function (e) {
     if (copyCounted || !countedFor || !e.target || !e.target.closest) return;
-    if (e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai")) { copyCounted = true; trail.copied(); }
+    var hit = e.target.closest("#copy, #copyNote, #dockSave, .openrow a, .openai");
+    if (hit) { copyCounted = true; trail.copied(hit.dataset.ai ? hit.dataset.ai.toLowerCase() : hit.id === "dockSave" ? "notes" : "copy"); }
   }, true);
   /* kept (#121 Pal's Pocket, Use again): a kept prompt comes back as the result. Nothing was built, so it isn't counted. */
   function showResult(text, madeBy, title, kept) {
@@ -540,13 +557,13 @@ export function startApp() {
     text = food.cap(text);   /* ⚡ Quick Find: Amazon prompts are held to 500 characters */
     var forWhat = session || text;
     if (kept) { countedFor = forWhat; copyCounted = true; }
-    else if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; trail.built(); tipNudge.built(); }
+    else if (forWhat !== countedFor) { countedFor = forWhat; copyCounted = false; trail.built(madeBy === "Quick version." ? "nokey" : /^Quick version/.test(madeBy) ? "failed" : "gemini"); tipNudge.built(); }   /* showQuick gives a reason only when a key was there and Gemini failed */
     ui.build = ""; ui.slow = null; ui.switched = false;   /* #51: Ready, the chip steps away */
     ui.quickResult = false;   /* showQuick turns it back on; KeyNudge reads it */
     ui.hold = null;   /* #56: the stronger version swaps in for the held first prompt */
     /* Package E1: the 📋 recipe card's counts (on the phone, counts only). A keyed write adds Under the hood below;
        a keyed build that fell back to the quick version says so instead of waiting on stats that never come. */
-    cook.recipe = Object.assign(recipeFor(session ? session.raw : thoughts.value, text, session && session.answers ? ownAnswers(session.answers).length : 0), { nokey: !ui.hasKey || /no Gemini key/.test(madeBy || ""), fallback: ui.hasKey && /^Quick version/.test(madeBy || ""), model: "", reworked: false, grade: null, secs: null });
+    cook.recipe = Object.assign(recipeFor(session ? session.raw : thoughts.value, withoutCoach(text), session && session.answers ? ownAnswers(session.answers).length : 0), { nokey: !ui.hasKey || /no Gemini key/.test(madeBy || ""), fallback: ui.hasKey && /^Quick version/.test(madeBy || ""), model: "", reworked: false, grade: null, secs: null });
     if (typeof resetKeep === "function") resetKeep();
     report.reset();
     noteSync(); xray.set({ prompt: text, raw: session ? session.raw : thoughts.value, answers: session ? withMem(ownAnswers(session.answers)) : [], core: extraBlock(), known: sessionKnown() });   /* Prompt X-ray */
@@ -569,11 +586,11 @@ export function startApp() {
     window.dispatchEvent(new Event("stp-ready"));   /* a prompt just finished: the dock's Copy prompt pulses once (#31) */
   }
   function showQuick(raw, reason) {
-    showResult(food.compact(raw) || buildPrompt(raw, quickBackground()),   /* core and My context go inside; Amazon's is the short request */
+    showResult(food.compact(raw) || extras(buildPrompt(raw, quickBackground())),   /* core and My context go inside; Amazon's is the short request */
       reason ? "Quick version. " + reason : "Quick version.",   /* the key pitch lives in KeyNudge.svelte now (v2.1.23) */
       "");
     ui.quickResult = true;
-    ui.used = null;   /* #125: the quick version never holds a fact about you */
+    quickUsed();   /* #125: the quick version never holds a fact about you, only a guessed Shortcut can show (AGT-167) */
   }
 
 
@@ -2599,22 +2616,22 @@ export function startApp() {
   function usedSync(note) {
     var s = session, facts = s && s.write && s.memFacts || [], skipped = s && s.ctxSkip || [];
     var added = s && s.ctxAdded ? s.ctxAdded.facts : [];
-    ui.used = facts.length || skipped.length || added.length || note ? { facts: facts.slice(), skipped: skipped.slice(), added: added.slice(), busy: false, note: note || "" } : null;
+    ui.used = facts.length || skipped.length || added.length || note || coachGuess() ? { facts: facts.slice(), skipped: skipped.slice(), added: added.slice(), busy: false, note: note || "", coach: coachGuess() } : null;
   }
   /* Take a fact out of the finished prompt: one Flash-Lite call, kept only if nothing else was
      rewritten. Never use this one also keeps it out of every later prompt, even if this take-out fails. */
   function factOut(fact, never) {
     if (!session || busy || gapBusy || !ui.used || ui.used.busy || (session.memFacts || []).indexOf(fact) === -1) return;
     if (never) memory.neverUse(fact);
-    var mine = session, cur = output.value, later = never ? " Pal won't use it again." : "";
+    var mine = session, cur = output.value, bare = withoutCoach(cur), later = never ? " Pal won't use it again." : "";
     ui.used = Object.assign({}, ui.used, { busy: true, note: "" });
-    askGemini(removeFactPrompt(cur, fact), false, liteCrew(0), "low", null, 15000).then(function (r) { return cleanPrompt(r.text); }, function () { return null; }).then(function (fixed) {
+    askGemini(removeFactPrompt(bare, fact), false, liteCrew(0), "low", null, 15000).then(function (r) { return cleanPrompt(r.text); }, function () { return null; }).then(function (fixed) {
       if (session !== mine) return;
       if (fixed === null || !fixed || output.value !== cur) return usedSync("Couldn't take it out just now, so your prompt is unchanged." + later);
-      if (fixed !== cur && !onlyTrimmed(fixed, cur)) return usedSync("Taking it out changed too much else, so your prompt is unchanged." + later);
+      if (fixed !== bare && !onlyTrimmed(fixed, bare)) return usedSync("Taking it out changed too much else, so your prompt is unchanged." + later);
       session.memFacts = session.memFacts.filter(function (f) { return !sameFact(f, fact); });
-      if (fixed !== cur) gapSetPrompt(fixed);
-      usedSync((fixed === cur ? "It wasn't in this prompt's words, so nothing changed." : "Taken out of this prompt.") + later);
+      if (fixed !== bare) gapSetPrompt(fixed);
+      usedSync((fixed === bare ? "It wasn't in this prompt's words, so nothing changed." : "Taken out of this prompt.") + later);
     });
   }
   /* A take-out only shortens: most lines stay word for word, it isn't gutted, and no number is new. */
@@ -2816,6 +2833,7 @@ export function startApp() {
   }
   function gapSetPrompt(text) {
     if (!session) return;
+    text = withoutCoach(text);
     session.basePrompt = text;
     output.value = extras(text);
     noteSync(); xray.set({ prompt: output.value, raw: session.raw, answers: withMem(ownAnswers(session.answers)), core: extraBlock(), known: sessionKnown() });
@@ -2825,19 +2843,19 @@ export function startApp() {
   function gapAdd(row) {
     var input = row.querySelector(".gapin"), q = row.getAttribute("data-q"), a = input.value.trim();
     if (!a || !session || gapBusy) return;
-    var addBtn = row.querySelector(".gapadd"), msg = row.querySelector(".gapmsg"), mine = session, cur = output.value;
+    var addBtn = row.querySelector(".gapadd"), msg = row.querySelector(".gapmsg"), mine = session, cur = output.value, bare = withoutCoach(cur);
     gapBusy = true;
     input.disabled = true; addBtn.disabled = true; row.querySelector(".gapskip").disabled = true;
     addBtn.textContent = "Adding...";
     session.answers = (session.answers || []).concat([{ question: q, answer: a }]);
-    askGemini(gapFillPrompt(cur, [q], session.raw, withMem(session.answers)), false, liteCrew(0), "low", null, 15000).then(function (r) {
+    askGemini(gapFillPrompt(bare, [q], session.raw, withMem(session.answers)), false, liteCrew(0), "low", null, 15000).then(function (r) {
       var fixed = cleanPrompt(r.text);
-      return fixed && fixed !== cur && onlyAdded(fixed, cur, 1) && hasItem(a, fixed, 0.5) ? fixed : "";
+      return fixed && fixed !== bare && onlyAdded(fixed, bare, 1) && hasItem(a, fixed, 0.5) ? fixed : "";
     }, function () { return ""; }).then(function (fixed) {
       gapBusy = false;
       if (session !== mine || output.value !== cur) return;   /* they moved on or edited it: leave it alone */
       var fit = !!fixed;
-      gapSetPrompt(fit ? fixed : gapPlainLine(cur, q, a));
+      gapSetPrompt(fit ? fixed : gapPlainLine(bare, q, a));
       row.classList.add("done");
       row.innerHTML = "";
       var done = document.createElement("small"), head = document.createElement("strong"), said = document.createElement("span");

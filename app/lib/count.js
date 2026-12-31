@@ -8,7 +8,10 @@
    sessionStorage): r is the name of the site that sent them (like tiktok.com), never the full
    link, '' when typed in or from JumblePal itself. The Worker adds the country. A visit reads
    stp-first but never sets it, so the bucket still dates from the first build.
-   Paths (12/31): start, built and copied can carry p, the path's label (lib/trail.js). */
+   Paths (12/31): start, built and copied can carry p, the path's label (lib/trail.js).
+   Pulse round 2 (12/31): built also carries k, what wrote it (gemini, nokey, failed), and copied carries w, where the prompt
+   went first (copy, notes, chatgpt, claude, gemini, perplexity). A visit from someone with no first build yet says b: "new".
+   Build 2: { e: "tool", b, t } is a tool tapped, once per visit each, and { e: "left", b, s } is the last Guide me screen before leaving. */
 import { RELAY, relayPost } from './report.svelte.js';
 import { bucket } from './bucket.js';
 import { refHost } from './refhost.js';
@@ -29,10 +32,11 @@ export const COUNT_ON = typeof __CHANNEL__ !== 'undefined' && __CHANNEL__ !== 's
 function send(e, more) {
   if (!COUNT_ON) return;
   try {
-    relayPost('/count', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e, b: bucket(firstDay(e === 'built' || e === 'copied')), ...more }) }).catch(() => {});
+    const day = firstDay(e === 'built' || e === 'copied');
+    relayPost('/count', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e, b: e === 'visit' && !day ? 'new' : bucket(day), ...more }) }).catch(() => {});
   } catch (err) {}
 }
-export const count = (e, p) => send(e, p && { p });
+export const count = (e, p, more) => send(e, { ...(p && { p }), ...more });
 
 export function visit() {
   if (!COUNT_ON) return;

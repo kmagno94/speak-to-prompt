@@ -21,7 +21,7 @@ export const MOMENTS = [
 
 /* 📚 Show all starters (slice 7): every other starter, in this order, then any new one in starters.js by itself.
    Left out: Not sure yet (Something else covers it), Find food (Find something does), and the dev-only one. */
-const ORDER = ['health', 'money', 'home', 'food', 'tech', 'writing', 'plans', 'creative', 'work', 'school'];
+const ORDER = ['health', 'money', 'home', 'food', 'tech', 'shortcut', 'writing', 'plans', 'creative', 'work', 'school'];
 const rank = (c) => (ORDER.indexOf(c.id) + 1) || ORDER.length + 1;
 export const MORE_STARTERS = CATEGORIES.filter((c) => c.id !== 'general' && !c.door && !c.dev && !MOMENTS.some((m) => m.id === c.id)).sort((a, b) => rank(a) - rank(b));
 
@@ -66,6 +66,9 @@ const SAID = {
   'health:What gets in the way': /\b(no time|busy|injur\w+|tired|motivat\w+)\b/i,
   'home:What I want': /\b(declutter\w*|chores|closet|garage|clean\w*)\b/i,
   'home:Time I have': /\b(minutes?|hours?|weekend|today|tomorrow|saturday|sunday)\b/i,
+  'shortcut:What it should do': /\b(remind\w*|send|texts?|save|open|play|turn (?:on|off)|log)\b/i,
+  'shortcut:What sets it off': /\b(when|every (?:day|morning|night|week)|tap|arrive|leave|connects?)\b/i,
+  'shortcut:Building it on': /\b(iphone|ipad|mac|macbook)\b/i,
   'tech:What I want': /\b(set ?up|fix|broken|learn|back ?up|storage|slow)\b/i,
   'tech:Devices': /\b(iphone|ipad|mac|macbook|windows|android)\b/i
 };

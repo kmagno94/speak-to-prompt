@@ -74,6 +74,14 @@ export const CATEGORIES = [
       { q: 'Who are you calling?', say: 'Who I\'m calling', choices: ['Phone or internet company', 'Subscription or gym', 'Bank or card', 'Insurance', 'A store'] },
       { q: 'What do you want from the call?', say: 'What I want', choices: ['Cancel it', 'Dispute a charge', 'Get a refund', 'Lower my bill', 'Fix a problem'],
         also: { 'Cancel it': 'If they offer a deal to keep me, give me a polite line that says no and asks them to confirm the cancellation.' } } ] },
+  /* Spin up a Shortcut (AGT-167): three taps, then your AI walks you through Describe a Shortcut and checks screenshots.
+     The full know-how is added under the finished prompt (lib/shortcutcoach.js). The phrase is what switches it on. */
+  { id: 'shortcut', emoji: '\u{1FA84}', label: 'Spin up a Shortcut', phrase: 'building an Apple Shortcut',
+    ask: 'What I want back: coach me through building it one step at a time, starting with the description I paste into Describe a Shortcut. Wait for my screenshot before the next step.',
+    questions: [
+      { q: 'What should it do?', say: 'What it should do', choices: ['Remind me about something', 'Send a text for me', 'Save something to a note', 'Open an app or playlist', 'Do a few things at once'] },
+      { q: 'What should set it off?', say: 'What sets it off', choices: ['I tap it', 'A time of day', 'I arrive or leave somewhere', 'My phone connects to something', 'I share something to it'] },
+      { q: 'What will you build it on?', say: 'Building it on', choices: ['iPhone 15 Pro or newer', 'An older iPhone', 'iPad', 'Mac', 'Not sure'] } ] },
   /* Practice the talk (AGT-55): two taps, then any AI plays the other person one reply at a time and
      coaches you after. The real details go in "Anything else I should know?". */
   { id: 'practice', emoji: '\u{1F3AD}', label: 'Practice a hard talk', phrase: 'practicing a hard conversation before I have it',
