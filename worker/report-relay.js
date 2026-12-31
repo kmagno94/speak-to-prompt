@@ -33,7 +33,7 @@
 
    POST /count (AGT-252): anonymous usage counts from every live page, { e, b } and
    sometimes p (started, built or copied, a return bucket worked out on the phone, and the path's label), k on a built (what
-   wrote it) and w on a copied (where it went). Fixed labels, and the older shapes still count (open tabs). Written to Workers
+   wrote it) and w on a copied (where it went). Also { e: 'tool', b, t } and { e: 'left', b, s }. Fixed labels, and the older shapes still count (open tabs). Written to Workers
    Analytics Engine (the COUNTS binding in wrangler.toml). No words, no IP, no ID.
 
    POST /idea (v2.1.109): 💡 Ideas jar sends from people testing the app (Send to JumblePal).
@@ -191,10 +191,16 @@ export const COUNT_BUCKETS = ['w1', 'w2-4', 'm2+'];
    A visit from someone who hasn't built yet says new; built and copied never do. */
 export const COUNT_KINDS = ['gemini', 'nokey', 'failed'];
 export const COUNT_GOES = ['copy', 'notes', 'chatgpt', 'claude', 'gemini', 'perplexity'];
+/* Build 2: a tool tapped, once per visit each (t), and the last Guide me screen before leaving (s, lib/walk.svelte.js's step names;
+   build is after Build my prompt, before the prompt). Each is exactly its own three keys. */
+export const COUNT_TOOLS = ['mic', 'paste', 'find', 'boost', 'context', 'options', 'pocket', 'rework'];
+export const COUNT_SCREENS = ['home', 'pocket', 'kind', 'tell', 'which', 'places', 'ask', 'more', 'heard', 'found', 'build'];
 export const REF_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 export function countBody(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const keys = Object.keys(data).sort().join();
+  const one = data.e === 'tool' ? ['t', COUNT_TOOLS] : data.e === 'left' ? ['s', COUNT_SCREENS] : null;
+  if (one) return keys === 'b,e,' + one[0] && COUNT_BUCKETS.includes(data.b) && one[1].includes(data[one[0]]) ? { e: data.e, b: data.b, [one[0]]: data[one[0]] } : null;
   if (!(data.e === 'start' || COUNT_EVENTS.includes(data.e)) || !(COUNT_BUCKETS.includes(data.b) || (data.e === 'visit' && data.b === 'new'))) return null;
   if (data.e === 'visit') {
     if (keys !== 'b,e,r' || typeof data.r !== 'string') return null;
@@ -215,10 +221,10 @@ export function countryOf(request) {
   return /^[A-Z]{2}$/.test(c) && c !== 'T1' ? c : 'XX';
 }
 /* One Analytics Engine data point: blob1 event, blob2 bucket, blob3 site, blob4 country, blob5 path, blob6 what wrote it,
-   blob7 where it went. New ones go at the end and the order never changes: the rows already saved depend on it. */
+   blob7 where it went, blob8 tool, blob9 Guide me screen. New ones go at the end and the order never changes: the rows already saved depend on it. */
 export function countPoint(c, country) {
   if (c.e === 'visit') return { blobs: [c.e, c.b, c.r, country], indexes: [c.e] };
-  const blobs = [c.e, c.b, '', '', c.p || '', c.k || '', c.w || ''];
+  const blobs = [c.e, c.b, '', '', c.p || '', c.k || '', c.w || '', c.t || '', c.s || ''];
   while (!blobs[blobs.length - 1]) blobs.pop();
   return { blobs, indexes: [c.e] };
 }
@@ -231,7 +237,9 @@ export const PULSE_SQL = {
   buckets: `SELECT blob2 AS b, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'built' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY b`,
   where: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob3 AS r, blob4 AS c, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'visit' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY day, r, c`,
   paths: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob1 AS e, blob5 AS p, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 != 'visit' AND blob5 != '' AND timestamp > NOW() - INTERVAL '90' DAY GROUP BY day, e, p`,
-  how: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob6 AS k, blob7 AS w, SUM(_sample_interval) AS n FROM ${DATASET} WHERE (blob6 != '' OR blob7 != '') AND timestamp > NOW() - INTERVAL '90' DAY GROUP BY day, k, w`
+  how: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob6 AS k, blob7 AS w, SUM(_sample_interval) AS n FROM ${DATASET} WHERE (blob6 != '' OR blob7 != '') AND timestamp > NOW() - INTERVAL '90' DAY GROUP BY day, k, w`,
+  use: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob8 AS t, blob9 AS s, SUM(_sample_interval) AS n FROM ${DATASET} WHERE (blob8 != '' OR blob9 != '') AND timestamp > NOW() - INTERVAL '90' DAY GROUP BY day, t, s`,
+  fresh: `SELECT blob2 AS v, SUM(_sample_interval) AS n FROM ${DATASET} WHERE blob1 = 'visit' AND timestamp > NOW() - INTERVAL '30' DAY GROUP BY v`
 };
 const dayKey = (v) => String(v || '').slice(0, 10);
 function top(map, n = 8) { return [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n); }
@@ -247,19 +255,24 @@ export function pathFold(rows, now = Date.now()) {
   };
   return { d30: add(from(30)), d90: add(from(90)) };
 }
-/* What wrote each prompt and where it went first, for 30 and 90 days (Key wall and Where prompts go). */
-export function howFold(rows, now = Date.now()) {
+/* Labels counted for 30 and 90 days: lists is { name: [column, the labels it can hold] }, and anything else is left out. */
+function labelFold(rows, lists, now) {
   const today = Math.floor(now / DAY_MS) * DAY_MS, from = (n) => new Date(today - (n - 1) * DAY_MS).toISOString().slice(0, 10);
-  const zeros = (l) => Object.fromEntries(l.map((x) => [x, 0]));
-  const add = (since) => {
-    const out = { kinds: zeros(COUNT_KINDS), goes: zeros(COUNT_GOES) };
-    for (const r of rows) if (dayKey(r.day) >= since) {
-      if (COUNT_KINDS.includes(r.k)) out.kinds[r.k] += Number(r.n) || 0;
-      if (COUNT_GOES.includes(r.w)) out.goes[r.w] += Number(r.n) || 0;
-    }
-    return out;
-  };
+  const add = (since) => Object.fromEntries(Object.entries(lists).map(([name, [col, labels]]) => {
+    const out = Object.fromEntries(labels.map((x) => [x, 0]));
+    for (const r of rows) if (dayKey(r.day) >= since && labels.includes(r[col])) out[r[col]] += Number(r.n) || 0;
+    return [name, out];
+  }));
   return { d30: add(from(30)), d90: add(from(90)) };
+}
+/* What wrote each prompt and where it went first (Key wall and Where prompts go). */
+export const howFold = (rows, now = Date.now()) => labelFold(rows, { kinds: ['k', COUNT_KINDS], goes: ['w', COUNT_GOES] }, now);
+/* Tools used, and the last Guide me screen before leaving. */
+export const useFold = (rows, now = Date.now()) => labelFold(rows, { tools: ['t', COUNT_TOOLS], screens: ['s', COUNT_SCREENS] }, now);
+/* The new visits line: visits from people who haven't built yet, out of all visits, 30 days. */
+export function freshFold(rows) {
+  const n = (l) => l.reduce((s, r) => s + (Number(r.n) || 0), 0);
+  return { fresh: n(rows.filter((r) => r.v === 'new')), all: n(rows) };
 }
 export function pulseFold({ daily = [], buckets = [], where = [] } = {}, now = Date.now()) {
   const days = [];
@@ -364,10 +377,10 @@ async function pulseStats(env, now = Date.now()) {
   const [daily, buckets, where] = await Promise.all([aeSql(env, PULSE_SQL.daily), aeSql(env, PULSE_SQL.buckets), aeSql(env, PULSE_SQL.where)]);
   /* Each on its own, so a problem in one never takes the rest of the page down */
   const own = (query, fold) => aeSql(env, query).then((rows) => fold(rows, now)).catch(() => null);
-  const [paths, how] = await Promise.all([own(PULSE_SQL.paths, pathFold), own(PULSE_SQL.how, howFold)]);
+  const [paths, how, use, fresh] = await Promise.all([own(PULSE_SQL.paths, pathFold), own(PULSE_SQL.how, howFold), own(PULSE_SQL.use, useFold), own(PULSE_SQL.fresh, freshFold)]);
   let checks = [];
   try { if (env.PULSE) checks = ((await toPulse(env, { op: 'recent' })) || {}).checks || []; } catch (e) {}
-  const body = { ok: true, at: now, ...pulseFold({ daily, buckets, where }, now), paths, how, health: healthSummary(checks, now) };
+  const body = { ok: true, at: now, ...pulseFold({ daily, buckets, where }, now), paths, how, use, fresh, health: healthSummary(checks, now) };
   statsMemo = { at: now, body };
   return body;
 }

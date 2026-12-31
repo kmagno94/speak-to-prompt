@@ -27,7 +27,8 @@
     look();
     trail.here = () => now;
     document.addEventListener('input', wrote, true); document.addEventListener('click', tapped, true);
-    return () => { mo.disconnect(); document.removeEventListener('input', wrote, true); document.removeEventListener('click', tapped, true); };
+    addEventListener('click', used); document.addEventListener('visibilitychange', hid);
+    return () => { mo.disconnect(); document.removeEventListener('input', wrote, true); document.removeEventListener('click', tapped, true); removeEventListener('click', used); document.removeEventListener('visibilitychange', hid); };
   });
   /* A path is started (lib/trail.js): words in the box, or a tap past Guide me's or Cards' first screen. */
   function wrote(e) {
@@ -35,9 +36,20 @@
     if (trail.via) { if (!e.isTrusted) return; trail.via = ''; }   /* Cards and Car mode fill the box on their way to Build */
     trail.begin(now);
   }
-  function tapped() {
+  function tapped(e) {
     if (car.on) return;
     if (duel.on ? duel.game.run.length : walk.on && walk.phase === 'steps' && walk.step !== 'home' && walk.step !== 'key') trail.begin(now);
+    if (walk.on) { if (e.target.closest?.('#walk a')) trail.left(''); else if (e.target.closest?.('#walkExit')) trail.left(screen()); }
+  }
+  /* The Guide me screen they're on, by name. A prompt picked up from the Pocket was already finished. */
+  const screen = () => walk.phase === 'build' ? (walk.from ? '' : 'build') : walk.step === 'key' ? '' : walk.step;
+  function hid() { if (document.hidden && walk.on) trail.left(screen()); }
+  /* The tools people tap (Pal's Pulse). Heard last, so a long press that only shows a hint (ToolBelt.svelte) doesn't count. */
+  const TOOLS = { bannerPaste: 'paste', findBtn: 'find', boostTool: 'boost', contextChip: 'context', optionsChip: 'options', pocketChip: 'pocket', pocketResult: 'pocket', pocketSave: 'pocket', pocketKeep: 'pocket', reworkBtn: 'rework', reworkEditBtn: 'rework', thinStronger: 'rework' };
+  function used(e) {
+    const b = !e.defaultPrevented && e.target.closest?.('button');
+    const t = b && (/micBtn$/i.test(b.id) ? 'mic' : b.dataset.find ? 'find' : TOOLS[b.id]);
+    if (t) trail.used(t);
   }
   async function go(id) {
     if (id === now) return;

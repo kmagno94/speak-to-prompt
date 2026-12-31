@@ -3949,6 +3949,37 @@ await check("usage counts: built says what wrote it (Gemini, no key, Gemini fail
   for (let i = 0; i < 20 && !got(v, 'visit').length; i++) await v.waitForTimeout(100);
   expect(got(v, 'visit')[0]?.b === 'm2+', 'a returning visit: ' + JSON.stringify(v.counts));
 });
+await check("usage counts: each tool once per visit, and the last Guide me screen once when someone leaves partway, labels only (Pulse round 2, AGT-252)", async () => {
+  const staging = process.env.APP_CHANNEL === 'staging', of = (p, e) => p.counts.map((b) => JSON.parse(b)).filter((b) => b.e === e);
+  const want = async (p, e, key, list) => { const get = () => of(p, e).map((b) => b[key]).join(); if (staging) list = ''; for (let i = 0; i < 30 && get() !== list; i++) await p.waitForTimeout(100); await p.waitForTimeout(200);
+    expect(get() === list, `${e}: want "${list}", got "${get()}"`); expect(of(p, e).every((b) => Object.keys(b).sort().join() === 'b,e,' + key), 'three labels: ' + p.counts); if (staging) expect(!p.counts.length, 'staging never counts: ' + p.counts); expect(!p.errors.length, 'page errors: ' + p.errors.join('; ')); };
+  const hide = (p) => p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+  const p = await page({ calm: true }); await p.fill('#thoughts', 'plan a picnic secretword');
+  for (const id of ['boostTool', 'boostTool', 'contextChip', 'optionsChip', 'findBtn', 'boostTool']) { await p.click('#' + id); await p.waitForTimeout(150); }
+  await want(p, 'tool', 't', 'boost,context,options,find');
+  await p.reload(); await p.waitForTimeout(400); await p.click('#boostTool'); await p.click('#pocketChip'); await want(p, 'tool', 't', 'boost,context,options,find,pocket');
+  await hide(p); await want(p, 'left', 's', ''); expect(!p.counts.some((b) => /secretword|picnic/.test(b)), 'never any words');
+  /* A long press only shows the hint */
+  const l = await page({ calm: true }), at = await l.locator('#boostTool').boundingBox(); await l.mouse.move(at.x + 9, at.y + 9); await l.mouse.down(); await l.waitForTimeout(700); await l.mouse.up(); await want(l, 'tool', 't', '');
+  /* Talk it out (here and in Guide me) and Paste */
+  const m = await page({ calm: true }); await m.addInitScript(FAKE_SPEECH); await m.reload(); await m.click('#micBtn'); await m.waitForTimeout(200); await m.click('#micBtn'); await m.click('#bannerPaste');
+  await m.click('#modeTabs [data-path=pal]'); await m.click('#walkStart'); await m.click('#walkMicBtn'); await want(m, 'tool', 't', 'mic,paste');
+  const guide = async () => { const g = await page({ calm: true }); await g.click('#modeTabs [data-path=pal]'); await g.click('#walkStart'); await g.waitForSelector('#walk[data-step=kind]'); return g; };
+  /* Left on its second screen: once, though they hide it again further on. */
+  const a = await guide(); await a.click('#walkKinds button >> nth=0'); await a.waitForSelector('#walk[data-step=tell]'); await hide(a); await want(a, 'left', 's', 'tell');
+  await a.click('#walkStarts button >> nth=0'); await hide(a); await want(a, 'left', 's', 'tell');
+  /* Exit says the screen it was tapped on */
+  const x = await guide(); await x.click('#walkKinds button >> nth=0'); await x.waitForSelector('#walk[data-step=tell]'); await x.click('#walkExit'); await want(x, 'left', 's', 'tell');
+  /* The first screen alone, a finished prompt, and a tapped place are no drop-off */
+  const h = await page({ calm: true }); await h.click('#modeTabs [data-path=pal]'); await h.waitForSelector('#walkStart'); await hide(h); await want(h, 'left', 's', '');
+  const d = await guide(); await d.click('#walkType'); await d.fill('#walkBox', 'write a thank you note to my neighbor secretword'); await d.click('#walkNext');
+  for (let i = 0; i < 6 && !(await d.$('#walkBuild')); i++) { await d.waitForTimeout(350); if (await d.$('#walkSkip')) await d.click('#walkSkip'); else if (await d.$('#walkPass')) await d.click('#walkPass'); }
+  await d.click('#walkBuild'); await done(d); await hide(d); await want(d, 'left', 's', ''); expect(!d.counts.some((b) => /secretword|neighbor/.test(b)), 'never any words');
+  const f = await guide(); await f.click('#walkKinds [data-kind=find]'); await f.click('#walkStarts [data-find=food]');
+  for (let i = 0; i < 8 && !(await f.$('#walk a')); i++) { await f.waitForTimeout(350); if (await f.$('#walk a')) break; await f.click('#walkSkip'); }
+  await f.context().route(/google|yelp|doordash|ubereats|apple/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+  await f.click('#walk a >> nth=0'); await hide(f); await want(f, 'left', 's', '');
+});
 await check("usage counts: one visit per browser session on live (none on staging), only e, b and r, the referring site as a name only, never words; a visit doesn't start the first-use day (Pal's Pulse, AGT-252)", async () => {
   const p = await page();
   await p.waitForTimeout(400);
@@ -6190,7 +6221,10 @@ await check('rework: tapping Rework builds round 2 right away from the weak line
   const p = await reworkPage({ writeFn: quick2, gradeFn: (ask) => (/REWORKED PROMPT/.test(ask) ? high : low) });
   expect(await p.isVisible('#reworkEditBtn'), 'Edit first should sit next to Rework');
   const intakes = p.calls.filter((c) => c.intake).length;
+  const sent = []; p.on('request', (r) => { if (/\/count$/.test(r.url()) && /"t":"rework"/.test(r.postData() || '')) sent.push(r.postData()); });
   await p.click('#reworkBtn');
+  for (let n = 0; n < 20 && !sent.length && process.env.APP_CHANNEL !== 'staging'; n++) await p.waitForTimeout(100);
+  expect(sent.length === (process.env.APP_CHANNEL === 'staging' ? 0 : 1), 'on live, Rework counts as a tool, once: ' + sent);
   await p.waitForFunction(() => document.getElementById('output').value === 'REWORKED PROMPT, sharper this time', null, { timeout: 15000 });
   await done(p);
   const w = p.calls.filter((c) => !c.intake).find((c) => /ROUND 2: THE PERSON REWORKED/.test(c.text));
@@ -8514,6 +8548,21 @@ if (process.env.APP_CHANNEL === 'staging') {
     const q = await pulsePage(), r = await pulsePage({ body: { ...PULSE, how: null } }); await q.waitForSelector('#pulseKey'); await r.waitForSelector('#pulseKey');
     for (const id of ['#pulseKey', '#pulseGoes']) expect(/start with the next promote/.test(await q.textContent(id)) && /Couldn't load/.test(await r.textContent(id)), 'before the promote, and when only this part fails: ' + id);
     expect(!p.counts.length && !p.errors.length && !q.errors.length && !r.errors.length, 'no counts, no errors: ' + [...p.errors, ...q.errors, ...r.errors].join('; '));
+  });
+  await check("pal's pulse: Tools, Guide me drop-off and the new visits line show plain numbers, say it's early under 30, wait for the promote, and fit at 320 (round 2)", async () => {
+    const zero = { mic: 0, paste: 0, find: 0, boost: 0, context: 0, options: 0, pocket: 0, rework: 0 }, use = { d30: { tools: { ...zero, mic: 9, find: 3 }, screens: { ask: 3, tell: 1 } }, d90: { tools: { ...zero, mic: 1200, paste: 400 }, screens: { ask: 30, tell: 10 } } };
+    const p = await pulsePage({ body: { ...PULSE, use, fresh: { fresh: 12, all: 40 } } }); await p.waitForSelector('#pulseTools [data-row]');
+    const say = async (s) => (await p.innerText(s)).replace(/\s+/g, ' ');
+    expect(/Talk it out 9 75%.*Find 3 25%.*Rework 0 0% Too early to say, 12 of 30 taps/.test(await say('#pulseTools')), await say('#pulseTools'));
+    expect(/Pal's questions 3 75%.*Too early to say, 4 of 30 exits/.test(await say('#pulseDrop')), await say('#pulseDrop'));
+    expect(/12 of 40 visits \(30%\)/.test(await say('#pulseFresh')) && /tools tapped, the last Guide me screen/.test(await say('#pulseNote')), await say('#pulseFresh'));
+    await p.setViewportSize({ width: 320, height: 640 }); await p.click('#pulseL90');
+    expect(/1,200 75%.*Most used: 🎤 Talk it out/.test(await say('#pulseTools')) && /Look here first: Pal's questions/.test(await say('#pulseDrop')), '90 days, both cards: ' + await say('#pulseDrop'));
+    expect(await p.$eval('#pulse', (e) => e.scrollWidth <= e.clientWidth), 'fits at 320');
+    expect(await p.$$eval('#pulse [id]', (l) => new Set(l.map((e) => e.id)).size === l.length), 'no id twice');
+    const how = { d30: { kinds: {}, goes: {} }, d90: { kinds: {}, goes: {} } }, q = await pulsePage({ body: { ...PULSE, how } }), r = await pulsePage({ body: { ...PULSE, how, use: null, fresh: null } }); await q.waitForSelector('#pulseTools'); await r.waitForSelector('#pulseTools');
+    for (const id of ['#pulseTools', '#pulseDrop', '#pulseFresh']) expect(/with the next promote/.test(await q.textContent(id)) && /Couldn't load/.test(await r.textContent(id)), 'before the promote, and when only this part fails: ' + id);
+    expect(!p.counts.length && !p.errors.length && !q.errors.length && !r.errors.length, 'no counts, no errors');
   });
   await check("pal's pulse: asks for the pass once and keeps it; a wrong pass asks again; no stats key or no /stats yet say so plainly, even when the old Worker blocks the request", async () => {
     const p = await pulsePage({ pass: '' });

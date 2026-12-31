@@ -2,6 +2,34 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.242",
+      "date": "2026-12-31",
+      "title": "🧰 Pal's Pulse: tools, Guide me drop-off and new visits",
+      "items": [
+        "Pal's Pulse has two more cards. Tools: which of the mic, Paste, Find, Boost, Context, Options, Pocket and Rework get tapped, once per visit each. Guide me drop-off: the last screen people were on when they left with no prompt yet.",
+        "One new line under the charts says how many visits came from people who haven't built a prompt yet.",
+        "The privacy card and the note on Pulse say so too. Labels only, never words, and staging never counts."
+      ],
+      "checks": [
+        {
+          "say": "Tap Pulse in the bar under the STAGING badge, then scroll past 📤 Where prompts go",
+          "see": "🧰 Tools and 🚪 Guide me drop-off. Until the next promote, both say these counts start with the next promote"
+        },
+        {
+          "say": "Scroll up to Last 30 days and look under the two charts",
+          "see": "One line about new visits. Until the next promote it says new visits start counting with the next promote"
+        },
+        {
+          "say": "Close Pulse, tap 🛡️ Your privacy, then Numbers, never words",
+          "see": "It says we count tools, buttons and the last Guide me screen, never words"
+        },
+        {
+          "say": "Tap Guide me, Start something new, pick anything, then Exit",
+          "see": "It works the same as before, and your words come along to the box"
+        }
+      ]
+    },
+    {
       "version": "2.1.241",
       "date": "2026-12-31",
       "title": "📊 Pal's Pulse: key wall and where prompts go",
@@ -21,7 +49,7 @@
         },
         {
           "say": "Close Pulse, tap 🛡️ Your privacy, then Numbers, never words",
-          "see": "It says we count if Gemini wrote it, and copy or open taps, never words"
+          "see": "It says we count if Gemini wrote it, and buttons, never words"
         }
       ]
     },

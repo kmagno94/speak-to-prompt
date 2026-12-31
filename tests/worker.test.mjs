@@ -143,6 +143,11 @@ test('usage counts: e and b only, no GitHub key or pass needed, one data point w
     assert.equal(countBody({ b: 'w1', ...bad }), null, JSON.stringify(bad));
   assert.deepEqual(countBody({ e: 'visit', b: 'new', r: '' }), { e: 'visit', b: 'new', r: '' }, 'a visit before the first build');
   assert.equal(countBody({ e: 'built', b: 'new', p: 'pal' }), null, 'a build is never new');
+  /* Build 2: a tool tapped, and the last Guide me screen. Exactly three keys, fixed lists only. */
+  for (const t of ['mic', 'paste', 'find', 'boost', 'context', 'options', 'pocket', 'rework']) assert.deepEqual(countBody({ e: 'tool', b: 'w1', t }), { e: 'tool', b: 'w1', t });
+  for (const s of ['home', 'pocket', 'kind', 'tell', 'which', 'places', 'ask', 'more', 'heard', 'found', 'build']) assert.deepEqual(countBody({ e: 'left', b: 'm2+', s }), { e: 'left', b: 'm2+', s });
+  for (const bad of [{ e: 'tool' }, { e: 'left' }, { e: 'tool', t: 'my landlord Bob' }, { e: 'left', s: 'key' }, { e: 'tool', t: ['mic'] }, { e: 'tool', s: 'ask' }, { e: 'left', t: 'mic' }, { e: 'tool', t: 'mic', p: 'pal' }, { e: 'tool', t: 'mic', id: 'abc' }, { e: 'left', s: 'ask', r: '' }, { e: 'built', t: 'mic' }, { e: 'visit', r: '', t: 'mic' }, { e: 'tool', t: 'mic', b: 'new' }])
+    assert.equal(countBody({ b: 'w1', ...bad }), null, JSON.stringify(bad));
   const points = [];
   const cenv = { COUNTS: { writeDataPoint: (d) => points.push(d) } };   /* no GITHUB_TOKEN, no RUN_TOKEN */
   posted = [];
@@ -312,7 +317,7 @@ test('move: the route drops and picks up, needs no GitHub key or pass, and keeps
 });
 
 /* ---- Pal's Pulse (AGT-252, 12/15) ---- */
-import { howFold, pathFold, countBody, countPoint, countryOf, pulseFold, healthSummary, healthCheck, pulsebox, PulseBox, PULSE_SQL, HEALTH_TARGETS, _clearStatsCache } from '../worker/report-relay.js';
+import { useFold, freshFold, howFold, pathFold, countBody, countPoint, countryOf, pulseFold, healthSummary, healthCheck, pulsebox, PulseBox, PULSE_SQL, HEALTH_TARGETS, _clearStatsCache } from '../worker/report-relay.js';
 
 test('visits: exactly e, b and r (a site name or empty), the Worker adds only the country; nothing else gets in', async () => {
   assert.deepEqual(countBody({ e: 'visit', b: 'w1', r: 'tiktok.com' }), { e: 'visit', b: 'w1', r: 'tiktok.com' });
@@ -336,6 +341,8 @@ test('visits: exactly e, b and r (a site name or empty), the Worker adds only th
   assert.deepEqual(countPoint({ e: 'built', b: 'w1', p: 'pal', k: 'nokey' }, 'US').blobs, ['built', 'w1', '', '', 'pal', 'nokey'], 'what wrote it is blob6');
   assert.deepEqual(countPoint({ e: 'copied', b: 'w1', p: 'pal', w: 'claude' }, 'US').blobs, ['copied', 'w1', '', '', 'pal', '', 'claude'], 'where it went is blob7');
   assert.deepEqual(countPoint({ e: 'copied', b: 'w1', w: 'copy' }, 'US').blobs, ['copied', 'w1', '', '', '', '', 'copy'], 'no path keeps its place');
+  assert.deepEqual(countPoint({ e: 'tool', b: 'w1', t: 'mic' }, 'US'), { blobs: ['tool', 'w1', '', '', '', '', '', 'mic'], indexes: ['tool'] }, 'the tool is blob8, no country');
+  assert.deepEqual(countPoint({ e: 'left', b: 'w1', s: 'ask' }, 'US'), { blobs: ['left', 'w1', '', '', '', '', '', '', 'ask'], indexes: ['left'] }, 'the Guide me screen is blob9');
   /* through the route: one point, four labels, no IP anywhere */
   const points = [];
   const cenv = { COUNTS: { writeDataPoint: (d) => points.push(d) } };
@@ -360,7 +367,8 @@ async function withSql(rows, fn) {
       const q = init.body;
       if (/blob5 AS p/.test(q) && rows.noPaths) return new Response('no', { status: 500 });
       if (/blob6 AS k/.test(q) && rows.noHow) return new Response('no', { status: 500 });
-      const data = /blob6 AS k/.test(q) ? rows.how || [] : /blob5 AS p/.test(q) ? rows.paths || [] : /blob3 AS r/.test(q) ? rows.where : /blob2 AS b/.test(q) ? rows.buckets : /AS day, blob1/.test(q) ? rows.daily : [{ n: 1 }];
+      if (/blob8 AS t/.test(q) && rows.noUse || /blob2 AS v/.test(q) && rows.noFresh) return new Response('no', { status: 500 });
+      const data = /blob8 AS t/.test(q) ? rows.use || [] : /blob2 AS v/.test(q) ? rows.fresh || [] : /blob6 AS k/.test(q) ? rows.how || [] : /blob5 AS p/.test(q) ? rows.paths || [] : /blob3 AS r/.test(q) ? rows.where : /blob2 AS b/.test(q) ? rows.buckets : /AS day, blob1/.test(q) ? rows.daily : [{ n: 1 }];
       return rows.fail ? new Response('no', { status: 500 }) : new Response(JSON.stringify({ meta: [], data, rows: data.length }), { status: 200 });
     }
     return new Response(JSON.stringify({ releases: [{ version: '2.1.164' }] }), { status: 200 });
@@ -392,6 +400,14 @@ test('path fold: started, built and copied per path for 30 and 90 days, junk lef
   assert.deepEqual(h.d90.kinds, { gemini: 2, nokey: 5, failed: 0 });
   assert.equal((await ask({ how: [{ day: new Date().toISOString().slice(0, 10), k: 'gemini', w: '', n: 4 }] })).how.d30.kinds.gemini, 4);
   const lost = await ask({ noHow: true }); assert.equal(lost.how, null); assert.ok(lost.paths && lost.days.length === 90, 'a failing new query leaves the rest alone');
+  /* Build 2 */
+  const u = useFold([{ day: '2026-12-15 00:00:00', t: 'mic', s: '', n: '5' }, { day: '2026-10-20 00:00:00', t: 'mic', s: '', n: 2 }, { day: '2026-12-14 00:00:00', t: '', s: 'ask', n: 3 }, { day: '2026-12-14 00:00:00', t: 'junk', s: 'toString', n: 9 }, { day: '2025-01-01 00:00:00', t: 'find', s: '', n: 9 }], NOW);
+  assert.deepEqual([u.d30.tools.mic, u.d90.tools.mic, u.d90.tools.find, u.d30.screens.ask], [5, 7, 0, 3]);
+  assert.deepEqual([Object.keys(u.d30.tools).length, Object.keys(u.d30.screens).length], [8, 11], 'junk adds no row');
+  assert.deepEqual(freshFold([{ v: 'new', n: '4' }, { v: 'w1', n: 5 }, { v: 'm2+', n: 1 }]), { fresh: 4, all: 10 });
+  const both = await ask({ use: [{ day: new Date().toISOString().slice(0, 10), t: 'boost', s: '', n: 4 }], fresh: [{ v: 'new', n: 2 }] });
+  assert.equal(both.use.d30.tools.boost, 4); assert.deepEqual(both.fresh, { fresh: 2, all: 2 });
+  const off = await ask({ noUse: true, noFresh: true }); assert.deepEqual([off.use, off.fresh], [null, null]); assert.ok(off.how && off.paths && off.days.length === 90, 'and so do the Build 2 ones');
   _clearStatsCache();
 });
 test('pulse fold: 90 UTC days with zeros, 30-day buckets, top sites and countries for 7 and 30 days', () => {
@@ -430,10 +446,10 @@ test('GET /stats: the run log pass in the Authorization header, from the app onl
     assert.equal(j.days.length, 90);
     assert.ok(j.health && j.health.targets.live, 'health rides along');
     const sql = asked.filter((a) => /analytics_engine\/sql/.test(a.url));
-    assert.equal(sql.length, 5);
+    assert.equal(sql.length, 7);
     assert.ok(sql.every((a) => a.url === 'https://api.cloudflare.com/client/v4/accounts/acct1/analytics_engine/sql' && a.init.headers.Authorization === 'Bearer cf-read'), 'the read-only token goes to Cloudflare only');
     await worker.fetch(get({ Authorization: 'Bearer ' + PASS }), penv);
-    assert.equal(asked.filter((a) => /analytics_engine\/sql/.test(a.url)).length, 5, 'cached about 5 minutes');
+    assert.equal(asked.filter((a) => /analytics_engine\/sql/.test(a.url)).length, 7, 'cached about 5 minutes');
     assert.doesNotMatch(JSON.stringify(j), /cf-read|run-pass/, 'no token or pass in the answer');
   });
   _clearStatsCache();

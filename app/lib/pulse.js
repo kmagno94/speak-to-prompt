@@ -99,6 +99,23 @@ export function whereGoes(d) {
   return { all, rows, say: all < PATH_MIN ? `Too early to say, ${all} of ${PATH_MIN} copies` : `Most used: ${top.label}` };
 }
 
+/* Build 2. 🧰 Tools: visits that tapped each one. 🚪 Guide me drop-off: the last screen before leaving, in the order people see them. */
+export const TOOLS = [['mic', '🎤 Talk it out'], ['paste', '📋 Paste'], ['find', '⚡ Find'], ['boost', '✨ Boost'], ['context', '📎 Context'], ['options', '⚙️ Options'], ['pocket', '🗂️ Pocket'], ['rework', '🔁 Rework']];
+export const SCREENS = [['home', 'First screen, after going back'], ['pocket', 'Pick up where I left off'], ['kind', 'What do you need?'], ['tell', 'Tell Pal what it is'], ['which', 'Which Quick Find'], ['places', 'One-tap places'], ['ask', 'Pal\'s questions'], ['more', 'Anything else?'], ['heard', 'Here\'s what I heard'], ['found', 'Search ready to open'], ['build', 'After Build, before the prompt']];
+export function toolUse(d) {
+  const { all, rows } = shares(TOOLS, d), by = [...rows].sort((a, b) => b.n - a.n);
+  return { all, rows, say: all < PATH_MIN ? `Too early to say, ${all} of ${PATH_MIN} taps` : `Most used: ${by[0].label}. Least used: ${by[by.length - 1].label}` };
+}
+export function dropOff(d) {
+  const { all, rows } = shares(SCREENS, d), top = [...rows].sort((a, b) => b.n - a.n)[0];
+  return { all, rows, say: all < PATH_MIN ? `Too early to say, ${all} of ${PATH_MIN} exits` : `Look here first: ${top.label}` };
+}
+/* The new visits line. */
+export function newVisits(f) {
+  const { fresh = 0, all = 0 } = f || {};
+  return all ? `${fresh.toLocaleString('en-US')} of ${all.toLocaleString('en-US')} visits (${copyRate(all, fresh)}%) in 30 days came from people who haven't built a prompt yet.` : 'No visits in the last 30 days yet.';
+}
+
 /* The regulars meter: share of builds from week 1, weeks 2 to 4, and month 2 on. */
 export function regulars(b) {
   const w1 = (b && b.w1) || 0, w24 = (b && b['w2-4']) || 0, m2 = (b && b['m2+']) || 0;

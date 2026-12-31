@@ -10,7 +10,8 @@
    stp-first but never sets it, so the bucket still dates from the first build.
    Paths (12/31): start, built and copied can carry p, the path's label (lib/trail.js).
    Pulse round 2 (12/31): built also carries k, what wrote it (gemini, nokey, failed), and copied carries w, where the prompt
-   went first (copy, notes, chatgpt, claude, gemini, perplexity). A visit from someone with no first build yet says b: "new". */
+   went first (copy, notes, chatgpt, claude, gemini, perplexity). A visit from someone with no first build yet says b: "new".
+   Build 2: { e: "tool", b, t } is a tool tapped, once per visit each, and { e: "left", b, s } is the last Guide me screen before leaving. */
 import { RELAY, relayPost } from './report.svelte.js';
 import { bucket } from './bucket.js';
 import { refHost } from './refhost.js';
