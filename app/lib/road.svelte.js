@@ -22,6 +22,7 @@ class Here {
   #watch = null;
   #tick = 0;
   #patience = 0;
+  #early = false;           // they picked a way before the first reading came
   #seen = () => {
     if (document.hidden || !this.#track) return;
     this.#track.resume(Date.now());   /* iPhone pauses readings while Maps is in front, so ask for them again */
@@ -46,7 +47,7 @@ class Here {
       if (this.#track !== mine) return;
       const c = p.coords;
       mine.add({ lat: c.latitude, lng: c.longitude, acc: c.accuracy, heading: c.heading, speed: c.speed }, Date.now());
-      this.#look();
+      if (this.#early) this.#end({ state: 'ask' }); else this.#look();
     }, (e) => {
       if (this.#track !== mine) return;
       if (e.code === 1) this.#fail('denied'); else if (!mine.reads.length) this.#fail('lost');
@@ -61,15 +62,15 @@ class Here {
   #end(r) { this.spot = this.#track.spot; this.bearing = r.bearing ?? null; this.state = r.state; this.stop(); }
   #fail(why) { this.reset(); this.note = NOTE[why]; this.denied = why === 'denied'; this.onfail?.(); }
 
-  /* They picked a direction themselves: no need to keep reading. */
-  picked() {
+  /* They picked a direction themselves: no need to keep reading. hold: with no reading yet, wait for the first one (🚗 Car mode). */
+  picked(hold) {
     if (this.state !== 'wait') return;
-    if (this.#track?.spot) this.#end({ state: 'ask' }); else this.#fail('lost');
+    if (this.#track?.spot) this.#end({ state: 'ask' }); else if (hold) this.#early = true; else this.#fail('lost');
   }
   /* Every way out ends here, so nothing keeps reading. */
   stop() {
     if (this.#watch != null) navigator.geolocation.clearWatch(this.#watch);
-    this.#watch = null; this.#track = null;
+    this.#watch = null; this.#track = null; this.#early = false;
     clearInterval(this.#tick); clearTimeout(this.#patience);
     document.removeEventListener('visibilitychange', this.#seen);
   }

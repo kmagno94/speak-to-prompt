@@ -13795,15 +13795,15 @@ await check('road trip (AGT-300) answering again: new answers replace the old on
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
+const FAKE_COMPASS = () => {
+  const c = window.__compass = { asked: 0, say: 'granted', live: 0 };
+  window.DeviceOrientationEvent.requestPermission = () => { c.asked++; return Promise.resolve(c.say); };
+  const add = window.addEventListener, del = window.removeEventListener, on = new Set();
+  window.addEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.add(f); c.live = on.size; } return add.call(window, n, f, o); };
+  window.removeEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.delete(f); c.live = on.size; } return del.call(window, n, f, o); };
+  c.point = (deg, acc = 10) => { const e = new Event('deviceorientation'); e.webkitCompassHeading = deg; e.webkitCompassAccuracy = acc; window.dispatchEvent(e); };
+};
 await check('road trip (AGT-300) part 3: the compass asks for motion only on its tap, lights a direction and never picks it, stops after a pick or closing the card, and hides when denied or silent', async () => {
-  const FAKE_COMPASS = () => {
-    const c = window.__compass = { asked: 0, say: 'granted', live: 0 };
-    window.DeviceOrientationEvent.requestPermission = () => { c.asked++; return Promise.resolve(c.say); };
-    const add = window.addEventListener, del = window.removeEventListener, on = new Set();
-    window.addEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.add(f); c.live = on.size; } return add.call(window, n, f, o); };
-    window.removeEventListener = function (n, f, o) { if (n === 'deviceorientation') { on.delete(f); c.live = on.size; } return del.call(window, n, f, o); };
-    c.point = (deg, acc = 10) => { const e = new Event('deviceorientation'); e.webkitCompassHeading = deg; e.webkitCompassAccuracy = acc; window.dispatchEvent(e); };
-  };
   const open = async (p) => { await roadDoor(p); await p.click('#findGuide'); await p.click('#findCard [data-tap="🅿️ Rest area"]'); if (await p.$('#findStill')) await p.click('#findStill'); else { await p.fill('#findSaid', 'I-80'); await p.click('#findSend'); } await p.waitForSelector('#findCard [data-tap="East"]'); };
   const state = (p) => p.evaluate(() => ({ asked: window.__compass.asked, live: window.__compass.live }));
   const start = async () => { const p = await page({ calm: true }); await p.addInitScript(FAKE_GPS); await p.addInitScript(FAKE_COMPASS); await p.reload(); await p.setViewportSize({ width: 320, height: 700 }); return p; };
@@ -14787,6 +14787,40 @@ await check('car mode (AGT-303): Road trip asks for location only after a pick, 
   expect(/query=food%20near%20me$/.test(await p.getAttribute('#carGo', 'href')), 'denied: around me');
   await p.click('#carBack'); await p.click('[data-need*="Food"]'); expect((await geo(p)).live === 1, 'reading'); await p.click('#carOff'); await carGone(p); expect((await geo(p)).live === 0, 'closing stops it');
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('car mode (AGT-303): the compass is there while it checks and once it asks, lights a way and never picks it, a tap before the first reading waits for it, two readings win, and it always stops', async () => {
+  const motion = (p) => p.evaluate(() => ({ asked: window.__compass.asked, live: window.__compass.live })), off = (p) => p.waitForFunction(() => window.__compass.live === 0);
+  const start = async (theme = 'paper', width = 390, height = 660) => { const p = await gpsPage(); await p.addInitScript(FAKE_COMPASS); await p.setViewportSize({ width, height });
+    await p.evaluate((t) => { for (const k of ['', 'stg:']) localStorage.setItem(k + 'jp-theme', t); }, theme); await p.reload(); await p.waitForSelector('#carSwitch'); await carOpen(p); await p.click('[data-car="Road trip"]'); return p; };
+  const aim = async (p) => { await p.click('#carCompass'); await p.waitForFunction(() => window.__compass.live === 1); };
+  await Promise.all([['night', 390], ['classic', 320]].map(async ([theme, width]) => {
+    const p = await start(theme, width); expect(!(await p.$('#carCompass')), 'not before a pick'); await p.click('[data-need*="Gas"]');
+    expect(await p.evaluate(() => document.getElementById('carCompass').getBoundingClientRect().top > document.getElementById('carSay').getBoundingClientRect().bottom) && /Checking which way/.test(await p.textContent('#carSay')) && (await motion(p)).asked === 0, 'under the checking line, and motion waits for the tap');
+    await carFits(p, theme + ' checking'); await aim(p); expect((await motion(p)).asked === 1 && (await geo(p)).live === 1 && (await p.$$('#carWays [data-way]')).length === 4, 'the dial and four ways, still reading');
+    await p.evaluate(() => window.__compass.point(80)); await p.waitForSelector('#carWays [data-way="East"].lit'); await carFits(p, theme + ' dial'); await p.waitForTimeout(300);
+    expect(await p.evaluate(() => { const d = document.getElementById('carMode'); return [...d.querySelectorAll('#carWays button, #findDial')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }); }), theme + ': the ways and the dial are on one screen');
+    expect(!(await p.$('#carGo')), 'lit, not picked');
+    /* tapped before any reading: it waits for one, then looks ahead */
+    await p.click('#carWays [data-way="East"]'); await off(p); expect(/Finding your spot/.test(await p.textContent('#carSay')) && /near%20me$/.test(await p.getAttribute('#carGo', 'href')) && !(await p.$('#carCompass')), 'waiting for the spot');
+    await p.evaluate(() => window.__geo.send(40, -75)); await p.waitForSelector('#carFar'); expect(/gas\+station\/@40\.00,-74\.81,11z$/.test(await p.getAttribute('#carGo', 'href')) && (await geo(p)).live === 0, 'then ahead: ' + await p.getAttribute('#carGo', 'href'));
+    /* tapped after one: right away */
+    await p.click('#carBack'); await p.click('[data-need*="Food"]'); await p.evaluate(() => window.__geo.send(40, -75)); await aim(p); await p.click('#carWays [data-way="North"]'); await off(p);
+    expect(/food\/@40\.14,-75\.00,11z$/.test(await p.getAttribute('#carGo', 'href')) && (await geo(p)).live === 0, 'no wait: ' + await p.getAttribute('#carGo', 'href'));
+    /* moving: two readings win over the dial */
+    await p.click('#carBack'); await p.click('[data-need*="Gas"]'); await aim(p); await p.evaluate(() => { window.__compass.point(190); window.__geo.send(41.0612, -75.5534); window.__geo.send(41.0612, -75.5510); });
+    await p.waitForSelector('#carFar'); await off(p); expect(await p.textContent('#carSay') === 'Looking ahead, going east' && !(await p.$('#carMode #findNeedle')), 'the readings win');
+    /* parked: offered again, and Back and Turn off both stop it */
+    await p.click('#carBack'); await p.click('[data-need*="Gas"]'); await p.evaluate(() => { window.__geo.send(40, -75); window.__geo.send(40.0001, -75); }); await p.waitForSelector('#carWays', { timeout: 8000 });
+    expect(/Not sure/.test(await p.textContent('#carCompass')), 'once it asks'); await aim(p); await p.click('#carBack'); await off(p);
+    await p.click('[data-need*="Gas"]'); await aim(p); await p.evaluate(() => window.__geo.fail(1)); await off(p); expect(/No location/.test(await p.textContent('#carSay')) && !(await p.$('#carCompass')), 'location denied: around me, and it stops');
+    await p.click('#carBack'); await p.click('[data-need*="Gas"]'); await aim(p); await p.click('#carOff'); await carGone(p); await off(p); expect((await geo(p)).live === 0, 'closing stops both');
+    expect(!p.errors.length, theme + ' page errors: ' + p.errors.join('; '));
+  }));
+  /* no compass: the four ways stay, and the next pick still has a quick way to them */
+  const q = await start(); await q.evaluate(() => { window.__compass.say = 'denied'; }); await q.click('[data-need*="Gas"]'); await q.click('#carCompass'); await q.waitForSelector('#carNoCompass');
+  expect((await q.$$('#carWays [data-way]')).length === 4 && !(await q.$('#carMode #findNeedle')), 'denied: the ways stay'); await q.click('#carBack'); await q.click('[data-need*="Gas"]');
+  expect(/Pick a direction/.test(await q.textContent('#carCompass')), 'and are one tap away'); await q.click('#carCompass'); await q.evaluate(() => window.__geo.send(40, -75)); await q.click('#carWays [data-way="East"]'); await q.waitForSelector('#carFar');
+  expect((await motion(q)).asked === 1 && !q.errors.length, 'asked once: ' + q.errors.join('; '));
 });
 await check('car mode (AGT-303): a spoken note goes under your words, the mic stops for Maps and on closing, New note keeps the old one, and Turn off asks once, even after a reload', async () => {
   const p = await page({ calm: true, hooks: { __micRestartMs: 20 } }); await p.addInitScript(FAKE_SPEECH); await p.reload();

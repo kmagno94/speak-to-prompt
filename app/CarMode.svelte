@@ -9,6 +9,8 @@
   import { DIRECTIONS } from './lib/road.js';
   import { here } from './lib/road.svelte.js';
   import { hasSpeech } from './lib/voice.js';
+  import { compass } from './lib/compass.svelte.js';
+  import CompassDial from './CompassDial.svelte';
   import MicButton from './MicButton.svelte';
   /* From App.svelte, not imported here: a late screen that pulls in the paths makes the bundler split the first load into small files.
      leave: closes Guide me or Cards. dev: dev tools are on. */
@@ -23,7 +25,12 @@
   const hush = () => document.dispatchEvent(new Event('stp:held'));   /* the mic stops when Maps opens */
   const go = $derived(need ? roadLink(need, here.spot, here.bearing, way) : null);
   const waiting = $derived(here.on && here.state === 'wait');
-  const asking = $derived(here.on && here.state === 'ask' && !way);
+  /* 🧭 Stopped? The compass doesn't have to wait for the readings. It lights a direction and never picks it, and if two readings give
+     the answer first, they win. It stops as soon as the choice is over. */
+  let point = $state(false);   /* they tapped it */
+  const choosing = $derived((waiting || (here.on && here.state === 'ask')) && !way);
+  const asking = $derived(choosing && (!waiting || point));
+  $effect(() => { if (choosing) return () => compass.stop(); });
 
   function kept() { try { const d = JSON.parse(sessionStorage.getItem(KEY)); return d && Date.now() - d.at < MAX && typeof d.t === 'string' ? d : null; } catch (e) { return null; } }
   function keep(t) { try { if (t) sessionStorage.setItem(KEY, JSON.stringify({ t, base, at: Date.now() })); else sessionStorage.removeItem(KEY); } catch (e) {} }
@@ -56,7 +63,9 @@
   });
 
   function unpick() { if (need) here.reset(); need = ''; way = ''; }   /* only a reading this screen started */
-  function pick(n) { need = n; way = ''; here.start(); }
+  function pick(n) { need = n; way = ''; point = false; compass.stop(); here.start(); }
+  function head(d) { way = d; here.picked(true); }
+  function aim() { point = true; if (compass.usable) compass.start(); }
   function back() { if (need) unpick(); else view = 'home'; }
   /* Every word lands in the normal box as you talk, so nothing is lost if Safari reloads the page. */
   function heard() {
@@ -148,11 +157,16 @@
       </div>
       <p class="fine">Your phone may ask for your location next. It's used once to look ahead of you, and never saved.</p>
     {:else}
-      <p class="say" id="carSay" role="status">{waiting ? 'Checking which way you\'re going...' : asking ? 'Which way are you heading?' : go.ahead ? `Looking ahead, going ${go.direction.toLowerCase()}` : 'No location, so this looks all around you.'}</p>
+      <p class="say" id="carSay" role="status">{asking ? 'Which way are you heading?' : waiting ? (way ? 'Finding your spot...' : 'Checking which way you\'re going...') : go.ahead ? `Looking ahead, going ${go.direction.toLowerCase()}` : 'No location, so this looks all around you.'}</p>
       {#if asking}
-        <div class="grid" id="carWays">{#each DIRECTIONS as d (d)}<button type="button" data-way={d} onclick={() => (way = d)}>{d}</button>{/each}</div>
+        <div class="grid" class:slim={compass.on} id="carWays">{#each DIRECTIONS as d (d)}<button type="button" class:lit={compass.word === d} data-way={d} onclick={() => head(d)}>{d}</button>{/each}</div>
       {:else}
         <a class="go" class:quiet={waiting} id="carGo" href={go.url} target="_blank" rel="noopener noreferrer">🗺️ {go.label}</a>
+      {/if}
+      {#if choosing}
+        {#if compass.on}<CompassDial />
+        {:else if !asking || compass.usable}<button type="button" class="go quiet" id="carCompass" onclick={aim}>🧭 {asking ? 'Not sure? Use my compass' : compass.usable ? 'Stopped? Use my compass' : 'Stopped? Pick a direction'}</button>
+        {:else if point}<p class="fine" id="carNoCompass" role="status">No compass right now. Tap the way you're heading.</p>{/if}
       {/if}
       {#if go.ahead}
         <a class="go quiet" id="carFar" href={go.far} target="_blank" rel="noopener noreferrer">🔭 Look farther ahead</a>
@@ -177,6 +191,9 @@
   .grid > :global(*) { display: grid; place-items: center; align-content: center; gap: 4px; min-height: 112px; padding: 8px; border-radius: 20px; font-size: 22px; font-weight: 800; text-align: center; text-decoration: none; background: var(--card); border: 2px solid var(--card-edge); }
   .grid i { font-style: normal; font-size: 38px; line-height: 1; }
   .grid > :global(:active) { transform: scale(0.97); }
+  .slim > :global(*) { min-height: 72px; }   /* so the buttons and the dial fit on one screen */
+  .grid > .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+  dialog :global(.compass p) { font-size: 18px; }
   .talk { display: grid; gap: 10px; }
   #carMode .talk :global(#carMicBtn.mic) { width: 100%; min-height: 88px; justify-content: center; font-size: 26px; }   /* Classic's own mic is smaller */
   .talk :global(.micnote:not(.warn)) { display: none; }   /* its line points at a Stop pill that sits behind this screen */

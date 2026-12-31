@@ -2,6 +2,29 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.231",
+      "date": "2026-12-30",
+      "title": "🧭 The compass in Car mode",
+      "items": [
+        "Stopped? Road trip in 🚗 Car mode now has the live compass, right under Checking which way you're going. No need to wait.",
+        "The button for the way your phone points lights up, and you tap it to pick. If you're moving and it works out your direction first, that wins."
+      ],
+      "checks": [
+        {
+          "say": "Parked, open 🚗 Car mode, tap Road trip, then Gas, and tap 🧭 Stopped? Use my compass right away",
+          "see": "Four direction buttons with a live dial under them. The way your phone points lights up"
+        },
+        {
+          "say": "Turn around slowly, then tap the lit button",
+          "see": "The dial turns with you, and your tap gives you Gas ahead"
+        },
+        {
+          "say": "Tap Back, tap Food, and wait without tapping the compass",
+          "see": "The four directions show up, with 🧭 Not sure? Use my compass under them"
+        }
+      ]
+    },
+    {
       "version": "2.1.230",
       "date": "2026-12-30",
       "title": "🚗 Car mode",
