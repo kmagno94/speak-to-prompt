@@ -2,6 +2,20 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.236",
+      "date": "2026-12-31",
+      "title": "🔢 One less switch in Your privacy",
+      "items": [
+        "Took out the Don't count me switch. Counts are still anonymous numbers, never your words."
+      ],
+      "checks": [
+        {
+          "say": "Tap Your privacy, then Numbers, never words",
+          "see": "The line about anonymous counts, and no switch under it"
+        }
+      ]
+    },
+    {
       "version": "2.1.235",
       "date": "2026-12-31",
       "title": "⚡ Quick Find gets Car mode's big buttons",
@@ -36,7 +50,7 @@
       "items": [
         "Anonymous counts now say which path a prompt came from: Guide me, Cards, Simple, Regular or Car mode. Still never your words.",
         "Pal's Pulse has a Paths card: started, built and copied for each path.",
-        "Your privacy has a Don't count me switch.",
+        "Your privacy has a Don't count me switch. Taken out in v2.1.236.",
         "Activity in 🚗 Car mode adds Gym."
       ],
       "checks": [
@@ -45,16 +59,8 @@
           "see": "It says path counts start with the next promote. After the promote, one row per path"
         },
         {
-          "say": "Tap Your privacy, then Numbers, never words, then Don't count me",
-          "see": "The switch shows a check, and it's still on after a reload"
-        },
-        {
           "say": "Open 🚗 Car mode and tap Activity",
           "see": "Gym is the last button"
-        },
-        {
-          "say": "After the promote: open jumblepal.com and turn on Don't count me in Your privacy",
-          "see": "Your own visits and prompts stop counting in that browser"
         }
       ]
     },

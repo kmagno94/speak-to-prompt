@@ -3825,7 +3825,7 @@ await check('usage counts: one built and one copied per prompt on live (none on 
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check("usage counts: each path counts its own start, build and copy once, across a switch, a reload and Car mode; Don't count me stops everything", async () => {
+await check("usage counts: each path counts its own start, build and copy once, across a switch, a reload and Car mode", async () => {
   if (process.env.APP_CHANNEL === 'staging') return;   /* staging never counts: the check above */
   const seen = async (p, want) => { const get = () => p.counts.map((b) => JSON.parse(b)).filter((b) => b.e !== 'visit').map((b) => b.e + ':' + b.p).join(' '); for (let i = 0; i < 40 && get() !== want; i++) await p.waitForTimeout(100); await p.waitForTimeout(200); expect(get() === want, `counts: want ${want}, got ${get()}`); expect(!p.errors.length, 'page errors: ' + p.errors.join('; ')); };
   const tab = (p, id) => p.click(`#modeTabs [data-path=${id}]`);
@@ -3844,13 +3844,6 @@ await check("usage counts: each path counts its own start, build and copy once, 
   /* Car mode: opened once, a reload adds nothing, and its note's prompt is Car mode's. */
   const m = await page({ calm: true }); await m.click('#carSwitch'); await m.waitForSelector('#carMode[open]'); await m.reload(); await m.waitForSelector('#carMode[open]');
   await m.fill('#carNote', 'call the vet'); await m.click('#carOff'); await m.click('#carBuild'); await done(m); await seen(m, 'start:car built:car');
-  /* Don't count me, in Your privacy: kept in this browser, and nothing is sent, visits included. */
-  const n = await page({ calm: true }); await n.click('#saveChip'); await n.click('#privacyCount + .row summary'); await n.click('#privacyNoCount');
-  expect(await n.getAttribute('#privacyNoCount', 'aria-checked') === 'true' && await n.$eval('#privacyNoCount', (e) => e.offsetHeight >= 44), 'the switch is on and easy to tap');
-  await n.click('#privacyDone'); n.counts.length = 0; await n.evaluate(() => sessionStorage.clear()); await n.reload(); await n.waitForTimeout(400);
-  await n.fill('#thoughts', 'plan a picnic'); await n.click('#build'); await done(n); await n.click('#copy'); await n.waitForTimeout(400);
-  expect(!n.counts.length, 'nothing is sent: ' + JSON.stringify(n.counts));
-  await n.click('#privacyFooter'); await n.click('#privacyCount + .row summary'); await n.click('#privacyNoCount'); expect(await n.evaluate(() => localStorage.getItem('stp-nocount')) === null, 'off again leaves nothing behind');
 });
 
 await check("usage counts: one visit per browser session on live (none on staging), only e, b and r, the referring site as a name only, never words; a visit doesn't start the first-use day (Pal's Pulse, AGT-252)", async () => {

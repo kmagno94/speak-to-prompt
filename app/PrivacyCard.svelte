@@ -11,7 +11,7 @@
        a return bucket (app/lib/count.js), so it says "We count anonymous usage", never
        "no tracking". Pal's Pulse (12/15) adds a visit count with the referring site's name and the
        country, hence the "which site sent you and your country" line. Since 12/31 a count also carries the
-       path (Guide me, Cards, Simple, Regular or Car mode), and Don't count me stops every count in this browser.
+       path (Guide me, Cards, Simple, Regular or Car mode).
      - Tailored to you (memory) is for everyone since v2.1.96 (More options), so its line is
        back on live (v2.1.95 had hidden it while it was staging only).
      - Your style (#125 Build 2, core.svelte.js) is for everyone: saved on this browser, and sent to Google
@@ -31,9 +31,8 @@
   import { onMount } from 'svelte';
   import TipBanner from './TipBanner.svelte';
   import PalIcon from './PalIcon.svelte';
-  import { uncounted, keepUncounted } from './lib/nocount.js';
 
-  let dialog, off = $state(uncounted());
+  let dialog;
   /* Which rows are open. Every visit starts folded, so the card is always short at first. */
   let rows = $state({ type: false, keep: false, last: false, google: false, mic: false, move: false, place: false, send: false, count: false });
   const all = $derived(Object.values(rows).every(Boolean));
@@ -114,7 +113,6 @@
         <details class="row" bind:open={rows.count}>
           <summary><span class="ico" aria-hidden="true">📊</span><span class="say"><b>Numbers, never words</b> <small>Not who you are</small></span></summary>
           <p>We count anonymous usage, like prompts built and paths picked. We also count which site sent you and your country, never who you are.</p>
-          <button type="button" class="nocount" id="privacyNoCount" role="switch" aria-checked={off} onclick={() => (off = keepUncounted(!off))}><span class="tick" aria-hidden="true">{off ? '✓' : ''}</span> Don't count me</button>
         </details>
       </section>
     </div>
@@ -159,10 +157,6 @@
   .say { flex: 1; min-width: 0; line-height: 1.25; font-size: 16px; }
   .say small { display: block; font-size: 14px; color: var(--muted); }
   .row p { padding: 0 14px 13px; font-size: 16px; }
-  .nocount { display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin: 0 14px 14px; padding: 6px 16px 6px 8px; border-radius: 999px; border: 1px solid var(--muted); background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 700; }
-  .nocount .tick { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--muted); font-size: 15px; line-height: 1; }
-  .nocount[aria-checked='true'] .tick { border-color: var(--ok); background: var(--ok); color: var(--surface); }
-  .nocount:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .x { min-height: var(--tap); min-width: var(--tap); padding: 0; border-radius: 999px; border: 0; background: var(--bg); color: var(--muted); font-size: 16px; flex: none; }
   .x:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   #privacyDone { min-height: var(--tap); }

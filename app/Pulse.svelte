@@ -235,7 +235,7 @@
         </section>
       {/if}
       <p class="foot"><button type="button" class="linkish" id="pulseRefresh" onclick={load} disabled={phase === 'loading'}>{phase === 'loading' ? 'Refreshing…' : '↻ Refresh'}</button> · <button type="button" class="linkish" id="pulseForget" onclick={forget}>Forget the pass on this phone</button></p>
-      <p class="hint" id="pulseNote">Counts are labels only: started, built, copied, visit, the path, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC ({eastern(now)}), so "today" starts at {eastern(now).split(' to ')[0]} the evening before. Kevin's own live visits count too, unless Don't count me is on in Your privacy on that browser.</p>
+      <p class="hint" id="pulseNote">Counts are labels only: started, built, copied, visit, the path, a return bucket, the site that sent them and their country. Never words, never an IP, never an ID. Days are UTC ({eastern(now)}), so "today" starts at {eastern(now).split(' to ')[0]} the evening before. Kevin's own live visits count too.</p>
     {/if}
     {#each confetti as c (c.i)}<span class="confetti" aria-hidden="true" style="left: {c.x}%; animation-delay: {c.d}s">{c.e}</span>{/each}
   </div>

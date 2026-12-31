@@ -8,12 +8,10 @@
    sessionStorage): r is the name of the site that sent them (like tiktok.com), never the full
    link, '' when typed in or from JumblePal itself. The Worker adds the country. A visit reads
    stp-first but never sets it, so the bucket still dates from the first build.
-   Paths (12/31): start, built and copied can carry p, the path's label (lib/trail.js). Don't count me in Your
-   privacy (lib/nocount.js) stops all of it in that browser. */
+   Paths (12/31): start, built and copied can carry p, the path's label (lib/trail.js). */
 import { RELAY, relayPost } from './report.svelte.js';
 import { bucket } from './bucket.js';
 import { refHost } from './refhost.js';
-import { uncounted } from './nocount.js';
 
 const FIRST_KEY = 'stp-first';
 
@@ -29,7 +27,7 @@ function firstDay(set) {
 export const COUNT_ON = typeof __CHANNEL__ !== 'undefined' && __CHANNEL__ !== 'staging' && !!RELAY;
 
 function send(e, more) {
-  if (!COUNT_ON || uncounted()) return;
+  if (!COUNT_ON) return;
   try {
     relayPost('/count', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e, b: bucket(firstDay(e === 'built' || e === 'copied')), ...more }) }).catch(() => {});
   } catch (err) {}
@@ -37,7 +35,7 @@ function send(e, more) {
 export const count = (e, p) => send(e, p && { p });
 
 export function visit() {
-  if (!COUNT_ON || uncounted()) return;
+  if (!COUNT_ON) return;
   try {
     if (sessionStorage.getItem('stp-visited')) return;
     sessionStorage.setItem('stp-visited', '1');
