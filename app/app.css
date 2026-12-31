@@ -979,3 +979,10 @@ html.walk[data-walk='steps']:has(#modeTabs) .wrap { padding-top: 16px; }   /* no
 html.duel .wrap > :not(#duel):not(#modeTabs):not(#undoToast):not(dialog) { display: none !important; }
 html.duel .dock, html.duel #homeCard, html.duel .stg-badge, html.duel #ideaTab, html.duel #labTab { display: none !important; }
 html.duel body.dock-on { padding-bottom: 48px; }
+
+/* ---- 🚗 Car mode's switch (AGT-303), in the top row next to the version. ---- */
+.carsw { flex: none; display: inline-flex; align-items: center; width: 60px; min-height: 44px; margin-left: auto; padding: 0; border: 0; background: none; box-shadow: none; position: relative; }
+.carsw::before { content: ""; position: absolute; inset: 7px 0; border-radius: 999px; background: var(--chip-bg); border: 1px solid var(--card-edge); }
+.carsw span { position: relative; display: grid; place-items: center; width: 28px; height: 28px; margin-left: 2px; border-radius: 50%; font-size: 17px; background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.carsw[aria-checked='true'] span { margin-left: 30px; }
+.toprow > .carsw + .verpill { margin-left: 0; }

@@ -9,9 +9,10 @@
 import { inApp } from './inapp.svelte.js';
 import { isWalkKept } from './walkkeep.js';
 import { opensInPlay } from './playkeep.js';
+import { inCar } from './car.svelte.js';
 
 const KEY = 'stp-firstrun';
-const SKIP_HASH = ['#paste', '#t=', '#start=', '#sendto=', '#cookdemo', '#movein', '#inapp', '#walk', '#play'];
+const SKIP_HASH = ['#paste', '#t=', '#start=', '#sendto=', '#cookdemo', '#movein', '#inapp', '#walk', '#play', '#car'];
 
 function flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return true; } }
 
@@ -19,7 +20,7 @@ function flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { r
 function wanted() {
   if (typeof location === 'undefined') return false;
   if (flag(KEY) || flag('stp-started')) return false;
-  try { if (sessionStorage.getItem('stp-walk') === '1') return false; } catch (e) {}   /* 🚶 Walk with Pal, reloaded: never starts the tour */
+  try { if (sessionStorage.getItem('stp-walk') === '1' || inCar()) return false; } catch (e) {}   /* 🚶 Walk with Pal or 🚗 Car mode, reloaded: never starts the tour */
   if (opensInPlay()) return false;   /* 🃏 nor This or That */
   if (isWalkKept()) return false;   /* or opens in it every visit */
   const h = location.hash || '';
