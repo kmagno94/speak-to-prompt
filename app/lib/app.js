@@ -2,6 +2,7 @@ import { food } from './food.svelte.js';
 import { homeCard } from './homecard.svelte.js';
 import { withFindRead, searchPrompt } from './finds.js';
 import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, removeFactPrompt, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
+import { swapView } from './view.js';   /* the quiet cross-fade between screens (AGT-305) */
 import { trail } from './trail.js';   /* anonymous usage counts by path, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
 import { memory, answerFact } from './memory.svelte.js';   /* Tailored to you, see memory.svelte.js */
@@ -458,8 +459,8 @@ export function startApp() {
     inputHint(raw);
     if (key) { geminiFlow(sent, key); return; }
     session = { raw: sent, tuned: tune.settled, guessed: tune.guessed, quick: true, known: knownText() };
-    showQuick(sent, "");
-    logRun({ outcome: "ok", words_out: words(output.value) });
+    /* No cooking here, so the prompt cross-fades in, with the page already on it (AGT-305). */
+    swapView(function () { showQuick(sent, ""); logRun({ outcome: "ok", words_out: words(output.value) }); }, function () { if (!result.hidden) result.scrollIntoView({ behavior: "instant", block: "start" }); });
   });
 
   function setChatName(title) {

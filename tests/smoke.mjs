@@ -67,7 +67,7 @@ const CORE = [
   'road trip (AGT-300)',
   'car mode (AGT-303)',
   'sliders set themselves (AGT-31)',
-  'undo toast (AGT-305)',
+  'undo toast (AGT-305)', 'screen swaps (AGT-305)', 'lists glide (AGT-305)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -195,6 +195,9 @@ async function page(opts = {}) {
   if (!opts.firstRun) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firstrun', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   if (!opts.fresh && !opts.newbie) await ctx.addInitScript((stg) => { try { const k = stg ? 'stg:' : ''; if (!localStorage.getItem(k + 'stp-runs')) localStorage.setItem(k + 'stp-runs', '3'); if (!localStorage.getItem(k + 'stp-pro')) localStorage.setItem(k + 'stp-pro', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   const p = await ctx.newPage();
+  /* A tap that cross-fades to another screen (AGT-305, lib/view.js) is done when the fade is. */
+  const click = p.click.bind(p);
+  p.click = async (...a) => { await click(...a); await p.waitForFunction(() => !document.documentElement?.classList.contains('swapping'), null, { timeout: 3000 }).catch(() => {}); };
   p.errors = [];
   p.calls = [];
   p.repairs = [];   // Auto-Repair requests, kept apart so older tests see only intake and write calls
@@ -15376,6 +15379,72 @@ await check('undo toast (AGT-305): it slides up and fades; with Reduce Motion it
     await p.focus('#undoReset'); await p.keyboard.press('Enter'); expect(await p.evaluate(() => document.documentElement.classList.contains('bykey')), 'a key press turns the speeds to 0');
     await p.waitForTimeout(600); expect(!(await p.evaluate(() => document.documentElement.classList.contains('bykey'))), 'and only for a moment');
     expect(await p.isVisible('#output'), 'the prompt is back'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
+/* Motion polish, Build B (AGT-305): lists close their gap, and the tabs, Start and the result cross-fade. */
+const watchSwaps = (p) => p.evaluate(() => {
+  const was = document.startViewTransition.bind(document); window.__sw = [];
+  const spot = (s) => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r?.width ? [Math.round(r.left), Math.round(r.top)].join() : ''; };
+  document.startViewTransition = (f) => {
+    const r = { dock: [spot('#nextDock')] }, t = was(f); window.__sw.push(r);
+    t.ready.then(() => {
+      r.dock.push(spot('#nextDock')); r.names = ['.wrap > header', '#trail', '#nextDock', '#pal'].map((s) => getComputedStyle(document.querySelector(s)).viewTransitionName).join();
+      const a = document.getAnimations().filter((x) => x.effect.pseudoElement?.startsWith('::view')); r.moving = a.map((x) => x.effect.pseudoElement).join(' '); r.ms = Math.max(...a.map((x) => x.effect.getTiming().duration));
+      r.inside = document.getAnimations().filter((x) => !x.effect.pseudoElement && x.effect.target && !x.effect.target.closest('#pal') && x.effect.getTiming().iterations === 1 && /translate/.test(x.effect.getKeyframes()[0]?.transform || '')).map((x) => (x.effect.target.id || x.effect.target.className) + ' ' + (x.animationName || x.transitionProperty || '')).join();
+      r.hop = (document.getElementById('pal').getAnimations()[0]?.effect.getKeyframes()[0].transform || '');
+    }, (e) => { r.err = String(e); });
+    t.finished.then(() => { r.done = true; });
+    return t;
+  };
+});
+await check('screen swaps (AGT-305): the tabs, 🧭 Start and the result cross-fade in 200ms with the title, trail and dock still and Pal hopping over; a tap goes through mid-fade; a key press, Reduce Motion or a browser without it swaps at once', async () => {
+  const p = await page({ calm: true }); await p.waitForTimeout(1600); await watchSwaps(p);
+  const last = () => p.evaluate(() => window.__sw.at(-1)), n = () => p.evaluate(() => window.__sw.length);
+  await p.fill('#thoughts', 'plan a surprise party for my sister'); await p.waitForTimeout(600);
+  for (const [id, on] of [['pal', 'walk'], ['play', 'duel'], ['big', 'simple'], ['regular', '']]) {
+    const before = await n(); await p.click(`#modeTabs [data-path="${id}"]`); await p.waitForFunction((k) => window.__sw.length > k && window.__sw.at(-1).done, before);
+    const r = await last(); expect(!r.err && r.ms === 200 && /root/.test(r.moving) && !r.inside && r.names === 'jp-header,jp-trail,jp-dock,jp-pal', id + ' cross-fades, nothing else slides: ' + JSON.stringify(r));
+    if (id === 'pal') expect(/translate/.test(r.hop), 'Pal hops from his old spot: ' + r.hop);
+    const cls = await p.evaluate(() => document.documentElement.className); expect(on ? cls.split(' ').includes(on) : !/\b(walk|duel|simple)\b/.test(cls), id + ' is on: ' + cls);
+    expect(!/swapping/.test(cls) && await p.$eval('#modeTabs [aria-pressed=true]', (b) => b.dataset.path) === id, 'its tab is lit');
+  }
+  expect(await p.inputValue('#thoughts') === 'plan a surprise party for my sister', 'your words came along');
+  let k = await n(); await p.click('#startTool'); expect(await n() === k + 1 && await p.isVisible('#launchpad'), 'Start cross-fades open');
+  let r = await last(); expect(r.ms === 200 && r.dock[0] === r.dock[1] && !/jp-(dock|trail|header)/.test(r.moving), 'the dock, the trail and the title hold still: ' + JSON.stringify(r));
+  await p.click('#startTool'); await p.waitForTimeout(500); k = await n();
+  await p.click('#build'); await done(p); expect(await n() === k + 1 && await p.isVisible('#output'), 'the finished prompt cross-fades in, once');
+  r = await last(); expect(!r.err && !/jp-(dock|trail)/.test(r.moving), 'the dock holds still: ' + JSON.stringify(r));
+  const top = await p.$eval('#result', (e) => e.getBoundingClientRect().top); expect(top >= -2 && top < 200, 'the page is already on the prompt: ' + top);
+  await p.click('#reset'); await p.waitForTimeout(400);
+  /* Two quick taps: the second lands on the new screen while the first still fades */
+  await p.evaluate(() => document.documentElement.style.setProperty('--dur-swap', '3000ms'));
+  await p.locator('#modeTabs [data-path="pal"]').click(); await p.waitForFunction(() => document.documentElement.classList.contains('walk')); const at = await p.$eval('#modeTabs [data-path="big"]', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  expect(await p.evaluate(() => document.documentElement.classList.contains('swapping')), 'still fading'); await p.mouse.click(...at);
+  await p.waitForFunction(() => document.documentElement.classList.contains('simple') && !document.documentElement.classList.contains('walk'), null, { timeout: 2000 });
+  await p.evaluate(() => document.documentElement.style.removeProperty('--dur-swap')); await p.waitForFunction(() => !document.documentElement.classList.contains('swapping'), null, { timeout: 4000 });
+  k = await n(); await p.focus('#modeTabs [data-path="regular"]'); await p.keyboard.press('Enter'); await p.waitForFunction(() => !document.documentElement.classList.contains('simple')); expect(await n() === k, 'a key press swaps at once');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  for (const reduced of [true, false]) {
+    const q = await page({ calm: true, reduced }); await watchSwaps(q); if (!reduced) await q.evaluate(() => { document.startViewTransition = undefined; });
+    await q.click('#startTool'); await q.waitForSelector('#launchpad'); await q.click('#modeTabs [data-path="pal"]'); await q.waitForFunction(() => document.documentElement.classList.contains('walk'));
+    await q.click('#modeTabs [data-path="regular"]'); await q.fill('#thoughts', 'plan a potluck'); await q.click('#build'); await done(q);
+    expect(await q.evaluate(() => window.__sw.length) === 0 && await q.isVisible('#output') && !q.errors.length, (reduced ? 'Reduce Motion' : 'no View Transitions') + ': a plain swap, no errors: ' + q.errors.join('; '));
+  }
+});
+await check('lists glide (AGT-305): a tossed Pocket card and a removed Start tile let the rest glide into the gap in 250ms, moving only by transform and opacity, and Undo glides back; Reduce Motion: at once', async () => {
+  for (const reduced of [false, true]) {
+    const p = await page({ calm: true, reduced }), now = Date.now();
+    await pocketSeed(p, { v: 1, thoughts: [0, 1, 2].map((i) => ({ id: 't' + i, at: now - i, parts: [{ at: now - i, text: 'thought number ' + i }] })), prompts: [] });
+    await p.evaluate(() => localStorage.setItem('jp.recents.v1', JSON.stringify(['work', 'money', 'health'].map((id, i) => ({ id: 'starter:' + id, emoji: '✨', label: id, t: 100 + i }))))); await p.reload();
+    const film = (sel) => p.evaluate((sel) => { window.__fl = []; const t0 = performance.now(); const go = () => { for (const e of document.querySelectorAll(sel)) for (const a of e.getAnimations()) { const t = a.effect.getTiming(); if (t.duration > 1) window.__fl.push({ ms: t.duration, keys: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !/^(offset|computedOffset|easing|composite)$/.test(k)).join() }); } if (performance.now() - t0 < 450) requestAnimationFrame(go); }; go(); }, sel);
+    const glided = async (what) => { await p.waitForTimeout(500); const f = await p.evaluate(() => window.__fl); expect(reduced ? !f.length : f.length && f.every((x) => x.ms === 250 && /^transform(,opacity)?$/.test(x.keys)), (reduced ? 'Reduce Motion: ' : '') + what + ': ' + JSON.stringify(f.slice(0, 3))); };
+    await pocketOpen(p); await p.waitForTimeout(400); const card = '#pocketSheet [data-kind="thought"]';
+    await film(card); await p.click(card + ' >> nth=0 >> button:has-text("Toss")'); await glided('the cards close the gap');
+    await film(card); await p.click('#undoReset'); await glided('Undo opens it again'); await pocketClose(p);
+    await p.click('#startTool'); await p.waitForSelector('#lpRecents'); await p.click('#lpRecents [data-recent] >> nth=0', { button: 'right' });
+    await film('#lpRecents [data-recent]'); await p.click('#lpRemove'); await glided('the tiles close the gap');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
   }
 });
 

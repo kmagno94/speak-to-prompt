@@ -2,6 +2,39 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.245",
+      "date": "2026-12-31",
+      "title": "🎞️ Lists glide and screens cross-fade",
+      "items": [
+        "Toss a Pocket card, remove a Start tile or close an idea, and the rest glide into the gap instead of jumping. Undo glides it back.",
+        "The tabs (Guide me, Cards, Simple, Regular), 🧭 Start and the finished prompt now cross-fade in a fifth of a second. The title, the steps at the top and the bottom bar hold still, and Pal hops to his new spot.",
+        "The cooking show keeps its own ending, where the paper unfolds from the plate. Simple pot and Simple mode get the cross-fade.",
+        "Reduce Motion, a key press or an older browser: a plain, instant swap."
+      ],
+      "checks": [
+        {
+          "say": "Tap Guide me, Cards, Simple, then Regular",
+          "see": "Each screen fades into the next, no flash or jump, and Pal hops over when both screens have him"
+        },
+        {
+          "say": "Tap 🧭 Start, then tap it again",
+          "see": "It fades in and out while the bottom bar and the steps at the top hold still"
+        },
+        {
+          "say": "With no key, type something and tap Write my prompt",
+          "see": "The prompt fades in, with the page already on it"
+        },
+        {
+          "say": "With 3 thoughts in 🗂️ Pocket, toss the top one, then tap Undo",
+          "see": "The others glide up, then back down"
+        },
+        {
+          "say": "Turn on Reduce Motion and tap the tabs",
+          "see": "They swap at once, nothing fades"
+        }
+      ]
+    },
+    {
       "version": "2.1.244",
       "date": "2026-12-31",
       "title": "↩ One Undo for everything, and Pal in the empty spots",

@@ -14,7 +14,7 @@
      #129: --dur and --dur-slow are old names for the reveal, so there are only three speeds. Loops, progress bars, Pal
      and the paper keep their own (tests/motion.test.mjs lists them).
      New animations use these; lib/motion.js has the same numbers for script (SPEED, EASE). */
-  --dur-reveal: 250ms; --dur-exit: 170ms; --dur-scroll: 400ms;
+  --dur-reveal: 250ms; --dur-exit: 170ms; --dur-scroll: 400ms; --dur-swap: 200ms;
   /* Next step dock (#17): how much room the floating dock takes at the bottom (16px gap +
      64px pill), so the page, the floating buttons and the Guide can sit above it. */
   --dock-lift: calc(80px + env(safe-area-inset-bottom, 0px));
@@ -25,6 +25,23 @@
 @media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-reveal: 0ms; --dur-exit: 0ms; --dur-scroll: 0ms; } }
 /* AGT-305: a key did it, so it is instant (lib/motion.js). */
 :root.bykey { --dur-fast: 0ms; --dur-reveal: 0ms; --dur-exit: 0ms; --dur-scroll: 0ms; }
+/* Screen swaps (AGT-305, lib/view.js): a quiet cross-fade. The title, the trail and the dock hold still: only the new one shows, in
+   its place, and they fade only when one of the two screens doesn't have them. Pal's picture follows him, so his own hop shows.
+   The names are only on while a swap runs. A tap mid-fade ends it and goes through (view.js). */
+html.swapping .wrap > header { view-transition-name: jp-header; }
+/* The welcome entrance plays once, not each time Regular comes back. */
+html.arrived .wrap > header, html.arrived .journey, html.arrived .hero { animation: none !important; }
+html.swapping #trail { view-transition-name: jp-trail; }
+html.swapping #nextDock { view-transition-name: jp-dock; }
+html.swapping #pal { view-transition-name: jp-pal; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-swap); animation-timing-function: ease; }
+::view-transition-group(jp-header), ::view-transition-group(jp-trail), ::view-transition-group(jp-dock), ::view-transition-group(jp-pal) { animation: none; }
+::view-transition-old(jp-header), ::view-transition-old(jp-trail), ::view-transition-old(jp-dock), ::view-transition-old(jp-pal) { display: none; animation: none; }
+::view-transition-new(jp-header), ::view-transition-new(jp-trail), ::view-transition-new(jp-dock), ::view-transition-new(jp-pal) { animation: none; }
+::view-transition-old(jp-header):only-child, ::view-transition-old(jp-trail):only-child, ::view-transition-old(jp-dock):only-child, ::view-transition-old(jp-pal):only-child { display: block; animation: swapout var(--dur-swap) ease both; }
+::view-transition-new(jp-header):only-child, ::view-transition-new(jp-trail):only-child, ::view-transition-new(jp-dock):only-child, ::view-transition-new(jp-pal):only-child { animation: swapin var(--dur-swap) ease both; }
+@keyframes swapout { to { opacity: 0; } }
+@keyframes swapin { from { opacity: 0; } }
 * { box-sizing: border-box; }
 /* Touch feel (AGT-299): no wait for a double tap and no gray flash on iPhone; the press shrink and the focus outline are the
    feedback. Hover styles sit in @media (hover: hover), so a tap never leaves one stuck, and every text box is 16px or

@@ -5,6 +5,7 @@
      lib/pocket.svelte.js. Off by default; the sheet is the one opt-in door, with Safari's 7-day heads-up
      at opt-in and again at the bottom of the Pocket (Add to Home Screen is the fix, #87's steps).
      Cards crumple with age (round 4); Reduce Motion gets the same states with no movement. */
+  import { shuffle } from './lib/shuffle.js';
   import { tick } from 'svelte';
   import { pocket } from './lib/pocket.svelte.js';
   import { ui } from './lib/ui.svelte.js';
@@ -103,7 +104,7 @@
       {#if pocket.last?.prompts.length}
         {#if !pocket.lasts}<h3 id="pocketLastHead">🕒 Last 3 <small>{pocket.last.prompts.length}/{MAX_LAST}</small></h3>{/if}
         {#each pocket.last.prompts as p (p.id)}
-          <article class="card" data-kind="last">{@render full(p, () => pocket.tossLast(p.id))}</article>
+          <article class="card" data-kind="last" animate:shuffle>{@render full(p, () => pocket.tossLast(p.id))}</article>
         {/each}
         <p class="hint">A new one pushes out the oldest.</p>
       {:else if pocket.lasts}
@@ -135,7 +136,7 @@
         {#each pocket.data.thoughts as t (t.id)}
           {@const age = ageOf(t.at, now)}
           {@const all = t.parts.map((p) => p.text).join(' ')}
-          <article class="card {age}" data-age={age} data-kind="thought">
+          <article class="card {age}" data-age={age} data-kind="thought" animate:shuffle>
             {#if age === 'ball'}
               <p class="ask">Still want this one?</p>
               <p class="peek">{first(all, 60)}</p>
@@ -166,7 +167,7 @@
         {/if}
         {#each pocket.data.prompts as p (p.id)}
           {@const age = ageOf(p.at, now)}
-          <article class="card {age}" data-age={age} data-kind="prompt">
+          <article class="card {age}" data-age={age} data-kind="prompt" animate:shuffle>
             {#if age === 'ball'}
               <p class="ask">Still want this one?</p>
               <p class="peek">{p.title || first(p.prompt, 40)}</p>

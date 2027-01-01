@@ -7,7 +7,7 @@
    move (glide below, instead of Svelte's slide, which animates height), and a key press is instant. */
 export const reduceMotion =
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const SPEED = { tap: 150, reveal: 250, scroll: 400, exit: 170 };
+export const SPEED = { tap: 150, reveal: 250, scroll: 400, exit: 170, swap: 200 };
 export const EASE = 'cubic-bezier(.2, .8, .2, 1)';
 
 /* A key did it (Enter or Space on a button, Escape, arrows, a shortcut): no animation. Typing in a box doesn't count, and
@@ -29,18 +29,21 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   }, true);
   document.addEventListener('pointerdown', () => setKey(false), true);
 }
-export const ms = (n) => (reduceMotion || byKey ? 0 : n);
+/* quiet: a cross-fade is changing the screen (view.js), so nothing else in it moves. */
+let hush = false;
+export const quiet = (on) => { hush = on; };
+export const ms = (n) => (reduceMotion || byKey || hush ? 0 : n);
 
 /* The kit's own transition, for transition:glide (both ways). In: fades in from y (or x) in 250ms. Out: 170ms. Returned as a
    function so Svelte says which way it's going. soft: with Reduce Motion it still fades (toasts and empty states), no slide. */
-const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+export const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 export function glide(node, { y = -6, x = 0, start = 1, fade = true, off = false, soft = false } = {}) {
   const was = getComputedStyle(node), t0 = was.transform === 'none' ? '' : was.transform, o = +was.opacity;
   const still = reduceMotion && soft;
   return ({ direction }) => {
     const n = direction === 'in' ? SPEED.reveal : SPEED.exit;
     return {
-      duration: off || byKey ? 0 : still ? n : ms(n), easing: easeOut,
+      duration: off || byKey || hush ? 0 : still ? n : ms(n), easing: easeOut,
       css: (t, u) => (still ? '' : `transform: ${t0} translate(${u * x}px, ${u * y}px) scale(${start + (1 - start) * t});`) + (fade ? ` opacity: ${t * o};` : '')
     };
   };

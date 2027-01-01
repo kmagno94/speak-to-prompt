@@ -9,6 +9,7 @@
        First time? that shrinks after the first recent.
      - Pal deals the tiles out of his paper ball like cards (a fade with Reduce Motion).
      - Long-press a tile: 📌 Pin (up to 4, pins fill the top row; a 5th asks which to swap) or Remove. */
+  import { shuffle } from './lib/shuffle.js';
   import { onMount, tick } from 'svelte';
   import { recents } from './lib/recents.svelte.js';
   import { MAX_PINS } from './lib/recents.js';
@@ -80,7 +81,7 @@
   {#if !newbie}
     <div class="grid" id="lpRecents" bind:this={grid} role="group" aria-label="Your recent picks. Press and hold one to pin or remove it.">
       {#each recents.tiles as r (r.id)}
-        <button type="button" class="tile" class:pinned={r.pin} data-recent={r.id} onclick={() => open(r)}
+        <button type="button" class="tile" animate:shuffle class:pinned={r.pin} data-recent={r.id} onclick={() => open(r)}
                 onpointerdown={() => down(r)} onpointerup={up} onpointerleave={up} onpointercancel={up}
                 oncontextmenu={(e) => { e.preventDefault(); openMenu(r); }}>
           <span class="em" aria-hidden="true">{r.emoji}</span><span class="lbl">{r.label}</span>{#if r.pin}<i class="pinmark" aria-label="pinned">📌</i>{/if}

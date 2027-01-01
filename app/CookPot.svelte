@@ -50,6 +50,7 @@
   import { cook } from './lib/cook.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { ms } from './lib/motion.js';
+  import { swapView } from './lib/view.js';
   import { mascotFull } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
   import { tour } from './lib/tour.svelte.js';
@@ -289,7 +290,8 @@
     const run = cook.run;
     plateT = setTimeout(async () => {
       const from = plate();
-      if (from) document.documentElement.classList.add('sheet-landing');
+      if (!from) return swapView(() => { land('auto'); ended = run; }, () => land('auto'));   /* no plate to unfold (Simple pot, Simple mode): a cross-fade */
+      document.documentElement.classList.add('sheet-landing');
       land('auto'); ended = run;
       await toResult();
       unfoldFrom(from);
@@ -303,9 +305,10 @@
     clearTimeout(plateT); introT.forEach(clearTimeout); introT = [];
     const from = plate();
     ui.cookServed = true; setTimeout(() => { ui.cookServed = false; }, 1000);   /* a tap this quick can beat app.js's own scroll to the result */
-    if (from) document.documentElement.classList.add('sheet-landing');
-    land('auto'); intro = ''; paper = null; act = 5; ended = cook.run;
-    cookStyle.served();
+    const out = () => { land('auto'); intro = ''; paper = null; act = 5; ended = cook.run; cookStyle.served(); };
+    if (!from) return swapView(out, () => land('auto'));
+    document.documentElement.classList.add('sheet-landing');
+    out();
     await toResult();
     unfoldFrom(from);
   }

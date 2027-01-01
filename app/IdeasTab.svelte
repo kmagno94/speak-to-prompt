@@ -2,6 +2,7 @@
   /* 💡 Ideas tab (owner only): a side panel for logging bugs, ideas, and faster ways
      while using the app, then handing them all to Claude in one Fix session prompt.
      Shown only when "Show my Ideas tab" is on in More options. See lib/ideas.svelte.js. */
+  import { shuffle } from './lib/shuffle.js';
   import { onMount, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { ms, SPEED, glide } from './lib/motion.js';
@@ -330,7 +331,7 @@
       {#if ideas.closedNote}<p class="closed" id="ideaClosed" role="status">{ideas.closedNote}</p>{/if}
       <p class="lbl">Open <span class="n">{ideas.openList.length}</span></p>
       {#each ideas.openList as it (it.id)}
-        <div class="item" data-id={it.id}>
+        <div class="item" data-id={it.id} animate:shuffle>
           <span class="ic" aria-hidden="true">{kindOf(it.kind).icon}</span>
           <div class="body">
             {#if editing === it.id}
@@ -357,7 +358,7 @@
         <button type="button" class="link" onclick={() => (showDone = !showDone)} aria-expanded={showDone}>{showDone ? 'Hide' : 'Show'} done ({done.length})</button>
         {#if showDone}
           {#each done as it (it.id)}
-            <div class="item done" data-id={it.id}>
+            <div class="item done" data-id={it.id} animate:shuffle>
               <span class="ic" aria-hidden="true">{kindOf(it.kind).icon}</span>
               <div class="body">
                 <p class="txt">{it.text}</p>
