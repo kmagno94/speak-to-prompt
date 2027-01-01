@@ -214,6 +214,10 @@ export function toss(pk, kind, id) {
   const list = kind === 'thought' ? 'thoughts' : 'prompts';
   return { ...pk, [list]: pk[list].filter((x) => x.id !== id) };
 }
+/* Undo a toss: back in its old spot, unless it's there already or its place has been taken. */
+export function putBack(list, item, at, max) {
+  return list.length >= max || list.some((x) => x.id === item.id) ? list : [...list.slice(0, at), item, ...list.slice(at)];
+}
 
 /* Round 4: flat, wrinkled (3+ days), or a crumpled ball (7+ days). Never deletes on its own. */
 export function ageOf(at, now = Date.now()) {

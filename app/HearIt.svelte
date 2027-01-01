@@ -105,7 +105,7 @@
       <div class="khead"><b>🔊 Hear it</b><button type="button" class="kdone" id="hearDone" onclick={toggle}>Done</button></div>
       <div class="kwrap" id="hearWrap"><div class="ktext" id="hearText" aria-hidden="true">{#each parts as p}{#if p.word}<span class:s={p.f >= cur[0] && p.f < cur[1]} class:w={p.f >= 0 && at >= p.f && at < p.f + p.len}>{p.s}</span>{:else}<span class:s={p.f >= cur[0] && p.f < cur[1] && !p.s.includes('\n')}>{p.s}</span>{/if}{/each}</div><span class="kwaves" aria-hidden="true"><i></i><i></i></span></div>
       <div class="kcard">
-      <div class="kbar" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}><i style="width:{pct}%"></i></div>
+      <div class="kbar" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}><i style="transform: scaleX({pct / 100})"></i></div>
       <div class="kctl">
         <span class="ktime">{clock(secs(doneWords))} / {clock(secs(words))}</span>
         <button type="button" class="kplay" id="hearPause" aria-label={paused ? 'Keep reading' : 'Pause'} onclick={pauseOrPlay}>
@@ -139,7 +139,7 @@
   .ktext .s { color: var(--ink); background: color-mix(in srgb, var(--coral) 16%, transparent); }
   .ktext .w { font-weight: 800; text-decoration: underline 3px var(--coral); text-underline-offset: 4px; }
   .kbar { height: 6px; border-radius: 999px; background: var(--card-edge); overflow: hidden; }
-  .kbar i { display: block; height: 100%; background: var(--coral); border-radius: inherit; transition: width var(--dur-reveal) var(--ease); }
+  .kbar i { display: block; height: 100%; background: var(--coral); border-radius: inherit; transform-origin: 0 50%; transition: transform var(--dur-reveal) var(--ease); }
   .kctl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
   .ktime { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .kplay { width: 64px; height: 64px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--coral); color: var(--on-coral); padding: 0; }

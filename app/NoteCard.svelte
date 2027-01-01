@@ -3,9 +3,8 @@
      above the prompt as a collapsible with its title: 📝 + the note's headline (no key: the first few words you said).
      Tap to open the whole note (summary, key ideas, to-dos, open questions, your answers and your words), tap again
      to close. Copying it and Save to Notes live in the 📝 Notes pouch on the results belt. */
-  import { slide } from 'svelte/transition';
   import { myNote } from './lib/note.svelte.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   /* v2.1.175: Pal's Pocket shows a kept prompt's saved note with this same card (note = its saved parts). Without
      it, the card shows the note of the prompt on screen and keeps the page's ids. */
@@ -30,7 +29,7 @@
       <span class="chev" class:up={open} aria-hidden="true">›</span>
     </button>
     {#if open}
-      <div class="nbody" id={uid} transition:slide={{ duration: ms(SPEED.reveal) }}>
+      <div class="nbody" id={uid} transition:glide>
         {#if n.summary}<h3>📝 Summary</h3><p>{n.summary}</p>{/if}
         {#if n.keyIdeas?.length}<h3>💡 Key ideas</h3><ul>{#each n.keyIdeas as x}<li>{x}</li>{/each}</ul>{/if}
         {#if n.actionItems?.length}<h3>✅ To-dos</h3><ul class="todo">{#each n.actionItems as x}<li>{x}</li>{/each}</ul>{/if}

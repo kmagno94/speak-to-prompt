@@ -6,11 +6,10 @@
      Taps don't take the cursor out of the box, so the keyboard stays up. Close the keyboard
      and the bar goes; the coach and nudge are back under the box. Nothing saved or sent. */
   import { onMount } from 'svelte';
-  import { fly } from 'svelte/transition';
   import { kb } from './lib/keyboard.svelte.js';
   import { stuck, addLine } from './lib/stuck.svelte.js';
   import { assess, LEVELS } from './lib/coach.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   let text = $state('');
   let box;
@@ -39,7 +38,7 @@
 </script>
 
 {#if show}
-  <div class="kbcoach" id="kbCoach" role="group" aria-label="Prompt coach" style="bottom: {kb.inset}px" bind:offsetHeight={coachH} transition:fly={{ y: 20, duration: ms(SPEED.reveal) }}>
+  <div class="kbcoach" id="kbCoach" role="group" aria-label="Prompt coach" style="bottom: {kb.inset}px" bind:offsetHeight={coachH} transition:glide={{ y: 20 }}>
     <div class="meter" role="meter" aria-label="Prompt strength" aria-valuemin="0" aria-valuemax="5" aria-valuenow={a.score} aria-valuetext="{a.score} of 5: {LEVELS[a.score]}">
       <span class="ghost" aria-hidden="true">👻</span>
       <span class="bars" aria-hidden="true">{#each [0, 1, 2, 3, 4] as i}<i class:on={i < a.score}></i>{/each}</span>

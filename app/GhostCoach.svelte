@@ -2,9 +2,8 @@
   /* Ghost Coach: a Prompt Strength meter, updated as you type (the two notes for what's missing
      moved into ✨ Boost on the tool belt in Package B2). All on the phone (lib/coach.js), nothing sent. */
   import { onMount } from 'svelte';
-  import { fade } from 'svelte/transition';
   import { assess, LEVELS } from './lib/coach.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
   import { kb } from './lib/keyboard.svelte.js';
 
   let text = $state('');
@@ -29,7 +28,7 @@
 <div class="edge">
 {#if show}
   <!-- The meter is a thin bar under the box; its "make it stronger" notes live in ✨ Boost on the belt (B2). -->
-  <div class="coach" id="coach" class:kbaway={kb.open && kb.typing} transition:fade={{ duration: ms(SPEED.reveal) }}>
+  <div class="coach" id="coach" class:kbaway={kb.open && kb.typing} transition:glide={{ y: 0 }}>
     <div class="meter" role="meter" aria-label="Prompt strength" aria-valuemin="0" aria-valuemax="5"
          aria-valuenow={a.score} aria-valuetext="{a.score} of 5: {LEVELS[a.score]}{covered.length ? '. Has ' + covered.join(', ') : ''}">
       {#each [0, 1, 2, 3, 4] as i}<span class:on={i < a.score}></span>{/each}

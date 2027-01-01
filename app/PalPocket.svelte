@@ -11,6 +11,8 @@
   import { ageOf, ago, MAX_THOUGHTS, MAX_PROMPTS, MAX_LAST } from './lib/pocket.js';
   import LastSwitch from './LastSwitch.svelte';
   import NoteCard from './NoteCard.svelte';
+  import UndoToast from './UndoToast.svelte';
+  import EmptyPal from './EmptyPal.svelte';
   import { platform, standalone } from './lib/homecard.svelte.js';
 
   let dialog = $state(), sheet = $state();
@@ -41,7 +43,7 @@
 
   async function copy(p) {
     try { await navigator.clipboard.writeText(p.prompt); copied = p.id; pocket.touch('prompt', p.id); setTimeout(() => { if (copied === p.id) copied = ''; }, 2500); }
-    catch (e) { seeing = p.id; reading = p.id; copied = ''; pocket.say("Couldn't copy by itself here. It's open below: copy it by hand.", 5000); }
+    catch (e) { seeing = p.id; reading = p.id; copied = ''; pocket.say("Couldn't copy by itself here. It's open below: copy it by hand.", 0); }
   }
   function moveOpen() { close(); setTimeout(() => window.dispatchEvent(new Event('stp-move-open')), 0); }
   function turnOff() { pocket.turnOff(); asking = false; }
@@ -80,9 +82,13 @@
     </div>
 {/snippet}
 
-{#if pocket.toast}
-  <p class="ptoast" id="pocketToast" role="status">{pocket.toast}</p>
-{/if}
+<!-- The sheet covers the page, so while it's open its toasts sit inside it (AGT-305). -->
+{#snippet toast()}
+  {#if pocket.toast}
+    <div class="ptoast" class:bad={pocket.bad} id="pocketToast" role={pocket.bad ? 'alert' : 'status'}><span>{pocket.toast}</span>{#if pocket.bad}<button type="button" class="tx" id="pocketToastX" aria-label="Close" onclick={() => pocket.say('')}>✕</button>{/if}</div>
+  {/if}
+{/snippet}
+{#if !pocket.open}{@render toast()}{/if}
 
 <dialog class="pocket" class:bigger={ui.simple} id="pocketSheet" bind:this={dialog} onclick={backdrop} onclose={() => { if (dialog?.open) return; /* opened again already */ pocket.open = pocket.lasts = pocket.keepAsk = false; }} aria-labelledby="pocketTitle">
   <div class="sheet" bind:this={sheet}>
@@ -121,7 +127,9 @@
 
       <section aria-labelledby="pocketThoughtsHead">
         <h3 id="pocketThoughtsHead">💭 Thoughts <small>{pocket.data.thoughts.length}/{MAX_THOUGHTS}</small></h3>
-        {#if !pocket.data.thoughts.length}
+        {#if !pocket.n}
+          <EmptyPal id="emptyPocket" pose="pal-peek" line="Just lint in here so far. Type in the box and tap 📌 Save for later, or start with one of Pal's." button="💭 Drop in a starter thought" onpick={() => pocket.starter()} />
+        {:else if !pocket.data.thoughts.length}
           <p class="empty">Nothing saved yet. Type in the box and tap <b>📌 Save for later</b>.</p>
         {/if}
         {#each pocket.data.thoughts as t (t.id)}
@@ -193,11 +201,15 @@
       </div>
     {/if}
   </div>
+  {#if pocket.open}{@render toast()}<UndoToast />{/if}
 </dialog>
 
 <style>
   .ptoast { position: fixed; z-index: 60; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: min(420px, calc(100% - 24px)); margin: 0;
     padding: 10px 16px; border-radius: 14px; background: var(--ink); color: var(--surface); font-size: 15px; font-weight: 700; line-height: 1.35; text-align: center; box-shadow: 0 12px 30px -12px rgba(10, 20, 40, 0.5); }
+
+  .ptoast.bad { display: flex; align-items: center; gap: 8px; width: max-content; padding-right: 6px; text-align: left; }
+  .ptoast .tx { flex: none; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; font-size: 18px; }
 
   .pocket { border: 0; padding: 0; margin: auto; width: min(480px, calc(100% - 16px)); max-height: calc(100dvh - 16px); border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px -20px rgba(10, 20, 40, 0.55); }
   .pocket::backdrop { background: color-mix(in srgb, #0b1420 55%, transparent); }

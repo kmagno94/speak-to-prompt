@@ -793,19 +793,19 @@ export function startApp() {
   window.addEventListener("jp:pocket-use", function (e) {
     var d = e.detail || {};
     if (!d.prompt || busy) return;
-    snapForUndo();
+    var had = snapForUndo();
     startOver();
     showResult(d.prompt, "From your 🗂️ Pocket", d.title || "", true);
     if (d.note) myNote.set(d.note);   /* v2.1.175: its saved 📝 note comes back with it */
+    if (had) window.dispatchEvent(new Event("stp-swapped"));
   });
 
-  /* Undo for New prompt (#19): for a few seconds, what was on screen is kept in memory (never
+  /* Undo for New prompt (#19): while the Undo toast shows, what was on screen is kept in memory (never
      saved) so Undo can bring it all back: your words, and the questions or the finished prompt
-     with its notes, X-ray, and Quality check. The Undo pill (NextDock.svelte) sends "stp-undo".
+     with its notes, X-ray, and Quality check. The Undo toast (NextDock.svelte) sends "stp-undo", or "stp-undo-gone" once it has passed.
      Mid-build there's nothing finished to bring back, so only your words return. */
-  var undoSnap = null, undoTimer = 0;
+  var undoSnap = null;
   function snapForUndo() {
-    clearTimeout(undoTimer);
     undoSnap = null;
     var resultUp = !result.hidden && !busy && !!output.value;
     var qaUp = !qa.hidden && !busy && chat.questions.length > 0;
@@ -815,13 +815,13 @@ export function startApp() {
       mem: memory.suggestions.slice(), status: status.textContent, keep: keepStatus.textContent, noteSaved: noteSaved, promptCopied: promptCopied };
     if (qaUp) undoSnap.qa = JSON.parse(JSON.stringify({ title: chat.title, need: chat.need, readGoal: chat.readGoal, goalEdited: chat.goalEdited, plan: chat.plan, questions: chat.questions,
       answers: chat.answers, tapped: chat.tapped, messages: chat.messages, current: chat.current }));
-    undoTimer = setTimeout(function () { undoSnap = null; }, 7000);   /* a little past the 6 second pill */
+    return true;
   }
+  window.addEventListener("stp-undo-gone", function () { undoSnap = null; });
   window.addEventListener("stp-undo", function () {
     var u = undoSnap;
     if (!u) return;
     undoSnap = null;
-    clearTimeout(undoTimer);
     writeRun++;
     setBusy(false);
     stopTicker();
@@ -1460,7 +1460,7 @@ export function startApp() {
     var track = el.closest ? el.closest(".tracker") : null;
     if (track) { track.hidden = mode === "off"; el.hidden = false; }
     el.classList.toggle("indeterminate", mode === "busy");
-    el.firstElementChild.style.width = mode === "pct" ? pct + "%" : "";
+    el.firstElementChild.style.transform = mode === "pct" ? "scaleX(" + pct / 100 + ")" : "";   /* never width (AGT-305) */
   }
   /* #129: the cooking screen covers the page, or its pill is up while you explore. Either way the page stays put
      until CookPot.svelte lands it on the prompt once. */

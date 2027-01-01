@@ -1,9 +1,9 @@
 <script>
   import { flushSync, onMount } from 'svelte';
-  import { fly, slide } from 'svelte/transition';
+  import { fly } from 'svelte/transition';
   import { starter } from './lib/starter.svelte.js';
   import { CATEGORIES, SLIDERS } from './lib/starters.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, SPEED, glide } from './lib/motion.js';
   import { core } from './lib/core.svelte.js';
   import { startCategory, startLink } from './lib/startlink.js';
 
@@ -125,7 +125,7 @@
 <!-- Package B2: the Not sure where to start? door (#starterBtn) lives in the belt's 🧭 Start pouch (ToolBelt.svelte). -->
 
 {#if starter.open}
-  <div class="starter" id="starter" bind:this={card} transition:slide={{ duration: quick ? 0 : ms(SPEED.reveal) }}>
+  <div class="starter" id="starter" bind:this={card} transition:glide={{ off: quick }}>
     <div class="head">
       <b>Let's find a starting point</b>
       <div class="headbtns">
@@ -177,7 +177,7 @@
           <label for="starterPaste">{starter.cat.paste.label}</label>
           <p id="starterPasteTip">{starter.cat.paste.tip}</p>
           <textarea id="starterPaste" rows="5" bind:value={starter.pasted} bind:this={pasteBox} aria-describedby={needPaste && !boxWords.trim() ? 'starterNeed starterPasteTip' : 'starterPasteTip'} aria-invalid={needPaste && !boxWords.trim() ? 'true' : undefined}></textarea>
-          {#if needPaste && !boxWords.trim()}<p id="starterNeed" role="alert" transition:slide={{ duration: ms(SPEED.reveal) }}>Paste {starter.cat.paste.say.toLowerCase()} first.</p>{/if}
+          {#if needPaste && !boxWords.trim()}<p id="starterNeed" role="alert" transition:glide>Paste {starter.cat.paste.say.toLowerCase()} first.</p>{/if}
         </div>
       {/if}
       <div class="tune" in:fly={{ y: 8, duration: ms(SPEED.reveal) }}>

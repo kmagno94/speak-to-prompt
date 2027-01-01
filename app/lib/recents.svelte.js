@@ -32,6 +32,8 @@ class Recents {
     this.list = next; this.#save(); return true;
   }
   remove(id) { this.list = remove(this.list, id); this.#save(); }
+  /* Undo a remove or a clear: those tiles come back where they were (the grid sorts by time), next to any newer pick. */
+  putBack(gone) { this.list = tidy([...this.list, ...gone.filter((g) => !this.list.some((r) => r.id === g.id))]); this.#save(); }
   clear() { this.list = []; this.#save(); }
 }
 

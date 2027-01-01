@@ -2,10 +2,9 @@
   /* Group chat in (AGT-127, slice 1): when the box holds a pasted thread, offer to turn it into a
      clear ask. All on the phone (lib/thread.js). Undo puts your paste back exactly as it was. */
   import { onMount, tick } from 'svelte';
-  import { slide } from 'svelte/transition';
   import { looksLikeChat, tidyChat } from './lib/thread.js';
   import { hasMarkers } from './lib/grab.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, SPEED, glide } from './lib/motion.js';
 
   let text = $state('');
   let swapNames = $state(true);
@@ -52,7 +51,7 @@
 </script>
 
 {#if show}
-  <div class="thread" id="threadCard" role="group" aria-label="Group chat" bind:this={card} transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <div class="thread" id="threadCard" role="group" aria-label="Group chat" bind:this={card} transition:glide>
     <p class="head"><span aria-hidden="true">💬</span> <b>Looks like a group chat</b> ({found.speakers.length} people, {n(found.messages, 'message')}).</p>
     <p class="sub">Tidy it so your AI sorts out what's agreed, what's still open, and what to send next.</p>
     <label class="check"><input type="checkbox" id="threadSwap" bind:checked={swapNames}> Swap the senders' names for Person A, B</label>
@@ -63,7 +62,7 @@
     </div>
   </div>
 {:else if tidied}
-  <p class="tidied" id="threadDone" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <p class="tidied" id="threadDone" role="status" transition:glide>
     <span>✓ Tidied for your AI.</span>
     <button type="button" class="linkish" id="threadUndo" onclick={undo}>Undo</button>
   </p>

@@ -183,7 +183,7 @@
 {#if showing}
   {#if rect}
     <div class="ring" id="tourRing" class:still={reduceMotion} aria-hidden="true"
-      style="left: {rect.x}px; top: {rect.y}px; width: {rect.w}px; height: {rect.h}px"></div>
+      style="transform: translate({rect.x}px, {rect.y}px); width: {rect.w}px; height: {rect.h}px"></div>
     {#key tour.at}
       <span class="hop" id="tourPal" class:still={reduceMotion} aria-hidden="true"
         style="left: {Math.min(innerWidth - 46, Math.max(4, rect.x + rect.w - 22))}px; top: {Math.max(4, rect.y - 36)}px"><PalIcon name="pal-peek" size={40} /></span>
@@ -255,8 +255,8 @@
 
 <style>
   /* The dim and the ring never take a tap: the page stays usable while Pal talks. */
-  .ring { position: fixed; z-index: 63; pointer-events: none; border-radius: 16px; border: 3px solid var(--coral);
-    box-shadow: 0 0 0 9999px color-mix(in srgb, var(--ink) 22%, transparent); transition: left var(--dur-reveal) var(--ease), top var(--dur-reveal) var(--ease), width var(--dur-reveal) var(--ease), height var(--dur-reveal) var(--ease); }
+  .ring { position: fixed; left: 0; top: 0; z-index: 63; pointer-events: none; border-radius: 16px; border: 3px solid var(--coral);
+    box-shadow: 0 0 0 9999px color-mix(in srgb, var(--ink) 22%, transparent); transition: transform var(--dur-reveal) var(--ease); }
   .hop { position: fixed; z-index: 66; pointer-events: none; width: 40px; height: 40px; animation: hop 0.45s cubic-bezier(.34,1.56,.64,1) both; }
   .tourcard { position: fixed; z-index: 66; left: 12px; right: 12px; max-width: 440px; margin: 0 auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     padding: 12px 14px; border-radius: var(--r-lg); background: var(--card); color: var(--ink); border: 2px solid var(--ink);

@@ -4,10 +4,9 @@
      itself never changes. The search comes from the taps, or from Read for key users who talked it
      out, or from the on-phone word list (lib/finds.js). Food gets 🗺️ Open in Maps, Amazon gets
      🛒 Open in Amazon plus 🔍 Compare on Google Shopping, and so on. */
-  import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { food } from './lib/food.svelte.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   const q = $derived(food.active && xray.prompt ? (xray.run, food.query(xray.raw)) : '');
   const links = $derived(q ? food.links(q, xray.raw) : []);
@@ -15,7 +14,7 @@
 </script>
 
 {#if q}
-  <section class="maps" id="findLinks" data-find={food.kind} aria-labelledby="findLinksHead" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <section class="maps" id="findLinks" data-find={food.kind} aria-labelledby="findLinksHead" transition:glide>
     <h3 id="findLinksHead">{head[food.kind]}</h3>
     <p>Paste your prompt into your AI for picks, then search here. Free, no extra AI use.</p>
     <p class="adds">Searches for: <mark id="findLinksQuery">{q}</mark></p>

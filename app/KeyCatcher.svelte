@@ -159,7 +159,7 @@
 {#if full}
   <div class="fullcard" id="fullOffer" role="group" aria-label="Rebuild the full version">
     <p><b>Your prompt rebuilds the full way in {full.left}s.</b> Gemini asks a few quick questions first, so it fits you.</p>
-    <div class="fullbar" aria-hidden="true"><i style="width: {full.pct}%"></i></div>
+    <div class="fullbar" aria-hidden="true"><i style="transform: scaleX({full.pct / 100})"></i></div>
     <div class="fullrow">
       <button type="button" class="primary" id="fullGo" onclick={goFull}>Build it now</button>
       <button type="button" id="fullLater" onclick={cancelFull}>Not now</button>
@@ -190,7 +190,7 @@
     border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
   .fullcard p { margin: 0 0 8px; font-size: 15px; line-height: 1.4; color: var(--ink); }
   .fullbar { height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); overflow: hidden; margin-bottom: 10px; }
-  .fullbar i { display: block; height: 100%; background: var(--accent); transition: width 0.2s linear; }
+  .fullbar i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform 0.2s linear; }
   .fullrow { display: flex; gap: 8px; }
   .fullrow button { flex: 1 1 0; min-height: 44px; }
   @media (prefers-reduced-motion: reduce) { .fullbar i { transition: none; } }

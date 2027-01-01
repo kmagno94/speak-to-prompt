@@ -50,7 +50,7 @@
       <span>⚡ Quick version <small>(faster, lighter)</small></span>
       {#if ui.slow}
         <span class="count" id="quickCount" data-countdown><b>{clock}</b> {secs > 0 ? 'until it takes over by itself' : 'Switching to quick...'}</span>
-        <i class="bar" role="progressbar" aria-label="Time left" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style="width: {pct}%"></i></i>
+        <i class="bar" role="progressbar" aria-label="Time left" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style="transform: scaleX({pct / 100})"></i></i>
       {/if}
     </button>
   {/if}
@@ -64,6 +64,6 @@
   .count { font-size: var(--fs-xs, 13px); font-weight: 600; color: var(--ink); }
   .count b { font-size: 17px; font-variant-numeric: tabular-nums; color: var(--accent); }
   .bar { display: block; width: 100%; height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); overflow: hidden; }
-  .bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 1s linear; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transform-origin: 0 50%; transition: transform 1s linear; }
   @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>

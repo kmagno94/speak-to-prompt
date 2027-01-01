@@ -8,10 +8,9 @@
          with one Undo that puts the prompt back.
        - 🪄 Shortcut help Pal added because of what you said, no starter picked (AGT-167): Take it out, or Put it back.
      app.js fills ui.used (usedSync) and does the work (factOut, contextAnyway). */
-  import { slide } from 'svelte/transition';
   import { ui } from './lib/ui.svelte.js';
   import { walk } from './lib/walk.svelte.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
   let { place = 'result' } = $props();
   let open = $state(false);
   let peek = $state(false);
@@ -32,7 +31,7 @@
     {#if facts.length}
       <button type="button" class="usedchip" id="usedChip" aria-expanded={open} onclick={() => (open = !open)}>👀 Pal used {facts.length} {facts.length === 1 ? 'thing' : 'things'} about you <span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
       {#if open}
-        <ul transition:slide={{ duration: ms(SPEED.reveal) }}>
+        <ul transition:glide>
           {#each facts as f (f)}
             <li>
               <p>{f}</p>
@@ -48,7 +47,7 @@
     {#if added.length}
       <button type="button" class="usedchip" id="addedChip" aria-expanded={peek} onclick={() => (peek = !peek)}>Pal added {added.length} {added.length === 1 ? 'thing' : 'things'} {walk.on ? 'you saved' : 'from your context'} 👀 <span aria-hidden="true">{peek ? '▴' : '▾'}</span></button>
       {#if peek}
-        <div class="skip" id="addedFacts" transition:slide={{ duration: ms(SPEED.reveal) }}>
+        <div class="skip" id="addedFacts" transition:glide>
           {#each added as f (f)}<p>📌 {f}</p>{/each}
           <button type="button" class="anyway" id="addedUndo" disabled={u.busy} onclick={() => act({ act: 'ctxundo' })}>Undo</button>
         </div>

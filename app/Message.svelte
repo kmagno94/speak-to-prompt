@@ -27,7 +27,7 @@
     {#if countdown}
       <div class="mcount" data-countdown>
         <p class="mclockrow"><span class="mclock">{clock}</span> <span class="mclabel">{secs > 0 ? countdown.label || '' : countdown.done || ''}</span></p>
-        <div class="mbar" role="progressbar" aria-label="Time left" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style="width: {pct}%"></i></div>
+        <div class="mbar" role="progressbar" aria-label="Time left" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}><i style="transform: scaleX({pct / 100})"></i></div>
       </div>
     {/if}
     {#if text}<p class="mtext">{text}</p>{/if}
@@ -50,7 +50,7 @@
   .mclock { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); line-height: 1.1; }
   .mclabel { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
   .mbar { height: 6px; border-radius: var(--r-pill); background: var(--accent-soft); overflow: hidden; }
-  .mbar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 1s linear; }
+  .mbar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transform-origin: 0 50%; transition: transform 1s linear; }
   @media (prefers-reduced-motion: reduce) { .mbar i { transition: none; } }
   .macts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
   .macts button { min-height: var(--tap); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); font-weight: 700; border-radius: var(--r-pill); }

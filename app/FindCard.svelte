@@ -11,7 +11,7 @@
      v2.1.235: the six finds are big buttons, and Food, Activity and Find it nearby open on Car mode's page of places
      (PlaceList.svelte), with Talk it out and Guide me under it. */
   import { onMount, tick, flushSync } from 'svelte';
-  import { fly, slide } from 'svelte/transition';
+  import { fly } from 'svelte/transition';
   import { food } from './lib/food.svelte.js';
   import FindChips from './FindChips.svelte';
   import PlaceList from './PlaceList.svelte';
@@ -20,7 +20,7 @@
   import { DIRECTIONS, otherWay, runs, signDirection } from './lib/road.js';
   import { compass } from './lib/compass.svelte.js';
   import { here } from './lib/road.svelte.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, SPEED, glide } from './lib/motion.js';
 
   let card = $state();
   const places = $derived(PLACES[food.kind]);
@@ -189,14 +189,14 @@
      Find mode keeps its pill with ✕ right under the belt. -->
 {#if food.active && !food.open}
   <div class="foodon">
-    <span class="mode" id="findMode" transition:slide={{ duration: ms(SPEED.reveal), axis: 'x' }}>{food.find.emoji} {food.find.label} mode<button type="button" class="off" id="findOff" aria-label="Turn {food.find.label} mode off" onclick={off}>✕</button></span>
+    <span class="mode" id="findMode" transition:glide>{food.find.emoji} {food.find.label} mode<button type="button" class="off" id="findOff" aria-label="Turn {food.find.label} mode off" onclick={off}>✕</button></span>
   </div>
 {/if}
 {#if heard && food.active && !food.open && !talkDone}<p class="heard" id="findHeard" role="status">{heard}</p>{/if}
 {#if talkDone}{@render finish()}{/if}
 
 {#if food.sheet && !food.open}
-  <div class="food" id="findSheet" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <div class="food" id="findSheet" transition:glide>
     <div class="head">
       <b>⚡ Quick Find</b>
       <button type="button" class="x" id="findSheetClose" aria-label="Close" onclick={() => food.closeSheet()}>✕</button>
@@ -207,7 +207,7 @@
       <button type="submit" class="send" id="findAnyGo" disabled={!anyText.trim()}>Go</button>
     </form>
     {#if anyNone}
-      <div class="none" id="findAnyNone" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
+      <div class="none" id="findAnyNone" role="status" transition:glide>
         <p>Not sure which one that is. Pick one below, or</p>
         <button type="button" class="also" id="findAnyBuild" onclick={buildWith}>✍️ Build a prompt with this</button>
       </div>
@@ -218,7 +218,7 @@
 {/if}
 
 {#if food.open}
-  <div class="food" id="findCard" data-find={food.kind} bind:this={card} transition:slide={{ duration: quick ? 0 : ms(SPEED.reveal) }}>
+  <div class="food" id="findCard" data-find={food.kind} bind:this={card} transition:glide={{ off: quick }}>
     <div class="head">
       <b>{food.find.emoji} {food.find.title}</b>
       <button type="button" class="x" id="findClose" aria-label="Close" onclick={() => food.close()}>✕</button>
@@ -305,7 +305,7 @@
           {#if !food.townOpen}
             <button type="button" class="else" id="findElse" onclick={somewhere}>Somewhere else</button>
           {:else}
-            <div class="town" transition:slide={{ duration: ms(SPEED.reveal) }}>
+            <div class="town" transition:glide>
               <label for="findTown">Town or neighborhood</label>
               <div class="townrow">
                 <input id="findTown" bind:this={townBox} bind:value={town} onkeydown={onKey} autocomplete="off" maxlength="60" placeholder="Like Austin, or Midtown" />

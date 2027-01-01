@@ -2,9 +2,8 @@
   /* "Remember for next time?" under a finished prompt (memory on). Offers your
      answers and up to 2 lasting facts Gemini spotted. Nothing is saved until you
      tap one, and it's saved only in this browser. */
-  import { slide } from 'svelte/transition';
   import { memory } from './lib/memory.svelte.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   let saved = $state([]);
   $effect(() => { memory.suggestions; saved = []; });
@@ -14,7 +13,7 @@
 </script>
 
 {#if memory.active && memory.suggestions.length}
-  <div class="remember" id="memorySuggest" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <div class="remember" id="memorySuggest" transition:glide>
     <p class="head"><span aria-hidden="true">🧠</span> Remember for next time?</p>
     <p class="hint">Tap anything you're tired of explaining. It stays on this browser only.</p>
     <div class="chips">

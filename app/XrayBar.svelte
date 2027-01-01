@@ -14,9 +14,11 @@
   import { ui } from './lib/ui.svelte.js';
   import { memory } from './lib/memory.svelte.js';
   import { canSpeak } from './lib/speak.js';
-  import GlowUp from './GlowUp.svelte';
+  import LazyPart from './LazyPart.svelte';
+  import { glowPart } from './lib/glowpart.js';
   import HearIt from './HearIt.svelte';
 
+  let glowUp = $state();
   const HINT_KEY = 'stp-xbar-hint';
   let hint = $state((() => { try { return localStorage.getItem(HINT_KEY) !== '1'; } catch (e) { return true; } })());
   function hintSeen() { if (!hint) return; hint = false; try { localStorage.setItem(HINT_KEY, '1'); } catch (e) {} }
@@ -52,7 +54,7 @@
 {#if xray.prompt && !xray.show}
   <div class="xbar rbelt" id="xrayBar" role="group" aria-label="Results belt" onclickcapture={capture}>
     {#if canSpeak}<HearIt />{:else}<button type="button" class="tool" id="hearTool" aria-expanded={ui.resultPouch === 'hear'} onclick={tap('hear')}><span class="sym" aria-hidden="true">🔊</span><span class="word">Hear</span></button>{/if}
-    <GlowUp />
+    <button type="button" id="glowBtn" class="glow" aria-label="Glow-Up" onclick={() => glowUp.open()}><span class="sym" aria-hidden="true">✨</span><span class="word">Glow</span></button>
     <button type="button" id="xrayBtn" class="tool xbtn" aria-pressed="false" onclick={() => (xray.show = true)}><span class="sym" aria-hidden="true">🩻</span><span class="word">X-ray</span></button>
     <button type="button" class="tool" id="rememberTool" aria-expanded={ui.resultPouch === 'remember'} aria-controls="rememberPouch" onclick={tap('remember')}>
       <span class="sym" aria-hidden="true">🧠</span><span class="word">Remember</span>{#if offers && ui.resultPouch !== 'remember'}<b class="dot" id="rememberDot"><i class="sr">{' · '}</i>{offers}</b>{/if}
@@ -61,6 +63,7 @@
       <span class="sym" aria-hidden="true">📝</span><span class="word">Notes</span>
     </button>
   </div>
+  <LazyPart bind:this={glowUp} load={glowPart} name="Glow-Up" />
   {#if !canSpeak && ui.resultPouch === 'hear'}
     <div class="rpouch" id="hearPouch"><p>This browser can't read out loud. Safari on iPhone and Chrome can, with the volume up.</p></div>
   {/if}
@@ -70,6 +73,8 @@
 {/if}
 
 <style>
+  /* Same pill as X-ray, outlined so X-ray stays the main one. */
+  .glow { margin-right: auto; min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--accent); background: none; border: 1.5px solid var(--accent-soft); }
   /* Five fixed holsters, symbol over one word (the B1 tool belt look): fits a 320 phone. Remember is the one long word,
      so its column fits the word and the other four share the rest (equal columns cut it to Reme...). */
   .rbelt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; margin-bottom: 8px; scroll-margin-top: 12px; min-width: 0; }

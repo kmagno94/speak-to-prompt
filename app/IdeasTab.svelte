@@ -3,8 +3,8 @@
      while using the app, then handing them all to Claude in one Fix session prompt.
      Shown only when "Show my Ideas tab" is on in More options. See lib/ideas.svelte.js. */
   import { onMount, tick } from 'svelte';
-  import { fly, fade } from 'svelte/transition';
-  import { ms, SPEED } from './lib/motion.js';
+  import { fade } from 'svelte/transition';
+  import { ms, SPEED, glide } from './lib/motion.js';
   import { ideas, startTrail, fixPrompt, KINDS, SOON, AREAS, areaOf } from './lib/ideas.svelte.js';
   import { packIdeas } from './lib/ideashare.js';
   import { IS_STAGING } from './lib/channel.js';
@@ -225,8 +225,8 @@
 {/if}
 
 {#if ideas.on && ideas.open}
-  <button type="button" class="veil" aria-label="Close ideas" onclick={close} transition:fade={{ duration: ms(SPEED.reveal) }}></button>
-  <aside class="ideapanel" id="ideaPanel" role="dialog" aria-modal="true" aria-labelledby="ideaTitle" bind:this={panel} transition:fly={{ x: 380, duration: ms(SPEED.reveal), opacity: 1 }}>
+  <button type="button" class="veil" aria-label="Close ideas" onclick={close} transition:glide={{ y: 0 }}></button>
+  <aside class="ideapanel" id="ideaPanel" role="dialog" aria-modal="true" aria-labelledby="ideaTitle" bind:this={panel} transition:glide={{ x: 380, y: 0, fade: false }}>
     <div class="head">
       <div>
         <h2 id="ideaTitle">💡 Ideas jar</h2>

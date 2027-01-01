@@ -47,9 +47,7 @@
          the button, v2.1.28 Test lab report).
      Test hooks: window.__micRestartMs shortens the restart wait, window.__micWatchMs the no-audio wait. */
   import { onMount } from 'svelte';
-  import { slide } from 'svelte/transition';
-  import { fly } from 'svelte/transition';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, glide } from './lib/motion.js';
   import { kb } from './lib/keyboard.svelte.js';
   import { micMark } from './lib/miclog.svelte.js';
 
@@ -319,13 +317,13 @@
     <span>{on ? 'Stop listening' : kbMode ? 'Keep talking ⌨️' : 'Talk it out'}</span>
   </button>
   {#if on || note}
-    <p class="micnote" class:warn={!!note} id={name + 'Note'} role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
+    <p class="micnote" class:warn={!!note} id={name + 'Note'} role="status" transition:glide>
       {#if note}{note}{#if kbMode} <button type="button" class="kbbtn" class:glow id={name + 'Keyboard'} onclick={keyboard}>⌨️ Use my keyboard mic</button>{/if}{:else}Listening. Your words show up in the box as you talk. Tap the red Tap to stop button at the bottom when you're done. While the mic is on, your voice goes to {service} speech service; nothing is saved here.{/if}
     </p>
   {/if}
   {#if on}
     <button type="button" class="micstop" id={name + 'Stop'} use:toBody style="bottom: calc({lift}px + 14px + env(safe-area-inset-bottom, 0px))" onclick={pillStop}
-      aria-label="Stop listening, {clock}" transition:fly={{ y: 24, duration: ms(SPEED.reveal) }}>
+      aria-label="Stop listening, {clock}" transition:glide={{ y: 24 }}>
       <span class="sq" aria-hidden="true"></span>
       <span>Tap to stop</span>
       <span class="time" aria-hidden="true">{clock}</span>

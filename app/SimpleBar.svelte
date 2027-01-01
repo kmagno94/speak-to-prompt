@@ -28,7 +28,7 @@
 </script>
 
 {#if ui.simple && saved}
-  <div class="simtoast" id="simpleBar" role="status" out:fade={{ duration: ms(SPEED.reveal) }}>Saved. Simple opens every time in this browser.</div>
+  <div class="simtoast" id="simpleBar" role="status" out:fade={{ duration: ms(SPEED.exit) }}>Saved. Simple opens every time in this browser.</div>
 {:else if ui.simple && !ui.simpleKept && !hidden}
   <div class="simbar" id="simpleBar" role="region" aria-label="Simple">
     <p>{ui.simplePreview ? '👀 This is Simple. Like it?' : 'Simple is on for this tab.'}</p>

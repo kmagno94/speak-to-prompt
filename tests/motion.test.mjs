@@ -48,6 +48,25 @@ test('motion kit: app.css and motion.js hold the same numbers', () => {
   for (const [k, v] of [['fast', tap], ['reveal', reveal], ['scroll', scroll]]) assert.match(css, new RegExp('--dur-' + k + ': ' + v + 'ms'));
 });
 
+/* Speed audit (AGT-305): things leave faster than they come, and only transform and opacity move. */
+test('speed audit: leaving is 20 to 35% faster than coming in, the same number in app.css', () => {
+  const css = readFileSync(path.join(app, 'app.css'), 'utf8'), js = readFileSync(path.join(app, 'lib/motion.js'), 'utf8');
+  const reveal = +/reveal: (\d+)/.exec(js)[1], exit = +/exit: (\d+)/.exec(js)[1];
+  assert.ok(exit <= reveal * 0.8 && exit >= reveal * 0.65, `${exit}ms out, ${reveal}ms in`);
+  assert.match(css, new RegExp('--dur-exit: ' + exit + 'ms'));
+});
+const LAYOUT = /(^|[\s,;{])(top|left|right|bottom|inset|(?:min-|max-)?(?:width|height)|margin(?:-\w+)?|padding(?:-\w+)?|grid-template\S*|all)(?=[\s:])/;
+test('speed audit: no transition, keyframe or Svelte slide animates the layout', () => {
+  const bad = [];
+  for (const f of files) {
+    const src = readFileSync(path.join(app, f), 'utf8'), s = (f.endsWith('.svelte') ? src.slice(Math.max(0, src.indexOf('<style'))) : src).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of s.matchAll(/transition: ([^;}]*)/g)) if (LAYOUT.test(m[1])) bad.push(f + ': ' + m[0]);
+    for (const m of s.matchAll(/@keyframes [\w-]+ *\{((?:[^{}]*\{[^{}]*\})*)/g)) for (const b of m[1].matchAll(/\{([^{}]*)\}/g)) if (LAYOUT.test(b[1])) bad.push(f + ': ' + m[0].slice(0, 80));
+    if (/(?:in|out|transition):slide\b/.test(src)) bad.push(f + ': slide animates height, use glide');
+  }
+  assert.deepEqual(bad, []);
+});
+
 /* Touch feel (AGT-299) */
 const all = [...files, ...readdirSync(path.join(app, 'lib')).filter((f) => f.endsWith('.svelte')).map((f) => 'lib/' + f)];
 const css = (f) => { const s = readFileSync(path.join(app, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); return f.endsWith('.css') ? s : (/<style[^>]*>([\s\S]*)<\/style>/.exec(s) || ['', ''])[1]; };

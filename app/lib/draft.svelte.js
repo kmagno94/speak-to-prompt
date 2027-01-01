@@ -22,6 +22,7 @@
      - It also refreshes when the page hides, so a Glow-Up or stronger round that swapped the prompt
        in is the one that's kept. */
 import { inCar } from './car.svelte.js';
+import { offerWords } from './undo.svelte.js';
 export const DRAFT_KEY = 'stp-draft';
 export const DRAFT_MAX_MS = 30 * 60 * 1000;
 /* 🚗 A note said in the car waits out the drive (AGT-303): 12 hours while car mode is on, still this tab only. wasInCar is from
@@ -120,10 +121,12 @@ export function startFresh() {
   draft.restored = false; draft.built = false; lastBuilt = '';
   drop();
   if (!box) return;
+  const words = box.value;
   box.value = '';
   box.dispatchEvent(new Event('stp:changed'));
   box.dispatchEvent(new Event('input', { bubbles: true }));
   box.focus();
+  if (words.trim()) offerWords(box, words);
 }
 
 /* Last prompt (v2.1.50): put its words back in the box (they count as a draft again), or forget it. */

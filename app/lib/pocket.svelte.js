@@ -7,14 +7,17 @@
    - the 🔗 #pocket=words drop-in link saves a thought (Got it 📌), and the address is cleared right
      after reading. Pocket off: the words go in the box with a turn-on nudge.
    Turning it on also asks the browser to keep this site's storage (#87's persist()). */
-import { POCKET_KEY, LAST_KEY, parsePocket, parseLast, addLast, empty, count, addThought, editThought, editText, keepPrompt, touch, toss, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS } from './pocket.js';
+import { POCKET_KEY, LAST_KEY, parsePocket, parseLast, addLast, empty, count, addThought, editThought, editText, keepPrompt, touch, toss, putBack, thoughtText, dropWords, PIECE_MAX, MAX_THOUGHTS, MAX_PROMPTS, MAX_LAST } from './pocket.js';
 import { persistStorage } from './homecard.svelte.js';
 import { titleWords } from './notetitle.js';
 import { myNote } from './note.svelte.js';
+import { undo } from './undo.svelte.js';
 
 function canStore() {
   try { const k = 'stp-pocket-try'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; }
 }
+
+const STARTER = 'plan a birthday dinner for 6, one vegetarian, and not pizza again';
 
 class Pocket {
   data = $state(null);       // the Pocket, or null when it's off
@@ -25,6 +28,7 @@ class Pocket {
   addTo = $state('');        // Add to it: the thought the next Save for later adds to
   toast = $state('');        // a short line by the 🗂️ chip (Got it 📌, Pocket's full)
   nudge = $state('');        // drop-in words that went in the box with the Pocket off
+  bad = $state(false);       // that line says something went wrong: it stays until you close it
   focus = $state('');        // 'heads' scrolls the sheet to the heads-up
   hint = '';                 // Guide me names its own builds (its box holds a composed request)
   #hint = '';
@@ -54,12 +58,14 @@ class Pocket {
   }
   #save(next) {
     try { localStorage.setItem(POCKET_KEY, JSON.stringify(next)); this.data = next; return true; }
-    catch (e) { this.say("Couldn't save to this browser. Copy your words instead."); return false; }
+    catch (e) { this.say("Couldn't save to this browser. Copy your words instead.", 0); return false; }
   }
+  /* ms 0: something went wrong, so it waits for its ✕ (AGT-305: an error never leaves by itself). */
   say(text, ms = 4000) {
     clearTimeout(this.#toastT);
-    this.toast = text;
-    if (text) this.#toastT = setTimeout(() => { this.toast = ''; }, ms);
+    if (text) undo.drop();   /* one toast at a time */
+    this.toast = text; this.bad = !!text && !ms;
+    if (text && ms) this.#toastT = setTimeout(() => { this.toast = ''; }, ms);
   }
 
   turnOn() {
@@ -80,6 +86,7 @@ class Pocket {
   turnOff() {
     try { localStorage.removeItem(POCKET_KEY); } catch (e) {}
     this.data = null; this.addTo = '';
+    undo.drop('pocket');
   }
 
   /* 🕒 Keep my last 3 prompts: one switch, shown in four places (LastSwitch.svelte). Off deletes them. */
@@ -99,7 +106,14 @@ class Pocket {
   }
   /* My last prompts, on the first screen of Simple and Cards, where the Pocket's own door is hidden. */
   showLasts() { this.lasts = true; this.open = true; }
-  tossLast(id) { if (this.last) this.#saveLast({ on: true, prompts: this.last.prompts.filter((p) => p.id !== id) }); }
+  tossLast(id) {
+    const at = this.last ? this.last.prompts.findIndex((p) => p.id === id) : -1;
+    if (at < 0) return;
+    const was = this.last.prompts[at];
+    if (this.#saveLast({ on: true, prompts: this.last.prompts.filter((p) => p.id !== id) })) this.#offer('Prompt tossed. Pal can fetch it.', () => { if (this.last) this.#saveLast({ on: true, prompts: putBack(this.last.prompts, was, at, MAX_LAST) }); });
+  }
+  /* ↩ The Undo toast (AGT-305), shown in the sheet while it's open. */
+  #offer(text, back) { if (!this.bad) this.say(''); undo.offer({ kind: 'pocket', text, undo: back }); }
   /* A built thought's pieces start with their time, "(Wed, Dec 16, 9:05 AM) ...": name it from the words, not the day. */
   #title(out) {
     return document.querySelector('#chatName:not([hidden]) b')?.textContent || this.#hint || titleWords(this.#words.replace(/^\([^)\n]*\d:\d\d [AP]M\) /gm, '')) || titleWords(out) || 'Prompt';
@@ -112,9 +126,9 @@ class Pocket {
     if (!this.data) return false;
     const r = this.addTo ? editThought(this.data, this.addTo, words) : addThought(this.data, words);
     if (!r.ok) {
-      if (r.why === 'full') this.say("Pocket's thoughts are full (10). Build or toss one first.", 6000);
-      else if (r.why === 'long') this.say('That\'s more than the Pocket holds (' + PIECE_MAX.toLocaleString('en-US') + ' characters).', 6000);
-      else if (r.why === 'gone') { this.addTo = ''; this.say('That thought is gone. Tap 📌 Save for later to start a new one.'); }
+      if (r.why === 'full') this.say("Pocket's thoughts are full (10). Build or toss one first.", 0);
+      else if (r.why === 'long') this.say('That\'s more than the Pocket holds (' + PIECE_MAX.toLocaleString('en-US') + ' characters).', 0);
+      else if (r.why === 'gone') { this.addTo = ''; this.say('That thought is gone. Tap 📌 Save for later to start a new one.', 0); }
       return false;
     }
     const added = !!this.addTo;
@@ -176,7 +190,18 @@ class Pocket {
     this.#buildPending = true;
   }
   touch(kind, id) { if (this.data) this.#save(touch(this.data, kind, id)); }
-  toss(kind, id) { if (this.data) { this.#save(toss(this.data, kind, id)); if (kind === 'thought' && this.addTo === id) this.addTo = ''; } }
+  toss(kind, id) {
+    const list = kind === 'thought' ? 'thoughts' : 'prompts', at = this.data ? this.data[list].findIndex((x) => x.id === id) : -1;
+    if (at < 0) return;
+    const was = this.data[list][at], editing = kind === 'thought' && this.addTo === id;
+    if (!this.#save(toss(this.data, kind, id))) return;
+    if (editing) this.addTo = '';
+    this.#offer((kind === 'thought' ? 'Thought' : 'Prompt') + ' tossed. Pal can fetch it.', () => {
+      if (this.data && this.#save({ ...this.data, [list]: putBack(this.data[list], was, at, kind === 'thought' ? MAX_THOUGHTS : MAX_PROMPTS) }) && editing) this.addTo = id;
+    });
+  }
+  /* An empty Pocket's starter (EmptyPal): one real thought to build, change or toss. */
+  starter() { if (this.data) { const r = addThought(this.data, STARTER); if (r.ok) this.#save(r.pk); } }
 
   /* Use again: the prompt comes back as the result (app.js shows it, no build, nothing counted). */
   useAgain(id) {
@@ -186,6 +211,7 @@ class Pocket {
     this.open = this.lasts = false;
     this.#fromThought = false;
     this.#lastId = this.#hint = ''; this.#reuse = true;
+    undo.drop();   /* before app.js takes its own snapshot */
     window.dispatchEvent(new CustomEvent('jp:pocket-use', { detail: { prompt: p.prompt, title: p.title, note: p.note } }));
     this.#reuse = false;
   }
@@ -217,7 +243,7 @@ class Pocket {
     const out = document.getElementById('output');
     if (!out || !out.value.trim()) return false;
     const r = keepPrompt(this.data, { prompt: out.value, title: this.#title(out.value), note: this.#note() });
-    if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 6000); return false; }
+    if (r.why === 'long') { this.say("This prompt is too long for the Pocket (over 6,000 characters). Copy it instead.", 0); return false; }
     if (!r.kept || !this.#save(r.pk)) return false;
     this.keptFor = out.value;
     if (r.dropped) { this.say("Pocket's full, oldest one goes: " + (r.dropped.title || 'a kept prompt'), 7000); return 'dropped'; }

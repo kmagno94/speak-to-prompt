@@ -3,8 +3,7 @@
      Kevin 12/27: "Can we also have QR versions of this and big and simple for easy setup". Their phone's camera opens the
      same link as the Copy buttons. Drawn on this phone with the QR code maker Move already uses: no QR service, nothing saved.
      links: [{ id, tab, url, say }]. More than one shows a pick on top. It's a picture, so it can be held to save or send. */
-  import { slide } from 'svelte/transition';
-  import { ms, reduceMotion, SPEED } from './lib/motion.js';
+  import { reduceMotion, glide } from './lib/motion.js';
   let { id, links, name } = $props();
   let open = $state(false), at = $state(0), src = $state(''), bad = $state(false);
   let pic = $state();
@@ -33,7 +32,7 @@
 
 <button type="button" class="qrbtn" id="{id}Btn" aria-expanded={open} aria-controls="{id}Box" onclick={() => { open = !open; }}>📱 {open ? 'Hide QR code' : 'Show QR code'}</button>
 {#if open}
-  <div class="qrbox" id="{id}Box" transition:slide={{ duration: ms(SPEED.reveal) }} onintroend={clear}>
+  <div class="qrbox" id="{id}Box" transition:glide onintroend={clear}>
     {#if links.length > 1}
       <div class="row" role="group" aria-label="What the QR code opens">
         {#each links as l, i (l.id)}<button type="button" class="qrtab" data-qr={l.id} aria-pressed={at === i} onclick={() => { at = i; }}>{l.tab}</button>{/each}
