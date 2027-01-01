@@ -3,8 +3,7 @@
      from releases.json, then the Before you promote checks. ✓ Works / ✗ Broken per step, saved on
      this phone; a broken one can go to the 💡 Ideas jar. See lib/testlab.svelte.js. */
   import { onMount, tick } from 'svelte';
-  import { fly, fade } from 'svelte/transition';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
   import { lab } from './lib/testlab.svelte.js';
   import { SEMVER } from './lib/channel.js';
   import { releaseStatus } from './lib/releases.js';
@@ -90,8 +89,8 @@
 {/if}
 
 {#if lab.visible && lab.open}
-  <button type="button" class="veil" aria-label="Close Test lab" onclick={close} transition:fade={{ duration: ms(SPEED.reveal) }}></button>
-  <aside class="labpanel" id="labPanel" role="dialog" aria-modal="true" aria-labelledby="labTitle" bind:this={panel} transition:fly={{ x: -380, duration: ms(SPEED.reveal), opacity: 1 }}>
+  <button type="button" class="veil" aria-label="Close Test lab" onclick={close} transition:glide={{ y: 0 }}></button>
+  <aside class="labpanel" id="labPanel" role="dialog" aria-modal="true" aria-labelledby="labTitle" bind:this={panel} transition:glide={{ x: -380, y: 0, fade: false }}>
     <div class="head">
       <div>
         <h2 id="labTitle">🧪 {walk ? walk.title : 'Test lab'}</h2>

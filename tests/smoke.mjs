@@ -67,6 +67,7 @@ const CORE = [
   'road trip (AGT-300)',
   'car mode (AGT-303)',
   'sliders set themselves (AGT-31)',
+  'undo toast (AGT-305)', 'screen swaps (AGT-305)', 'lists glide (AGT-305)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
 const QUICK = process.env.QUICK === '1';
@@ -194,6 +195,9 @@ async function page(opts = {}) {
   if (!opts.firstRun) await ctx.addInitScript((stg) => { try { localStorage.setItem((stg ? 'stg:' : '') + 'stp-firstrun', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   if (!opts.fresh && !opts.newbie) await ctx.addInitScript((stg) => { try { const k = stg ? 'stg:' : ''; if (!localStorage.getItem(k + 'stp-runs')) localStorage.setItem(k + 'stp-runs', '3'); if (!localStorage.getItem(k + 'stp-pro')) localStorage.setItem(k + 'stp-pro', '1'); } catch (e) {} }, process.env.APP_CHANNEL === 'staging');
   const p = await ctx.newPage();
+  /* A tap that cross-fades to another screen (AGT-305, lib/view.js) is done when the fade is. */
+  const click = p.click.bind(p);
+  p.click = async (...a) => { await click(...a); await p.waitForFunction(() => !document.documentElement?.classList.contains('swapping'), null, { timeout: 3000 }).catch(() => {}); };
   p.errors = [];
   p.calls = [];
   p.repairs = [];   // Auto-Repair requests, kept apart so older tests see only intake and write calls
@@ -983,10 +987,10 @@ await check('launchpad (#109, 12/10 slice 2): recents keep id, emoji, label, tim
   expect(R.tidy('nope').length === 0 && R.tidy([{ id: 'free:talk', label: 'x' }, { id: 'starter:a', label: 'A' }, { id: 'starter:a', label: 'A' }]).length === 1, 'a broken save is made safe');
 });
 
-await check('launchpad (#109, 12/10 slice 2): 🧭 Start opens it straight away; first-timers see 3 ghost tiles, 4 popular starters and a big First time?; a guided pick becomes a tile that opens fresh; free talk never does; Quick Finds count; pins, swaps, Remove and Clear recents', async () => {
+await check('launchpad (#109, 12/10 slice 2): 🧭 Start opens it straight away; first-timers see an empty spot with Pal, 4 popular starters and a big First time?; a guided pick becomes a tile that opens fresh; free talk never does; Quick Finds count; pins, swaps, Remove and Clear recents', async () => {
   const p = await page({ calm: true });
   await p.click('#startTool'); await p.waitForSelector('#launchpad');
-  expect(await p.$$eval('#lpGhosts .ghost', (l) => l.length) === 3 && await p.$$eval('#lpPopular [data-starter]', (l) => l.length) === 4, 'first-timers: 3 ghost tiles and 4 popular starters');
+  expect(await p.isVisible('#emptyRecentsGo') && await p.$$eval('#lpPopular [data-starter]', (l) => l.length) === 4, 'first-timers: Pal, his line and button, and 4 popular starters');
   expect(await p.$eval('#lpFirst', (e) => e.classList.contains('big')), 'a bigger First time? for first-timers');
   expect(await p.isVisible('#startFinds') && await p.isVisible('#lpTalk') && await p.isVisible('#starterBtn') && await p.isVisible('#startTour') && await p.isVisible('#startGuide'), 'Quick Find row, Just talk, All starters, Take the tour and User\'s guide');
   await p.click('#startTool');   /* closes it */
@@ -1004,7 +1008,7 @@ await check('launchpad (#109, 12/10 slice 2): 🧭 Start opens it straight away;
   await p.click('#findClose');
   await p.click('#startTool'); await p.waitForSelector('#lpRecents');
   expect((await p.$$eval('#lpRecents [data-recent]', (l) => l.map((b) => b.dataset.recent))).join() === 'find:youtube,starter:writing', 'Quick Finds count too, newest first');
-  expect(!(await p.$('#lpGhosts')) && !(await p.$eval('#lpFirst', (e) => e.classList.contains('big'))), 'after the first recent: no ghosts, smaller First time?');
+  expect(!(await p.$('#emptyRecents')) && !(await p.$eval('#lpFirst', (e) => e.classList.contains('big'))), 'after the first recent: no empty spot, smaller First time?');
   await p.click('#lpRecents [data-recent="starter:writing"]');
   await p.waitForSelector('#starter');
   expect(/Writing and messages/.test(await p.textContent('#starter')), 'a recent tile opens that starter fresh');
@@ -1945,14 +1949,16 @@ await check('number check flags a changed version, and stays quiet when numbers 
 });
 
 await check('stress test 5: a length number that matches a corrected-away date is still made up', async () => {
+  /* December 19 is a Saturday in 2026 only, so the clock is pinned: from 1/1/2027 the weekday check rightly flagged it. */
+  const DAY = new Date('2026-12-07T12:00:00-05:00');
   const note = "the bake sale is saturday december 12th, no wait the 12th is the book fair, so the 19th. one batch makes 2 loaves and we want 36 loaves, no wait 30. a 5 pound bag is $4.25. keep the sign under 20 words.";
   const p = await page({ intake: { title: 'T', need: 'N', category: 'School', complexity: 'simple', questions: [] }, write: 'Plan the bread table for Saturday, December 19th with 30 loaves, 2 per batch, and a 5 pound bag at $4.25. Format and Length: A structured plan, approximately 12 screens long.' });
-  await withKey(p);
+  await p.clock.setFixedTime(DAY); await withKey(p);
   await p.fill('#thoughts', note); await p.click('#build'); await done(p);
   const warn = await p.textContent('#numWarn');
   expect(await p.isVisible('#numWarn') && /mentions 12, which you never said/.test(warn), '12 screens should be flagged as made up: ' + warn);
   const q = await page({ intake: { title: 'T', need: 'N', category: 'School', complexity: 'simple', questions: [] }, write: 'Plan the bread table for Saturday, December 19th with 30 loaves, 2 per batch, and a 5 pound bag at $4.25. Not the 12th, that is the book fair. Keep the sign under 20 words.' });
-  await withKey(q);
+  await q.clock.setFixedTime(DAY); await withKey(q);
   await q.fill('#thoughts', note); await q.click('#build'); await done(q);
   expect(!(await q.isVisible('#numWarn')), 'a length the person said (20 words) should not be flagged: ' + await q.textContent('#numWarn'));
 });
@@ -6499,10 +6505,16 @@ await check('wake lock: the screen stays awake only while Gemini works, and phon
   expect(await p.isHidden('#wakeTip'), 'no tip when the phone supports it');
   const q = await page({ intake: { questions: [] } });
   await q.addInitScript(() => Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined }));
+  /* The fake Gemini answers at once, so the tip can be up for only about 60ms: note that it showed, don't try to catch it. */
+  await q.addInitScript(() => document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+    const e = document.getElementById('wakeTip');
+    if (e && !e.hidden && e.offsetParent !== null) window.__tipShown = true;
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] })));
   await q.reload();
   await withKey(q); await q.dispatchEvent('#gkey', 'input');
+  expect(!(await q.evaluate(() => window.__tipShown)), 'no tip before the build starts');
   await q.fill('#thoughts', 'plan my week'); await q.click('#build');
-  await q.waitForSelector('#wakeTip:not([hidden])', { timeout: 3000 });
+  await q.waitForFunction(() => window.__tipShown, null, { timeout: 3000 }).catch(() => { throw new Error('a phone without wake lock should get the tip while it works'); });
   await done(q); await q.waitForTimeout(200);
   expect(await q.isHidden('#wakeTip'), 'the tip should go away when the build is done');
   expect(!p.errors.length && !q.errors.length, 'page errors');
@@ -7278,7 +7290,7 @@ await check('next step dock: changing your words on a finished prompt keeps Copy
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('dock A1 (v2.1.139): ↻ New · Copy prompt · ⋯ on the result at 390 and in big and simple mode with no wrap or overlap, New is gone from ⋯ while Open in stays, and ↻ New clears with the 6 second Undo', async () => {
+await check('dock A1 (v2.1.139): ↻ New · Copy prompt · ⋯ on the result at 390 and in big and simple mode with no wrap or overlap, New is gone from ⋯ while Open in stays, and ↻ New clears with the 8 second Undo', async () => {
   for (const big of [false, true]) {
     const p = await page(big ? { calm: true, hash: '#simple' } : {});
     if (big) { await p.waitForSelector('#simpleExit'); await p.click('#bigType'); }
@@ -7291,7 +7303,7 @@ await check('dock A1 (v2.1.139): ↻ New · Copy prompt · ⋯ on the result at 
     const tag = (big ? 'big mode: ' : '390: ');
     expect(r.reset.vis && r.copy.vis && r.more.vis, tag + 'all three show ' + JSON.stringify(r));
     expect(r.reset.r <= r.copy.l + 0.5 && r.copy.r <= r.more.l + 0.5, tag + 'New sits left of Copy prompt, ⋯ last, no overlap ' + JSON.stringify(r));
-    expect(r.reset.l >= r.bar.l && r.more.r <= r.bar.r + 0.5 && r.reset.t === r.copy.t, tag + 'one row inside the pill');
+    expect(r.reset.l >= r.bar.l && r.more.r <= r.bar.r + 0.5 && Math.abs(r.reset.t - r.copy.t) < 1, tag + 'one row inside the pill ' + JSON.stringify(r));   /* under 1px: Copy prompt's pulse grows it by about 0.3px */
     expect(/↻\s*New/.test(r.word) && r.label === 'Copy prompt' && !r.copyClipped && !r.inMenu, tag + 'symbol + one word, Copy prompt whole, New not in ⋯: ' + JSON.stringify(r));
     await p.click('#dockMore');
     expect(await p.isVisible('.openrow a >> text=Claude') && !(await p.isVisible('#dockMenu >> text=New prompt')), tag + 'Open in stays in ⋯, New prompt does not');
@@ -7354,7 +7366,7 @@ await check('paste A1 (v2.1.139): after a refresh Paste reads the clipboard fres
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('new prompt: a 6 second Undo brings back your words and the prompt (or the questions), typing makes it go away; Copy prompt + my note is one tap away in the Notes pouch (C1)', async () => {
+await check('new prompt: an 8 second Undo brings back your words and the prompt (or the questions), typing makes it go away; Copy prompt + my note is one tap away in the Notes pouch (C1)', async () => {
   const p = await page();
   await p.fill('#thoughts', 'plan my garden for spring'); await p.click('#build'); await done(p);
   /* C1: Copy prompt + my note lives in the 📝 Notes pouch on the results belt, right above the prompt; Report stays under it. */
@@ -7373,11 +7385,13 @@ await check('new prompt: a 6 second Undo brings back your words and the prompt (
   expect(await p.isVisible('#build'), 'changing your words after Undo should bring back Build my prompt');
   await p.click('#build'); await done(p);
   await menuTap(p, '#reset'); await p.waitForTimeout(150);
-  await p.type('#thoughts', 'n'); await p.waitForTimeout(100);
+  await p.type('#thoughts', 'n'); await p.waitForTimeout(300);
   expect(!(await p.isVisible('#undoToast')), 'typing something new should make the Undo go away');
   await p.fill('#thoughts', 'plan my garden for spring'); await p.click('#build'); await done(p);
-  await menuTap(p, '#reset'); await p.waitForTimeout(6300);
-  expect(!(await p.isVisible('#undoToast')), 'the Undo should go away by itself after 6 seconds');
+  await menuTap(p, '#reset'); await p.mouse.move(5, 300); await p.waitForTimeout(6500);
+  expect(await p.isVisible('#undoToast'), 'the Undo is still there after 6.5 seconds');
+  await p.waitForTimeout(2200);
+  expect(!(await p.isVisible('#undoToast')), 'the Undo should go away by itself after 8 seconds');
   await p.evaluate(() => document.getElementById('reset').click()); await p.waitForTimeout(150);   /* box already empty */
   expect(!(await p.isVisible('#undoToast')), 'no Undo when there was nothing to clear');
   // On the questions: Undo brings back the questions with your answers
@@ -7537,10 +7551,10 @@ await check('my context pills (v2.1.48, own chip v2.1.133): the My context chip 
   // Delete asks twice, then Undo brings it back where it was
   await p.click('#contextEditor .ctxitem button:text-is("Delete")');
   await p.click('#contextEditor .ctxitem button:text-is("Tap again to delete")');
-  await p.waitForSelector('#contextUndo');
-  expect(/Deleted “Book club”/.test(await p.textContent('#contextUndo')) && !(await p.$('#contextEditor .ctxpill[data-pill="b"]')) && !(await p.$('#contextEditor .ctxitem')), 'after a delete: the pill is gone and Undo shows');
-  await p.click('#contextUndoBtn');
-  expect((await p.$$eval('#contextEditor .ctxpill', (l) => l.map((b) => b.dataset.pill))).join() === 'a,b,c' && /7 people now/.test(await p.inputValue('#ctxText')) && !(await p.$('#contextUndo')), 'Undo puts the piece back in its spot, open, with its words');
+  await p.waitForSelector('#undoToast');
+  expect(/Tossed “Book club”/.test(await p.textContent('#undoToast')) && !(await p.$('#contextEditor .ctxpill[data-pill="b"]')) && !(await p.$('#contextEditor .ctxitem')), 'after a delete: the pill is gone and Undo shows');
+  await p.click('#undoReset');
+  expect((await p.$$eval('#contextEditor .ctxpill', (l) => l.map((b) => b.dataset.pill))).join() === 'a,b,c' && /7 people now/.test(await p.inputValue('#ctxText')) && await p.waitForSelector('#undoToast', { state: 'detached' }).then(() => true), 'Undo puts the piece back in its spot, open, with its words');
   expect(/7 people now/.test(await p.evaluate(() => localStorage.getItem('stp-context'))), 'the restored piece is saved again');
   // All pieces closes the open one
   await p.click('#contextBack');
@@ -7599,7 +7613,7 @@ await check('my context pills (v2.1.49): All pieces and Add another snap back up
   await p.click('#contextEditor .ctxitem button:text-is("Delete")');
   await p.click('#contextEditor .ctxitem button:text-is("Tap again to delete")'); await p.waitForTimeout(700);
   const d = await pillsTop();
-  expect(d >= -2 && d < 150 && await p.isVisible('#contextUndo'), 'after a delete the pills and Undo are in view: ' + d);
+  expect(d >= -2 && d < 150 && await p.isVisible('#undoToast'), 'after a delete the pills and Undo are in view: ' + d);
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -10944,7 +10958,7 @@ await check('grab from a chat (v2.1.129): no markers takes the whole paste, over
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
-await check('grab stamps (v2.1.129): old pieces get stamped on first load, any save resets the date, 30+ days shows 🕰️ with a refresh link, and a re-grab replaces in place with Replaced · Undo', async () => {
+await check('grab stamps (v2.1.129): old pieces get stamped on first load, any save resets the date, 30+ days shows 🕰️ with a refresh link, and a re-grab replaces in place with Undo', async () => {
   const day = 86400000, old = Date.now() - 40 * day;
   const k = process.env.APP_CHANNEL === 'staging' ? 'stg:' : '';
   const p = await page();
@@ -10971,13 +10985,13 @@ await check('grab stamps (v2.1.129): old pieces get stamped on first load, any s
   await p.evaluate((t) => navigator.clipboard.writeText(t), grabBlock('Title: Something else\nbudget $18,400 now'));
   await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value);
   await p.click('#grabSave');
-  await p.waitForSelector('#grabUndo');
-  expect(/Replaced · Undo/.test(await p.textContent('#grabUndo')), 'the toast');
+  await p.waitForSelector('#undoToast');
+  expect(/Replaced with the fresh one/.test(await p.textContent('#undoToast')), 'the toast');
   let now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'b');
   expect(now.title === 'Kitchen remodel' && /18,400/.test(now.text) && now.src === 'grab' && now.at > Date.now() - 60000, 'replaced in place, title kept, stamp reset: ' + JSON.stringify(now));
-  await p.click('#grabUndoBtn');
+  await p.click('#undoReset');
   now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'b');
-  expect(now.text === 'budget 12k' && now.at === old && !(await p.$('#grabUndo')), 'Undo puts the old words and date back: ' + JSON.stringify(now));
+  expect(now.text === 'budget 12k' && now.at === old && await p.waitForSelector('#undoToast', { state: 'detached' }).then(() => true), 'Undo puts the old words and date back: ' + JSON.stringify(now));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
 });
 
@@ -11014,7 +11028,7 @@ await check('grab starting fresh (AGT-69): the door asks first; Starting fresh c
   expect(/🕰️ 📥/.test(await p.textContent('#ctxStamp')), 'stamped and stale'); await p.click('#ctxRefresh'); await p.waitForSelector('#grabPanel');
   expect(!(await p.$('#grabDoors')) && await p.getAttribute('#grabPanel .steps', 'data-door') === 'fresh' && await p.inputValue('#grabGoal') === 'Kitchen remodel', 'back through Starting fresh, with its project');
   await p.evaluate((t) => navigator.clipboard.writeText(t), grabBlock('Title: Kitchen\nbudget $18,400 now'));
-  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value); await p.click('#grabSave'); await p.waitForSelector('#grabUndo');
+  await p.click('#grabPaste'); await p.waitForFunction(() => document.getElementById('grabText')?.value); await p.click('#grabSave'); await p.waitForSelector('#undoToast');
   const now = JSON.parse(await p.evaluate(() => localStorage.getItem('stp-context'))).find((c) => c.id === 'f');
   expect(now.title === 'Kitchen remodel' && /18,400/.test(now.text) && now.via === 'fresh' && now.at > Date.now() - 60000, 'replaced in place, door kept: ' + JSON.stringify(now));
   await p.click('.ctxpill:has-text("Bakery")'); await p.click('#ctxRefresh'); await p.waitForSelector('#grabPanel');
@@ -15292,6 +15306,154 @@ await check('first load (AGT-149): once the page is quiet the moved screens come
   for (let i = 0; i < 60 && got.size < 8; i++) await p.waitForTimeout(250);
   expect(got.size === 8, 'all eight: ' + [...got].join());
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* Motion polish, Build A (AGT-305): one Undo toast for everything you could lose by accident, and Pal in the empty spots. */
+const toastSays = async (p, re, what) => { await p.waitForSelector('#undoToast'); const t = await p.textContent('#undoToast'); expect(re.test(t) && (await p.$$('#undoToast')).length === 1, what + ', one toast: ' + t); };
+const noToast = (p) => p.waitForSelector('#undoToast', { state: 'detached', timeout: 2000 });
+const toBottom = async (p) => { await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(150); };
+await check('undo toast (AGT-305): wiping the words box, a context piece, a Start tile and Clear recents each come back with one tap, also after a scroll; a new toast takes the old one\'s place; Ctrl+Z works, and typing keeps its own', async () => {
+  const p = await page({ calm: true });
+  await p.evaluate(() => {
+    localStorage.setItem('stp-context', JSON.stringify([{ id: 'a', title: 'Taco truck', text: 'Open Thu to Sun.' }, { id: 'b', title: 'Book club', text: 'Third Thursday.' }])); localStorage.setItem('stp-context-keep', '1');
+    localStorage.setItem('jp.recents.v1', JSON.stringify(['work', 'money', 'health'].map((id, i) => ({ id: 'starter:' + id, emoji: '✨', label: id, t: 100 + i }))));
+  });
+  await p.reload();
+  const box = () => p.inputValue('#thoughts'), words = 'plan a surprise party for my sister in June';
+  const wipe = async () => { await p.click('#thoughts'); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('Delete'); };
+  await p.fill('#thoughts', words); await wipe();
+  await toastSays(p, /Words wiped/, 'the box'); await toBottom(p);
+  const at = await p.$eval('#undoToast', (e) => { const r = e.getBoundingClientRect(), d = document.querySelector('#nextDock .bar').getBoundingClientRect(); return { above: r.bottom <= d.top + 1, in: r.left >= 0 && r.right <= innerWidth && r.top > 0, tap: document.getElementById('undoReset').getBoundingClientRect().height }; });
+  expect(at.above && at.in && at.tap >= 44, 'the toast floats above the dock: ' + JSON.stringify(at));
+  await p.click('#undoReset'); await noToast(p); expect(await box() === words, 'the words are back after a scroll: ' + await box());
+  await wipe(); await p.waitForSelector('#undoToast'); await p.keyboard.press('ControlOrMeta+z'); await noToast(p); expect(await box() === words, 'Ctrl+Z too: ' + await box());
+  await wipe(); await p.waitForSelector('#undoToast'); await p.keyboard.type('new idea'); await noToast(p);
+  await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('Delete'); await p.waitForTimeout(250); expect(!(await p.$('#undoToast')), 'a few letters is no big loss, so no toast');
+  /* Start tiles, then a second loss takes the toast over */
+  const ids = () => p.$$eval('#lpRecents [data-recent]', (l) => l.map((b) => b.dataset.recent).join());
+  await p.click('#startTool'); await p.waitForSelector('#lpRecents'); const was = await ids();
+  await p.click('#lpRecents [data-recent="starter:money"]', { button: 'right' }); await p.click('#lpRemove'); await toastSays(p, /Tile tossed/, 'a tile');
+  await toBottom(p); await p.click('#undoReset'); await noToast(p); expect(await ids() === was, 'the tile is back in its spot: ' + await ids());
+  await p.click('#startTool');
+  await p.evaluate(() => { const d = document.getElementById('moreOpts'); d.open = true; }); await p.click('#clearRecents'); await toastSays(p, /Recents swept up/, 'Clear recents');
+  await p.evaluate(() => scrollTo(0, 0)); await p.click('#contextChip'); await p.waitForTimeout(500);
+  await p.click('#contextEdit'); await p.click('#contextEditor .ctxpill[data-pill="b"]');
+  await p.click('#contextEditor .ctxitem button:text-is("Delete")'); await p.click('#contextEditor .ctxitem button:text-is("Tap again to delete")');
+  await toastSays(p, /Tossed “Book club”/, 'the piece took the place of Clear recents');
+  await toBottom(p); await p.click('#undoReset'); await noToast(p);
+  expect((await p.$$eval('#contextEditor .ctxpill', (l) => l.map((b) => b.dataset.pill))).join() === 'a,b', 'the piece is back in its spot');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('undo toast (AGT-305): inside the Pocket a tossed thought and a tossed prompt come back in the same spot; the clock waits under the mouse; an error stays until you close it; an empty Pocket, no context and no recents show Pal, a line and a button that fills it', async () => {
+  const p = await page({ calm: true }), now = Date.now();
+  const th = (i) => ({ id: 't' + i, at: now - i * 1000, parts: [{ at: now - i * 1000, text: 'thought number ' + i }] });
+  /* Empty spots first */
+  await pocketSeed(p, { v: 1, thoughts: [], prompts: [] }); await p.reload();
+  const spot = async (id) => { await p.waitForSelector('#' + id); const t = await p.$eval('#' + id, (e) => ({ pal: !!e.querySelector('svg'), line: e.querySelector('p').textContent, tap: e.querySelector('button').getBoundingClientRect().height, fits: e.scrollWidth <= e.clientWidth + 1 })); expect(t.pal && t.line.length > 10 && !/—/.test(t.line) && t.tap >= 44 && t.fits, id + ': ' + JSON.stringify(t)); };
+  await p.setViewportSize({ width: 320, height: 700 });
+  await pocketOpen(p); await spot('emptyPocket'); await p.click('#emptyPocketGo'); await p.waitForSelector('#emptyPocket', { state: 'detached' });
+  expect((await pocketRead(p)).thoughts.length === 1, 'the starter thought is in the Pocket'); await pocketClose(p);
+  await p.click('#contextChip'); await spot('emptyContext'); await p.click('#emptyContextGo'); await p.waitForSelector('#ctxText'); expect((await p.inputValue('#ctxText')).length > 10, 'the starter piece is open with its blanks');
+  await p.evaluate(() => scrollTo(0, 0)); await p.click('#startTool'); await spot('emptyRecents'); await p.click('#emptyRecentsGo'); await p.waitForSelector('#starter');
+  expect(JSON.parse(await lsRead(p, 'jp.recents.v1')).length === 1, 'the starter Pal picked is the first recent');
+  /* Tossing inside the sheet */
+  await p.setViewportSize({ width: 390, height: 844 });
+  const key = (pk, k) => pk[k].map((x) => x.id).join();
+  await pocketSeed(p, { v: 1, thoughts: Array.from({ length: 10 }, (_, i) => th(i)), prompts: [{ id: 'p1', at: now, title: 'Party', prompt: 'Plan the party' }, { id: 'p2', at: now - 5, title: 'Trip', prompt: 'Plan the trip' }] }); await p.reload();
+  const before = await pocketRead(p); await pocketOpen(p);
+  await p.click('#pocketSheet [data-kind="thought"] >> nth=2 >> button:has-text("Toss")'); await toastSays(p, /Thought tossed/, 'a thought');
+  expect(await p.$eval('#undoToast', (e) => !!e.closest('#pocketSheet')) && (await pocketRead(p)).thoughts.length === 9, 'the toast is inside the open sheet, and the thought is gone');
+  await p.$eval('#pocketSheet', (d) => { for (const e of [d, ...d.querySelectorAll('*')]) e.scrollTop = 9999; }); await p.click('#undoReset'); await noToast(p);
+  expect(key(await pocketRead(p), 'thoughts') === key(before, 'thoughts'), 'the thought is back in its spot: ' + key(await pocketRead(p), 'thoughts'));
+  await p.click('#pocketSheet [data-kind="prompt"] >> nth=0 >> button:has-text("Delete")'); await toastSays(p, /Prompt tossed/, 'a prompt');
+  /* The clock waits while the mouse is on it, also past 8 seconds, then runs again */
+  await p.hover('#undoToast span'); await p.waitForTimeout(8600); expect(await p.isVisible('#undoToast'), 'it waits under the mouse');
+  await p.click('#undoReset'); await noToast(p); expect(key(await pocketRead(p), 'prompts') === key(before, 'prompts'), 'the prompt is back in its spot');
+  await pocketClose(p);
+  /* A full Pocket is an error: it stays */
+  await p.fill('#thoughts', 'one thought too many'); await p.click('#pocketSave'); await p.waitForSelector('#pocketToast.bad'); await p.waitForTimeout(8500);
+  expect(/full/.test(await p.textContent('#pocketToast')) && await p.inputValue('#thoughts') === 'one thought too many', 'the error is still up after 8 seconds, your words too');
+  await p.click('#pocketToastX'); await p.waitForSelector('#pocketToast', { state: 'detached' });
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('undo toast (AGT-305): it slides up and fades; with Reduce Motion it only fades; a key press is instant', async () => {
+  for (const reduced of [false, true]) {
+    const p = await page({ calm: true, reduced });
+    await p.evaluate(() => { window.__seen = []; new MutationObserver(() => { const e = document.getElementById('undoToast'); if (e) for (const a of e.getAnimations()) window.__seen.push({ ms: a.effect.getTiming().duration, move: a.effect.getKeyframes().some((k) => /translate/.test(k.transform || '')), fade: a.effect.getKeyframes().some((k) => 'opacity' in k) }); }).observe(document.body, { childList: true, subtree: true, attributes: true }); });
+    await p.fill('#thoughts', 'plan a surprise party for my sister'); await p.click('#build'); await done(p);
+    await menuTap(p, '#reset'); await p.waitForSelector('#undoToast'); await p.waitForTimeout(400);
+    const seen = await p.evaluate(() => window.__seen.filter((a) => a.ms > 1));
+    expect(seen.length && seen.every((a) => a.fade && a.move === !reduced && a.ms <= 250), (reduced ? 'Reduce Motion: ' : '') + JSON.stringify(seen));
+    await p.focus('#undoReset'); await p.keyboard.press('Enter'); expect(await p.evaluate(() => document.documentElement.classList.contains('bykey')), 'a key press turns the speeds to 0');
+    await p.waitForTimeout(600); expect(!(await p.evaluate(() => document.documentElement.classList.contains('bykey'))), 'and only for a moment');
+    expect(await p.isVisible('#output'), 'the prompt is back'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
+});
+
+/* Motion polish, Build B (AGT-305): lists close their gap, and the tabs, Start and the result cross-fade. */
+const watchSwaps = (p) => p.evaluate(() => {
+  const was = document.startViewTransition.bind(document); window.__sw = [];
+  const spot = (s) => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r?.width ? [Math.round(r.left), Math.round(r.top)].join() : ''; };
+  document.startViewTransition = (f) => {
+    const r = { dock: [spot('#nextDock')] }, t = was(f); window.__sw.push(r);
+    t.ready.then(() => {
+      r.dock.push(spot('#nextDock')); r.names = ['.wrap > header', '#trail', '#nextDock', '#pal'].map((s) => getComputedStyle(document.querySelector(s)).viewTransitionName).join();
+      const a = document.getAnimations().filter((x) => x.effect.pseudoElement?.startsWith('::view')); r.moving = a.map((x) => x.effect.pseudoElement).join(' '); r.ms = Math.max(...a.map((x) => x.effect.getTiming().duration));
+      r.inside = document.getAnimations().filter((x) => !x.effect.pseudoElement && x.effect.target && !x.effect.target.closest('#pal') && x.effect.getTiming().iterations === 1 && /translate/.test(x.effect.getKeyframes()[0]?.transform || '')).map((x) => (x.effect.target.id || x.effect.target.className) + ' ' + (x.animationName || x.transitionProperty || '')).join();
+      r.hop = (document.getElementById('pal').getAnimations()[0]?.effect.getKeyframes()[0].transform || '');
+    }, (e) => { r.err = String(e); });
+    t.finished.then(() => { r.done = true; });
+    return t;
+  };
+});
+await check('screen swaps (AGT-305): the tabs, 🧭 Start and the result cross-fade in 200ms with the title, trail and dock still and Pal hopping over; a tap goes through mid-fade; a key press, Reduce Motion or a browser without it swaps at once', async () => {
+  const p = await page({ calm: true }); await p.waitForTimeout(1600); await watchSwaps(p);
+  const last = () => p.evaluate(() => window.__sw.at(-1)), n = () => p.evaluate(() => window.__sw.length);
+  await p.fill('#thoughts', 'plan a surprise party for my sister'); await p.waitForTimeout(600);
+  for (const [id, on] of [['pal', 'walk'], ['play', 'duel'], ['big', 'simple'], ['regular', '']]) {
+    const before = await n(); await p.click(`#modeTabs [data-path="${id}"]`); await p.waitForFunction((k) => window.__sw.length > k && window.__sw.at(-1).done, before);
+    const r = await last(); expect(!r.err && r.ms === 200 && /root/.test(r.moving) && !r.inside && r.names === 'jp-header,jp-trail,jp-dock,jp-pal', id + ' cross-fades, nothing else slides: ' + JSON.stringify(r));
+    if (id === 'pal') expect(/translate/.test(r.hop), 'Pal hops from his old spot: ' + r.hop);
+    const cls = await p.evaluate(() => document.documentElement.className); expect(on ? cls.split(' ').includes(on) : !/\b(walk|duel|simple)\b/.test(cls), id + ' is on: ' + cls);
+    expect(!/swapping/.test(cls) && await p.$eval('#modeTabs [aria-pressed=true]', (b) => b.dataset.path) === id, 'its tab is lit');
+  }
+  expect(await p.inputValue('#thoughts') === 'plan a surprise party for my sister', 'your words came along');
+  let k = await n(); await p.click('#startTool'); expect(await n() === k + 1 && await p.isVisible('#launchpad'), 'Start cross-fades open');
+  let r = await last(); expect(r.ms === 200 && r.dock[0] === r.dock[1] && !/jp-(dock|trail|header)/.test(r.moving), 'the dock, the trail and the title hold still: ' + JSON.stringify(r));
+  await p.click('#startTool'); await p.waitForTimeout(500); k = await n();
+  await p.click('#build'); await done(p); expect(await n() === k + 1 && await p.isVisible('#output'), 'the finished prompt cross-fades in, once');
+  r = await last(); expect(!r.err && !/jp-(dock|trail)/.test(r.moving), 'the dock holds still: ' + JSON.stringify(r));
+  const top = await p.$eval('#result', (e) => e.getBoundingClientRect().top); expect(top >= -2 && top < 200, 'the page is already on the prompt: ' + top);
+  await p.click('#reset'); await p.waitForTimeout(400);
+  /* Two quick taps: the second lands on the new screen while the first still fades */
+  await p.evaluate(() => document.documentElement.style.setProperty('--dur-swap', '3000ms'));
+  await p.locator('#modeTabs [data-path="pal"]').click(); await p.waitForFunction(() => document.documentElement.classList.contains('walk')); const at = await p.$eval('#modeTabs [data-path="big"]', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  expect(await p.evaluate(() => document.documentElement.classList.contains('swapping')), 'still fading'); await p.mouse.click(...at);
+  await p.waitForFunction(() => document.documentElement.classList.contains('simple') && !document.documentElement.classList.contains('walk'), null, { timeout: 2000 });
+  await p.evaluate(() => document.documentElement.style.removeProperty('--dur-swap')); await p.waitForFunction(() => !document.documentElement.classList.contains('swapping'), null, { timeout: 4000 });
+  k = await n(); await p.focus('#modeTabs [data-path="regular"]'); await p.keyboard.press('Enter'); await p.waitForFunction(() => !document.documentElement.classList.contains('simple')); expect(await n() === k, 'a key press swaps at once');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  for (const reduced of [true, false]) {
+    const q = await page({ calm: true, reduced }); await watchSwaps(q); if (!reduced) await q.evaluate(() => { document.startViewTransition = undefined; });
+    await q.click('#startTool'); await q.waitForSelector('#launchpad'); await q.click('#modeTabs [data-path="pal"]'); await q.waitForFunction(() => document.documentElement.classList.contains('walk'));
+    await q.click('#modeTabs [data-path="regular"]'); await q.fill('#thoughts', 'plan a potluck'); await q.click('#build'); await done(q);
+    expect(await q.evaluate(() => window.__sw.length) === 0 && await q.isVisible('#output') && !q.errors.length, (reduced ? 'Reduce Motion' : 'no View Transitions') + ': a plain swap, no errors: ' + q.errors.join('; '));
+  }
+});
+await check('lists glide (AGT-305): a tossed Pocket card and a removed Start tile let the rest glide into the gap in 250ms, moving only by transform and opacity, and Undo glides back; Reduce Motion: at once', async () => {
+  for (const reduced of [false, true]) {
+    const p = await page({ calm: true, reduced }), now = Date.now();
+    await pocketSeed(p, { v: 1, thoughts: [0, 1, 2].map((i) => ({ id: 't' + i, at: now - i, parts: [{ at: now - i, text: 'thought number ' + i }] })), prompts: [] });
+    await p.evaluate(() => localStorage.setItem('jp.recents.v1', JSON.stringify(['work', 'money', 'health'].map((id, i) => ({ id: 'starter:' + id, emoji: '✨', label: id, t: 100 + i }))))); await p.reload();
+    const film = (sel) => p.evaluate((sel) => { window.__fl = []; const t0 = performance.now(); const go = () => { for (const e of document.querySelectorAll(sel)) for (const a of e.getAnimations()) { const t = a.effect.getTiming(); if (t.duration > 1) window.__fl.push({ ms: t.duration, keys: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !/^(offset|computedOffset|easing|composite)$/.test(k)).join() }); } if (performance.now() - t0 < 450) requestAnimationFrame(go); }; go(); }, sel);
+    const glided = async (what) => { await p.waitForTimeout(500); const f = await p.evaluate(() => window.__fl); expect(reduced ? !f.length : f.length && f.every((x) => x.ms === 250 && /^transform(,opacity)?$/.test(x.keys)), (reduced ? 'Reduce Motion: ' : '') + what + ': ' + JSON.stringify(f.slice(0, 3))); };
+    await pocketOpen(p); await p.waitForTimeout(400); const card = '#pocketSheet [data-kind="thought"]';
+    await film(card); await p.click(card + ' >> nth=0 >> button:has-text("Toss")'); await glided('the cards close the gap');
+    await film(card); await p.click('#undoReset'); await glided('Undo opens it again'); await pocketClose(p);
+    await p.click('#startTool'); await p.waitForSelector('#lpRecents'); await p.click('#lpRecents [data-recent] >> nth=0', { button: 'right' });
+    await film('#lpRecents [data-recent]'); await p.click('#lpRemove'); await glided('the tiles close the gap');
+    expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+  }
 });
 
 await within(browser.close(), 20000);

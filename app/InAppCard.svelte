@@ -3,14 +3,13 @@
      Instagram, Facebook, TikTok, or Snapchat. Says what may break, shows the two taps that
      open it in a real browser, and gets out of the way with Continue here anyway.
      State and detection: lib/inapp.svelte.js. Start here waits behind it and plays after. */
-  import { slide } from 'svelte/transition';
   import { inApp } from './lib/inapp.svelte.js';
   import { startHere } from './lib/starthere.svelte.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 </script>
 
 {#if inApp.show}
-  <aside class="inapp" id="inApp" aria-labelledby="inAppHead" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <aside class="inapp" id="inApp" aria-labelledby="inAppHead" transition:glide>
     <h2 id="inAppHead">Open this in {inApp.browser}</h2>
     <p>You're in {inApp.app ? inApp.app + "'s" : "an app's"} built-in browser. The mic, copying, and saving your key often don't work here.</p>
     <div class="pic" aria-hidden="true">

@@ -2,11 +2,10 @@
   /* Stick to what I pasted (AGT-170, slice 1): after a long paste into the box, offer to keep your
      AI to just that text. All on the phone (lib/pasted.js). Undo puts the box back as it was. */
   import { onMount, tick } from 'svelte';
-  import { slide } from 'svelte/transition';
   import { groundedVersion, holds, labeled, longPaste, wordCount } from './lib/pasted.js';
   import { looksLikeChat } from './lib/thread.js';
   import { hasMarkers } from './lib/grab.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, SPEED, glide } from './lib/motion.js';
 
   let text = $state('');
   let pasted = $state(null);      // the last long paste, memory only
@@ -59,7 +58,7 @@
 </script>
 
 {#if show}
-  <div class="paste" id="pasteCard" role="group" aria-label="Pasted text" bind:this={card} transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <div class="paste" id="pasteCard" role="group" aria-label="Pasted text" bind:this={card} transition:glide>
     <p><span aria-hidden="true">📄</span> <b>You pasted a long text</b> ({wordCount(pasted)} words). Want answers from just this text?</p>
     <p class="sub">Your AI is told to quote it, and to say when the text doesn't say.</p>
     {#if pasted.length > 12000}<p class="sub" id="pasteLong">Very long texts may get cut by some AIs.</p>{/if}
@@ -69,7 +68,7 @@
     </div>
   </div>
 {:else if fenced}
-  <p class="kept" id="pasteDone" role="status" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <p class="kept" id="pasteDone" role="status" transition:glide>
     <span>✓ Your AI will stick to it.{done.asked ? '' : ' Add your question at the very top of the box.'}</span>
     <button type="button" class="linkish" id="pasteUndo" onclick={undo}>Undo</button>
   </p>

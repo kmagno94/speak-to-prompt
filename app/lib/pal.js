@@ -116,13 +116,15 @@ function onScroll() {
 /* #129 (AGT-284): the cooking screen swaps its whole scene, so the spot he stood on can be gone before he leaves it. `last` is
    where he was seen last on that screen (it never scrolls), so he hops from there. With no such spot he pops in where he lands. */
 let last = null;
+/* AGT-305: a screen swap (lib/view.js). Where he stood on the old screen, so he hops from there on the new one. */
+let mark = null, swapping = false;
 const seen = () => { const r = pal.getBoundingClientRect(); return r.width && pal.isConnected ? r : null; };
 function remember() { const r = seen(); if (r) last = pal.closest('.cookscreen') ? r : null; }
 
 /* Arc hop from where he is to the new host (FLIP: measure, move, measure, animate the difference). */
 function hopTo(host, next) {
   if (moving) { if (moving.playState === 'running') palRec('hop cut', 'before it landed'); moving.cancel(); moving = null; }
-  const from = seen() || last;
+  const from = swapping ? mark : seen() || last;
   host.classList.add('palhost');
   host.appendChild(pal);
   pal.classList.toggle('perched', host !== seat);
@@ -162,26 +164,35 @@ function check() {
   if (raf) return;
   raf = requestAnimationFrame(() => {
     raf = 0;
-    if (!pal || intro) return;
-    const full = mascotFull();   /* big mode too (v2.1.127): he guides each step there */
-    if (pal.hidden === full) palRec(full ? 'shown' : 'hidden', 'theme');
-    pal.hidden = !full;
-    if (!full) return;
-    const [next, host, face] = where();
-    if (!host) return palRec('no host', 'wanted ' + next + ' ' + face + ', stayed at ' + stop);
-    /* One hop at a time: a new stop waits until he lands (under half a second), unless the spot he's on is gone. */
-    if (moving && moving.playState === 'running' && pal.parentElement !== host && seen()) return;
-    if (next !== stop) palRec('stop', stop + ' > ' + next);
-    if (reacting && face !== mood) palRec('held', face + ' waits, Pal is reacting');
-    if (pal.parentElement !== host) {
-      if (next === 'result' && (stop === 'plated' || stop === 'kitchen')) unfold();
-      stop = next; hopTo(host, face); return;
-    }
-    stop = next;
-    if (!moving) remember();
-    if (!reacting) setMood(face);
+    look();
   });
 }
+function look(swapped = false) {
+  if (!pal || intro) return;
+  const full = mascotFull();   /* big mode too (v2.1.127): he guides each step there */
+  if (pal.hidden === full) palRec(full ? 'shown' : 'hidden', 'theme');
+  pal.hidden = !full;
+  if (!full) return;
+  const [next, host, face] = where();
+  if (!host) return palRec('no host', 'wanted ' + next + ' ' + face + ', stayed at ' + stop);
+  /* One hop at a time: a new stop waits until he lands (under half a second), unless the spot he's on is gone. */
+  if (!swapped && moving && moving.playState === 'running' && pal.parentElement !== host && seen()) return;
+  if (next !== stop) palRec('stop', stop + ' > ' + next);
+  if (reacting && face !== mood) palRec('held', face + ' waits, Pal is reacting');
+  if (pal.parentElement !== host) {
+    if (next === 'result' && (stop === 'plated' || stop === 'kitchen')) unfold();
+    stop = next; hopTo(host, face); return;
+  }
+  stop = next;
+  if (!moving) remember();
+  /* The same spot, somewhere else on the new screen (the title in Regular and in Simple): he still hops there. */
+  const at = mark && seen();
+  if (at && Math.hypot(at.left - mark.left, at.top - mark.top) > 8) return hopTo(host, face);
+  if (!reacting) setMood(face);
+}
+/* palHold before the change, palSwap right after it, both inside the cross-fade. Off screen, he has no spot to hop from. */
+export function palHold() { const r = pal && !pal.hidden && !intro && seen(); mark = r && r.bottom > 0 && r.top < innerHeight ? r : null; }
+export function palSwap() { cancelAnimationFrame(raf); raf = 0; swapping = true; look(true); swapping = false; mark = null; }
 
 /* Unfold (Part D.6): the folded note opens flat into the prompt card. The card itself ends straight. */
 function unfold() {

@@ -8,6 +8,7 @@
   import { duel } from './lib/duel.svelte.js';
   import { car } from './lib/car.svelte.js';
   import { trail } from './lib/trail.js';
+  import { swapView } from './lib/view.js';
   import { keepSimple, exitSimple } from './lib/simple.js';
   const PATHS = [
     { id: 'pal', emoji: '🙋', label: 'Guide me', say: 'Guide me, one question at a time' },
@@ -51,9 +52,13 @@
     const t = b && (/micBtn$/i.test(b.id) ? 'mic' : b.dataset.find ? 'find' : TOOLS[b.id]);
     if (t) trail.used(t);
   }
-  async function go(id) {
+  /* One tap, one quiet cross-fade (AGT-305). */
+  function go(id) {
     if (id === now) return;
     document.dispatchEvent(new Event('stp:held'));   /* stops the mic */
+    swapView(() => turn(id), () => settle(id));
+  }
+  function turn(id) {
     if (id !== 'pal' && walk.kept) walk.keepOn(false);   /* one way in every time: the last one you picked */
     if (duel.on) duel.exit(true);   /* your words and picks, too */
     if (walk.on) walk.onleave?.();   /* puts your words in the box */
@@ -61,8 +66,10 @@
     if (id === 'pal') { walk.keepOn(true); walk.enter(); }   /* takes the box's words along */
     if (id === 'play') duel.enter(true);
     if (id === 'big') { keepSimple(); ui.simple = ui.simpleKept = true; }
+  }
+  async function settle(id) {
     window.scrollTo({ top: 0 });
-    await tick(); await tick();   /* after the new screen has placed its own cursor */
+    await tick();   /* after the new screen has placed its own cursor */
     document.getElementById('thoughts')?.dispatchEvent(new Event('stp:path'));   /* the words box fits its new layout (lib/grow.js) */
     document.querySelector(`#modeTabs [data-path="${id}"]`)?.focus({ preventScroll: true });
   }

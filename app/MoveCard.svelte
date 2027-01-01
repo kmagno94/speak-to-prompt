@@ -2,16 +2,15 @@
   /* Prompt school (AGT-4, v2.1.32): one "Move I made" card under the prompt, so each run
      teaches one small skill. Picked on the phone from X-ray's added-to-help parts
      (lib/moves.js). Memory only: nothing is saved or sent. Steps aside while X-ray is open. */
-  import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { pickMove } from './lib/moves.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   const move = $derived(xray.prompt ? pickMove(xray.prompt, xray.raw, xray.answers, xray.core, xray.known) : null);
 </script>
 
 {#if move && !xray.open}
-  <aside class="move" id="moveCard" data-move={move.key} aria-label="Move I made" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <aside class="move" id="moveCard" data-move={move.key} aria-label="Move I made" transition:glide>
     <p class="mhead"><span aria-hidden="true">🎓</span> Move I made</p>
     <p class="mtitle">{move.title}</p>
     <p class="mwhy">Why: {move.why}</p>

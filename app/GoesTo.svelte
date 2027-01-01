@@ -5,10 +5,9 @@
      clean there. Free, on the phone, no AI call, nothing saved. Your prompt in the box is never
      changed, and a new prompt starts from your new words. */
   import { tick, untrack, onDestroy } from 'svelte';
-  import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { PLACES, goesTo, placeVersion } from './lib/goesTo.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   const found = $derived(xray.prompt ? (xray.run, goesTo(xray.raw)) : null);
   let picked = $state('');    // your tap, when it differs from the guess
@@ -44,7 +43,7 @@
 </script>
 
 {#if found && place}
-  <section class="goes" id="goesCard" aria-labelledby="goesHead" bind:this={box} transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <section class="goes" id="goesCard" aria-labelledby="goesHead" bind:this={box} transition:glide>
     <h3 id="goesHead">📋 Where's the answer going?</h3>
     <p>Get an answer that pastes clean into {place.into}. Free, no extra AI use.</p>
     <div class="places" role="group" aria-label="Where the answer is going">

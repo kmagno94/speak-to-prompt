@@ -10,11 +10,11 @@
   --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-pill: 999px;
   /* Motion: transform and opacity only, ease-out, never bouncy (Reduce Motion turns them off) */
   --dur-fast: 150ms; --dur: var(--dur-reveal); --dur-slow: var(--dur-reveal); --ease: cubic-bezier(.2, .8, .2, 1);
-  /* Motion kit (#28): taps 150ms (--dur-fast), reveals 250ms, scrolls about 400ms, one curve (--ease).
+  /* Motion kit (#28): taps 150ms (--dur-fast), reveals 250ms, leaving 170ms (--dur-exit, AGT-305), scrolls about 400ms, one curve (--ease).
      #129: --dur and --dur-slow are old names for the reveal, so there are only three speeds. Loops, progress bars, Pal
      and the paper keep their own (tests/motion.test.mjs lists them).
      New animations use these; lib/motion.js has the same numbers for script (SPEED, EASE). */
-  --dur-reveal: 250ms; --dur-scroll: 400ms;
+  --dur-reveal: 250ms; --dur-exit: 170ms; --dur-scroll: 400ms; --dur-swap: 200ms;
   /* Next step dock (#17): how much room the floating dock takes at the bottom (16px gap +
      64px pill), so the page, the floating buttons and the Guide can sit above it. */
   --dock-lift: calc(80px + env(safe-area-inset-bottom, 0px));
@@ -22,7 +22,26 @@
   /* Colors and fonts (v2.1.125, Crumple Pal rebrand): all in tokens.css (Paper, Night desk). The old
      names (--surface, --accent, --spark...) are mapped there, so every part follows the theme. */
 }
-@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-reveal: 0ms; --dur-scroll: 0ms; } }
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-reveal: 0ms; --dur-exit: 0ms; --dur-scroll: 0ms; } }
+/* AGT-305: a key did it, so it is instant (lib/motion.js). */
+:root.bykey { --dur-fast: 0ms; --dur-reveal: 0ms; --dur-exit: 0ms; --dur-scroll: 0ms; }
+/* Screen swaps (AGT-305, lib/view.js): a quiet cross-fade. The title, the trail and the dock hold still: only the new one shows, in
+   its place, and they fade only when one of the two screens doesn't have them. Pal's picture follows him, so his own hop shows.
+   The names are only on while a swap runs. A tap mid-fade ends it and goes through (view.js). */
+html.swapping .wrap > header { view-transition-name: jp-header; }
+/* The welcome entrance plays once, not each time Regular comes back. */
+html.arrived .wrap > header, html.arrived .journey, html.arrived .hero { animation: none !important; }
+html.swapping #trail { view-transition-name: jp-trail; }
+html.swapping #nextDock { view-transition-name: jp-dock; }
+html.swapping #pal { view-transition-name: jp-pal; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-swap); animation-timing-function: ease; }
+::view-transition-group(jp-header), ::view-transition-group(jp-trail), ::view-transition-group(jp-dock), ::view-transition-group(jp-pal) { animation: none; }
+::view-transition-old(jp-header), ::view-transition-old(jp-trail), ::view-transition-old(jp-dock), ::view-transition-old(jp-pal) { display: none; animation: none; }
+::view-transition-new(jp-header), ::view-transition-new(jp-trail), ::view-transition-new(jp-dock), ::view-transition-new(jp-pal) { animation: none; }
+::view-transition-old(jp-header):only-child, ::view-transition-old(jp-trail):only-child, ::view-transition-old(jp-dock):only-child, ::view-transition-old(jp-pal):only-child { display: block; animation: swapout var(--dur-swap) ease both; }
+::view-transition-new(jp-header):only-child, ::view-transition-new(jp-trail):only-child, ::view-transition-new(jp-dock):only-child, ::view-transition-new(jp-pal):only-child { animation: swapin var(--dur-swap) ease both; }
+@keyframes swapout { to { opacity: 0; } }
+@keyframes swapin { from { opacity: 0; } }
 * { box-sizing: border-box; }
 /* Touch feel (AGT-299): no wait for a double tap and no gray flash on iPhone; the press shrink and the focus outline are the
    feedback. Hover styles sit in @media (hover: hover), so a tap never leaves one stuck, and every text box is 16px or
@@ -282,8 +301,8 @@ button.pastebtn { flex: 1 1 auto; font-weight: 700; color: var(--brand); border-
 .pastewrap.banner button.pastebtn { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 19px; padding: 16px 18px; }
 .pastewrap.banner button.pastebtn.devpaste { background: var(--surface); color: var(--ink); border: 1.5px dashed var(--line); font-size: 17px; padding: 12px 18px; }
 .progress { height: 8px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
-.progress .bar { height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width var(--dur-reveal) var(--ease); }
-.progress.indeterminate .bar { width: 35%; }
+.progress .bar { height: 100%; transform: scaleX(0); transform-origin: 0 50%; background: var(--accent); border-radius: inherit; transition: transform var(--dur-reveal) var(--ease); }
+.progress.indeterminate .bar { width: 35%; transform: none; }
 @media (prefers-reduced-motion: no-preference) {
   .progress.indeterminate .bar { animation: slide 1.2s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-110%); } to { transform: translateX(300%); } }
@@ -622,7 +641,7 @@ html:not(.booted) .wrap { opacity: 0; }
 
 /* The floating 💡 Ideas and 🧪 Test lab buttons tuck away while a bottom bar needs the space:
    the My context Done bar (ContextRow.svelte) and the keyboard coach bar (KeyboardCoach.svelte). */
-body:is(.fabs-away, .fabs-away-kb, .fabs-away-mic, .fabs-away-ctx, .fabs-away-foot) :is(#ideaTab, #labTab) { opacity: 0; pointer-events: none; translate: 0 16px; }
+body:is(.fabs-away, .fabs-away-kb, .fabs-away-mic, .fabs-away-ctx, .fabs-away-foot) :is(#ideaTab, #labTab) { opacity: 0; pointer-events: none; translate: 0 16px; transition-duration: var(--dur-exit) !important; }
 @media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab { transition: opacity var(--dur-reveal) var(--ease), translate var(--dur-reveal) var(--ease), transform var(--dur-fast) var(--ease); } }
 
 /* Next step dock (#17): while it shows, the page ends above it, and the floating buttons and
@@ -640,20 +659,12 @@ body.dock-on #guide { bottom: calc(var(--dock-lift) + 12px); }
    and at the top over the small pot while the questions fill the window. */
 html.cooking-screen #guide { z-index: 68; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 html.cooking-asking #guide { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
-/* While the 6 second Undo (#19) shows above the dock, the floating buttons sit above it too. */
-body.dock-on.undo-on #ideaTab { bottom: calc(var(--dock-lift) + 12px + 60px); }
-body.dock-on.undo-on #labTab { bottom: calc(var(--dock-lift) + 12px + 60px); }
-body.dock-on.undo-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12px + 60px + 56px); }
+/* While an Undo toast (#19, AGT-305) shows above the dock, the floating buttons sit above it too. They move with translate, never bottom. */
+body.dock-on.undo-on :is(#ideaTab, #labTab) { translate: 0 -60px; }
 /* AGT-255 + #114: the after-copy strip (two rows, about 100px) sits where the Undo does, so the 💡 and 🧪 tabs slide up past it. */
-body.dock-on.aftercopy-on #ideaTab { bottom: calc(var(--dock-lift) + 12px + 112px); }
-body.dock-on.aftercopy-on #labTab { bottom: calc(var(--dock-lift) + 12px + 112px); }
-body.dock-on.aftercopy-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12px + 112px + 56px); }
+body.dock-on.aftercopy-on :is(#ideaTab, #labTab) { translate: 0 -112px; }
 /* Phones (AGT-297 slice 2): the strip's four AIs sit 2 by 2, one row taller. */
-@media (max-width: 479px) {
-  body.dock-on.aftercopy-on #ideaTab, body.dock-on.aftercopy-on #labTab { bottom: calc(var(--dock-lift) + 12px + 158px); }
-  body.dock-on.aftercopy-on:has(#ideaTab) #labTab { bottom: calc(var(--dock-lift) + 12px + 158px + 56px); }
-}
-@media (prefers-reduced-motion: no-preference) { #ideaTab, #labTab, #guide { transition: opacity var(--dur-reveal) var(--ease), translate var(--dur-reveal) var(--ease), transform var(--dur-fast) var(--ease), bottom var(--dur-reveal) var(--ease); } }
+@media (max-width: 479px) { body.dock-on.aftercopy-on :is(#ideaTab, #labTab) { translate: 0 -158px; } }
 /* Step by step under the time strip (v2.1.20) */
 .tsdetail { margin-top: 2px; font-size: var(--fs-xs); }
 .tsdetail summary { cursor: pointer; color: var(--accent); font-weight: 700; text-align: center; list-style-position: inside; padding: 6px 0; min-height: var(--tap); display: flex; align-items: center; justify-content: center; gap: 6px; }
@@ -789,7 +800,7 @@ label, .card h2, .herolabel { font-family: var(--font-head); }
   .ideas-track { transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
   .ideas-track.swap { opacity: 0; transform: none; }
   /* Try this one: the note flattens down into the words box. */
-  .ideas.gone.flat .panel { transform: translateY(30%) scaleY(0.15); opacity: 0; transition: transform var(--dur-reveal) var(--ease), opacity var(--dur-reveal) var(--ease); }
+  .ideas.gone.flat .panel { transform: translateY(30%) scaleY(0.15); opacity: 0; transition: transform var(--dur-exit) var(--ease), opacity var(--dur-exit) var(--ease); }
 }
 
 /* ---- Part C: Bottom section ---- */

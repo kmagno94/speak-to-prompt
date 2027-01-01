@@ -3,9 +3,8 @@
      card number, or SSN. All on the phone (lib/secrets.js). The match is never shown or stored.
      Not wrapped in .sx: big and simple mode keeps it too. */
   import { onMount, tick } from 'svelte';
-  import { slide } from 'svelte/transition';
   import { findSecrets, blankOut, secretNames } from './lib/secrets.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, glide } from './lib/motion.js';
 
   let found = $state([]);
   let card = $state();
@@ -60,7 +59,7 @@
 </script>
 
 {#if found.length}
-  <div class="secret" id="secretCard" role="group" aria-labelledby="secretHead" bind:this={card} transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <div class="secret" id="secretCard" role="group" aria-labelledby="secretHead" bind:this={card} transition:glide>
     <p id="secretHead"><span aria-hidden="true">🔒</span> <b>This looks like {secretNames(found)}</b> <span class="n">({found.length} found).</span></p>
     <p class="sub">Blank it out before it goes to an AI? It becomes [removed]. This check happens on your device.</p>
     <div class="acts">

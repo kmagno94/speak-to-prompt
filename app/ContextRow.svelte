@@ -4,12 +4,13 @@
      (Save in this browser), and each piece shows its size against the 3,800 character cap.
      See lib/context.svelte.js. */
   import { tick, onMount } from 'svelte';
-  import { slide } from 'svelte/transition';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, SPEED, glide } from './lib/motion.js';
   import { context, BUDGET, CAP } from './lib/context.svelte.js';
   import { ui } from './lib/ui.svelte.js';
   import { titleFrom } from './lib/firstline.js';
   import { savectx } from './lib/savectx.svelte.js';
+  import { undo } from './lib/undo.svelte.js';
+  import EmptyPal from './EmptyPal.svelte';
   import GrabChat from './GrabChat.svelte';
   import { stampText, stale } from './lib/grab.js';
 
@@ -55,10 +56,9 @@
   /* Pills (v2.1.48, idea mwmevd3e9pix): the editor lists your pieces as pills and opens one
      at a time, so there's no scrolling past every big text box. `focus` is the open piece.
      ↩ Revert changes puts it back the way it was when you opened it (`snap`), and a delete
-     shows Undo for a few seconds, in case of a missed tap. Memory only, like the pieces. */
+     shows the Undo toast, in case of a missed tap. Memory only, like the pieces. */
   let focus = $state('');
   let snap = $state(null);
-  let undo = $state(null), undoTimer;
   const cur = $derived(context.list.find((c) => c.id === focus) || null);
   const changed = $derived(!!(cur && snap && snap.id === cur.id && (snap.title !== cur.title || snap.text !== cur.text)));
   function show(id) {
@@ -121,25 +121,23 @@
   function addNew() { openAt(context.add()); }
   function del(id) {
     if (armed !== id) { armed = id; return; }
-    clearTimeout(undoTimer);
-    undo = context.remove(id);
+    const gone = context.remove(id), name = label(gone.piece);
     armed = ''; show('');
-    undoTimer = setTimeout(() => (undo = null), 8000);
+    undo.offer({ kind: 'piece', text: `Tossed “${name.length > 20 ? name.slice(0, 19).trim() + '…' : name}”. Pal has it.`, undo: () => { context.restore(gone); if (context.open) pickPill(id); } });
     tick().then(toPills);
   }
-  function undoDelete() {
-    if (!undo) return;
-    clearTimeout(undoTimer);
-    const id = undo.piece.id;
-    context.restore(undo);
-    undo = null;
-    pickPill(id);
+  /* The empty spot's starter (EmptyPal): a piece with the blanks laid out, open in the editor. It joins the prompt once you
+     fill something in, like any new piece. */
+  function starter() {
+    const id = context.addPiece('About me', 'What I do: \nWhat I use (phone, apps, tools): \nHow I like answers: short and plain');
+    context.fresh.push(id);
+    openAt(id);
   }
   /* v2.1.50 (Test lab 11/24): Done snaps back up to the My context chips, where you pick what goes in
      the prompt, instead of leaving you down where the editor was. */
   let row = $state();
   async function done() {
-    context.save(); context.open = false; armed = ''; show(''); clearTimeout(undoTimer); undo = null;
+    context.save(); context.open = false; armed = ''; show('');
     await tick();
     if (!row) return;
     if (row.getBoundingClientRect().top < 0 || row.getBoundingClientRect().top > innerHeight * 0.6) row.scrollIntoView({ block: 'start', behavior: behavior() });
@@ -188,6 +186,9 @@
     {#if context.chosen.length}<span class="ctxcount" class:over={context.over} id="contextCount" title={`Budget: ${n(BUDGET)} tokens`}>{context.chosen.length} added to this prompt · {budget}</span>{/if}
     <button type="button" class="link ctxedit" id="contextEdit" aria-expanded={context.open} onclick={() => (context.open ? done() : openAt(''))}>{context.open ? 'Done' : context.list.length ? 'Edit' : ''}</button>
   </div>
+  {#if !context.list.length && !context.open}
+    <EmptyPal id="emptyContext" pose="pal-think" line="Pal knows nothing about you yet. Very mysterious." button="✍️ Start an About me" onpick={starter} />
+  {/if}
   <div class="chips" role="group" aria-label="Context to add to this prompt">
     {#each shown as c (c.id)}
       <button type="button" class="ctxchip" class:overcap={context.overCap.includes(c.id)} aria-pressed={context.picked.includes(c.id)} title={(c.title.trim() || 'Untitled') + (context.overCap.includes(c.id) ? ` · over the ${n(CAP)} character cap` : '')} onclick={() => context.toggle(c.id)}>{context.picked.includes(c.id) ? '✓ ' : ''}{stale(c, now) ? '🕰️ ' : ''}{label(c)}{#if context.overCap.includes(c.id)}<span class="capflag"> · over {n(CAP)}</span>{/if}</button>
@@ -204,7 +205,7 @@
   <GrabChat bind:this={grab} />
 
   {#if context.open}
-    <div class="ctxeditor" id="contextEditor" bind:this={editor} transition:slide={{ duration: ms(SPEED.reveal) }}>
+    <div class="ctxeditor" id="contextEditor" bind:this={editor} transition:glide>
       {#if context.list.length}
         <div class="pillwrap">
           <p class="pillhead" id="contextPillHead">{cur ? 'Your pieces' : 'Tap a piece to edit or delete it'}</p>
@@ -230,9 +231,6 @@
             {/each}
           </div>
         </div>
-      {/if}
-      {#if undo}
-        <p class="undo" id="contextUndo" role="status">Deleted “{label(undo.piece)}”. <button type="button" class="link" id="contextUndoBtn" onclick={undoDelete}>Undo</button></p>
       {/if}
       <label class="keep" for="contextKeep">
         <input type="checkbox" id="contextKeep" checked={context.keep} onchange={(e) => context.setKeep(e.currentTarget.checked)}>
@@ -286,8 +284,6 @@
   .itemacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); }
   .itemacts .link { min-height: 40px; }
   .revert:disabled { opacity: 0.45; }
-  .undo { margin: 0; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--warn-soft); font-size: var(--fs-sm); font-weight: 600; }
-  .undo .link { min-height: 40px; font-weight: 700; }
   .ctxtitle { font: inherit; font-weight: 700; font-size: 16px; color: var(--ink); background: var(--bg); width: 100%; min-height: var(--tap); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
   /* The box scrolls inside itself past about 6 lines (a long piece never pushes Delete or the floating bar off the screen). */
   .ctxtext { font: inherit; font-size: 16px; line-height: 1.5; background: var(--bg); padding: var(--sp-2) var(--sp-3); width: 100%; min-width: 0; min-height: 150px; max-height: min(36vh, 260px); overflow-y: auto; }

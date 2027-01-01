@@ -7,13 +7,13 @@
         A counter shows N / 3,800; past it, a card offers a one-tap trim prompt for the chat.
      3. Save to My context, or 🔄 Copy as hand-off for a fresh chat. Both run the secret check first.
      A re-grab (from a piece's 🕰️ Grab a fresh one) replaces that piece's words in place, keeps its
-     title, and shows Replaced · Undo. Everything here is memory only until you save.
+     title, and offers the Undo toast. Everything here is memory only until you save.
      Two doors (SPEC LOCKED 12/26): "I have the chat" is all of the above, unchanged. "Starting fresh" is for when there's no
      chat to go back to: a second fixed prompt for a new Claude chat, then the same paste, checks and Save. A piece remembers
      its door, and its re-grab goes straight back through it. */
   import { tick } from 'svelte';
-  import { slide } from 'svelte/transition';
-  import { ms, SPEED } from './lib/motion.js';
+  import { ms, glide } from './lib/motion.js';
+  import { undo } from './lib/undo.svelte.js';
   import { context } from './lib/context.svelte.js';
   import { grabPrompt, freshPrompt, parseGrab, handoff, counter, tooLong, grabSecrets, swapSecrets, secretWords, TRIM_PROMPT, LIMIT, n } from './lib/grab.js';
 
@@ -27,7 +27,6 @@
   let pasteMsg = $state('');
   let missed = $state(false);   // the last paste had no markers
   let ask = $state(null);       // { found, then } while the secret check waits on you
-  let undo = $state(null), undoTimer;
   let saved = $state('');
   let panel = $state();
 
@@ -99,9 +98,8 @@
   function save() {
     guarded(() => {
       if (targetPiece) {
-        clearTimeout(undoTimer);
-        undo = context.regrab(targetPiece.id, text, door);
-        undoTimer = setTimeout(() => (undo = null), 8000);
+        const was = context.regrab(targetPiece.id, text, door);
+        undo.offer({ kind: 'piece', text: 'Replaced with the fresh one.', undo: () => context.unregrab(was) });
       } else {
         const id = context.addPiece(title || 'From a chat', text, 'grab', door);
         context.pickNext(id, !document.getElementById('output')?.value);
@@ -112,16 +110,14 @@
     });
   }
   function copyHandoff() { guarded(() => copy('handoff', handoff(text))); }
-  function undoRegrab() { clearTimeout(undoTimer); context.unregrab(undo); undo = null; }
 </script>
 
-{#if open || saved || undo}
+{#if open || saved}
 <div class="grab" id="grabRow">
   {#if saved}<p class="toast" id="grabSaved" role="status">Saved “{saved}” to My context.</p>{/if}
-  {#if undo}<p class="toast" id="grabUndo" role="status">Replaced · <button type="button" class="link" id="grabUndoBtn" onclick={undoRegrab}>Undo</button></p>{/if}
 
   {#if open}
-    <div class="panel" id="grabPanel" bind:this={panel} transition:slide={{ duration: ms(SPEED.reveal) }}>
+    <div class="panel" id="grabPanel" bind:this={panel} transition:glide>
       <div class="phead">
         <b>📥 {targetPiece ? `Grab a fresh “${targetPiece.title || 'Untitled'}”` : 'Grab from a chat'}</b>
         <button type="button" class="link" id="grabClose" onclick={close}>Close</button>
@@ -217,6 +213,5 @@
   .acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
   .exits button { flex: 1 1 200px; }
   .toast { margin: 0; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--accent-soft); font-size: var(--fs-sm); font-weight: 600; }
-  .toast .link { min-height: 40px; font-weight: 700; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

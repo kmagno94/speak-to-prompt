@@ -104,7 +104,7 @@
   <div class="stage" class:mini aria-hidden="true">
     {#if f.scene}<span class="scene">{f.scene}</span>{/if}
     {#if f.tool}<span class="mtool" class:tap={f.paw === 'tool'}><span>{f.tool[0]}</span> {f.tool[1]}{#if f.paw === 'tool'}<i class="paw">🐾</i>{/if}</span>{/if}
-    {#if f.meter != null}<span class="meter"><span style="width: {f.meter}%"></span></span>{/if}
+    {#if f.meter != null}<span class="meter"><span style="transform: scaleX({f.meter / 100})"></span></span>{/if}
     {#if f.box}<span class="mbox" class:tap={f.paw === 'box'}>{f.box}{#if f.add}<b class="add">{f.add}</b>{/if}{#if f.paw === 'box'}<i class="paw">🐾</i>{/if}</span>{/if}
     {#if f.chips}
       <span class="mchips {f.chips.kind || 'chips'}">
@@ -177,7 +177,7 @@
   .mtool { justify-self: start; padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--card-edge, var(--line)); font-weight: 700; background: var(--card, var(--surface)); }
   .mtool.tap { border-color: var(--coral, var(--accent)); }
   .meter { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
-  .meter > span { display: block; height: 100%; background: var(--coral, var(--accent)); transition: width var(--dur-reveal) var(--ease); }
+  .meter > span { display: block; height: 100%; background: var(--coral, var(--accent)); transform-origin: 0 50%; transition: transform var(--dur-reveal) var(--ease); }
   .mbox { padding: 6px 9px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card, var(--surface)); line-height: 1.3; overflow-wrap: anywhere; }
   .add { color: var(--coral, var(--accent)); }
   .mchips { display: flex; flex-wrap: wrap; gap: 4px; }

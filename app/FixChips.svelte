@@ -5,10 +5,9 @@
      in the box is never changed. A new or changed prompt clears the row. Coming back to this tab
      after a Copy or Open in tap (you went to paste it) glides the row into view. */
   import { onMount, tick, untrack } from 'svelte';
-  import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { FIXES, FIX_MAX, toggleFix, fixLines, versionTwo } from './lib/fixChips.js';
-  import { ms, reduceMotion, SPEED } from './lib/motion.js';
+  import { ms, reduceMotion, glide } from './lib/motion.js';
 
   let askedFor = $state(0);   // the prompt run you copied or opened (0: none yet)
   let picks = $state([]);
@@ -101,7 +100,7 @@
 </script>
 
 {#if show}
-  <section class="fix" id="fixRow" aria-labelledby="fixHead" bind:this={row} transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <section class="fix" id="fixRow" aria-labelledby="fixHead" bind:this={row} transition:glide>
     <h3 id="fixHead">How was the answer?</h3>
     <p class="sub">If it missed, tap what went wrong (up to {FIX_MAX}). Free, no extra AI use.</p>
     <div class="chips" role="group" aria-labelledby="fixHead">
@@ -111,7 +110,7 @@
       {/each}
     </div>
     {#if lines.length}
-      <div class="two" id="fixTwo" transition:slide={{ duration: ms(SPEED.reveal) }}>
+      <div class="two" id="fixTwo" transition:glide>
         <p class="twohead"><b>Version 2</b> <span>New lines are highlighted.</span></p>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <pre id="fixText" tabindex="0" aria-label="Version 2 of your prompt" bind:this={preview}>{base + '\n\n'}<mark>{lines.join('\n')}</mark></pre>

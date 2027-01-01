@@ -2,10 +2,9 @@
   /* Prompt X-ray: tap to see which parts of your prompt came from your words
      (colored, matched words underlined), which were added to help (dashed), and
      which of your sentences didn't make it in. All on the phone (lib/xray.js). */
-  import { slide } from 'svelte/transition';
   import { xray } from './lib/xray.svelte.js';
   import { analyze, pieces, whyText } from './lib/xray.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
   import { canSpeak, speak, hush, wordsOf } from './lib/speak.js';
   import { calm } from './lib/sprite.js';
   import PalIcon from './PalIcon.svelte';
@@ -70,7 +69,7 @@
 </script>
 
 {#if r}
-  <div class="xray" id="xray" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <div class="xray" id="xray" transition:glide>
     <!-- Follows you down a long X-ray, so Done is always one tap away. -->
     <div class="xhead">
       <span class="xt"><span class="xpal" aria-hidden="true"><PalIcon name="pal-tech" size={48} /></span><b>{r.pct}%</b> your words</span>
@@ -118,7 +117,7 @@
     <!-- The color key stays docked at the bottom of the screen while you scroll the X-ray. -->
     <div class="dock" id="xrayDock">
       {#if seg}
-        <div class="why" id="xrayWhy" transition:slide={{ duration: ms(SPEED.reveal) }}>
+        <div class="why" id="xrayWhy" transition:glide>
           {#if seg.kind === 'from'}
             {@const s = src(seg.src)}
             <p class="wl">{s.kind === 'answer' ? 'From your answer to "' + s.label + '"' : 'From what you said'} <i class="num c{s.color}">{num(s.i)}</i></p>
@@ -138,7 +137,7 @@
         </div>
       {:else if source >= 0}
         {@const s = src(source)}
-        <div class="why" id="xraySourceWhy" transition:slide={{ duration: ms(SPEED.reveal) }}>
+        <div class="why" id="xraySourceWhy" transition:glide>
           <p class="wl">Your sentence {num(s.i)}{s.used ? '' : ': not in the prompt'}</p>
           <p class="quote c{s.color}">{#if s.kind === 'answer'}<small>Answer: </small>{/if}{s.text}</p>
         </div>
@@ -181,9 +180,9 @@
   .xpal { display: inline-block; width: 48px; height: 48px; flex: none; }
   .xpal :global(svg) { width: 100%; height: 100%; display: block; overflow: visible; }
   /* The scan: one glowing line down the prompt when X-ray opens. */
-  .scan { position: absolute; left: -8px; right: -8px; top: 0; height: 3px; border-radius: 3px; pointer-events: none; z-index: 1;
-    background: var(--coral); box-shadow: 0 0 12px 3px color-mix(in srgb, var(--coral) 55%, transparent); animation: xscan 1.4s ease-in-out both; }
-  @keyframes xscan { 0% { top: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  .scan { position: absolute; left: -8px; right: -8px; top: 0; height: 100%; pointer-events: none; z-index: 1; animation: xscan 1.4s ease-in-out both; }
+  .scan::before { content: ''; display: block; height: 3px; border-radius: 3px; background: var(--coral); box-shadow: 0 0 12px 3px color-mix(in srgb, var(--coral) 55%, transparent); }
+  @keyframes xscan { 0% { transform: none; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateY(100%); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .scan { display: none; } }
   /* Every part's small play button. While it plays: a pause icon with a soft ring, and the karaoke word. */
   .part { position: relative; display: block; margin: 6px 0; }

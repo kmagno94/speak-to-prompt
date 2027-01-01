@@ -2,6 +2,92 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.245",
+      "date": "2026-12-31",
+      "title": "🎞️ Lists glide and screens cross-fade",
+      "items": [
+        "Toss a Pocket card, remove a Start tile or close an idea, and the rest glide into the gap instead of jumping. Undo glides it back.",
+        "The tabs (Guide me, Cards, Simple, Regular), 🧭 Start and the finished prompt now cross-fade in a fifth of a second. The title, the steps at the top and the bottom bar hold still, and Pal hops to his new spot.",
+        "The cooking show keeps its own ending, where the paper unfolds from the plate. Simple pot and Simple mode get the cross-fade.",
+        "Reduce Motion, a key press or an older browser: a plain, instant swap."
+      ],
+      "checks": [
+        {
+          "say": "Tap Guide me, Cards, Simple, then Regular",
+          "see": "Each screen fades into the next, no flash or jump, and Pal hops over when both screens have him"
+        },
+        {
+          "say": "Tap 🧭 Start, then tap it again",
+          "see": "It fades in and out while the bottom bar and the steps at the top hold still"
+        },
+        {
+          "say": "With no key, type something and tap Write my prompt",
+          "see": "The prompt fades in, with the page already on it"
+        },
+        {
+          "say": "With 3 thoughts in 🗂️ Pocket, toss the top one, then tap Undo",
+          "see": "The others glide up, then back down"
+        },
+        {
+          "say": "Turn on Reduce Motion and tap the tabs",
+          "see": "They swap at once, nothing fades"
+        }
+      ]
+    },
+    {
+      "version": "2.1.244",
+      "date": "2026-12-31",
+      "title": "↩ One Undo for everything, and Pal in the empty spots",
+      "items": [
+        "Lost something by accident? One Undo toast now covers ↻ New and Tap to serve, wiping the words box, Pocket thoughts and prompts, My context pieces, Start tiles and Clear recents. It stays 8 seconds, waits while your mouse is on it, and ⌘Z or Ctrl+Z works too.",
+        "Only one toast at a time, and an error stays until you close it.",
+        "An empty Pocket, no context yet and no recents each show a tiny Pal, one line, and a button that fills it.",
+        "Quicker and smoother: things leave about 30% faster than they arrive, nothing resizes the page while it moves, and a key press is instant. Reduce Motion gets fades only.",
+        "Glow-Up's screen loads after the page settles, so the first load stays small."
+      ],
+      "checks": [
+        {
+          "say": "Write a prompt, tap ↻ New, scroll down, then tap Undo",
+          "see": "Your words and the prompt come right back"
+        },
+        {
+          "say": "Select all the words in the box and delete them",
+          "see": "Words wiped. Oops? with Undo, for 8 seconds"
+        },
+        {
+          "say": "Open 🗂️ Pocket, toss a thought, tap Undo",
+          "see": "It comes back in the same spot, without closing the Pocket"
+        },
+        {
+          "say": "Delete a My context piece, then tap Undo",
+          "see": "The piece is back, open, with its words"
+        },
+        {
+          "say": "Open 🧭 Start, My context and the Pocket with nothing in them",
+          "see": "A tiny Pal, a line, and a button that puts the first thing in"
+        },
+        {
+          "say": "Turn on Reduce Motion and tap ↻ New",
+          "see": "The toast fades in and out, no slide"
+        }
+      ]
+    },
+    {
+      "version": "2.1.243",
+      "date": "2026-12-31",
+      "title": "🧪 The live version gets its full tests on every staging push",
+      "items": [
+        "Behind the scenes only, nothing changes in the app. Every staging push now also runs all the tests on the live version of the same build, in the background, so a test that only fails on live shows up right away instead of at the promote.",
+        "Staging doesn't wait for it. A failure turns the run red, and Claude checks that run before opening a promote."
+      ],
+      "checks": [
+        {
+          "say": "Open the staging runs: https://github.com/kmagno94/speak-to-prompt/actions/workflows/deploy.yml?query=branch%3Astaging and tap the top one",
+          "see": "Full tests (live build, background) 1/3, 2/3 and 3/3, all green once they finish"
+        }
+      ]
+    },
+    {
       "version": "2.1.242",
       "date": "2026-12-31",
       "title": "🧰 Pal's Pulse: tools, Guide me drop-off and new visits",

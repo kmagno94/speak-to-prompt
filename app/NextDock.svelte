@@ -13,7 +13,7 @@
      the keyboard, it rides on top of it).
      These are the real buttons app.js wires up by id (build, copy, reset, the .openrow links),
      so they stay in the page the whole time; only the moment decides which ones show.
-     New prompt (#19) shows a 6 second Undo just above the dock (or the keyboard) that brings
+     New prompt (#19) shows the Undo toast (8 seconds, UndoToast.svelte) just above the dock (or the keyboard) that brings
      everything back: your words, and the questions or the finished prompt (app.js keeps that
      snapshot and restores it on "stp-undo"). In memory only.
      Ctrl or ⌘ + Enter in the box builds (#27), for iPad keyboards and computers.
@@ -52,6 +52,8 @@
   import { cook } from './lib/cook.svelte.js';
   import { orderAIs, AIS } from './lib/ais.js';
   import { openApp } from './lib/openapp.svelte.js';
+  import { undo } from './lib/undo.svelte.js';
+  import UndoToast from './UndoToast.svelte';
 
   let read0 = $state('input');    // what the page shows: 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
   /* B3: the cooking screen covers the page, so its stage wins: the questions on it, else the cooking. Once the
@@ -59,9 +61,6 @@
   const moment = $derived(ui.cookScreen && read0 === 'qa' ? 'qa' : ui.cookScreen && !(cook.done && read0 === 'result') ? 'cooking' : read0);
   let menu = $state(false);       // the ⋯ menu
   let more, sheet;
-  let undo = $state(null);        // { at } for 6 seconds after New prompt; the snapshot itself lives in app.js
-  let undoTimer = 0;
-  const UNDO_MS = 6000;
 
   /* B3: the keyboard no longer sends it away; it rides on top of the keyboard instead (see lift below). */
   const away = $derived(xray.open || ideas.open || lab.open || context.open || savectx.open || ui.cookPill);
@@ -126,17 +125,18 @@
 
     stopContext = () => { if (built) { edited = true; queueMicrotask(read); } };
 
-    /* New prompt: keep the words for 6 seconds, in memory only. This runs before app.js
+    /* New prompt: the last one can come back while the Undo toast shows, in memory only. This runs before app.js
        clears the box (a capture listener on the button itself). */
     const reset = el('reset');
     const snap = () => {
       const had = !!box.value.trim() || !result.hidden || !qa.hidden;
       built = false; edited = false;   /* back to the start */
-      clearTimeout(undoTimer);
-      undo = had ? { at: Date.now() } : null;
-      if (undo) undoTimer = setTimeout(() => { undo = null; }, UNDO_MS);
+      if (had) offerLast('Prompt cleared. Fresh sheet!'); else undo.drop();
     };
     reset.addEventListener('click', snap, true);
+    /* ↩ Use again in the Pocket took the place of what was here. */
+    const swapped = () => offerLast('Swapped in. Want the old one?');
+    window.addEventListener('stp-swapped', swapped);
     /* After Undo the questions or prompt are back, so changing anything means build again. */
     /* Deferred until app.js has finished putting things back (that fires its own box events). */
     const undone = () => queueMicrotask(() => { built = true; edited = false; read(); });
@@ -144,7 +144,7 @@
     /* v2.1.39: the tip's questions (Ask me, then rewrite) come up from a finished prompt, so Write my prompt is the next step, even after a Back. */
     window.addEventListener('stp-asking', undone);
     /* Typing something new means you meant it: the Undo goes away. */
-    const typed = () => { if (undo && box.value.trim()) { clearTimeout(undoTimer); undo = null; } };
+    const typed = () => { if (box.value.trim()) undo.drop('new'); };
     box.addEventListener('input', typed);
     /* Ctrl or ⌘ + Enter in the box builds, same as tapping Build my prompt. */
     const keys = (e) => {
@@ -157,7 +157,7 @@
       revealWatch.disconnect(); clearTimeout(pulseTimer);
       copyBtn.removeEventListener('animationend', endPulse); window.removeEventListener('stp-ready', ran);
       reset.removeEventListener('click', snap, true); window.removeEventListener('stp-undo', undone); box.removeEventListener('input', typed); document.removeEventListener('keydown', keys);
-      clearTimeout(undoTimer);
+      window.removeEventListener('stp-swapped', swapped);
       watch.disconnect();
       form.removeEventListener('submit', onSubmit, true); form.removeEventListener('input', onChange, true); form.removeEventListener('change', onChange, true);
       box.removeEventListener('stp:changed', onChange);
@@ -219,6 +219,7 @@
       if (!xray.prompt || document.documentElement.dataset.end) return;   /* Guide me has its own Copied screen (WalkEnd.svelte) */
       geminiHref = document.getElementById('geminiLink')?.getAttribute('href') || AIS[2].href;   /* the same iPhone app swap */
       openApp.clear();
+      undo.drop();   /* one toast at a time */
       strip = { how: e.detail?.how || 'copy', run: xray.run };
     };
     window.addEventListener('stp-copied', copied);
@@ -227,12 +228,12 @@
     return () => { window.removeEventListener('stp-copied', copied); window.removeEventListener('stp-share', hideStrip); window.removeEventListener('stp-ready', hideStrip); };
   });
   /* Gone with a new prompt, the questions, a new moment that isn't the finished prompt, or the Undo toast. */
-  $effect(() => { if (strip && (xray.run !== strip.run || !xray.prompt || !showCopy || undo)) strip = null; });
+  $effect(() => { if (strip && (xray.run !== strip.run || !xray.prompt || !showCopy || undo.now)) strip = null; });
   /* It steps aside while the ⋯ menu is open (the menu opens in the same spot), and comes back after. */
   const stripOn = $derived(!!strip && !away && !menu);
   /* AGT-302: the Home Screen icon tried an app that isn't installed. Same spot, offers the website. */
-  const missOn = $derived(!!openApp.missed && !strip && !away && !menu && !undo && showCopy);
-  $effect(() => { if (openApp.missed && (undo || !showCopy)) openApp.clear(); });
+  const missOn = $derived(!!openApp.missed && !strip && !away && !menu && !undo.now && showCopy);
+  $effect(() => { if (openApp.missed && (undo.now || !showCopy)) openApp.clear(); });
   $effect(() => {
     document.body.classList.toggle('aftercopy-on', stripOn || missOn);
     return () => document.body.classList.remove('aftercopy-on');
@@ -244,33 +245,24 @@
     return () => document.removeEventListener('keydown', esc);
   });
 
-  /* Undo: app.js puts back your words and whatever was on screen (questions or the prompt). */
-  function undoReset() {
-    if (!undo) return;
-    clearTimeout(undoTimer);
-    undo = null;
-    window.dispatchEvent(new Event('stp-undo'));
+  /* Undo for the last prompt: app.js keeps the snapshot, and puts back your words and whatever was on screen (questions or the prompt). */
+  function offerLast(text) {
+    undo.offer({ kind: 'new', text, undo: () => window.dispatchEvent(new Event('stp-undo')), gone: () => window.dispatchEvent(new Event('stp-undo-gone')) });
   }
   /* The 💡 / 🧪 buttons slide up while the Undo shows, so nothing overlaps it. */
   $effect(() => {
-    document.body.classList.toggle('undo-on', !!undo);
+    document.body.classList.toggle('undo-on', !!undo.now);
     return () => document.body.classList.remove('undo-on');
   });
   /* Above the dock (on the keyboard when it's up), or the bottom edge when the dock is away. */
   const undoBottom = $derived(away ? (kb.open ? kb.inset + 12 + 'px' : 'calc(16px + env(safe-area-inset-bottom, 0px))') : kb.open ? lift + 76 + 'px' : 'calc(var(--dock-lift) + 12px)');
+  /* The Undo toast also clears the My context editor's floating Done bar. */
+  const toastBottom = $derived(context.open ? `calc(${kb.open ? kb.inset + 'px' : 'env(safe-area-inset-bottom, 0px)'} + 88px)` : undoBottom);
   /* ⚡ Quick version: forwards to the Switch to Quick (Read) or the quick chip (Write), like the pot's chip did. */
   function quick() { (document.getElementById('quickSwitch') || document.getElementById('quickChip'))?.click(); }
 </script>
 
-{#if undo}
-  {#key undo.at}
-    <div class="undo" id="undoToast" role="status" aria-live="polite" style="bottom: {undoBottom}">
-      <span>Prompt cleared</span>
-      <button type="button" id="undoReset" onpointerdown={(e) => e.preventDefault()} onclick={undoReset}>Undo</button>
-      <i class="tick" aria-hidden="true" style="animation-duration: {UNDO_MS}ms"></i>
-    </div>
-  {/key}
-{/if}
+<UndoToast bottom={toastBottom} show={!pocket.open} />
 
 {#if stripOn}
   <div class="aftercopy" id="afterCopy" data-how={strip.how} role="status" aria-live="polite" style="bottom: {undoBottom}">
@@ -322,7 +314,7 @@
   {/if}
   <!-- #56 (v2.1.43): the ⚡ Quick version chip moved to the top of the questions card as Skip all questions. -->
   <div class="bar">
-    <!-- A1 (v2.1.139): New prompt left the ⋯ menu. ↻ New sits left of Copy prompt (never above it) and shows with the questions and the finished prompt; the 6s Undo covers a mis-tap. It's the one #reset (app.js and the Undo snapshot hang on it); on the questions and Rebuild screens it's just the symbol so the main button keeps its room. -->
+    <!-- A1 (v2.1.139): New prompt left the ⋯ menu. ↻ New sits left of Copy prompt (never above it) and shows with the questions and the finished prompt; the Undo toast covers a mis-tap. It's the one #reset (app.js and the Undo snapshot hang on it); on the questions and Rebuild screens it's just the symbol so the main button keeps its room. -->
     <!-- B3: ↻ New shows with the finished prompt (and Rebuild); the questions get Skip all · Next instead. -->
     <button type="button" class="newbtn" class:compact={moment !== 'result'} id="reset" hidden={!showCopy} aria-label="New prompt" title="New prompt"><span aria-hidden="true">↻</span><span class="w">New</span></button>
     <!-- #114: 📝 Save copies the prompt and saves the note in one tap (app.js wires it). Out in the open, never in ⋯ (#33). -->
@@ -371,7 +363,7 @@
     transition: opacity var(--dur-fast) var(--ease), translate var(--dur-fast) var(--ease), visibility 0s linear var(--dur-fast); }
   /* Tucked away: slides down and fades out (Reduce Motion: it just goes). */
   .dock.away { opacity: 0; translate: 0 calc(100% + 24px); pointer-events: none; visibility: hidden;
-    transition: opacity var(--dur-reveal) var(--ease), translate var(--dur-reveal) var(--ease), visibility 0s linear var(--dur-reveal); }
+    transition: opacity var(--dur-exit) var(--ease), translate var(--dur-exit) var(--ease), visibility 0s linear var(--dur-exit); }
 
   .bar button { min-height: 48px; border-radius: 999px; }
   .bar button.main { flex: 1 1 auto; min-width: 0; padding: 8px 18px; font-size: var(--fs-md); font-family: var(--display); font-weight: 700; line-height: 1.2;
@@ -471,7 +463,6 @@
     display: grid; gap: 6px; padding: 10px 10px 10px 14px; border-radius: 18px;
     background: var(--surface); color: var(--ink); border: 1px solid var(--line);
     box-shadow: 0 14px 34px -14px color-mix(in srgb, var(--ink) 55%, transparent);
-    transition: bottom var(--dur-reveal) var(--ease);
   }
   .aftercopy .atext { margin: 0; font-weight: 700; font-size: var(--fs-sm); line-height: 1.3; }
   .aftercopy .ais { display: flex; gap: 6px; align-items: center; }
@@ -490,7 +481,6 @@
     @keyframes stripin { from { opacity: 0; translate: 0 12px; } }
   }
 
-  /* The 6 second Undo after New prompt (#19): a small dark pill above the dock, centered. */
   .sideroad {
     position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; white-space: nowrap; pointer-events: none;
     padding: 3px 12px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 700;
@@ -499,21 +489,5 @@
   @media (prefers-reduced-motion: no-preference) {
     .sideroad { animation: sideroadin var(--dur-reveal) var(--ease); }
     @keyframes sideroadin { from { opacity: 0; translate: -50% 6px; } }
-  }
-  .undo {
-    position: fixed; z-index: 36; left: 50%; translate: -50% 0;
-    display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 18px; border-radius: 999px; overflow: hidden;
-    background: var(--ink); color: var(--surface); font-weight: 700; font-size: var(--fs-sm); white-space: nowrap;
-    box-shadow: 0 14px 34px -14px color-mix(in srgb, var(--ink) 70%, transparent);
-    transition: bottom var(--dur-reveal) var(--ease);
-  }
-  .undo button { min-height: 44px; padding: 6px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--accent-soft); font-weight: 800; }
-  @media (hover: hover) { .undo button:hover { background: color-mix(in srgb, var(--surface) 15%, transparent); } }
-  .undo .tick { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent-soft); transform-origin: left; opacity: 0.7; }
-  @media (prefers-reduced-motion: no-preference) {
-    .undo { animation: undoin var(--dur-reveal) var(--ease); }
-    @keyframes undoin { from { opacity: 0; translate: -50% 12px; } }
-    .undo .tick { animation: undotick linear forwards; }
-    @keyframes undotick { to { transform: scaleX(0); } }
   }
 </style>

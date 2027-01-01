@@ -5,9 +5,8 @@
      lib/starthere.svelte.js. Taps go straight through to the box underneath.
      Reduce Motion: a still halo and a jump instead of a scroll. */
   import { onMount } from 'svelte';
-  import { fade } from 'svelte/transition';
   import { startHere } from './lib/starthere.svelte.js';
-  import { ms, reduceMotion, SPEED } from './lib/motion.js';
+  import { reduceMotion, glide } from './lib/motion.js';
 
   let talk = $state(false);
   let talkEl = $state(null);   // the Talk it out button that wears the halo
@@ -73,7 +72,7 @@
 </script>
 
 {#if startHere.phase === 'box'}
-  <div class="starthere" id="startHere" role="note" transition:fade={{ duration: ms(SPEED.reveal) }}>
+  <div class="starthere" id="startHere" role="note" transition:glide={{ y: 0 }}>
     <div class="pill">
       <b>✍️ Start here</b>
       <span>Type what's on your mind. Messy is fine.</span>

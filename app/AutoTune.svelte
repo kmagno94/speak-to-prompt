@@ -3,7 +3,6 @@
      time. Building is the yes. The words box has one (Regular and Simple); the last screens of Guide me and Cards pass
      their own text. Never inside an .sx wrapper: Simple hides those. The rules are in lib/tune.svelte.js. */
   import { onMount } from 'svelte';
-  import { slide } from 'svelte/transition';
   import { tune } from './lib/tune.svelte.js';
   import { starter } from './lib/starter.svelte.js';
   import { walk } from './lib/walk.svelte.js';
@@ -12,7 +11,7 @@
   import { SLIDERS } from './lib/starters.js';
   import { longPaste } from './lib/pasted.js';
   import { lineOf } from './lib/autotune.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   let { text = null, own = null } = $props();
   const path = $derived(text !== null);
@@ -41,7 +40,7 @@
 </script>
 
 {#if shown.length}
-  <div class="auto" class:big={path || ui.simple} id="autoTune" transition:slide={{ duration: ms(SPEED.reveal) }}>
+  <div class="auto" class:big={path || ui.simple} id="autoTune" transition:glide>
     <p id="autoTuneLine" role="status"><span aria-hidden="true">🎚️</span> {lineOf(shown)}</p>
     <div class="acts">
       <button type="button" id="autoTuneAdjust" aria-expanded={open} aria-controls="autoTunePanel" onclick={() => (open = !open)}>{open ? 'Done' : 'Adjust'}</button>

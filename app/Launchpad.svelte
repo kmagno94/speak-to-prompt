@@ -5,10 +5,11 @@
      👋 Take the tour | 📖 User's guide (Kevin 12/11: that dual button is the refresher), and 🛂 Pal's tour.
      - A recent tile opens that starter or Quick Find fresh, nothing pre-picked.
      - Recents are every guided pick, never free talk (lib/recents.js), so none of your words are stored.
-     - First-timers: 3 faded ghost tiles (your recents land here), 4 popular starters, and a bigger
+     - First-timers: a tiny Pal who picks a starter for you (EmptyPal), 4 popular starters, and a bigger
        First time? that shrinks after the first recent.
      - Pal deals the tiles out of his paper ball like cards (a fade with Reduce Motion).
      - Long-press a tile: 📌 Pin (up to 4, pins fill the top row; a 5th asks which to swap) or Remove. */
+  import { shuffle } from './lib/shuffle.js';
   import { onMount, tick } from 'svelte';
   import { recents } from './lib/recents.svelte.js';
   import { MAX_PINS } from './lib/recents.js';
@@ -17,11 +18,14 @@
   import { tour, EXPLORE_STOPS } from './lib/tour.svelte.js';
   import { reduceMotion } from './lib/motion.js';
   import FindChips from './FindChips.svelte';
+  import { undo } from './lib/undo.svelte.js';
+  import EmptyPal from './EmptyPal.svelte';
   import PalIcon from './PalIcon.svelte';
 
   let { onstarter = () => {}, onopenstarter = () => {}, onfind = () => {}, ontalk = () => {}, ontour = () => {}, onguide = () => {}, onpaltour = () => {}, onwalk = () => {}, starterOpen = false } = $props();
 
   const POPULAR = ['writing', 'plans', 'work', 'scam'].map((id) => CATEGORIES.find((c) => c.id === id)).filter(Boolean);
+  const LUCKY = POPULAR.filter((c) => c.id !== 'scam');   /* nobody starts with a scam for fun */
   const newbie = $derived(!recents.list.length);
 
   /* A recent opens fresh: a starter starts its taps from the top; a Quick Find opens its card. */
@@ -47,7 +51,11 @@
     menu = null;
   }
   function swapWith(old) { recents.pin(menu.id, true, old.id); menu = null; swapping = false; }
-  function drop() { recents.remove(menu.id); menu = null; }
+  function drop() {
+    const was = recents.list.filter((r) => r.id === menu.id);
+    recents.remove(menu.id); menu = null;
+    undo.offer({ kind: 'recent', text: 'Tile tossed. Pal can fetch it.', undo: () => recents.putBack(was) });
+  }
 
   /* Pal deals the tiles: each one flies out of his paper ball to its spot, one after another. */
   let ball = $state(), grid = $state();
@@ -73,7 +81,7 @@
   {#if !newbie}
     <div class="grid" id="lpRecents" bind:this={grid} role="group" aria-label="Your recent picks. Press and hold one to pin or remove it.">
       {#each recents.tiles as r (r.id)}
-        <button type="button" class="tile" class:pinned={r.pin} data-recent={r.id} onclick={() => open(r)}
+        <button type="button" class="tile" animate:shuffle class:pinned={r.pin} data-recent={r.id} onclick={() => open(r)}
                 onpointerdown={() => down(r)} onpointerup={up} onpointerleave={up} onpointercancel={up}
                 oncontextmenu={(e) => { e.preventDefault(); openMenu(r); }}>
           <span class="em" aria-hidden="true">{r.emoji}</span><span class="lbl">{r.label}</span>{#if r.pin}<i class="pinmark" aria-label="pinned">📌</i>{/if}
@@ -96,11 +104,9 @@
       </div>
     {/if}
   {:else}
-    <div class="grid" id="lpGhosts" bind:this={grid} aria-hidden="true">
-      {#each [0, 1, 2] as i (i)}<span class="tile ghost"><span class="em">🃏</span><span class="lbl">Your recents land here</span></span>{/each}
-    </div>
+    <EmptyPal id="emptyRecents" pose="pal-wink" line="No recents yet. Pal's memory is squeaky clean." button="🎲 Pick one for me" onpick={() => onopenstarter(LUCKY[Math.floor(Math.random() * LUCKY.length)])} />
     <p class="plbl">Popular starters</p>
-    <div class="grid" id="lpPopular" role="group" aria-label="Popular starters">
+    <div class="grid" id="lpPopular" bind:this={grid} role="group" aria-label="Popular starters">
       {#each POPULAR as c (c.id)}
         <button type="button" class="tile" data-starter={c.id} onclick={() => onopenstarter(c)}><span class="em" aria-hidden="true">{c.emoji}</span><span class="lbl">{c.label}</span></button>
       {/each}
@@ -151,7 +157,6 @@
   .tile.pinned { border-color: var(--coral, var(--accent)); }
   .pinmark { position: absolute; top: 4px; right: 6px; font-style: normal; font-size: 13px; }
   .tile:active { transform: scale(0.97); }
-  .ghost { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); opacity: 0.6; font-weight: 600; }
   /* Dealt like cards: from Pal's ball to the spot, one after another. */
   .tile.deal { animation: deal var(--dur-reveal) var(--ease) both; animation-delay: calc(var(--i, 0) * 55ms); }
   @keyframes deal { from { opacity: 0; transform: translate(var(--fx, 0), var(--fy, 0)) rotate(-18deg) scale(0.3); } to { opacity: 1; transform: none; } }

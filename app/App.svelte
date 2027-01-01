@@ -12,6 +12,7 @@
   import AutoTune from './AutoTune.svelte';
   import { walkKeyPart } from './lib/walkkeypart.js';
   import { walkPlacesPart } from './lib/walkplacespart.js';
+  import { glowPart } from './lib/glowpart.js';
   import { walkEndPart } from './lib/walkendpart.js';
   import ThreadCard from './ThreadCard.svelte';
   import SecretCard from './SecretCard.svelte';
@@ -38,6 +39,7 @@
   import { watchBack } from './lib/back.svelte.js';
   import { growBox } from './lib/grow.js';
   import HomeCard from './HomeCard.svelte';
+  import { undo, watchUndo } from './lib/undo.svelte.js';
   import { recents } from './lib/recents.svelte.js';
   import ShareCard from './ShareCard.svelte';
   import { core } from './lib/core.svelte.js';
@@ -152,6 +154,7 @@
     const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
     e.preventDefault(); next.click(); next.focus();
   }
+  function clearRecents() { const was = recents.list; recents.clear(); undo.offer({ kind: 'recent', text: 'Recents swept up. Pal kept the dustpan.', undo: () => recents.putBack(was) }); }
   /* No shortcut yet: open the Voice Memos by-hand steps in More options. */
   function noShortcut() {
     const more = document.getElementById('moreOpts'), memo = document.getElementById('memoGuide');
@@ -215,7 +218,7 @@
     window.addEventListener('hashchange', syncPlay);
     const app = startApp();
     if (DEV) benches = app.bench;
-    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart, walkPlacesPart, carPart]);
+    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart, walkPlacesPart, glowPart, carPart]);
     /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
     const moveOpen = () => moveDev?.open('pick');
     window.addEventListener('stp-move-open', moveOpen);
@@ -227,6 +230,7 @@
     if (DEV) window.__palState = palState;   /* test hook */
     const stopGrow = growBox(document.getElementById('thoughts'));   /* #32: the words box fits what you type */
     const stopDraft = watchDraft();   /* v2.1.28: the words box survives a reload, this tab only, 30 min */
+    const stopUndo = watchUndo(document.getElementById('thoughts'));   /* ↩ the Undo toast (AGT-305): ⌘Z, and a wiped box */
     duel.catchUp();   /* 🃏 a reload mid-game: those words show in its box */
     const stopPocket = watchPocket();   /* #121 Pal's Pocket: opt-in, this phone only; keeps finished prompts while on, reads #pocket= links */
     /* Package B2: the floating 💡 / 🧪 buttons tuck away while the quiet footer row is on screen, so they
@@ -239,7 +243,7 @@
     const demo = () => { if (IS_STAGING && location.hash === '#cookdemo') cookDemo(); if (IS_STAGING && location.hash === '#pulse') pulseWanted = true; };
     demo();
     window.addEventListener('hashchange', demo);
-    return () => { window.removeEventListener('hashchange', car.sync); stopWarm(); window.removeEventListener('stp-move-open', moveOpen); stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
+    return () => { window.removeEventListener('hashchange', car.sync); stopWarm(); window.removeEventListener('stp-move-open', moveOpen); stopBack(); footIo?.disconnect(); document.body.classList.remove('fabs-away-foot'); stopCameo(); stopPal(); stopGrow(); stopDraft(); stopUndo(); stopPocket(); window.removeEventListener('hashchange', demo); window.removeEventListener('hashchange', syncSimple); window.removeEventListener('hashchange', syncPlay); window.removeEventListener('hashchange', syncWalk); };
   });
 </script>
 
@@ -578,7 +582,7 @@
         {/if}
         <!-- 🧭 Launchpad recents (#109): Clear recents. -->
         <div class="stats">
-          <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={() => recents.clear()}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
+          <button type="button" id="clearRecents" disabled={!recents.list.length} onclick={clearRecents}>🧹 Clear recents{recents.list.length ? ` (${recents.list.length})` : ''}</button>
           <p class="hint">The tiles in 🧭 Start and ⭐ Your usuals in Guide me: your last guided picks, pins included. Saved on this browser only, just the name of each pick, never your words.</p>
         </div>
         <div class="stats">

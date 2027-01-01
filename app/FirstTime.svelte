@@ -5,10 +5,9 @@
      F1 (12/10): it opens Pal's first-run tutorial (D2), the one front door. It no longer opens anything by itself
      after Start here: someone who skipped the tutorial already said no, so it just waits up top. */
   import { onMount } from 'svelte';
-  import { scale } from 'svelte/transition';
   import { firstTime } from './lib/firsttime.svelte.js';
   import { startHere } from './lib/starthere.svelte.js';
-  import { ms, SPEED } from './lib/motion.js';
+  import { glide } from './lib/motion.js';
 
   let { onopen } = $props();
   /* StartHere decides whether to play in its own onMount; wait a beat so this never flashes in first. */
@@ -18,7 +17,7 @@
 </script>
 
 {#if show}
-  <div class="ftbig" id="firstTimeCard" role="region" aria-label="First time here" transition:scale={{ start: 0.85, duration: ms(SPEED.reveal) }}>
+  <div class="ftbig" id="firstTimeCard" role="region" aria-label="First time here" transition:glide={{ y: 0, start: 0.85 }}>
     <button type="button" class="ftgo" id="firstTimeBig" onclick={onopen}>
       <span class="hand" aria-hidden="true">👋</span>
       <span class="words"><b>First time? Start here</b><small>See how it works with one example, then try it yourself.</small></span>

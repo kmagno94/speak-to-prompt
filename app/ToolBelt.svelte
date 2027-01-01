@@ -16,6 +16,7 @@
   import { walk } from './lib/walk.svelte.js';
   import { assess } from './lib/coach.js';
   import { ms, SPEED } from './lib/motion.js';
+  import { swapView, afterSwap } from './lib/view.js';
   import OptionsChip from './OptionsChip.svelte';
   import LazyPart from './LazyPart.svelte';
   import { isFoodLink } from './lib/startlink.js';
@@ -97,7 +98,8 @@
     if (by > 0) window.scrollBy({ top: by, behavior: ms(1) ? 'smooth' : 'auto' });
   }
 
-  function tapStart() { startOpen = !startOpen; if (startOpen) snap('startPouch'); }
+  /* 🧭 Start cross-fades (AGT-305), then the page scrolls if the pouch needs it. */
+  async function tapStart() { await swapView(() => { startOpen = !startOpen; }); if (startOpen) afterSwap(() => snap('startPouch')); }
   function tapFind() {
     if (food.open || food.sheet) { food.close(); food.closeSheet(); return; }
     food.openSheet();
@@ -179,7 +181,7 @@
 {/if}
 
 {#if startOpen}
-  <div class="pouch" id="startPouch" in:fly={{ y: -6, duration: ms(SPEED.reveal) }}>
+  <div class="pouch" id="startPouch">
     <!-- 🧭 Start Launchpad (#109, slice 2 of the 12/10 package): the pouch is the Launchpad. -->
     <Launchpad starterOpen={starter.open || starter.ideas} onstarter={openStarter} onopenstarter={openRecentStarter} onfind={startFind}
                ontalk={justTalk} ontour={openTour} onguide={openGuide} onpaltour={palTour} onwalk={(id) => { startOpen = false; walk.enter(true); if (id) walk.openUsual(id); }} />

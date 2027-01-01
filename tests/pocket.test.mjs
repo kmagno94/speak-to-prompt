@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { tidyNote, empty, addThought, addPart, editThought, editText, thoughtText, keepPrompt, touch, toss, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
+import { tidyNote, empty, addThought, addPart, editThought, editText, thoughtText, keepPrompt, touch, toss, putBack, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
   addLast, parseLast, tidyLast, mergeLast, MAX_LAST, MAX_THOUGHTS, MAX_PROMPTS, PIECE_MAX, WRINKLE_MS, BALL_MS } from '../app/lib/pocket.js';
 import { collect, accept, merge, putIn, summary, hasStuff, sealDrop, openDrop, newDrop, toCode, fromCode, newPin, CARRY_KEYS, NEVER } from '../app/lib/carry.js';
 
@@ -208,4 +208,11 @@ test('last 3 and Move: they come along, Merge keeps the newest 3 of both, Replac
   assert.ok(l.prompts.length === 3 && l.prompts.every((p) => p.prompt.length > 5800 && p.note.words.length > 5000), 'really full');
   const blob = await sealDrop({ 'stp-pocket': js(fullPocket()), 'stp-last3': js(l) }, newDrop());
   assert.ok(blob.length < 120000, 'fits: ' + blob.length);
+});
+
+test('Undo on a toss (AGT-305): back in its spot, never twice, never past the limit', () => {
+  const a = [{ id: 1 }, { id: 2 }, { id: 3 }], left = [a[0], a[2]];
+  assert.deepEqual(putBack(left, a[1], 1, 10), a);
+  assert.equal(putBack(a, a[1], 1, 10), a);
+  assert.equal(putBack(left, a[1], 1, 2), left);
 });
