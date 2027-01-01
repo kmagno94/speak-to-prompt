@@ -1949,14 +1949,16 @@ await check('number check flags a changed version, and stays quiet when numbers 
 });
 
 await check('stress test 5: a length number that matches a corrected-away date is still made up', async () => {
+  /* December 19 is a Saturday in 2026 only, so the clock is pinned: from 1/1/2027 the weekday check rightly flagged it. */
+  const DAY = new Date('2026-12-07T12:00:00-05:00');
   const note = "the bake sale is saturday december 12th, no wait the 12th is the book fair, so the 19th. one batch makes 2 loaves and we want 36 loaves, no wait 30. a 5 pound bag is $4.25. keep the sign under 20 words.";
   const p = await page({ intake: { title: 'T', need: 'N', category: 'School', complexity: 'simple', questions: [] }, write: 'Plan the bread table for Saturday, December 19th with 30 loaves, 2 per batch, and a 5 pound bag at $4.25. Format and Length: A structured plan, approximately 12 screens long.' });
-  await withKey(p);
+  await p.clock.setFixedTime(DAY); await withKey(p);
   await p.fill('#thoughts', note); await p.click('#build'); await done(p);
   const warn = await p.textContent('#numWarn');
   expect(await p.isVisible('#numWarn') && /mentions 12, which you never said/.test(warn), '12 screens should be flagged as made up: ' + warn);
   const q = await page({ intake: { title: 'T', need: 'N', category: 'School', complexity: 'simple', questions: [] }, write: 'Plan the bread table for Saturday, December 19th with 30 loaves, 2 per batch, and a 5 pound bag at $4.25. Not the 12th, that is the book fair. Keep the sign under 20 words.' });
-  await withKey(q);
+  await q.clock.setFixedTime(DAY); await withKey(q);
   await q.fill('#thoughts', note); await q.click('#build'); await done(q);
   expect(!(await q.isVisible('#numWarn')), 'a length the person said (20 words) should not be flagged: ' + await q.textContent('#numWarn'));
 });
@@ -6503,10 +6505,16 @@ await check('wake lock: the screen stays awake only while Gemini works, and phon
   expect(await p.isHidden('#wakeTip'), 'no tip when the phone supports it');
   const q = await page({ intake: { questions: [] } });
   await q.addInitScript(() => Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined }));
+  /* The fake Gemini answers at once, so the tip can be up for only about 60ms: note that it showed, don't try to catch it. */
+  await q.addInitScript(() => document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+    const e = document.getElementById('wakeTip');
+    if (e && !e.hidden && e.offsetParent !== null) window.__tipShown = true;
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] })));
   await q.reload();
   await withKey(q); await q.dispatchEvent('#gkey', 'input');
+  expect(!(await q.evaluate(() => window.__tipShown)), 'no tip before the build starts');
   await q.fill('#thoughts', 'plan my week'); await q.click('#build');
-  await q.waitForSelector('#wakeTip:not([hidden])', { timeout: 3000 });
+  await q.waitForFunction(() => window.__tipShown, null, { timeout: 3000 }).catch(() => { throw new Error('a phone without wake lock should get the tip while it works'); });
   await done(q); await q.waitForTimeout(200);
   expect(await q.isHidden('#wakeTip'), 'the tip should go away when the build is done');
   expect(!p.errors.length && !q.errors.length, 'page errors');
@@ -7295,7 +7303,7 @@ await check('dock A1 (v2.1.139): ↻ New · Copy prompt · ⋯ on the result at 
     const tag = (big ? 'big mode: ' : '390: ');
     expect(r.reset.vis && r.copy.vis && r.more.vis, tag + 'all three show ' + JSON.stringify(r));
     expect(r.reset.r <= r.copy.l + 0.5 && r.copy.r <= r.more.l + 0.5, tag + 'New sits left of Copy prompt, ⋯ last, no overlap ' + JSON.stringify(r));
-    expect(r.reset.l >= r.bar.l && r.more.r <= r.bar.r + 0.5 && r.reset.t === r.copy.t, tag + 'one row inside the pill');
+    expect(r.reset.l >= r.bar.l && r.more.r <= r.bar.r + 0.5 && Math.abs(r.reset.t - r.copy.t) < 1, tag + 'one row inside the pill ' + JSON.stringify(r));   /* under 1px: Copy prompt's pulse grows it by about 0.3px */
     expect(/↻\s*New/.test(r.word) && r.label === 'Copy prompt' && !r.copyClipped && !r.inMenu, tag + 'symbol + one word, Copy prompt whole, New not in ⋯: ' + JSON.stringify(r));
     await p.click('#dockMore');
     expect(await p.isVisible('.openrow a >> text=Claude') && !(await p.isVisible('#dockMenu >> text=New prompt')), tag + 'Open in stays in ⋯, New prompt does not');
