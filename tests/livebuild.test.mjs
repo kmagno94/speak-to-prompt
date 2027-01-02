@@ -46,8 +46,9 @@ const DEV_MARKERS = ['Show my dev tools', 'Show run stats and daily usage', 'Run
   'Car%20Memo', 'carMemo', 'Got your transcript copied'];
 
 /* AGT-149: the first load on live was 318.7 KB zipped at v2.1.214 and 291 KB after the trim. If this fails, load the new screen when it's
-   first opened (app/LazyPart.svelte) before raising the number. */
-const FIRST_LOAD_KB = 300;
+   first opened (app/LazyPart.svelte) before raising the number.
+   Kevin 1/1/2027: 350 for now, so new features have room. Close to it, ask him: trim, or go up another 50. */
+const FIRST_LOAD_KB = 350;
 
 test('the live build carries no dev tools code', () => {
   const live = build({});
