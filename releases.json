@@ -2,6 +2,44 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.246",
+      "date": "2027-01-01",
+      "title": "📱 My apps in Car mode",
+      "items": [
+        "Car mode has a My apps row: Spotify, Waze, Google Maps and Apple Maps, one tap each, right above Talk it out. Your car note stays put while you're gone.",
+        "✏️ Change swaps any of the four for Apple Music, YouTube Music, Podcasts, Audible or your own. Your own is a link, or the name of an iPhone Shortcut.",
+        "Every app gets its own JumblePal drawing on crumpled paper.",
+        "If an app doesn't open, a line says so and offers the website. For a Shortcut, it says to check the name.",
+        "Your apps are saved in this browser only and never sent. The privacy card says so. Safari and the Home Screen icon each keep their own."
+      ],
+      "checks": [
+        {
+          "say": "Tap 🚗 Car mode and look above Talk it out",
+          "see": "My apps with headphones, a traffic cone, a folded map and a compass"
+        },
+        {
+          "say": "Parked, tap each of the four from the Home Screen icon, then again in Safari",
+          "see": "The app opens each time. Safari may ask first for Apple Maps"
+        },
+        {
+          "say": "Tap ✏️ Change, tap Spotify up top, then tap Podcasts, then 🚗 Home",
+          "see": "Podcasts sits where Spotify was, and it's still there after you close and reopen the page"
+        },
+        {
+          "say": "On ✏️ Change, clear a spot, then add your own with the name of one of your Shortcuts",
+          "see": "A star button on the row that runs that Shortcut"
+        },
+        {
+          "say": "From the Home Screen icon, put an app you don't have on the row and tap it",
+          "see": "After about 3 seconds: didn't open? Use the website"
+        },
+        {
+          "say": "With dev tools on, open More options, Dev, Link lab, and scroll to Car mode apps",
+          "see": "Eight apps with A, B and C. Write down which letter opens each app, from the icon and in Safari"
+        }
+      ]
+    },
+    {
       "version": "2.1.245",
       "date": "2026-12-31",
       "title": "🎞️ Lists glide and screens cross-fade",

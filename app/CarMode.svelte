@@ -267,9 +267,9 @@
   .grid > .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   dialog :global(.compass p) { min-height: 4.2em; font-size: 18px; }   /* room for its longest line, so the page doesn't grow under the bar */
   .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
-  .myapps, .four { display: grid; gap: 8px; }
+  .myapps { display: grid; gap: 4px; }   /* Talk it out still fits under it at 390 x 664 */
   .myapps .top b { font-size: 18px; }
-  .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .four { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .four > * { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 84px; padding: 8px 2px; border-radius: 16px; font-size: 14px; font-weight: 700; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; background: var(--card); border: 2px solid var(--card-edge); }
   .four .add { align-content: center; border-style: dashed; }
   .four i { font-style: normal; font-size: 24px; }
