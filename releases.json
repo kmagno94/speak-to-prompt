@@ -16,6 +16,7 @@
       "checks": [
         {
           "say": "Build a prompt about something you'll come back to, then tap Make a save point",
+          "paste": "ok so um we're moving march 14, two bedroom to a smaller one to save on rent, budget like 900 for movers, and we have a big dog, I need a plan for the 2 weeks before",
           "see": "Saved in this browser only, with a name and an icon that fit"
         },
         {
@@ -24,6 +25,7 @@
         },
         {
           "say": "Say something that changed, like a new date, and build",
+          "paste": "ok it's the 21st now cause the lease ran late. can you help me write the message to the landlord about getting the keys early",
           "see": "Updated, with a few words about what's new"
         },
         {
