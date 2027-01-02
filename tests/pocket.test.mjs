@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tidyNote, empty, addThought, addPart, editThought, editText, thoughtText, keepPrompt, touch, toss, putBack, ageOf, ago, tidyPocket, parsePocket, mergePocket, dropWords, count,
   addLast, parseLast, tidyLast, mergeLast, MAX_LAST, MAX_THOUGHTS, MAX_PROMPTS, PIECE_MAX, WRINKLE_MS, BALL_MS } from '../app/lib/pocket.js';
+import { tidyPoints, MAX as POINTS_MAX, SECTIONS } from '../app/lib/savepoints.js';
 import { collect, accept, merge, putIn, summary, hasStuff, sealDrop, openDrop, newDrop, toCode, fromCode, newPin, CARRY_KEYS, NEVER } from '../app/lib/carry.js';
 
 const T0 = Date.UTC(2026, 11, 14, 13, 5);   // Mon Dec 14, 8:05 AM Eastern
@@ -208,6 +209,14 @@ test('last 3 and Move: they come along, Merge keeps the newest 3 of both, Replac
   assert.ok(l.prompts.length === 3 && l.prompts.every((p) => p.prompt.length > 5800 && p.note.words.length > 5000), 'really full');
   const blob = await sealDrop({ 'stp-pocket': js(fullPocket()), 'stp-last3': js(l) }, newDrop());
   assert.ok(blob.length < 120000, 'fits: ' + blob.length);
+  /* 💾 And 7 full save points on top (AGT-125), each near 3,800 characters of real text with every time it can carry. */
+  const words = ['app/App.svelte', 'app/lib/finds.js'].map((f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join(' ').replace(/\s+/g, ' ');
+  let at = 0;
+  const points = tidyPoints(Array.from({ length: POINTS_MAX }, (_, i) => ({ id: 'p' + (T0 + i).toString(36) + 'abcd', title: 'Save point number ' + i, icon: 'build', made: T0 + i * 7777, at: T0 + i * 99991, used: T0 + i * 123457, warned: T0 + i * 222222, again: T0 + i * 333333, n: 40 + i,
+    text: SECTIONS.map((s) => s.label + ':\n' + [0, 1, 2, 3].map(() => words.slice(at, at += 125).replace(/^[-*•\s]+/, '')).join('\n')).join('\n\n') })), true);
+  assert.ok(points.length === POINTS_MAX && points.every((p) => p.text.length > 3300), 'really full: ' + points.map((p) => p.text.length));
+  const all = await sealDrop({ 'stp-pocket': js(fullPocket()), 'stp-last3': js(l), 'stp-savepoints': js(points) }, newDrop());
+  assert.ok(all.length < 120000, 'a full Pocket, the last 3 and every full save points fit: ' + all.length);
 });
 
 test('Undo on a toss (AGT-305): back in its spot, never twice, never past the limit', () => {

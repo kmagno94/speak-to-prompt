@@ -100,7 +100,8 @@ export function whereGoes(d) {
 }
 
 /* Build 2. 🧰 Tools: visits that tapped each one. 🚪 Guide me drop-off: the last screen before leaving, in the order people see them. */
-export const TOOLS = [['mic', '🎤 Talk it out'], ['paste', '📋 Paste'], ['find', '⚡ Find'], ['boost', '✨ Boost'], ['context', '📎 Context'], ['options', '⚙️ Options'], ['pocket', '🗂️ Pocket'], ['rework', '🔁 Rework']];
+export const TOOLS = [['mic', '🎤 Talk it out'], ['paste', '📋 Paste'], ['find', '⚡ Find'], ['boost', '✨ Boost'], ['context', '📎 Context'], ['options', '⚙️ Options'], ['pocket', '🗂️ Pocket'], ['rework', '🔁 Rework'],
+  ['sp-made', '💾 Save point made'], ['sp-cont', '💾 Save point continued'], ['sp-kept', '💾 Save point kept'], ['sp-gone', '💾 Save point let go']];
 export const SCREENS = [['home', 'First screen, after going back'], ['pocket', 'Pick up where I left off'], ['kind', 'What do you need?'], ['tell', 'Tell Pal what it is'], ['which', 'Which Quick Find'], ['places', 'One-tap places'], ['ask', 'Pal\'s questions'], ['more', 'Anything else?'], ['heard', 'Here\'s what I heard'], ['found', 'Search ready to open'], ['build', 'After Build, before the prompt']];
 export function toolUse(d) {
   const { all, rows } = shares(TOOLS, d), by = [...rows].sort((a, b) => b.n - a.n);

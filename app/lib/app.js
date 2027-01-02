@@ -1,7 +1,7 @@
 import { food } from './food.svelte.js';
 import { homeCard } from './homecard.svelte.js';
 import { withFindRead, searchPrompt } from './finds.js';
-import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, removeFactPrompt, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
+import { withCandidate, buildPrompt, ANALYZE, WRITE, CLEAN, LEDGER, STANDIN, gapFillPrompt, withContext, removeFactPrompt, SQUEEZE, repairPrompt, stackChoice, withStackHint, withMemory, withLessons, todayText, withToday, gradePrompt, isAside, LABEL_FIXES, LABEL_NAMES, labelFixPrompt, shortWriteText, tipQuestionsPrompt, tipQuestions, TIP_MAX, makePointPrompt, updatePointPrompt, withSavePoint, GRADE_MISSING, GRADE_PASS, capGrade, gradeLabel, goalText } from './prompts.js';
 import { swapView } from './view.js';   /* the quiet cross-fade between screens (AGT-305) */
 import { trail } from './trail.js';   /* anonymous usage counts by path, live only (AGT-252) */
 import { tipNudge } from './tipnudge.svelte.js';   /* tip box under the 10th and 30th prompt (AGT-18) */
@@ -20,7 +20,7 @@ import { chat, HANDOFF } from './chat.svelte.js';
 import { core } from './core.svelte.js';
 import { car, inCar } from './car.svelte.js';
 import { factList, numbered, pickFacts, skippedPieces, sameFact } from './relevance.js';   /* #125: style always, facts only when the prompt needs them */
-import { WRITER_MAX, SHORT_FACTS, pieceTexts, toEmbed, scoreAll, closest, isStylePiece, noRoom, capText, shortList, refRequest, refGrade, addFactsPrompt, withoutAdded } from './referee.js';   /* 📌 Context referee (Build 4) */
+import { WRITER_MAX, SHORT_FACTS, pieceTexts, toEmbed, scoreAll, closest, isStylePiece, noRoom, pointShare, capText, shortList, refRequest, refGrade, addFactsPrompt, withoutAdded } from './referee.js';   /* 📌 Context referee (Build 4) */
 import { prints } from './prints.js';
 import { compareRounds } from './compare.js';   /* core: dev-only, see core.svelte.js */
 import { context, blockTokens } from './context.svelte.js';   /* My context: main app, opt-in save, see context.svelte.js */
@@ -34,7 +34,10 @@ import { SLIDERS } from './starters.js';
 import { IS_STAGING } from './channel.js';
 import { duel } from './duel.svelte.js';
 import { takeFreshKey } from './fresh.js';   /* #fresh reset link, staging and test builds only */
-import { savectx } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
+import { savectx, nameFrom } from './savectx.svelte.js';   /* Save as context (#50), see savectx.svelte.js */
+import { points } from './savepoints.svelte.js';   /* 💾 Save points (AGT-125) */
+import { MAX as POINT_MAX, ICONS, NEAR, iconFor, madeFrom, plainFrom, applyChanges, addWords, numberedLines, sendText } from './savepoints.js';
+import { swapSecrets, mmdd } from './grab.js';
 import { noteTitle, beltNote } from './notetitle.js';
 import { pieceText, DG_MODEL } from './ctxbench.js';   /* 🧪 Context bench (dev tools, v2.1.183; row G v2.1.184) */   /* #114: the 📝 Save note, made on the phone */
 
@@ -63,7 +66,9 @@ export function startApp() {
   /* The writer's My context: only the pieces that passed, WRITER_MAX characters at most (Build 4). Use it anyway lifts the cap. */
   function ctxBlock() {
     var b = context.active ? context.blockWithout(ctxSkips()) : "", at = b.indexOf("\n\n") + 2;
-    return !b || !session || session.ctxForce ? b : b.slice(0, at) + capText(b.slice(at));
+    if (!b || !session || session.ctxForce) return b;
+    var room = pointShare(session.point).room;   /* 💾 a save point goes first, the pieces get what's left */
+    return room < 200 ? "" : b.slice(0, at) + capText(b.slice(at), room);
   }
   /* Pieces that don't belong in this prompt at all; one left out only for room still counts as background. */
   function ctxOff() { return (session && session.ctxSkip || []).filter(function (p) { return p.why !== "room"; }).map(function (p) { return p.id; }); }
@@ -76,6 +81,7 @@ export function startApp() {
      Skipped pieces and skipped facts are never in here; the grader gets skipped pieces apart, as left out on purpose. */
   function knownText(skips) {
     var parts = context.active ? context.chosen.filter(function (c) { return (skips || []).indexOf(c.id) === -1; }).map(function (c) { return c.text.trim(); }) : [];
+    if (session && session.point) parts.push(session.point.text);
     if (core.background) parts.push(core.background);   /* core, style only */
     return parts.join("\n");
   }
@@ -84,6 +90,7 @@ export function startApp() {
   function quickBackground() {
     var parts = [];
     var ctx = context.active ? context.blockWithout(ctxSkips()) : "";   /* in full: the cap is only for the Gemini writer */
+    if (session && session.point) parts.push("[" + session.point.title + "]\n" + session.point.text);
     if (ctx) parts.push(ctx.replace(/^---\n[^\n]*\n\n?/, ""));
     if (core.background) parts.push(core.background);   /* core */
     return parts.join("\n\n");
@@ -458,9 +465,11 @@ export function startApp() {
     rememberUsed(raw);
     inputHint(raw);
     if (key) { geminiFlow(sent, key); return; }
-    session = { raw: sent, tuned: tune.settled, guessed: tune.guessed, quick: true, known: knownText() };
+    session = { raw: sent, tuned: tune.settled, guessed: tune.guessed, quick: true };
+    pointStart();
+    session.known = knownText();
     /* No cooking here, so the prompt cross-fades in, with the page already on it (AGT-305). */
-    swapView(function () { showQuick(sent, ""); logRun({ outcome: "ok", words_out: words(output.value) }); }, function () { if (!result.hidden) result.scrollIntoView({ behavior: "instant", block: "start" }); });
+    swapView(function () { showQuick(sent, ""); pointUpdate(); logRun({ outcome: "ok", words_out: words(output.value) }); }, function () { if (!result.hidden) result.scrollIntoView({ behavior: "instant", block: "start" }); });
   });
 
   function setChatName(title) {
@@ -636,7 +645,7 @@ export function startApp() {
       var cant = typed ? "Opening " + name + " with your prompt typed in. If you don't see it there, tap Copy prompt, then paste."
         : "Couldn't copy it. Tap Copy prompt first, then open " + name + ".";
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(output.value).then(function () {
+        navigator.clipboard.writeText(withPoint(output.value)).then(function () {
           promptCopied = true;
           status.textContent = done;
         }, function () { signal("copy-failed", "Copy and open"); status.textContent = cant; });
@@ -709,20 +718,24 @@ export function startApp() {
     navigator.clipboard.writeText(fullResult()).then(function () { status.textContent = "Copied the full result. Paste it into the stress test chat."; }, function () { status.textContent = "Couldn't copy."; });
   });
   }
+  /* 💾 Send the whole save point too (AGT-125): a new chat gets the full story under the prompt. Not under an Amazon prompt,
+     which has to stay under 500 characters. */
+  function pointSends() { return !!(points.sending && points.send && session && session.point && !(food.active && food.cap("x".repeat(600)).length < 600)); }
+  function withPoint(t) { return pointSends() ? t + "\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n" + sendText(points.sending) : t; }
   /* ☑️ Copy both (Package C2): ticked on a long note, Copy prompt copies the prompt first, then "My original note:"
      with your words under it, behind the same line that says the prompt wins. */
   function withOriginal() {
     var box = document.getElementById("copyBoth");
     var words = saidWords(session && { raw: session.raw, guessed: session.guessed }) || (myNote.parts && myNote.parts.words) || "";
     if (!box || !box.checked || !String(words).trim()) return "";
-    return output.value + "\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nMy original note:\n" + WHICH + "\n\n" + String(words).trim();
+    return withPoint(output.value) + "\n\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nMy original note:\n" + WHICH + "\n\n" + String(words).trim();
   }
   document.getElementById("copy").addEventListener("click", function () {
     var both = withOriginal();
-    var text = both || output.value;
+    var text = both || withPoint(output.value);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        status.textContent = both ? "Copied your prompt with your original note under it. Paste it into your AI." : "Copied. Paste it into your AI and take the first step.";
+        status.textContent = both ? "Copied your prompt with your original note under it. Paste it into your AI." : pointSends() ? "Copied your prompt with your save point under it. Paste it into your AI." : "Copied. Paste it into your AI and take the first step.";
         copiedFlash(document.getElementById("copy"));
         promptCopied = true;
         stripAfter("copy");
@@ -773,6 +786,7 @@ export function startApp() {
     setBusy(false);
     ui.build = ""; ui.slow = null; ui.switched = false;
     savectx.newBuild();
+    points.turnOff(); pointSync();   /* 💾 a new prompt may be about anything, so the save point goes off */
     context.pickWaiting();   /* #50: a piece saved from the last prompt is picked for this one */
     stopTicker();
     setProgress(document.getElementById("resultProg"), "off");
@@ -811,7 +825,7 @@ export function startApp() {
     var resultUp = !result.hidden && !busy && !!output.value;
     var qaUp = !qa.hidden && !busy && chat.questions.length > 0;
     if (!thoughts.value.trim() && !resultUp && !qaUp) return;
-    undoSnap = { box: thoughts.value, tune: tune.snap(), session: resultUp || qaUp ? session : null };
+    undoSnap = { box: thoughts.value, point: points.on, tune: tune.snap(), session: resultUp || qaUp ? session : null };
     if (resultUp) undoSnap.result = { output: output.value, dom: snapResult(), grade: ui.grade, round: ui.round, rounds: rounds.slice(), reworkFrom: reworkFrom, reworkSeed: reworkSeed, reworkDraft: reworkDraft, compare: ui.compare,
       mem: memory.suggestions.slice(), status: status.textContent, keep: keepStatus.textContent, noteSaved: noteSaved, promptCopied: promptCopied };
     if (qaUp) undoSnap.qa = JSON.parse(JSON.stringify({ title: chat.title, need: chat.need, readGoal: chat.readGoal, goalEdited: chat.goalEdited, plan: chat.plan, questions: chat.questions,
@@ -827,6 +841,7 @@ export function startApp() {
     setBusy(false);
     stopTicker();
     setBuild("");
+    points.turnBack(u.point);
     tune.restore(u.tune);   /* before the box, so the 🎚️ line comes back right */
     thoughts.value = u.box;
     thoughts.dispatchEvent(new Event("stp:changed"));   /* Ghost Coach re-reads the box */
@@ -2440,7 +2455,9 @@ export function startApp() {
 
   function geminiFlow(raw, key) {
     ui.used = null;
-    session = { raw: raw, tuned: tune.settled, guessed: tune.guessed, known: knownText(), forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
+    session = { raw: raw, tuned: tune.settled, guessed: tune.guessed, forceAsk: forceAsk, auto: currentMode() === "auto" };   /* #56 Auto: questions, a Flash-Lite write, the grade decides */
+    pointStart();
+    session.known = knownText();
     forceAsk = false;
     result.hidden = true;
     setBusy(true, "Reading your thoughts...");
@@ -2471,6 +2488,7 @@ export function startApp() {
     }).then(function () {
       /* My context goes in after any squeeze, so the question step sees the same version the writer will. */
       pieces = context.active ? context.chosen.map(function (c) { return { id: c.id, title: c.title, text: c.text }; }) : [];
+      if (session.point) base = withSavePoint(base, session.point.title, session.point.text);
       intakeText = (context.active ? withContext(base, context.block, pieces.map(function (c) { return c.title; }), session.scores && closest(pieces.map(function (c) { return session.scores.pieces[c.id]; }))) : base) + "\n" + raw + '\n"""';
       session.cleanP = Promise.all([startClean(raw), startLedger(raw)]);
       setSteps(document.getElementById("buildTrack"), "read", false);
@@ -2495,8 +2513,9 @@ export function startApp() {
       session.memFacts = pickFacts(session.facts, short ? intake.memUse.filter(function (n) { return short.indexOf(parseInt(n, 10)) !== -1; }) : intake.memUse);
       /* A piece about how you like answers is always in. Then what passed has to fit the writer's share. */
       session.ctxSkip = skippedPieces(pieces, intake.ctxSkip).filter(function (s) { return !isStylePiece(pieces.filter(function (p) { return p.id === s.id; })[0]); });
-      if (!(context.squeezed && context.squeezed.text.length <= WRITER_MAX)) {
-        var off = ctxSkips(), full = noRoom(pieces.filter(function (p) { return off.indexOf(p.id) === -1; }).map(function (p) { return { id: p.id, title: p.title.trim() || "Context", text: p.text }; }), session.scores && session.scores.pieces);
+      var room = pointShare(session.point).room;
+      if (!(context.squeezed && context.squeezed.text.length <= room)) {
+        var off = ctxSkips(), full = noRoom(pieces.filter(function (p) { return off.indexOf(p.id) === -1; }).map(function (p) { return { id: p.id, title: p.title.trim() || "Context", text: p.text }; }), session.scores && session.scores.pieces, room, !!session.point);
         session.ctxSkip = session.ctxSkip.concat(pieces.filter(function (p) { return full.indexOf(p.id) !== -1; }).map(function (p) { return { id: p.id, title: p.title.trim() || "Context", why: "room" }; }));
       }
       session.known = knownText(ctxOff());
@@ -2599,6 +2618,92 @@ export function startApp() {
     };
   };
 
+  /* 💾 Save points (AGT-125, lib/savepoints.js). One is used only when Continue turned it on, and only in Regular.
+     session.point is the one this prompt was built with, as it was then. session.pj goes along to every rework round, so one
+     prompt updates it once: { done, card }. */
+  function pointStart() {
+    var p = trail.at === "regular" && !ui.simple ? points.active : null;
+    session.regular = trail.at === "regular";
+    session.point = p ? { id: p.id, title: p.title, text: p.text } : null;
+    session.pj = { done: false, card: null };
+  }
+  function pointSync() {
+    points.card = session && session.pj ? session.pj.card : null;
+    points.result = session && session.point ? session.point.id : "";
+    points.canMake = !!(session && session.regular && !session.point);
+  }
+  function pointCard(mine, card) { mine.pj.card = card; if (session && session.pj === mine.pj) pointSync(); }
+  /* Your words for it: what you typed and what you answered, never a guess of the app's. Secrets are out before anything reads them. */
+  function pointWords(s) {
+    var ans = ownAnswers(s.answers).filter(function (a) { return a.answer; }).map(function (a) { return { question: a.question, answer: swapSecrets(a.answer) }; });
+    if (s.goal && s.goal.edited) ans.push({ question: "What I need:", answer: swapSecrets(s.goal.text) });
+    var raw = swapSecrets(saidWords({ raw: s.raw, guessed: s.guessed }));
+    return { raw: raw, answers: ans, all: [raw].concat(ans.map(function (a) { return a.answer; })).join("\n") };
+  }
+  function pointDate() { return mmdd(Date.now()); }
+  points.make = function () {
+    var mine = session;
+    if (!mine || !mine.pj || mine.point || (mine.pj.card && mine.pj.card.state !== "failed")) return;
+    if (points.list.length >= POINT_MAX) { points.show("", "drop"); return; }
+    var w = pointWords(mine), ask = savectx.asker();
+    pointCard(mine, { state: "making" });
+    function keep(made, cut) {
+      if (mine.pj.card && mine.pj.card.state !== "making") return;
+      var title = made.title || nameFrom(w.raw) || "Save point", id = points.add({ title: title, text: made.text, icon: made.icon });
+      pointCard(mine, id ? { state: "made", id: id, cut: !!cut } : { state: "failed", what: "make" });
+    }
+    function plain() { var p = plainFrom(w.raw, w.answers, pointDate()); keep({ title: "", icon: iconFor(w.all), text: p.text }, p.cut); }
+    if (!ask) return plain();
+    var facts = ((mine.ledger && mine.ledger.items) || []).map(function (f) { return swapSecrets(f); });
+    ask(makePointPrompt(w.raw, w.answers, facts, ICONS), true).then(function (raw) {
+      var made = madeFrom(raw, w.all + "\n" + w.answers.map(function (a) { return a.question; }).join("\n"));
+      if (!made) return plain();
+      if (made.icon === "save") made.icon = iconFor(w.all);
+      keep(made);
+    }).catch(plain);
+  };
+  /* After a finished prompt. In a line, so two quick prompts never update from the same old version. */
+  var pointLine = Promise.resolve();
+  function pointUpdate() {
+    var mine = session;
+    if (!mine || !mine.pj || mine.pj.done || !mine.point) return;
+    if (points.on !== mine.point.id) { mine.point = null; pointSync(); return; }   /* turned off while it was writing: leave it alone */
+    mine.pj.done = true;
+    pointRun(mine);
+  }
+  function pointRun(mine) {
+    var id = mine.point.id, w = pointWords(mine);
+    pointCard(mine, { state: "updating", id: id });
+    function settle(before, r) {
+      var now = points.get(id);
+      if (!now) return pointCard(mine, null);
+      if (!r) return pointCard(mine, { state: "failed", what: "update", id: id });
+      if (now.text !== before) return pointCard(mine, { state: "edited", id: id });   /* you changed it meanwhile: yours wins */
+      if (r.full) return pointCard(mine, { state: "full", id: id });
+      if (r.text === before) return pointCard(mine, { state: "same", id: id });
+      points.update(id, r.text);
+      pointCard(mine, { state: "updated", id: id, n: r.added + r.changed, note: r.note });
+    }
+    pointLine = pointLine.then(function () {
+      var p = points.get(id), ask = savectx.asker();
+      if (!p) return pointCard(mine, null);
+      if (!ask) return settle(p.text, addWords(p.text, w.all, pointDate()));
+      return ask(updatePointPrompt(p.title, numberedLines(p.text), w.raw, w.answers, todayText(), p.text.length > NEAR), true)
+        .then(function (raw) { settle(p.text, applyChanges(p.text, raw, w.all)); });
+    }).catch(function () { pointCard(mine, { state: "failed", what: "update", id: id }); });
+  }
+  points.redo = function () {
+    var c = session && session.pj && session.pj.card;
+    if (!c || c.state !== "failed") return;
+    if (c.what === "make") points.make(); else pointRun(session);
+  };
+  points.undoCard = function () {
+    var c = session && session.pj && session.pj.card;
+    if (!c || !c.id) return;
+    if (c.state === "made") { points.remove(c.id); pointCard(session, null); }
+    else if (c.state === "updated") { points.undoUpdate(c.id); pointCard(session, { state: "undone", id: c.id }); }
+  };
+
   /* ✨ Cards about your own ask (AGT-159 slice 3): Flash-Lite only, one quick call per deal. handle.off: the deal is over, so don't send. */
   duel.asker = function () {
     var key = gemini.key || gkey.value.trim();
@@ -2615,6 +2720,7 @@ export function startApp() {
   /* #125 What Pal used (UsedFacts.svelte): the facts about you in this prompt, and the picked context it
      left out. Follows the prompt on screen (rounds, Undo). Facts show once a prompt is written. */
   function usedSync(note) {
+    pointSync();
     var s = session, facts = s && s.write && s.memFacts || [], skipped = s && s.ctxSkip || [];
     var added = s && s.ctxAdded ? s.ctxAdded.facts : [];
     ui.used = facts.length || skipped.length || added.length || note || coachGuess() ? { facts: facts.slice(), skipped: skipped.slice(), added: added.slice(), busy: false, note: note || "", coach: coachGuess() } : null;
@@ -2721,6 +2827,7 @@ export function startApp() {
     var sh0 = session.shape || {}, sh = { success: sh0.success && !strictAdds(sh0.success).length ? sh0.success : "", format: sh0.format };
     if (sh.success || sh.format) text += "\n\nSUGGESTED SHAPE (suggested by an earlier step, not the person's words. Use it only where they didn't say otherwise; their own words always win. It never makes a preference stronger and never adds safety, health, or strictness rules):" + (sh.success ? "\nA great result: " + sh.success : "") + (sh.format ? "\nFormat and length: " + sh.format : "");
     if (bare) return text;
+    if (session.point) text += "\n\nTHE PROJECT THIS IS ABOUT, \"" + session.point.title + "\" (the person's save point, where things stand so far. Work in only what this request needs, in plain words, where it fits. Never paste it in as a block and never mention a save point. The raw thoughts and answers above are newer: where they disagree with it, they win and the old detail stays out):\n" + pointShare(session.point).text;
     var ctx = ctxBlock();   /* #125: without the pieces this request doesn't need */
     if (ctx) text += "\n\nCONTEXT THE PERSON PICKED FOR THIS REQUEST (it is NOT attached to the prompt, so the prompt has to stand on its own. Work in only the facts from it that this request needs, in plain words, where they fit. Leave out anything that doesn't matter here, never paste it in as a block, and never point to it by its title):\n" + ctx;
     if (core.background) text += "\n\nTHE PERSON'S CORE (their standing style. It is NOT attached to the prompt, so the prompt has to stand on its own. Use it to shape the prompt: how they like answers, how the AI should work with them, and the AI's role, wherever it fits this request, in plain words. If a line here clashes with their raw thoughts, their answers, or a Detail, Tone, My level or Ideas line in them, those win. Never paste it in as a block, never list it back, and never mention \"my core\"):\n" + core.background;
@@ -3440,6 +3547,7 @@ export function startApp() {
             : (offset ? "Round " + session.round + " ready in " : "Ready in ") + secs + total + (bySc ? ", written by " + bySc : "") + ". Your AI can start working right away.", session.title);
           if (cook.recipe) Object.assign(cook.recipe, { model: String(r.model || ""), reworked: !!session.polished && rep.status === "fixed", log: book, secs: Math.max(1, Math.round(wall + carry)), grade: session.grades && session.grades.length ? session.grades[session.grades.length - 1].craft : null });   /* Package E1: Under the hood */
           if (session.round >= 2 && ui.round) roundBuilt(session.round);
+          pointUpdate();   /* 💾 after the prompt is up, so it never slows one down. A rework never updates it again */
           /* Left mid-build and came back before it finished: say it picked back up. */
           if (!doneAway("prompt") && (session.intakeAway || 0) + (r.away || 0) >= 3000) notify("result", "info", "Picked back up", "You left mid-build, so it paused and finished when you came back. Nothing was lost.");
           session.writeStart = null; session.clockStart = null;

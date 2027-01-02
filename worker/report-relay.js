@@ -193,7 +193,7 @@ export const COUNT_KINDS = ['gemini', 'nokey', 'failed'];
 export const COUNT_GOES = ['copy', 'notes', 'chatgpt', 'claude', 'gemini', 'perplexity'];
 /* Build 2: a tool tapped, once per visit each (t), and the last Guide me screen before leaving (s, lib/walk.svelte.js's step names;
    build is after Build my prompt, before the prompt). Each is exactly its own three keys. */
-export const COUNT_TOOLS = ['mic', 'paste', 'find', 'boost', 'context', 'options', 'pocket', 'rework'];
+export const COUNT_TOOLS = ['mic', 'paste', 'find', 'boost', 'context', 'options', 'pocket', 'rework', 'sp-made', 'sp-cont', 'sp-kept', 'sp-gone'];   /* sp-: save points made, continued, kept, let go (AGT-125) */
 export const COUNT_SCREENS = ['home', 'pocket', 'kind', 'tell', 'which', 'places', 'ask', 'more', 'heard', 'found', 'build'];
 export const REF_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 export function countBody(data) {

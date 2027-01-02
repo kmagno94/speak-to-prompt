@@ -10,6 +10,8 @@
   import { titleFrom } from './lib/firstline.js';
   import { savectx } from './lib/savectx.svelte.js';
   import { undo } from './lib/undo.svelte.js';
+  import { points } from './lib/savepoints.svelte.js';
+  import SaveIcon from './SaveIcon.svelte';
   import EmptyPal from './EmptyPal.svelte';
   import GrabChat from './GrabChat.svelte';
   import { stampText, stale } from './lib/grab.js';
@@ -232,6 +234,17 @@
           </div>
         </div>
       {/if}
+      {#if points.list.length}
+        <!-- 💾 Save points (AGT-125) show here too, each in its own sheet: Edit, Change icon and Delete (with Undo) live there. -->
+        <div class="pillwrap" id="contextPoints">
+          <p class="pillhead" id="contextPointHead">Your save points</p>
+          <div class="pills" role="group" aria-labelledby="contextPointHead">
+            {#each points.sorted as p (p.id)}
+              <button type="button" class="ctxpill pt" data-point={p.id} aria-haspopup="dialog" onclick={() => points.show(p.id)}><SaveIcon id={p.icon} size={28} /><span>{p.title}</span></button>
+            {/each}
+          </div>
+        </div>
+      {/if}
       <label class="keep" for="contextKeep">
         <input type="checkbox" id="contextKeep" checked={context.keep} onchange={(e) => context.setKeep(e.currentTarget.checked)}>
         <span><b>Save in this browser</b><small>{context.keep ? 'Saved in this browser only, never sent anywhere except inside prompts you build. Turn off to delete them from this browser.' : 'Off: these pieces go away when you close or refresh. Turn on to keep them on this browser only.'}</small></span>
@@ -280,6 +293,8 @@
   .pillwrap, .ctxpill { scroll-margin-top: var(--sp-4); }
   .ctxpill { min-height: var(--tap); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); font-size: var(--fs-sm); }
   .ctxpill[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
+  .ctxpill.pt { display: inline-flex; align-items: center; gap: 8px; padding-left: 10px; }
+  .ctxpill.pt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .ctxpill.overcap { border-color: var(--warn); }
   .itemacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); }
   .itemacts .link { min-height: 40px; }

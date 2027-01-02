@@ -95,6 +95,9 @@
   import NoteCard from './NoteCard.svelte';
   import PocketKeep from './PocketKeep.svelte';
   import CopyBoth from './CopyBoth.svelte';
+  import SavePointRow from './SavePointRow.svelte';   /* 💾 Save points (AGT-125) */
+  import SavePointCard from './SavePointCard.svelte';
+  import { points } from './lib/savepoints.svelte.js';
   import { firstTime } from './lib/firsttime.svelte.js';
   import DraftNote from './DraftNote.svelte';
   import PocketSave from './PocketSave.svelte';
@@ -117,6 +120,7 @@
   const xrayPart = () => import('./PromptXray.svelte');
   const guidePart = () => import('./Tutorial.svelte');
   const savePart = () => import('./SaveContext.svelte');
+  const pointsPart = () => import('./SavePoints.svelte');
   const privacyPart = () => import('./PrivacyCard.svelte');
   const privacyHere = location.hash === '#privacy';   /* a shared privacy link: the card opens itself */
   const carPart = () => import('./CarMode.svelte');   /* 🚗 Car mode (AGT-303) */
@@ -218,7 +222,7 @@
     window.addEventListener('hashchange', syncPlay);
     const app = startApp();
     if (DEV) benches = app.bench;
-    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart, walkPlacesPart, glowPart, carPart]);
+    const stopWarm = warm([privacyPart, playPart, findPart, pocketPart, savePart, pointsPart, xrayPart, tourPart, notesPart, movePart, guidePart, walkEndPart, walkKeyPart, walkPlacesPart, glowPart, carPart]);
     /* The My context editor's 📲 Move to another device row (v2.1.124) opens the same sheet. */
     const moveOpen = () => moveDev?.open('pick');
     window.addEventListener('stp-move-open', moveOpen);
@@ -275,6 +279,8 @@
       {:else if pocket.last}
         <!-- 🕒 The last 3 prompts are kept, so it never says nothing is saved. -->
         <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">🕒 Last 3 prompts ·</span> <span class="nw">this phone only <span class="chipgo" aria-hidden="true">›</span></span></button>
+      {:else if points.list.length}
+        <button type="button" class="chip tailored" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}><span class="nw">💾 Save points ·</span> <span class="nw">here only <span class="chipgo" aria-hidden="true">›</span></span></button>
       {:else}
         <button type="button" class="chip" id="saveChip" aria-haspopup="dialog" onclick={() => privacy.open()}>Nothing is saved <span class="chipgo" aria-hidden="true">›</span></button>
       {/if}
@@ -338,6 +344,8 @@
         <p id="pasteHelp" hidden>Safari will show a small Paste button. Tap it to bring the full transcript in.</p>
       </div>
     </div>
+    <!-- 💾 Save points (AGT-125): the two used last, See all, and the quiet heads-up. Nothing here until there is one. -->
+    <div class="sx"><SavePointRow /></div>
     <RoundBanner place="form" />
     <DraftNote />
     <div class="ideabox">
@@ -479,6 +487,8 @@
     <div class="sx"><OutputMore /></div>
     <!-- 🗂️ Pocket row (v2.1.179): 🗂️ Pocket · N and 📌 Keep in Pocket on every finished prompt; kept only on a tap (v2.1.176). -->
     <div class="sx"><PocketKeep onopen={() => pocketUi.open()} /></div>
+    <!-- 💾 Make a save point, or what this prompt changed in the one that's on, and Send the whole save point too (AGT-125). -->
+    <div class="sx"><SavePointCard /></div>
     <!-- ☑️ Copy both (Package C2): long notes only, Copy prompt adds your original note under the prompt. -->
     <div class="sx"><CopyBoth /></div>
     <!-- 📋 Recipe card + 🔧 Under the hood (Package E1), under the prompt (C1) -->
@@ -714,6 +724,7 @@
   <LazyPart bind:this={privacy} load={privacyPart} name="Your privacy" want={privacyHere} />
   <ShareCard bind:this={share} />
   <LazyPart load={savePart} name="Save as context" want={savectx.open} drop={() => savectx.close()} />
+  <LazyPart load={pointsPart} name="Save points" want={!!points.sheet} drop={() => points.close()} />
   {#if ideas.on}<Lazy load={ideasPart} />{/if}
   {#if __CHANNEL__ === 'staging' && labWanted}<Lazy load={testLabPart} />{/if}
   {#if __CHANNEL__ === 'staging' && pulseWanted}<Lazy load={pulsePart} waiting="Taking Pal's pulse…" />{/if}
@@ -728,5 +739,5 @@
   {#if ui.simple}<button type="button" class="getlink" id="simpleExit" onclick={leaveSimple}>Exit Simple</button>{/if}
 
   <TipBanner place="foot" />
-  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">{#if ui.statsOn}Run stats are on: timings and counts (never your words) are saved on this device until you turn them off. {/if}{#if pocket.last}Your last 3 prompts and their notes stay on this phone only. Turn that off at the top of 🗂️ Pocket and they're deleted. Words you haven't built yet stay in this tab for up to 30 minutes.{:else if ui.statsOn}Your words are gone when you close the tab.{:else}This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.{/if}</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in ⚙️ Options, Facts about you.</span>{/if}{#if core.has || core.old.length}{' '}<span id="footerStyle">Your style is saved on this browser only.</span>{/if}</footer>
+  <footer id="footer"><span class="linkpair" id="footerLinks"><button type="button" class="getlink" id="privacyFooter" onclick={() => privacy.open()}>🛡️ Your privacy</button><button type="button" class="getlink" id="shareFooter" onclick={() => share.open()}>📤 Share JumblePal</button><button type="button" class="getlink" id="helpFooter" onclick={() => firstRun.start(true)}>🛟 Help · replay Pal's tutorial</button><button type="button" class="getlink" id="tourFooter" aria-label={tour.exploreDone ? "Pal's tour" : `Pal's tour, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} stamps`} onclick={takeTour}>🛂 Tour{tour.exploreDone ? '' : ` ${tour.exploreStamped}/${EXPLORE_STOPS.length}`}</button><button type="button" class="getlink" id="notesFooter" aria-haspopup="dialog" aria-label={`Pal's Field Notes, ${tour.exploreStamped} of ${EXPLORE_STOPS.length} pages${tour.unread.length ? ', new page' : ''}`} onclick={() => fieldNotes.open()}>📓 Field Notes {tour.exploreStamped}/{EXPLORE_STOPS.length}{#if tour.unread.length}<span class="newdot" id="notesNew" aria-hidden="true"> ✨</span>{/if}</button></span> <span id="footerLead">{#if ui.statsOn}Run stats are on: timings and counts (never your words) are saved on this device until you turn them off. {/if}{#if pocket.last}Your last 3 prompts and their notes stay on this phone only. Turn that off at the top of 🗂️ Pocket and they're deleted. Words you haven't built yet stay in this tab for up to 30 minutes.{:else if ui.statsOn}Your words are gone when you close the tab.{:else if points.list.length}Your save points stay in this browser only, until you delete them or they go quiet. Everything else you type stays in this tab for up to 30 minutes.{:else}This site saves nothing. What you type, and your last finished prompt, stay in this tab only, for up to 30 minutes, so a reload doesn't lose them. Close the tab and they're gone.{/if}</span> If you add a Gemini key, your words go to Google to build your prompt, and nowhere else.{#if core.dev && context.usable.length}{' '}<span id="footerContext">Your saved context is on this browser only.</span>{/if}{#if ideas.on && ideas.list.length}{' '}<span id="footerIdeas">Your Ideas tab notes are saved on this browser only.</span>{/if}{#if __DEV_OK__ && lab.visible && Object.keys(lab.results).length}{' '}<span id="footerLab">Your Test lab results are saved on this browser only.</span>{/if}{#if memory.active}{' '}<span id="footerMemory">Your memory (Tailored to you) is saved on this browser only. See, export, or forget it in ⚙️ Options, Facts about you.</span>{/if}{#if core.has || core.old.length}{' '}<span id="footerStyle">Your style is saved on this browser only.</span>{/if}</footer>
 </div>

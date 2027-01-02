@@ -25,6 +25,8 @@
      - Keep my last 3 prompts (AGT-297 slice 9): off by default, their own switch, this phone only; off deletes them.
      - Location (AGT-300): only Road trip asks, from its button or a pick in Car mode (lib/road.svelte.js); the link gets a rounded point ahead.
      - My apps in Car mode (AGT-303, stp-car-apps): this browser only, not in Move and not counted.
+     - Save points (AGT-125, lib/savepoints.svelte.js): made on a tap, this browser only. The one turned on is part of what a build
+       sends Google, and one more Flash-Lite call updates it after. Making one with a key is a call too. They move only with Move.
      - Ideas (lib/ideas.svelte.js): Send to JumblePal posts the ideas and first name, privately, only on a tap.
      Friendlier layout (AGT-246 round 2): a picture, three groups by where things go, and one row per topic
      that opens. Every line above is still here, just folded. Rows are plain <details>, so they work with a
@@ -78,7 +80,7 @@
         </details>
         <details class="row" bind:open={rows.keep}>
           <summary><span class="ico" aria-hidden="true">🎒</span><span class="say"><b>What you choose to keep</b> <small>Delete it anytime</small></span></summary>
-          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, like ⭐ buttons. Car apps: never sent.</p>
+          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, like ⭐ buttons and save points. Car apps: never sent.</p>
         </details>
         <details class="row" bind:open={rows.last}>
           <summary><span class="ico" aria-hidden="true">🕒</span><span class="say"><b>Your last 3 prompts</b> <small>Off until you turn it on</small></span></summary>
@@ -90,8 +92,8 @@
         <h3 id="privacyAsk">👆 Leaves only when you use it</h3>
         <details class="row" bind:open={rows.google}>
           <summary><span class="ico" aria-hidden="true">🔑</span><span class="say"><b>Your Gemini key</b> <small>Locked on the way to Google</small></span></summary>
-          <p>With your own free Gemini key, your words, style and saved facts go straight from your browser to Google, and nowhere else. Google's own rules cover that part.</p>
-          <p id="privacyKey">🔒 Your key is never sent in plain text. It only travels to Google over HTTPS, the same lock your bank's website uses, and never inside a web address. We never get it. It's saved in this browser only if you choose Remember, so leave that off on a shared computer.</p>
+          <p>With your own free Gemini key, your words, style, saved facts and active save point go straight from your browser to Google, and nowhere else. Google's own rules cover that.</p>
+          <p id="privacyKey">🔒 Your key is never sent in plain text. It only travels to Google over HTTPS, the lock your bank's website uses, and never inside a web address. We never get it. It's saved in this browser only if you choose Remember, so leave it off on shared computers.</p>
         </details>
         <details class="row" bind:open={rows.mic}>
           <summary><span class="ico" aria-hidden="true">🎙️</span><span class="say"><b>The mic</b> <small>Your browser's own</small></span></summary>
@@ -103,11 +105,11 @@
         </details>
         <details class="row" bind:open={rows.place}>
           <summary><span class="ico" aria-hidden="true">📍</span><span class="say"><b>Your location</b> <small>Off until you tap</small></span></summary>
-          <p id="privacyPlace">Only Road trip can ask: when you tap 📍 Use my location, or pick a stop in 🚗 Car mode. We use it once to look ahead of you. Google Maps gets a spot down the road, not your exact location, and we never save it.</p>
+          <p id="privacyPlace">Only Road trip can ask: when you tap 📍 Use my location, or pick a stop in 🚗 Car mode. We use it once to look ahead of you. Google Maps gets a spot down the road, not your exact location, and never save it.</p>
         </details>
         <details class="row" bind:open={rows.send}>
           <summary><span class="ico" aria-hidden="true">📮</span><span class="say"><b>Reports and ideas you send</b> <small>Only what you write in them</small></span></summary>
-          <p>If you send a report, it goes on our public bug list, so leave out private details. Send to JumblePal sends us your ideas and first name privately.</p>
+          <p>A report you send goes on our public bug list, so leave out private details. Send to JumblePal sends us your ideas and first name privately.</p>
         </details>
       </section>
 

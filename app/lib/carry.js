@@ -25,8 +25,11 @@
 
    🗂️ Pal's Pocket (#121, 12/16) rides along too (stp-pocket): thoughts and kept prompts, rebuilt in its
    saved shape on arrival (pocket.js tidyPocket), merged with Merge, mirrored with Replace. Never the key.
-   So do the last 3 prompts (stp-last3, slice 9): Merge keeps the newest 3 of both. */
+   So do the last 3 prompts (stp-last3, slice 9): Merge keeps the newest 3 of both.
+   💾 Save points (AGT-125, stp-savepoints) come along with their times, so none of them starts its 30 days over. The version
+   before, for Undo, stays behind. Merge keeps every one; the same one on both sides keeps its newest words. */
 import { AI_NAMES } from './ais.js';
+import { tidyPoints, mergePoints } from './savepoints.js';
 import { tidyPocket, mergePocket, tidyLast, mergeLast, count as pocketCount } from './pocket.js';
 
 /* What comes along. Your stuff only: no key, no run log pass, nothing about this one browser
@@ -36,7 +39,7 @@ export const CARRY_KEYS = [
   'stp-ideas', 'stp-ideas-on', 'stp-ideas-name',
   'stp-mode', 'stp-cook-style', 'stp-hear-rate', 'stp-simple-keep', 'stp-walk-keep', 'stp-play-keep', 'stp-play-ai', 'stp-walk-ais', 'stp-myshortcuts', 'stp-mine',
   'stp-started', 'stp-firsttime-got', 'stp-firsttime-auto', 'stp-pro', 'stp-runs', 'stp-first', 'stp-tip',
-  'stp-pocket', 'stp-last3'
+  'stp-pocket', 'stp-last3', 'stp-savepoints'
 ];
 /* Staging also brings its dev tools switch and Test lab marks along (still never the run log pass). */
 export const DEV_CARRY_KEYS = ['stp-dev', 'stp-testlab'];
@@ -57,7 +60,7 @@ export function collect(getItem, staging = false) {
   for (const k of allowed(staging)) {
     let v = null;
     try { v = getItem(k); } catch (e) {}
-    if (typeof v === 'string') items[k] = v;
+    if (typeof v === 'string') items[k] = k === 'stp-savepoints' ? tidy(k, v) || '[]' : v;
   }
   return items;
 }
@@ -135,6 +138,7 @@ export function tidy(k, v) {
   if (k === 'stp-tip' || k === 'stp-testlab') return isObj(x) ? JSON.stringify(x) : null;
   if (k === 'stp-pocket') { const pk = tidyPocket(x); return pk ? JSON.stringify(pk) : null; }
   if (k === 'stp-last3') { const l = tidyLast(x); return l ? JSON.stringify(l) : null; }
+  if (k === 'stp-savepoints') return Array.isArray(x) ? JSON.stringify(tidyPoints(x, true)) : null;
   return null;
 }
 const lastCount = (v) => tidyLast(json(v, null))?.prompts.length || 0;
@@ -144,6 +148,7 @@ export function summary(items) {
   const has = (k) => typeof items[k] === 'string' && items[k] !== '' && items[k] !== '[]' && items[k] !== '{}';
   const parts = [];
   if (has('stp-context') || has('stp-core')) parts.push('your context');
+  if (has('stp-savepoints')) parts.push('your save points');
   if (has('stp-memory')) parts.push('what Tailored to you remembers');
   if (has('stp-ideas')) parts.push('your ideas');
   if (typeof items['stp-pocket'] === 'string' && pocketCount(tidyPocket(json(items['stp-pocket'], null))) > 0) parts.push("what's in your Pocket");
@@ -246,7 +251,7 @@ export async function fromCode(text, pin, staging = false, now = Date.now()) {
 /* Put it in: replaces each carried item. Your stuff (context, Tailored to you, ideas) is cleared
    when the other device has none, so the new device matches; settings it doesn't send stay as
    they are. Never touches anything outside the list (the key stays). */
-export const MIRROR_KEYS = ['stp-context', 'stp-context-keep', 'stp-core', 'stp-memory', 'stp-ideas', 'stp-pocket', 'stp-last3'];
+export const MIRROR_KEYS = ['stp-context', 'stp-context-keep', 'stp-core', 'stp-memory', 'stp-ideas', 'stp-pocket', 'stp-last3', 'stp-savepoints'];
 export function putIn(items, setItem, removeItem, staging = false) {
   let n = 0;
   for (const k of allowed(staging)) {
@@ -301,6 +306,7 @@ export function merge(local, incoming) {
   }
   if (local['stp-pocket'] || incoming['stp-pocket']) out['stp-pocket'] = JSON.stringify(mergePocket(json(local['stp-pocket'], null), json(incoming['stp-pocket'], null)));
   if (local['stp-last3'] || incoming['stp-last3']) out['stp-last3'] = JSON.stringify(mergeLast(json(local['stp-last3'], null), json(incoming['stp-last3'], null)));
+  if (local['stp-savepoints'] || incoming['stp-savepoints']) out['stp-savepoints'] = JSON.stringify(mergePoints(json(local['stp-savepoints'], []), json(incoming['stp-savepoints'], [])));
   for (const k of FLAG_KEYS) if (local[k] === '1' || incoming[k] === '1') out[k] = '1';
   const runs = Math.max(parseInt(local['stp-runs'], 10) || 0, parseInt(incoming['stp-runs'], 10) || 0);
   if (runs) out['stp-runs'] = String(runs);

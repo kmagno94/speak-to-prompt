@@ -11,6 +11,9 @@
    gets cut off mid-thought, but the editor and the chip say it's over so you can trim it.
    The picked pieces are never tacked onto the prompt: the writer sees them and works in only
    the facts the request needs, so Copy gives the prompt alone (then the core at the end).
+   The one planned exception is a 💾 save point (AGT-125, lib/savepoints.svelte.js): the whole thing goes under the prompt while
+   "Send the whole save point too" is ticked. Save points have a list and a key of their own (stp-savepoints), so none of the
+   rules here touch them: turning Save in this browser off never deletes one, and making one never turns it on.
    The no-key quick version puts them inside the prompt, before the raw thoughts.
    Budget: picks should stay under BUDGET tokens. Past 100%, a build with a key runs one
    Flash-Lite squeeze (app.js) and keeps the shorter version here in memory only, for these

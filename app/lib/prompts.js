@@ -137,6 +137,54 @@ export function ironPrompt(title, source, turns) {
   ].concat(ctxSaid(title, source, turns)).join("\n");
 }
 
+/* 💾 Save points (AGT-125, lib/savepoints.js). Two Flash-Lite calls: one makes the first version, one lists what a new prompt
+   changes. The phone checks both (numbers nobody said, lines that don't exist), and no answer ever replaces the whole thing. */
+const POINT_PARTS = [
+  'what: the project and its goal, in a line or two',
+  'now: where it stands: what is done, what works, what is next',
+  'decided: each decision, with its reason when they gave one',
+  'facts: names, numbers, dates, prices, links and versions, word for word',
+  "open: what isn't settled yet",
+  'failed: what they tried and dropped, so nobody suggests it again',
+  'how: the tone, format and rules they want for this project'
+].join('\n');
+const POINT_RULES = 'Use only what the person said. Never add a fact, a guess, advice, or a number they did not say, and never work out a date they did not name. Keep their hedges (maybe, around, I think). Plain words, no filler, each line one short fact that makes sense on its own. Never write a password, a key, or an account number.';
+function pointWords(raw, answers, facts) {
+  const a = (answers || []).filter((x) => x && x.answer);
+  return ['THEIR WORDS:', '"""', raw, '"""', '', 'THEIR ANSWERS TO FOLLOW-UP QUESTIONS:', a.length ? a.map((x) => 'Q: ' + x.question + '\nA: ' + x.answer).join('\n\n') : 'None.']
+    .concat(facts && facts.length ? ['', 'FACTS AN EARLIER STEP LISTED FROM THEIR WORDS:', ...facts.map((f) => '- ' + f)] : []);
+}
+export function makePointPrompt(raw, answers, facts, icons) {
+  return [
+    'SAVE POINT MAKE STEP. A person just used the words below to get an AI prompt, and wants to come back to this project later. Write its save point: the story so far, so nobody has to explain it again.',
+    POINT_RULES,
+    'The parts:', POINT_PARTS,
+    'Each part is a list of short lines. Put each thing in one part only. Leave a part as an empty list when they said nothing for it.',
+    'Also give it a title: 2 or 3 plain words from their own words, like "Moving day" or "Band website". No quotes, no emoji. And pick the one icon that fits the project best from this list: ' + icons.join(', ') + '. build is for websites, GitHub projects and artifacts, rocket is a side hustle, paper is paperwork, find is research. If none fits, use "".',
+    '', 'Respond with JSON only, in exactly this shape: {"title": "", "icon": "", "what": [], "now": [], "decided": [], "facts": [], "open": [], "failed": [], "how": []}', ''
+  ].concat(pointWords(raw, answers, facts)).join('\n');
+}
+/* lines: [{ n, key, text }] from numberedLines(). tight: it's near full. */
+export function updatePointPrompt(title, lines, raw, answers, today, tight) {
+  return [
+    'SAVE POINT UPDATE STEP. Below is a person\'s save point for one project, with a number on each line, then the new words they just used to get an AI prompt for it. List only what changes. Never rewrite the save point.',
+    POINT_RULES,
+    'The parts:', POINT_PARTS,
+    '- add: something new that will still matter next time. "section" is the part it goes in.',
+    '- replace: a line that is no longer true. The newest words win, so a new date or price replaces the old one everywhere it shows. Say why it changed when they said why.',
+    '- remove: a line that is finished or no longer true and has nothing to replace it. "because" is the person\'s own new words that say so, copied exactly.',
+    '- note: what changed, in 2 to 6 plain words, like "Asked about early keys".',
+    "What they want the AI to do right now belongs in the save point only as where things stand (for example: asking the landlord about early keys). If the new words aren't about this project, or change nothing, return empty lists.",
+    tight ? 'This save point is almost full. First shorten or remove finished items in now, failed and how. Never shorten or remove a line in decided, facts or open to make room.' : '',
+    '', 'Respond with JSON only, in exactly this shape: {"add": [{"section": "now", "text": ""}], "replace": [{"line": 1, "text": ""}], "remove": [{"line": 2, "because": ""}], "note": ""}',
+    '', "TODAY'S DATE: " + today, '', 'SAVE POINT: ' + title, ...lines.map((l) => l.n + '. (' + l.key + ') ' + l.text), ''
+  ].filter((l, i, a) => l || a[i - 1]).concat(pointWords(raw, answers)).join('\n');
+}
+/* The questions step sees the save point that's on, so it never asks what's already in it. */
+export function withSavePoint(analyze, title, text) {
+  return analyze.replace('RAW THOUGHTS:', () => 'THE PROJECT THIS IS ABOUT, "' + title + '" (the person\'s save point: already known, so never ask about anything it answers. If the raw thoughts below disagree with it, the raw thoughts are newer and win):\n' + text + '\n\nRAW THOUGHTS:');
+}
+
 /* My context squeeze: past the 1,500 token budget, one Flash-Lite call makes the picked
    pieces shorter for this build only. Facts stay, filler goes, nothing new comes in. */
 export const SQUEEZE = [
