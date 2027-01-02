@@ -13,6 +13,9 @@
   import CompassDial from './CompassDial.svelte';
   import MicButton from './MicButton.svelte';
   import PlaceList from './PlaceList.svelte';
+  import { appHref, iconOf, readApps } from './lib/carapps.js';
+  import { standalone } from './lib/homecard.svelte.js';
+  import drawings from './pal/app-icons.svg?raw';
   /* From App.svelte, not imported here: a late screen that pulls in the paths makes the bundler split the first load into small files.
      leave: closes Guide me or Cards. dev: dev tools are on. */
   let { leave, dev = false } = $props();
@@ -32,6 +35,12 @@
   const choosing = $derived((waiting || (here.on && here.state === 'ask')) && !way);
   const asking = $derived(choosing && (!waiting || point));
   $effect(() => { if (choosing) return () => compass.stop(); });
+
+  /* 📱 My apps (lib/carapps.js), saved in this browser. A website opens beside this page. An app link or a Shortcut opens from it, so nothing here is lost. */
+  const APPS_KEY = 'stp-car-apps', icons = drawings.replace(/<!--[\s\S]*?-->/g, '');
+  const loadApps = () => { let raw = null; try { raw = localStorage.getItem(APPS_KEY); } catch (e) {} return readApps(raw); };
+  let apps = $state.raw(loadApps());
+  const hrefOf = (a) => appHref(a, navigator.userAgent, standalone());
 
   function kept() { try { const d = JSON.parse(sessionStorage.getItem(KEY)); return d && Date.now() - d.at < MAX && typeof d.t === 'string' ? d : null; } catch (e) { return null; } }
   function keep(t) { try { if (t) sessionStorage.setItem(KEY, JSON.stringify({ t, base, at: Date.now() })); else sessionStorage.removeItem(KEY); } catch (e) {} }
@@ -114,6 +123,8 @@
   }
 </script>
 
+<div class="sprite" aria-hidden="true">{@html icons}</div>
+
 {#snippet face(emoji, label)}<i aria-hidden="true">{emoji}</i>{label}{/snippet}
 
 <dialog id="carMode" bind:this={dlg} aria-labelledby="carTitle" onclose={closed}>
@@ -153,6 +164,15 @@
       {#each [['food', '🍜', 'Food'], ['fun', '🎯', 'Activity'], ['nearby', '🏪', 'Nearby'], ['road', '🛣️', 'Road trip']] as [v, emoji, label] (v)}
         <button type="button" data-car={label} onclick={() => (view = v)}>{@render face(emoji, label)}</button>
       {/each}
+    </div>
+    <div class="myapps" id="carApps">
+      <div class="top"><b>My apps</b></div>
+      <div class="four">
+        {#each apps as a (a.id)}
+          {@const href = hrefOf(a)}
+          <a {href} target={href.startsWith('https:') ? '_blank' : undefined} rel="noopener noreferrer" data-app={a.name} onclick={hush}><svg width="42" height="42" aria-hidden="true" focusable="false"><use href={iconOf(a)} /></svg>{a.name}</a>
+        {/each}
+      </div>
     </div>
     <div class="talk">
       <div class="microw" class:duo={DEV && dev}>
@@ -232,6 +252,12 @@
   .grid > :global(:active) { transform: scale(0.97); }
   .grid > .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   dialog :global(.compass p) { min-height: 4.2em; font-size: 18px; }   /* room for its longest line, so the page doesn't grow under the bar */
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .myapps, .four { display: grid; gap: 8px; }
+  .myapps .top b { font-size: 18px; }
+  .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .four > * { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 84px; padding: 8px 2px; border-radius: 16px; font-size: 14px; font-weight: 700; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; background: var(--card); border: 2px solid var(--card-edge); }
+  .four > :active { transform: scale(0.97); }
   .talk, .microw { display: grid; gap: 10px; }
   .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }   /* the mic's note takes its own row, and Voice Memos stays beside the mic */
   .duo :global(.micnote) { grid-column: 1 / -1; }
