@@ -8575,7 +8575,7 @@ if (process.env.APP_CHANNEL === 'staging') {
     const zero = { mic: 0, paste: 0, find: 0, boost: 0, context: 0, options: 0, pocket: 0, rework: 0 }, use = { d30: { tools: { ...zero, mic: 9, find: 3 }, screens: { ask: 3, tell: 1 } }, d90: { tools: { ...zero, mic: 1200, paste: 400 }, screens: { ask: 30, tell: 10 } } };
     const p = await pulsePage({ body: { ...PULSE, use, fresh: { fresh: 12, all: 40 } } }); await p.waitForSelector('#pulseTools [data-row]');
     const say = async (s) => (await p.innerText(s)).replace(/\s+/g, ' ');
-    expect(/Talk it out 9 75%.*Find 3 25%.*Rework 0 0% Too early to say, 12 of 30 taps/.test(await say('#pulseTools')), await say('#pulseTools'));
+    expect(/Talk it out 9 75%.*Find 3 25%.*Rework 0 0%.*Save point let go 0 0% Too early to say, 12 of 30 taps/.test(await say('#pulseTools')), await say('#pulseTools'));
     expect(/Pal's questions 3 75%.*Too early to say, 4 of 30 exits/.test(await say('#pulseDrop')), await say('#pulseDrop'));
     expect(/12 of 40 visits \(30%\)/.test(await say('#pulseFresh')) && /tools tapped, the last Guide me screen/.test(await say('#pulseNote')), await say('#pulseFresh'));
     await p.setViewportSize({ width: 320, height: 640 }); await p.click('#pulseL90');
