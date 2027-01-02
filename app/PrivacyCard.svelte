@@ -24,6 +24,7 @@
      - Pal's Pocket (#121, 12/16) is opt-in and stays on this phone; it moves only with Move.
      - Keep my last 3 prompts (AGT-297 slice 9): off by default, their own switch, this phone only; off deletes them.
      - Location (AGT-300): only Road trip asks, from its button or a pick in Car mode (lib/road.svelte.js); the link gets a rounded point ahead.
+     - My apps in Car mode (AGT-303, stp-car-apps): this browser only, not in Move and not counted.
      - Ideas (lib/ideas.svelte.js): Send to JumblePal posts the ideas and first name, privately, only on a tap.
      Friendlier layout (AGT-246 round 2): a picture, three groups by where things go, and one row per topic
      that opens. Every line above is still here, just folded. Rows are plain <details>, so they work with a
@@ -73,11 +74,11 @@
         <h3 id="privacyStay">🏠 Stays in this browser</h3>
         <details class="row" bind:open={rows.type}>
           <summary><span class="ico" aria-hidden="true">✍️</span><span class="say"><b>What you type</b> <small>Gone after 30 minutes</small></span></summary>
-          <p>What you type stays in this tab for up to 30 minutes, then it's gone. In 🚗 Car mode, up to 12 hours. With no key, your prompt is built right in your browser.</p>
+          <p>What you type stays in this tab up to 30 minutes, then it's gone. In 🚗 Car mode, up to 12 hours. With no key, your prompt is built right in your browser.</p>
         </details>
         <details class="row" bind:open={rows.keep}>
           <summary><span class="ico" aria-hidden="true">🎒</span><span class="say"><b>What you choose to keep</b> <small>Delete it anytime</small></span></summary>
-          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, like ⭐ buttons. Delete them anytime.</p>
+          <p>What you keep in Your style, Tailored to you or Pocket stays in this browser, like ⭐ buttons. Car apps: never sent.</p>
         </details>
         <details class="row" bind:open={rows.last}>
           <summary><span class="ico" aria-hidden="true">🕒</span><span class="say"><b>Your last 3 prompts</b> <small>Off until you turn it on</small></span></summary>

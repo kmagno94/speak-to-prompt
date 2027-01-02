@@ -14571,12 +14571,16 @@ await check('phone fixes (AGT-302): the Home Screen icon opens setup only until 
   }
 });
 
-await check('phone fixes (AGT-302): the Link lab in dev tools has three plain links for each AI, none with a prompt in it, and it goes away with dev tools', async () => {
+await check('phone fixes (AGT-302): the Link lab in dev tools has three plain links for each AI and each car app, none with a prompt in it, and it goes away with dev tools', async () => {
   const p = await page({ calm: true, ua: setupIPhone });
   await p.setViewportSize({ width: 320, height: 568 });
   await devOn(p); await moreTab(p, 'dev'); await p.waitForSelector('#linkLab');
   const l = await p.$$eval('#linkLab a', (all) => all.map((a) => [a.dataset.ai, a.dataset.way, a.getAttribute('href'), a.target, a.getBoundingClientRect().height >= 43.5]));
-  expect(l.length === 12 && l.every((x) => x[4] && !/[?#]/.test(x[2])), 'twelve plain links: ' + JSON.stringify(l));
+  expect(l.length === 36 && l.every((x) => x[4] && !/[?#]/.test(x[2])), 'three plain links for each of the 4 AIs and 8 car apps: ' + JSON.stringify(l));
+  for (const n of ['Spotify', 'Waze', 'Google Maps', 'Apple Maps', 'Apple Music', 'YouTube Music', 'Podcasts', 'Audible']) {
+    const [a, b, c] = ['A', 'B', 'C'].map((w) => l.find((x) => x[0] === n && x[1] === w));
+    expect(a[3] === '_blank' && !b[3] && a[2] === b[2] && /^https:/.test(a[2]) && /^[a-z]+:\/\/$/.test(c[2]), n + ': ' + JSON.stringify([a, b, c]));
+  }
   for (const n of ['ChatGPT', 'Claude', 'Gemini', 'Perplexity']) {
     const [a, b, c] = ['A', 'B', 'C'].map((w) => l.find((x) => x[0] === n && x[1] === w));
     expect(a[3] === '_blank' && !b[3] && a[2] === b[2] && !/^https/.test(c[2]), n + ': ' + JSON.stringify([a, b, c]));
@@ -15189,6 +15193,75 @@ await check('car mode (AGT-303): the Voice Memos row is dev tools only, and its 
   await p.evaluate(() => navigator.clipboard.writeText('Speak to Prompt: waiting for your transcript')); await p.click('#carMemoPaste'); await p.waitForFunction(() => /Nothing to paste/.test(document.getElementById('carMemoSay').textContent));
   await p.evaluate(() => { history.replaceState(null, '', '#paste'); location.reload(); }); await p.waitForSelector('#carMemoSay'); expect(await carBox(p) === 'plan a picnic\n\ntwo tents\n\nand a cooler' && /transcript copied/.test(await p.textContent('#carMemoSay')), 'after a reload too: ' + await carBox(p));
   expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+/* 📱 My apps (AGT-303). The link rules are in tests/carapps.test.mjs. */
+const carApps = (p) => p.$$eval('#carApps .four > *', (l) => l.map((e) => e.dataset.app || e.getAttribute('aria-label')));
+const carAppLink = (p, name) => p.$eval(`#carApps [data-app="${name}"]`, (a) => a.getAttribute('href') + ' ' + a.target);
+const carAppsSaved = (p) => p.evaluate(() => localStorage.getItem('stp-car-apps') ?? localStorage.getItem('stg:stp-car-apps'));
+await check('car mode (AGT-303): My apps is a row of four that fits with Talk it out at 390, each with its own drawing, and it and the Change page fit at 320 in every theme', async () => {
+  await Promise.all(['paper', 'night', 'classic'].flatMap((theme) => [[theme, 390, 664], [theme, 320, 568]]).map(async ([theme, width, height]) => {
+    const p = await page({ calm: true }), at = theme + ' ' + width; await p.evaluate((t) => { for (const k of ['', 'stg:']) localStorage.setItem(k + 'jp-theme', t); }, theme);
+    await p.setViewportSize({ width, height }); await p.reload(); await carOpen(p); await p.waitForSelector('#carApps'); await carFits(p, at + ' row');
+    expect((await carApps(p)).join() === 'Spotify,Waze,Google Maps,Apple Maps' && await carAppsSaved(p) === null, at + ': the first four, nothing saved yet');
+    const r = await p.evaluate(() => { const box = (e) => e.getBoundingClientRect(), four = [...document.querySelectorAll('#carApps .four a')]; return { row: new Set(four.map((e) => Math.round(box(e).top))).size, after: box(four[0]).top > box(document.getElementById('carHome')).bottom && box(four[0]).bottom < box(document.getElementById('carMicBtn')).top, mic: box(document.getElementById('carMicBtn')).bottom,
+      drawn: four.every((e) => { const u = e.querySelector('use'); return document.querySelector(u.getAttribute('href')) && u.getBoundingClientRect().width > 20; }), emoji: four.some((e) => /\p{Extended_Pictographic}/u.test(e.textContent)) }; });
+    expect(r.row === 1 && r.after && r.drawn && !r.emoji, at + ': one row between the big buttons and Talk it out, drawn: ' + JSON.stringify(r));
+    if (width === 390) expect(r.mic <= height, at + ': Talk it out fits without scrolling: ' + r.mic);
+    await p.click('#carAppsEdit'); await p.waitForSelector('#carSpots'); await carFits(p, at + ' Change');
+    expect(await p.$$eval('#carAppList button', (l) => l.length === 8 && l.every((b) => document.querySelector(b.querySelector('use').getAttribute('href')) && b.scrollWidth <= b.clientWidth)), at + ': eight to pick from');
+    await p.click('#carSpots button'); await p.click('#carHomeBtn'); await carFits(p, at + ' with a gap'); expect((await carApps(p)).join() === 'Waze,Google Maps,Apple Maps,Add an app', at + ': an empty spot is a plus');
+    await p.click('#carApps .add'); await p.waitForSelector('#carSpots');
+    expect(!p.errors.length, at + ' page errors: ' + p.errors.join('; '));
+  }));
+});
+await check('car mode (AGT-303): Change my apps swaps one in its place and keeps it after a reload, adds your own Shortcut or link, never saves a bad link, and puts the first four back', async () => {
+  const p = await page({ calm: true }); await p.setViewportSize({ width: 320, height: 640 }); await carOpen(p); await p.click('#carAppsEdit');
+  const say = () => p.textContent('#carAppsSay'), low = () => p.textContent('#carAppOwnSay'), own = async (n, w) => { await p.fill('#carAppName', n); await p.fill('#carAppWhat', w); await p.click('#carAppAdd'); };
+  await p.click('#carAppList [data-add=Podcasts]'); expect(/All 4 spots are full/.test(await say()) && await carAppsSaved(p) === null, 'full: says so');
+  await p.click('#carAppList [data-add=Waze]'); expect(/already on your row/.test(await say()), 'no repeats');
+  await p.click('#carSpots [data-spot=Spotify]'); await p.click('#carAppList [data-add=Podcasts]'); await p.click('#carBack');
+  expect((await carApps(p)).join() === 'Podcasts,Waze,Google Maps,Apple Maps', 'swapped in the same spot: ' + await carApps(p));
+  await p.reload(); await p.waitForSelector('#carMode[open]'); expect((await carApps(p))[0] === 'Podcasts', 'still there after a reload');
+  await p.click('#carAppsEdit'); await p.click('#carSpots [data-spot=Waze]'); const before = await carAppsSaved(p);
+  for (const bad of ['javascript:alert(1)', 'javascript://x%0aalert(1)', 'data:text/html,hi', 'file:///etc/hosts', 'http://example.com']) { await own('Bad', bad); expect(/That link won't work here\. Try one that starts with https, or a Shortcut's name\./.test(await low()) && await carAppsSaved(p) === before, bad + ' is refused: ' + await low()); }
+  expect(await p.$eval('#carAppOwnSay', (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.getElementById('carBar').getBoundingClientRect().top; }), 'the answer shows by the button');
+  await own('', 'Open Coffee'); expect(/name first/.test(await low()), 'needs a name');
+  await own('Coffee', 'Open Coffee & tea'); expect(/Coffee is on your row/.test(await low()) && await p.inputValue('#carAppWhat') === '', 'added'); await carFits(p, 'with your own');
+  await p.click('#carHomeBtn'); expect((await carApps(p)).join() === 'Podcasts,Coffee,Google Maps,Apple Maps' && await carAppLink(p, 'Coffee') === 'shortcuts://run-shortcut?name=Open%20Coffee%20%26%20tea ' && await p.$eval('#carApps [data-app=Coffee] use', (u) => u.getAttribute('href')) === '#app-own', 'a Shortcut by its name, with the star: ' + await carAppLink(p, 'Coffee'));
+  await p.click('#carAppsEdit'); await p.click('#carSpots [data-spot=Coffee]'); await p.click('#carAppList [data-add=Coffee]'); expect(await p.isVisible('#carSpots [data-spot=Coffee]'), 'a wrong tap on your own can be undone');
+  await p.click('#carSpots [data-spot=Podcasts]'); await own('Radio', 'https://radio.test/live'); await p.click('#carHomeBtn'); expect(await carAppLink(p, 'Radio') === 'https://radio.test/live _blank', 'a website link opens beside it');
+  await p.reload(); await p.waitForSelector('#carMode[open]'); expect((await carApps(p)).join() === 'Radio,Coffee,Google Maps,Apple Maps', 'your own stay too');
+  await p.click('#carAppsEdit'); await p.click('#carAppsReset'); await p.click('#carHomeBtn'); expect((await carApps(p)).join() === 'Spotify,Waze,Google Maps,Apple Maps', 'the first four are back');
+  await p.evaluate(() => { for (const k of ['', 'stg:']) localStorage.setItem(k + 'stp-car-apps', '{broken'); }); await p.reload(); await p.waitForSelector('#carMode[open]'); expect((await carApps(p))[0] === 'Spotify', 'a broken save: the first four');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+await check('car mode (AGT-303): My apps uses website links in Safari and app links from the Home Screen icon, a tap stops the mic and keeps the note, and an app that is not there says so', async () => {
+  const open = async (home) => {
+    const p = await page({ calm: true, ua: setupIPhone, hooks: { __micRestartMs: 20 } }); await p.addInitScript(FAKE_SPEECH);
+    if (home) await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    await p.addInitScript(() => document.addEventListener('click', (e) => { if (e.target.closest?.('#carApps a')) e.preventDefault(); }));
+    await p.reload(); await carOpen(p); return p;
+  };
+  const s = await open(false);
+  expect(await carAppLink(s, 'Spotify') === 'https://open.spotify.com/ _blank' && await carAppLink(s, 'Waze') === 'https://waze.com/ul _blank' && await carAppLink(s, 'Google Maps') === 'https://www.google.com/maps/ _blank' && await carAppLink(s, 'Apple Maps') === 'maps:// ', 'Safari: websites, and Apple Maps its app');
+  await s.click('#carApps [data-app=Spotify]'); await s.waitForTimeout(2900); expect(!(await s.$('#carAppMissed')), 'a website link never says it did not open');
+  const p = await open(true);
+  expect(await carAppLink(p, 'Spotify') === 'spotify:// ' && await carAppLink(p, 'Waze') === 'waze:// ' && await carAppLink(p, 'Google Maps') === 'comgooglemaps:// ' && await carAppLink(p, 'Apple Maps') === 'maps:// ', 'Home Screen icon: app links');
+  const live = () => p.getAttribute('#carMicBtn', 'aria-pressed');
+  await p.fill('#carNote', 'call the vet'); await p.click('#carMicBtn'); await p.evaluate(() => window.__say(['before noon', true])); expect(await live() === 'true', 'the mic is on');
+  await p.click('#carApps [data-app=Waze]'); expect(await live() === 'false' && /call the vet/.test(await carBox(p)) && /before noon/.test(await p.inputValue('#carNote')), 'the mic stops, the note stays: ' + await carBox(p));
+  await p.waitForSelector('#carAppMissed'); expect(/^Waze didn't open\? Use the website$/.test((await p.textContent('#carAppMissed')).trim()) && await p.getAttribute('#carAppSite', 'href') === 'https://waze.com/ul', await p.textContent('#carAppMissed')); await carFits(p, 'missed');
+  expect(!(await p.$('#appMissed')), 'nothing about it under the page');
+  /* it did open: the page went out of sight, so nothing shows on the way back */
+  const gone = (v) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => v === 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  await p.click('#carApps [data-app=Spotify]'); await gone('hidden'); await gone('visible'); await p.waitForTimeout(2900); expect(!(await p.$('#carAppMissed')), 'opened: no message');
+  /* a Shortcut with the wrong name */
+  await p.click('#carAppsEdit'); await p.click('#carSpots [data-spot=Waze]'); await p.fill('#carAppName', 'Coffee'); await p.fill('#carAppWhat', 'Open Coffee'); await p.click('#carAppAdd'); await p.click('#carHomeBtn');
+  await p.click('#carApps [data-app=Coffee]'); await p.waitForSelector('#carAppMissed'); expect(await p.textContent('#carAppMissed') === "Didn't open? Check its name under Change.", await p.textContent('#carAppMissed'));
+  await p.click('#carAppsEdit'); await p.click('#carHomeBtn'); expect(!(await p.$('#carAppMissed')), 'gone once you have been to Change');
+  await p.click('#carApps [data-app="Apple Maps"]'); await p.click('#carOff'); if (await p.$('#carAsk')) await p.click('#carLater'); await carGone(p); await p.waitForTimeout(2900); await carOpen(p); expect(!(await p.$('#carAppMissed')), 'closing forgets it');
+  for (const x of [s, p]) expect(!x.errors.length, 'page errors: ' + x.errors.join('; '));
 });
 
 /* AGT-149, first load. bootPage opens the app the way a phone does, with nothing set for tests, and can hold the app's script back.

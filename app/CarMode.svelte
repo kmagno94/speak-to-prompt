@@ -13,6 +13,11 @@
   import CompassDial from './CompassDial.svelte';
   import MicButton from './MicButton.svelte';
   import PlaceList from './PlaceList.svelte';
+  import CarApps from './CarApps.svelte';
+  import { SLOTS, appHref, iconOf, readApps, saveApps } from './lib/carapps.js';
+  import { standalone } from './lib/homecard.svelte.js';
+  import { OpenApp } from './lib/openapp.svelte.js';
+  import drawings from './pal/app-icons.svg?raw';
   /* From App.svelte, not imported here: a late screen that pulls in the paths makes the bundler split the first load into small files.
      leave: closes Guide me or Cards. dev: dev tools are on. */
   let { leave, dev = false } = $props();
@@ -32,6 +37,17 @@
   const choosing = $derived((waiting || (here.on && here.state === 'ask')) && !way);
   const asking = $derived(choosing && (!waiting || point));
   $effect(() => { if (choosing) return () => compass.stop(); });
+
+  /* 📱 My apps (lib/carapps.js), saved in this browser. A website opens beside this page. An app link or a Shortcut opens from it, so nothing here is lost. */
+  const APPS_KEY = 'stp-car-apps', icons = drawings.replace(/<!--[\s\S]*?-->/g, '');
+  const loadApps = () => { let raw = null; try { raw = localStorage.getItem(APPS_KEY); } catch (e) {} return readApps(raw); };
+  let apps = $state.raw(loadApps());
+  function putApps(list) { apps = list; try { localStorage.setItem(APPS_KEY, saveApps(list)); return true; } catch (e) { return false; } }   /* can't save: they last until the page closes */
+  const hrefOf = (a) => appHref(a, navigator.userAgent, standalone());
+
+  /* An app link does nothing when the app isn't there, so a moment later we say so. It goes once you leave Home or the page. */
+  const tried = new OpenApp(), missed = $derived(apps.find((a) => a.name === tried.missed));
+  $effect(() => { if (car.on && view === 'home') return () => tried.clear(); });
 
   function kept() { try { const d = JSON.parse(sessionStorage.getItem(KEY)); return d && Date.now() - d.at < MAX && typeof d.t === 'string' ? d : null; } catch (e) { return null; } }
   function keep(t) { try { if (t) sessionStorage.setItem(KEY, JSON.stringify({ t, base, at: Date.now() })); else sessionStorage.removeItem(KEY); } catch (e) {} }
@@ -114,6 +130,10 @@
   }
 </script>
 
+<div class="sprite" aria-hidden="true">{@html icons}</div>
+
+<svelte:document onvisibilitychange={() => { if (document.hidden) tried.clear(); }} />
+
 {#snippet face(emoji, label)}<i aria-hidden="true">{emoji}</i>{label}{/snippet}
 
 <dialog id="carMode" bind:this={dlg} aria-labelledby="carTitle" onclose={closed}>
@@ -154,6 +174,18 @@
         <button type="button" data-car={label} onclick={() => (view = v)}>{@render face(emoji, label)}</button>
       {/each}
     </div>
+    <div class="myapps" id="carApps">
+      <div class="top"><b>My apps</b><button type="button" class="back" id="carAppsEdit" onclick={() => (view = 'apps')}>✏️ Change</button></div>
+      <div class="four">
+        {#each apps as a (a.id)}
+          {@const href = hrefOf(a)}
+          <a {href} target={href.startsWith('https:') ? '_blank' : undefined} rel="noopener noreferrer" data-app={a.name} onclick={() => { hush(); tried.tapped(a.name, href); }}><svg width="42" height="42" aria-hidden="true" focusable="false"><use href={iconOf(a)} /></svg>{a.name}</a>
+        {/each}
+        {#each { length: SLOTS - apps.length }, n (n)}<button type="button" class="add" aria-label="Add an app" onclick={() => (view = 'apps')}><i aria-hidden="true">➕</i></button>{/each}
+      </div>
+      {#if missed?.own}<p class="fine" id="carAppMissed" role="status">Didn't open? Check its {hrefOf(missed).startsWith('shortcuts://run-shortcut?') ? 'name' : 'link'} under Change.</p>
+      {:else if missed}<p class="fine" id="carAppMissed" role="status">{missed.name} didn't open? <a id="carAppSite" href={missed.site} target="_blank" rel="noopener noreferrer">Use the website</a></p>{/if}
+    </div>
     <div class="talk">
       <div class="microw" class:duo={DEV && dev}>
         <MicButton target="carNote" name="carMic" />
@@ -174,7 +206,9 @@
       {/if}
     </div>
   {:else if view !== 'ask'}
-    {#if list}
+    {#if view === 'apps'}
+      <CarApps {apps} save={putApps} />
+    {:else if list}
       {#key view}<PlaceList kind={view} id="car" />{/key}
     {:else if !need}
       <div class="grid" id="carNeeds">
@@ -232,6 +266,15 @@
   .grid > :global(:active) { transform: scale(0.97); }
   .grid > .lit { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   dialog :global(.compass p) { min-height: 4.2em; font-size: 18px; }   /* room for its longest line, so the page doesn't grow under the bar */
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .myapps { display: grid; gap: 4px; }   /* Talk it out still fits under it at 390 x 664 */
+  .myapps .top b { font-size: 18px; }
+  .four { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .four > * { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 84px; padding: 8px 2px; border-radius: 16px; font-size: 14px; font-weight: 700; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; background: var(--card); border: 2px solid var(--card-edge); }
+  .four .add { align-content: center; border-style: dashed; }
+  .four i { font-style: normal; font-size: 24px; }
+  #carAppSite { display: grid; place-items: center; min-height: 56px; margin-top: 8px; border-radius: 999px; font-size: 18px; font-weight: 700; background: var(--card); border: 2px solid var(--card-edge); text-decoration: none; }
+  .four > :active { transform: scale(0.97); }
   .talk, .microw { display: grid; gap: 10px; }
   .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }   /* the mic's note takes its own row, and Voice Memos stays beside the mic */
   .duo :global(.micnote) { grid-column: 1 / -1; }
