@@ -91,5 +91,5 @@ test('tools, Guide me drop-off and new visits: every label the Worker takes has 
   assert.equal(toolUse({ mic: 29 }).say, 'Too early to say, 29 of 30 taps');
   assert.equal(dropOff({ ask: 25, tell: 10 }).say, 'Look here first: Pal\'s questions'); assert.equal(dropOff({ ask: 2 }).say, 'Too early to say, 2 of 30 exits');
   assert.match(newVisits({ fresh: 12, all: 40 }), /^12 of 40 visits \(30%\)/); assert.match(newVisits({ fresh: 0, all: 0 }), /^No visits/);
-  for (const none of [undefined, null, {}]) assert.ok(toolUse(none).rows.length === 8 && dropOff(none).rows.every((r) => r.n === 0 && r.pct === null) && newVisits(none));
+  for (const none of [undefined, null, {}]) assert.ok(toolUse(none).rows.length === COUNT_TOOLS.length && dropOff(none).rows.every((r) => r.n === 0 && r.pct === null) && newVisits(none));
 });

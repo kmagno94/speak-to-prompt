@@ -67,6 +67,7 @@ const CORE = [
   'road trip (AGT-300)',
   'car mode (AGT-303)',
   'sliders set themselves (AGT-31)',
+  'save points (AGT-125)',
   'undo toast (AGT-305)', 'screen swaps (AGT-305)', 'lists glide (AGT-305)',
   'clear the dock (#129)', 'pick your pot (#129)', 'tap to serve (#129)'
 ];
@@ -324,6 +325,13 @@ async function page(opts = {}) {
       if (opts.cardsDelay) await new Promise(res => setTimeout(res, opts.cardsDelay));
       if (opts.cardsFail) return r.fulfill({ status: opts.cardsFail, headers: h, body: JSON.stringify({ error: { code: opts.cardsFail, message: 'mock' } }) });
       return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 300 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: typeof opts.cards === 'string' ? opts.cards : JSON.stringify(opts.cards || {}) }] } }] }) });
+    }
+    /* 💾 Save points (AGT-125): opts.pointMake, opts.pointUpdate (an object, a string for junk, or a function of the ask); opts.pointFail: a status */
+    if (/^SAVE POINT (MAKE|UPDATE) STEP\./.test(ask)) {
+      const make = /^SAVE POINT MAKE/.test(ask), list = make ? 'pointMakes' : 'pointUpdates', a = make ? opts.pointMake : opts.pointUpdate, out = typeof a === 'function' ? a(ask) : a || {};
+      (p[list] = p[list] || []).push({ model, text: ask });
+      if (opts.pointFail) return r.fulfill({ status: opts.pointFail, headers: h, body: JSON.stringify({ error: { code: opts.pointFail, message: 'mock' } }) });
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ usageMetadata: { totalTokenCount: 200 }, candidates: [{ finishReason: 'STOP', content: { parts: [{ text: typeof out === 'string' ? out : JSON.stringify(out) }] } }] }) });
     }
     /* Prep crew clean step: echoes the raw thoughts unless opts.clean / cleanFn says otherwise */
     if (/^CLEAN STEP\./.test(ask)) {
@@ -13244,6 +13252,168 @@ await check("pal's pocket: rides along with 📲 Move (Merge keeps both Pockets,
   const pk = await pocketRead(c);
   expect(pk.thoughts.length === 2 && pk.prompts.length === 1 && (await c.textContent('#pocketCount')) === '3', 'Merge keeps both: ' + JSON.stringify(pk));
   expect(!(await lsRead(c, 'stp-gemini-key')), 'never the key');
+});
+
+/* 💾 Save points, Build 1 (AGT-125, SPEC LOCKED 01/02). The rules on their own are in tests/savepoints.test.mjs. */
+const SP_MOVE = 'moving march 14, two bedroom to a smaller one to save on rent, 900 for movers, one big dog', SP_DAY = 86400000;
+const SP_MADE = { title: 'Moving day', icon: 'move', what: ['Moving from a two bedroom to a smaller place'], now: ['Moving March 14'], decided: ['A smaller place, to save on rent'], facts: ['$900 for movers', 'One big dog', 'Truck is $450'], open: ['Getting the keys early'] };
+const SP_NOASK = { title: 'T', need: 'N', category: 'Ideas', complexity: 'simple', questions: [] };
+const spTwist = (ask) => { const m = ask.match(/\n(\d+)\. \(now\) Moving March 14/); return { add: [{ section: 'now', text: 'Asking the landlord about early keys' }], replace: m ? [{ line: Number(m[1]), text: 'Moving March 21, because the lease ran late' }] : [], remove: [], note: 'Asked about early keys' }; };
+const spPoint = (id, title, x = {}) => { const t = Date.now() - 2 * SP_DAY; return { id, point: true, title, icon: 'move', text: 'Right now:\n' + title + ' is going\n\nDecided:\nKeep it simple', made: t, at: t, used: t, n: 0, ...x }; };
+const spSeed = async (p, l) => { await p.evaluate((v) => localStorage.setItem('stp-savepoints', JSON.stringify(v)), l); await p.reload(); await p.waitForSelector('#thoughts'); };
+const spRead = async (p) => JSON.parse((await lsRead(p, 'stp-savepoints')) || '[]');
+const spState = (p, s) => p.waitForSelector(`#pointCard[data-state="${s}"]`, { timeout: 6000 });
+const spBuild = async (p, t) => { await p.fill('#thoughts', t); await p.click('#build'); await served(p); };
+const spClip = (p) => p.evaluate(() => navigator.clipboard.readText());
+
+await check('save points (AGT-125): make one, reload, continue it, and the next prompt uses it and updates it once; a rework does not; Undo works after a reload', async () => {
+  const p = await page({ intake: SP_NOASK, grade: { craft: 3.2, rearranged: false, invented: false, missing: ['role'] }, write: '# Task\nWrite the plan.', pointMake: SP_MADE, pointUpdate: spTwist });
+  expect(!(await p.$('#pointRow')), 'nothing on the first screen until there is one');
+  await p.route(/relay\.test/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+  await moreTab(p, 'everyday'); await p.check('#statsToggle'); await withKey(p); await p.dispatchEvent('#gkey', 'input'); await spBuild(p, SP_MOVE);
+  expect(/Make a save point/.test(await p.textContent('#pointMake')) && !(await p.$('#pointSend')), 'the quiet button, and no Send tick yet');
+  expect(!(await spRead(p)).length, 'nothing is saved until the tap');
+  await p.click('#pointMake'); await spState(p, 'made');
+  const card = await p.textContent('#pointCard'); expect(/Moving day/.test(card) && /Saved in this browser only/.test(card), card);
+  let s = await spRead(p);
+  expect(s.length === 1 && s[0].icon === 'move' && /\$900/.test(s[0].text) && !/450/.test(s[0].text), 'named, with an icon, and the number never said is gone: ' + JSON.stringify(s));
+  expect(!(await lsRead(p, 'stp-context')), 'Save in this browser is still off, so nothing else is saved');
+  await p.reload(); await p.waitForSelector('#pointRow [data-point]');
+  expect(!(await p.$('#pointOn')), 'saved is not the same as on');
+  await p.click('#pointRow [data-point]'); await p.waitForSelector('#pointSheet[open] #pointBrief');
+  expect(!/Catch up|Paste it/i.test(await p.textContent('#pointSheet')), 'Build 2 stays out');
+  await p.click('#pointContinue'); await p.waitForSelector('#pointOn');
+  expect(/Moving day is on/.test(await p.textContent('#pointOn')) && await p.evaluate(() => document.activeElement.id) === 'thoughts', 'on, and the cursor is in the box');
+  await p.reload(); await p.waitForSelector('#pointOn');
+  await withKey(p); const before = p.calls.length;
+  await spBuild(p, "ok it's the 21st now cause the lease ran late, write the message to the landlord about the keys"); await spState(p, 'updated');
+  expect(p.calls.slice(before).some((c) => /THE PROJECT THIS IS ABOUT, "Moving day"/.test(c.text) && /\$900 for movers/.test(c.text)), 'the writer gets it');
+  s = await spRead(p);
+  expect(/March 21, because the lease ran late/.test(s[0].text) && !/March 14/.test(s[0].text) && /One big dog/.test(s[0].text) && s[0].n === 1, 'newest wins, the rest stays: ' + s[0].text);
+  expect(/Asked about early keys/.test(await p.textContent('#pointCard')) && p.pointUpdates.length === 1, 'says what changed');
+  await p.waitForSelector('#reworkBtn'); await p.click('#reworkBtn'); await p.waitForFunction(() => /Round 2/.test(document.getElementById('madeBy').textContent), null, { timeout: 15000 }); await p.waitForTimeout(500);
+  expect(p.pointUpdates.length === 1, 'reworking the same prompt never updates it again');
+  await p.reload(); await p.waitForSelector('#pointOn'); await p.click('#pointOn .who'); await p.click('#pointUndoLast');
+  s = await spRead(p); expect(/March 14/.test(s[0].text) && !/March 21/.test(s[0].text) && !s[0].before, 'the version before is back: ' + s[0].text);
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('save points (AGT-125): with none on, a prompt uses and changes nothing; New prompt turns it off; an update that fails changes nothing and can be tried again', async () => {
+  const opts = { intake: SP_NOASK, write: '# Task\nWrite it.', pointUpdate: spTwist, pointFail: 503 }, p = await page(opts);
+  await spSeed(p, [spPoint('pa', 'Moving day', { text: 'Right now:\nMoving March 14\n\nFacts to keep:\nOne big dog' })]);
+  const was = JSON.stringify(await spRead(p));
+  await withKey(p); await spBuild(p, 'a birthday poem for my aunt');
+  expect(!p.pointUpdates && !p.calls.some((c) => /big dog|Moving day/.test(c.text)) && JSON.stringify(await spRead(p)) === was, 'not a word of it in, not a word changed');
+  await p.click('#reset'); await p.click('#pointRow [data-point]'); await p.click('#pointContinue');
+  await spBuild(p, "it's the 21st now"); await spState(p, 'failed');
+  expect(/March 14/.test((await spRead(p))[0].text) && /Nothing changed/.test(await p.textContent('#pointCard')), 'a failed update changes nothing');
+  opts.pointFail = 0; await p.click('#pointRetry'); await spState(p, 'updated');
+  expect(/March 21/.test((await spRead(p))[0].text), 'Try again works');
+  await p.click('#pointUndo'); await spState(p, 'undone'); expect(/March 14/.test((await spRead(p))[0].text), 'Undo on the card');
+  await p.click('#reset'); await p.waitForSelector('#pointRow [data-point]'); expect(!(await p.$('#pointOn')), 'New prompt turns it off');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('save points (AGT-125): Copy brings the whole save point when ticked and only the prompt when not; with no key your words are the update', async () => {
+  const p = await page();
+  await spSeed(p, [spPoint('pa', 'Moving day')]);
+  await p.click('#pointRow [data-point]'); await p.click('#pointContinue');
+  await spBuild(p, 'we move on the 21st now'); await spState(p, 'updated');
+  expect(/\d\d\/\d\d: we move on the 21st now/.test((await spRead(p))[0].text), 'no key: your words with the date');
+  expect(/Where things stand|Moving day is going/.test(await p.inputValue('#output')), 'the no-key prompt uses it too');
+  expect(await p.isChecked('#pointSend'), 'on by default');
+  await p.click('#copy'); let t = await spClip(p), out = await p.inputValue('#output');
+  expect(t.startsWith(out) && t.length > out.length && /Where things stand/.test(t.slice(out.length)) && /we move on the 21st now/.test(t.slice(out.length)), 'prompt first, then all of it: ' + t.slice(out.length));
+  await p.uncheck('#pointSend'); await p.click('#copy'); t = await spClip(p);
+  expect(t === out, 'unticked: just the prompt');
+  await p.reload(); await p.waitForSelector('#pointOn'); await spBuild(p, 'and who watches the dog'); await spState(p, 'updated');
+  expect(!(await p.isChecked('#pointSend')), 'the choice is remembered');
+  await p.click('#pointOff'); expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('save points (AGT-125): no key makes one from your words; a full one says so and is never cut; a bad answer falls back to your words', async () => {
+  const p = await page();
+  await spBuild(p, SP_MOVE); await p.click('#pointMake'); await spState(p, 'made');
+  let s = await spRead(p); expect(s[0].icon === 'move' && s[0].text.includes(SP_MOVE), 'your own words: ' + s[0].text);
+  await p.click('#pointUndo'); await p.waitForSelector('#pointMake'); expect(!(await spRead(p)).length, 'Undo takes it back out');
+  const full = spPoint('pf', 'Big one', { text: 'Facts to keep:\n' + Array.from({ length: 40 }, (_, i) => 'Fact ' + String.fromCharCode(65 + (i % 26)) + (i > 25 ? 'z' : '') + ' ' + 'x'.repeat(85)).join('\n') });
+  await spSeed(p, [full]); const was = (await spRead(p))[0].text;
+  await p.click('#pointRow [data-point]'); await p.click('#pointContinue'); await spBuild(p, 'one more thing '.repeat(30)); await spState(p, 'full');
+  expect((await spRead(p))[0].text === was && /Trim it/.test(await p.textContent('#pointCard')), 'not one letter cut');
+  await p.click('#pointTrim'); await p.fill('#pointText', 'Right now:\n' + 'too much '.repeat(500));
+  expect(await p.isDisabled('#pointSave') && /Over by/.test(await p.textContent('#pointEditSize')), 'over the limit can not be saved');
+  await p.fill('#pointText', 'Right now:\nshort again'); await p.click('#pointSave'); await p.waitForSelector('#pointAllParts');
+  expect((await spRead(p))[0].text === 'Right now:\nshort again', 'trimmed by you');
+  const q = await page({ intake: SP_NOASK, write: '# Task\nx', pointMake: 'not json at all' });
+  await withKey(q); await spBuild(q, SP_MOVE); await q.click('#pointMake'); await spState(q, 'made');
+  expect((await spRead(q))[0].text.includes('two bedroom to a smaller one'), 'never a dead end');
+  expect(!p.errors.length && !q.errors.length, 'page errors: ' + p.errors.concat(q.errors).join('; '));
+});
+
+await check('save points (AGT-125): See all is newest first; quiet ones get a heads-up before they go, Let it go and a gone one have Undo, and one that is on never goes', async () => {
+  const p = await page(), now = Date.now();
+  const ago = (d) => ({ used: now - d * SP_DAY, at: now - d * SP_DAY, made: now - 200 * SP_DAY });
+  await spSeed(p, [spPoint('p1', 'Lake trip', ago(95)), spPoint('p2', 'Moving day', ago(1)), spPoint('p3', 'Taxes', ago(5))]);
+  await p.waitForSelector('#pointQuiet'); expect(/Still need Lake trip\?/.test(await p.textContent('#pointQuiet')) && /Goes away in 14/.test(await p.textContent('#pointQuiet')), await p.textContent('#pointQuiet'));
+  await p.waitForFunction(() => /"warned"/.test(localStorage.getItem('stp-savepoints') || localStorage.getItem('stg:stp-savepoints')));
+  await p.click('#pointAll'); await p.waitForSelector('#pointSheet[open] [data-item]');
+  expect((await p.$$eval('#pointSheet [data-item]', (l) => l.map((x) => x.dataset.item))).join() === 'p2,p3,p1', 'newest first');
+  expect(/3 of 7/.test(await p.textContent('#pointSheet')) && /Safari/.test(await p.textContent('#pointSafari')), 'the count and the Safari line');
+  await p.click('#pointClose'); await p.click('#pointLetGo'); expect((await spRead(p)).length === 2, 'let go');
+  await p.click('#undoReset'); expect((await spRead(p)).some((x) => x.id === 'p1' && !x.warned), 'Undo brings it back with a fresh start');
+  await spSeed(p, [spPoint('p1', 'Lake trip', { ...ago(50), warned: now - 15 * SP_DAY }), spPoint('p2', 'Moving day', ago(1))]);
+  await p.waitForSelector('#pointGone'); expect((await spRead(p)).length === 1 && /Lake trip/.test(await p.textContent('#pointGone')), 'its 14 days ran out');
+  await p.click('#pointBack'); expect((await spRead(p)).length === 2 && !(await p.$('#pointGone')), 'Undo there too');
+  await p.evaluate(() => sessionStorage.setItem('stp-point-on', 'p1')); await spSeed(p, [spPoint('p1', 'Lake trip', { ...ago(90), warned: now - 20 * SP_DAY })]);
+  const on = await p.evaluate(() => Object.keys(sessionStorage).filter((k) => /point-on/.test(k))); await p.waitForSelector('#pointOn').catch(() => { throw new Error('not on: ' + on); });
+  await p.waitForTimeout(500); expect((await spRead(p)).length === 1, 'on, so it stays');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('save points (AGT-125): Edit, Change icon and Delete; one too many asks which to let go, then makes it', async () => {
+  const p = await page(), now = Date.now();
+  await spSeed(p, Array.from({ length: 7 }, (_, i) => spPoint('p' + i, 'Thing ' + i, { used: now - (i + 1) * SP_DAY })));
+  await p.click('#pointRow [data-point="p0"]'); await p.click('#pointChange'); expect((await p.$$('#pointSheet [data-pick]')).length === 30, '30 to pick from');
+  await p.click('[data-pick="trip"]').catch(async () => { await p.click('#pointSheet [data-pick] >> nth=2'); }); await p.waitForSelector('#pointChange');
+  await p.click('#pointEditIt'); await p.fill('#pointName', 'Renamed'); await p.fill('#pointText', 'Right now:\nmy key is AIzaSyA1234567890abcdefghijklmnopqrstuv'); await p.click('#pointSave'); await p.waitForSelector('#pointAllParts');
+  let s = (await spRead(p)).find((x) => x.id === 'p0'); expect(s.title === 'Renamed' && s.icon !== 'move' && !/AIza/.test(s.text), 'renamed, new icon, and the secret never saved: ' + JSON.stringify(s));
+  await p.click('#pointDelete'); await p.click('#pointDelete'); expect((await spRead(p)).length === 6, 'deleted on the second tap');
+  await p.click('#undoReset'); expect((await spRead(p)).length === 7, 'and Undo');
+  await spBuild(p, 'a garden for spring'); await p.click('#pointMake'); await p.waitForSelector('#pointSheet[open] [data-view="drop"]');
+  expect((await p.$eval('#pointSheet [data-item]', (x) => x.dataset.item)) === 'p6', 'quietest first'); await p.click('#pointSheet [data-item="p6"] .open'); await spState(p, 'made');
+  s = await spRead(p); expect(s.length === 7 && !s.some((x) => x.id === 'p6') && /garden/.test(s.find((x) => !/^p\d$/.test(x.id)).text), 'one out, the new one in');
+  expect(!p.errors.length, 'page errors: ' + p.errors.join('; '));
+});
+
+await check('save points (AGT-125): they ride along with Move; not in Simple mode; nothing scrolls sideways at 320 px; readable in every theme', async () => {
+  const a = await page(), c = await page(), none = (r) => r.fulfill({ status: 404, body: '{}' });
+  await a.route('https://relay.test/report/move', none); await c.route('https://relay.test/report/move', none);
+  await spSeed(a, [spPoint('pa', 'Moving day')]); await spSeed(c, [spPoint('pc', 'Taxes')]);
+  await a.click('#moveDeviceBtn'); await a.click('#moveSend'); await a.click('#moveMakeCode'); await a.waitForSelector('#myCode');
+  const code = await a.inputValue('#myCode'), pin = (await a.textContent('#myPin')).replace(/\D/g, '');
+  await c.click('#moveDeviceBtn'); await c.click('#moveGet'); if (!(await c.isVisible('#moveCodeText'))) await c.click('#moveCodeIn summary');
+  await c.fill('#moveCodeText', code); await c.fill('#movePin', pin); await c.click('#moveCodeGo'); await c.waitForSelector('#moveMerge');
+  expect(/save points/.test(await c.textContent('#moveGetAsk')), 'the confirm step names them'); await c.click('#moveMerge');
+  await c.waitForTimeout(2500); await c.waitForSelector('#thoughts'); expect((await spRead(c)).map((x) => x.id).sort().join() === 'pa,pc', 'Merge keeps both');
+  expect(!(await lsRead(c, 'stp-context')), 'and never turns on Save in this browser');
+  const p = await page(); await p.setViewportSize({ width: 320, height: 640 });
+  const long = 'A really quite long name for one thing'; const now = Date.now();
+  for (const theme of ['paper', 'night', 'classic']) {
+    await p.evaluate((t) => localStorage.setItem('jp-theme', t), theme);
+    await spSeed(p, [spPoint('p1', long), spPoint('p2', long + ' b', { used: now - 40 * SP_DAY })]); await p.waitForSelector('#pointQuiet');
+    const wide = () => p.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('#pointSheet .sheet, #pointRow')].map((e) => e.scrollWidth - e.clientWidth)));
+    const faint = (root) => p.$$eval(root + ' :is(b, small, p, h2, h3, button, span)', (l) => {
+      const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      return l.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())).map((e) => { let b = e; while (b && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(b).backgroundColor)) b = b.parentElement;
+        const x = lum(getComputedStyle(e).color), y = lum(getComputedStyle(b || document.body).backgroundColor); return [(Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05), e.textContent.trim().slice(0, 30), e.className]; }).filter((r) => r[0] < (/big/.test(r[2]) || r[1] === 'Continue' ? 3 : 4.5)).map((r) => r[0].toFixed(2) + ' ' + r[1]);
+    });
+    const look = async (where, root) => { expect(await wide() <= 0, theme + ', ' + where + ' scrolls sideways by ' + await wide()); const f = await faint(root); expect(!f.length, theme + ', ' + where + ', hard to read: ' + f.join(' | ')); };
+    await look('the first screen', '#pointRow'); await p.click('#pointAll'); await p.waitForSelector('#pointSheet[open]'); await p.waitForTimeout(350); await look('See all', '#pointSheet');
+    await p.click('#pointSheet [data-item="p1"] .open'); await look('one', '#pointSheet'); await p.click('#pointEverything'); await look('everything', '#pointSheet');
+    await p.click('#pointEditAll'); await look('Edit', '#pointSheet'); await p.click('#pointCancel'); await p.click('#pointChange'); await look('icons', '#pointSheet'); await p.click('#pointClose');
+  }
+  await p.goto(p.url().split('#')[0] + '#simple'); await p.reload(); await p.waitForSelector('html.simple'); expect(!(await p.isVisible('#pointRow')), 'Regular only');
+  expect(![a, c, p].some((x) => x.errors.length), 'page errors: ' + [a, c, p].flatMap((x) => x.errors).join('; '));
 });
 
 /* 👀 Pal follows you to the box (#124, slice 2 of the #121 package): scroll the title away with about half the box on

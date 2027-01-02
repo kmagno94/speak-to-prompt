@@ -43,6 +43,18 @@ Most people who try ChatGPT, Claude, or Gemini get mediocre answers because they
 
 **Pal follows you to the box.** In `app/lib/pal.js`: once the title is scrolled away and about half the words box is on screen, and the page has been still for 300ms, Pal hops onto the box (`pal-listen`) and keeps peeking at idea notes there; scrolling back up sends him to the title. On the box his face follows Prompt strength (`boxFace`: listening, `pal-peek` at Solid, `pal-cheers` at Strong; no AI call). Questions, cooking, the result and errors come first in `where()`, Simple is unchanged, and Reduce Motion fades.
 
+### 💾 Save points (AGT-125, Build 1, v2.1.247)
+
+A short running story of one thing you're working on, so the next prompt picks it up. Regular only. Build 2 adds Catch up and Paste it.
+
+- **Where it lives.** Its own list under its own key, `stp-savepoints`, never `stp-context`: that key being there means Save in this browser is on, so one save point would start saving every other piece. Rules are in `app/lib/savepoints.js` (plain functions), state in `app/lib/savepoints.svelte.js`, and the building half is in `app/lib/app.js` (look for `pointStart`).
+- **Screens.** `SavePointRow.svelte` (first screen, over the box), `SavePointCard.svelte` (under a finished prompt), `SavePoints.svelte` (the sheet, loaded after the first screen). Icons are `app/pal/save-point-icons.svg`, loaded the first time one shows (`app/lib/spart.js`).
+- **Only when it's on.** Continue turns one on, ✕ and New prompt turn it off. With none on, a build reads none of them and changes none of them.
+- **Updates.** One Flash-Lite call after the prompt is up sends numbered lines and gets back only changes. Code applies them, so a line nobody touched stays word for word. A number or month you never said is dropped, and Decided, Facts and Still open only change when your new words back it. One prompt updates it once, rework included. With no key, your words go in with the date. A failed update changes nothing and has Try again.
+- **Size.** 3,800 characters each, and a full one says so instead of cutting. 7 in all: 8 full ones plus a full Pocket and the last 3 prompts came to 121,372 characters, over the 120,000 a QR move can carry (`tests/pocket.test.mjs`).
+- **Going quiet.** 30 days without a use brings a heads-up, and the 14 days start only once that was really on screen. Any use starts the 30 over. One that's on never goes.
+- **Privacy.** This browser only, and the Secret spotter runs before every save. One that's on goes to Google with your own key as part of a build.
+
 ### Dev tools stay on staging (v2.1.85, AGT-251)
 
 The live build leaves dev tools out at build time. `vite.config.js` defines `__DEV_OK__`: true for staging builds (`APP_CHANNEL=staging`), the dev server, and the test build (`DEV_TOOLS=1`, set by `npm test`), false for the live deploy (`npm run build`). Svelte blocks (`{#if DEV}` / `{#if __DEV_OK__ && ...}`) and the wiring in `app/lib/app.js` (`if (__DEV_OK__) { ... }`) use it, so the bundler drops the benches, run stats, Test lab, Mic log, Your core, Write with, Improve this app, and the Fix session from live. `core.dev` is always false on live, so Use my core is staging only too. Tailored to you is for everyone since v2.1.96 (More options). `tests/livebuild.test.mjs` builds live and staging and searches the files: no dev markers on live, all of them on staging.

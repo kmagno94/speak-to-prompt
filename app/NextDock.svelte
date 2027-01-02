@@ -54,6 +54,7 @@
   import { openApp } from './lib/openapp.svelte.js';
   import { undo } from './lib/undo.svelte.js';
   import UndoToast from './UndoToast.svelte';
+  import { points } from './lib/savepoints.svelte.js';
 
   let read0 = $state('input');    // what the page shows: 'input' | 'qa' | 'result' | 'redo' (words changed on a finished prompt)
   /* B3: the cooking screen covers the page, so its stage wins: the questions on it, else the cooking. Once the
@@ -262,7 +263,7 @@
   function quick() { (document.getElementById('quickSwitch') || document.getElementById('quickChip'))?.click(); }
 </script>
 
-<UndoToast bottom={toastBottom} show={!pocket.open} />
+<UndoToast bottom={toastBottom} show={!pocket.open && !points.sheet} />
 
 {#if stripOn}
   <div class="aftercopy" id="afterCopy" data-how={strip.how} role="status" aria-live="polite" style="bottom: {undoBottom}">

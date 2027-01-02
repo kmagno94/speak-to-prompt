@@ -8,6 +8,7 @@
    Pure functions (no storage, no page), so the unit tests and the live page share them. app.js runs the calls. */
 import { DG_MODEL, DG_RUBRIC, cosine, pieceText } from './ctxbench.js';
 import { isStyle, thoughtsIn } from './relevance.js';
+import { fitText } from './savepoints.js';
 
 /* THE pass line for Decision 2 (1 to 5). One place to change it: the app and the bench both read it.
    Flash-Lite, the backup grader, keeps its own line on its own scale (GRADE_PASS in prompts.js). */
@@ -57,17 +58,23 @@ export function isStylePiece(p) {
 }
 
 /* Which of the pieces that passed don't fit in max: style first, then the closest, whole pieces only.
-   The first one always goes (capText shortens it if it's too long by itself). Returns the ids left out. */
-export function noRoom(pieces, scores, max = WRITER_MAX) {
+   The first one always goes (capText shortens it if it's too long by itself), unless a save point already took part of the
+   room (shared): then a piece that doesn't fit stays out. Returns the ids left out. */
+export function noRoom(pieces, scores, max = WRITER_MAX, shared = false) {
   const order = pieces.map((p, i) => ({ p, i, pin: isStylePiece(p), s: scores ? scores[p.id] : null }))
     .sort((a, b) => b.pin - a.pin || (scores ? byScore(a, b) : 0) || a.i - b.i);
   let len = 0;
   const out = [];
   order.forEach(({ p }, i) => {
     const add = pieceText(p).length + (i ? 2 : 0);
-    if (i && len + add > max) out.push(p.id); else len += add;
+    if ((i || shared) && len + add > max) out.push(p.id); else len += add;
   });
   return out;
+}
+/* 💾 A save point that's on goes to the writer first (AGT-125). room is what's left for the pieces. */
+export function pointShare(point, max = WRITER_MAX) {
+  const text = point ? fitText(point.text, max) : '';
+  return { text, room: max - text.length };
 }
 /* Too long even alone: stop at the last whole sentence or line that fits. */
 export function capText(text, max = WRITER_MAX) {

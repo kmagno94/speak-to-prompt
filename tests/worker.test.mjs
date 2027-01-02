@@ -317,7 +317,7 @@ test('move: the route drops and picks up, needs no GitHub key or pass, and keeps
 });
 
 /* ---- Pal's Pulse (AGT-252, 12/15) ---- */
-import { useFold, freshFold, howFold, pathFold, countBody, countPoint, countryOf, pulseFold, healthSummary, healthCheck, pulsebox, PulseBox, PULSE_SQL, HEALTH_TARGETS, _clearStatsCache } from '../worker/report-relay.js';
+import { COUNT_TOOLS, useFold, freshFold, howFold, pathFold, countBody, countPoint, countryOf, pulseFold, healthSummary, healthCheck, pulsebox, PulseBox, PULSE_SQL, HEALTH_TARGETS, _clearStatsCache } from '../worker/report-relay.js';
 
 test('visits: exactly e, b and r (a site name or empty), the Worker adds only the country; nothing else gets in', async () => {
   assert.deepEqual(countBody({ e: 'visit', b: 'w1', r: 'tiktok.com' }), { e: 'visit', b: 'w1', r: 'tiktok.com' });
@@ -403,7 +403,7 @@ test('path fold: started, built and copied per path for 30 and 90 days, junk lef
   /* Build 2 */
   const u = useFold([{ day: '2026-12-15 00:00:00', t: 'mic', s: '', n: '5' }, { day: '2026-10-20 00:00:00', t: 'mic', s: '', n: 2 }, { day: '2026-12-14 00:00:00', t: '', s: 'ask', n: 3 }, { day: '2026-12-14 00:00:00', t: 'junk', s: 'toString', n: 9 }, { day: '2025-01-01 00:00:00', t: 'find', s: '', n: 9 }], NOW);
   assert.deepEqual([u.d30.tools.mic, u.d90.tools.mic, u.d90.tools.find, u.d30.screens.ask], [5, 7, 0, 3]);
-  assert.deepEqual([Object.keys(u.d30.tools).length, Object.keys(u.d30.screens).length], [8, 11], 'junk adds no row');
+  assert.deepEqual([Object.keys(u.d30.tools).length, Object.keys(u.d30.screens).length], [COUNT_TOOLS.length, 11], 'junk adds no row');
   assert.deepEqual(freshFold([{ v: 'new', n: '4' }, { v: 'w1', n: 5 }, { v: 'm2+', n: 1 }]), { fresh: 4, all: 10 });
   const both = await ask({ use: [{ day: new Date().toISOString().slice(0, 10), t: 'boost', s: '', n: 4 }], fresh: [{ v: 'new', n: 2 }] });
   assert.equal(both.use.d30.tools.boost, 4); assert.deepEqual(both.fresh, { fresh: 2, all: 2 });

@@ -2,6 +2,45 @@
   "about": "Every staging build, newest first. The top version always matches package.json. Each entry's checks are what to run on staging before a promote. Live = main's package.json version; staging may be at most 20 builds ahead (scripts/check-release.mjs). Plain words about the change only, never anything a user typed.",
   "releases": [
     {
+      "version": "2.1.247",
+      "date": "2027-01-02",
+      "title": "💾 Save points: pick a topic back up",
+      "items": [
+        "Under a finished prompt there's a new button, Make a save point. It gets a name, an icon and a short story so far, saved in this browser only.",
+        "Your last two sit on the first screen. Tap one, tap Continue, and the next prompt knows the whole story.",
+        "While one is on, each new prompt updates it once. The newest thing you said wins, facts are never dropped, and Undo brings the version before back.",
+        "Send the whole save point too is ticked, so Copy puts the full story under your prompt for a new chat.",
+        "See all shows up to 7. One nobody uses for 30 days gets a heads-up, then goes 14 days later, with Undo. Each one holds up to 3,800 characters and never gets cut behind your back.",
+        "They move with 📲 Move and show in My context. With no Gemini key they still work, using your own words. Not in Simple, Guide me, Cards or Car mode."
+      ],
+      "checks": [
+        {
+          "say": "Build a prompt about something you'll come back to, then tap Make a save point",
+          "see": "Saved in this browser only, with a name and an icon that fit"
+        },
+        {
+          "say": "Close the tab, open JumblePal again, tap it under Pick up where you left off, then Continue",
+          "see": "Moving day is on (your name for it), and the cursor is in the box"
+        },
+        {
+          "say": "Say something that changed, like a new date, and build",
+          "see": "Updated, with a few words about what's new"
+        },
+        {
+          "say": "Tap See it on that card",
+          "see": "The new date is in, the old one is gone, the rest is the same"
+        },
+        {
+          "say": "Copy prompt and paste it into a new chat",
+          "see": "Your prompt first, then the whole save point under it"
+        },
+        {
+          "say": "Tap ↻ New, then build something that has nothing to do with it",
+          "see": "Nothing about it in the prompt, and the save point hasn't changed"
+        }
+      ]
+    },
+    {
       "version": "2.1.246",
       "date": "2027-01-01",
       "title": "📱 My apps in Car mode",
